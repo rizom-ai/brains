@@ -44,8 +44,8 @@ export interface AgentMessageMetadata extends ConversationMessageMetadata {
   answerLevel?: UserPermissionLevel;
   /** The groups whose own records the answer was made from. */
   groupRecordsOf?: string[];
-  /** The answer may hold what another brain shared with this one. */
-  fromSharedCopy?: true;
+  /** The brains whose shared content the answer may hold. */
+  fromSharedCopy?: string[];
   /** Legacy metadata key from older builds. Do not write new values. */
   entityMemoryNote?: string;
 }
@@ -81,7 +81,7 @@ export async function buildMessageMetadata(params: {
   assistantTurn?: AssistantTurn | undefined;
   answerLevel?: UserPermissionLevel | undefined;
   groupRecordsOf?: readonly string[] | undefined;
-  fromSharedCopy?: boolean | undefined;
+  fromSharedCopy?: readonly string[] | undefined;
   canonicalIdentityResolver?: ActorEnricher;
 }): Promise<AgentMessageMetadata> {
   const {
@@ -96,7 +96,7 @@ export async function buildMessageMetadata(params: {
     assistantTurn,
     answerLevel,
     groupRecordsOf = [],
-    fromSharedCopy = false,
+    fromSharedCopy = [],
     canonicalIdentityResolver,
   } = params;
   const enrichedActor = actor
@@ -127,7 +127,9 @@ export async function buildMessageMetadata(params: {
     ...(groupRecordsOf.length > 0
       ? { [GROUP_RECORDS_METADATA_KEY]: [...groupRecordsOf] }
       : {}),
-    ...(fromSharedCopy ? { [FROM_SHARED_COPY_METADATA_KEY]: true } : {}),
+    ...(fromSharedCopy.length > 0
+      ? { [FROM_SHARED_COPY_METADATA_KEY]: [...fromSharedCopy] }
+      : {}),
   };
 }
 

@@ -290,6 +290,24 @@ describe("an entry's language versions in Studio", () => {
     });
   });
 
+  it("keeps a version from other brains where its entry is", async () => {
+    const context = await setup();
+    const entities = context.shell.getEntityService();
+    const entry = await entities.getEntity({
+      entityType: "quiz",
+      id: "brand-test",
+      visibilityScope: "shared",
+    });
+    if (!entry) throw new Error("Missing entry");
+    await entities.updateEntity({
+      entity: { ...entry, fromBrains: ["third.example"] },
+    });
+    await saveVersion(context, { language: "fr", texts: { title: "Test" } });
+    expect((await storedVersion(context.shell, "fr"))?.fromBrains).toEqual([
+      "third.example",
+    ]);
+  });
+
   it("keeps what a version translates outside the fields Studio edits", async () => {
     const context = await setup();
     await saveVersion(context, {

@@ -40,6 +40,7 @@ type JobContextInputSchema = z.ZodObject<
     requestedByInterface: z.ZodOptional<z.ZodString>;
     silent: z.ZodOptional<z.ZodBoolean>;
     provenance: z.ZodOptional<typeof OperationProvenanceSchema>;
+    fromBrains: z.ZodOptional<z.ZodArray<z.ZodString>>;
   },
   z.core.$loose
 >;
@@ -72,6 +73,9 @@ export const JobContextInputSchema: JobContextInputSchema = z.looseObject({
   // embedding jobs that would otherwise spam every subscriber)
   silent: z.boolean().optional(),
   provenance: OperationProvenanceSchema.optional(),
+  // The brains whose shared content was read for whatever queued the job:
+  // what it writes is written from them too.
+  fromBrains: z.array(z.string()).optional(),
 });
 
 export type JobContextInput = z.output<typeof JobContextInputSchema>;
@@ -97,6 +101,7 @@ export const JobContextSchema: z.ZodObject<
   requestedByInterface: z.string().optional(),
   silent: z.boolean().optional(),
   provenance: OperationProvenanceSchema.optional(),
+  fromBrains: z.array(z.string()).optional(),
   rootJobId: z.string(), // Added by job queue service when job is created
 });
 

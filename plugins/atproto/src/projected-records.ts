@@ -113,6 +113,11 @@ export class ProjectedRecords {
         `Cannot publish non-public ${options.entityType}: ${identifier}`,
       );
     }
+    if (entity.fromBrains?.length) {
+      throw new Error(
+        `Cannot publish ${options.entityType} ${identifier}: it was written from what ${entity.fromBrains.join(", ")} shared with this brain only`,
+      );
+    }
     if (!isProjectionPublishable(projection, entity)) {
       throw new Error(
         `Cannot publish non-publishable ${options.entityType}: ${identifier}`,

@@ -8,6 +8,8 @@ import { extname } from "path";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
   entityGroupsSchema,
+  readFromBrains,
+  sameBrains,
   sameGroups,
 } from "@brains/sdk/internal/entity-runtime";
 import {
@@ -92,16 +94,27 @@ export async function importDocumentFile(
     return;
   }
 
+  const stated = await deps.fileOperations.readDocumentSidecar(
+    file.fullPath,
+    filePath,
+  );
   const {
     visibility: declared,
     groups: declaredGroups,
+    fromBrains: declaredBrains,
     ...sidecar
-  } = await deps.fileOperations.readDocumentSidecar(file.fullPath, filePath);
+  } = stated;
   // Policy belongs to the record, never to its editable metadata. Validate
   // before staging any bytes, including on a rebuild with no existing row.
   const visibility = contentVisibilitySchema.optional().parse(declared);
   const groups = entityGroupsSchema.optional().parse(declaredGroups);
   const existing = snapshot?.entity;
+  // A sidecar that names no brain clears them; a document without one says
+  // nothing of them.
+  const fromBrains =
+    Object.keys(stated).length > 0
+      ? readFromBrains(declaredBrains)
+      : (existing?.fromBrains ?? []);
   assertNotPublicForGroups(
     groups,
     visibility ?? existing?.visibility ?? "public",
@@ -114,6 +127,7 @@ export async function importDocumentFile(
     existing &&
     (visibility === undefined || visibility === existing.visibility) &&
     (groups === undefined || sameGroups(groups, existing.groups)) &&
+    sameBrains(fromBrains, existing.fromBrains) &&
     sameMetadata(existing.metadata, sidecar)
   ) {
     recordSkippedImport(result);
@@ -151,6 +165,7 @@ export async function importDocumentFile(
       metadata,
       ...(visibility && { visibility }),
       ...(groups && { groups }),
+      fromBrains,
     },
     filePath,
     result,

@@ -20,7 +20,7 @@ import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
 import { keptTargetsSchema } from "./kept-targets";
 import { readerConditions, withheldFromPeerBrain } from "./reader-conditions";
-import { noteRowRead } from "./shared-copy-reads";
+import { noteRowRead } from "./peer-content-reads";
 import { SemanticIndexingDisabledError } from "./errors";
 import {
   publishedAcrossTypesCondition,
@@ -361,6 +361,7 @@ export class EntitySearch {
         contentHash: entities.contentHash,
         visibility: entities.visibility,
         groups: entities.groups,
+        fromBrains: entities.fromBrains,
         created: entities.created,
         updated: entities.updated,
         metadata: entities.metadata,
@@ -460,6 +461,7 @@ export class EntitySearch {
         contentHash: entities.contentHash,
         visibility: entities.visibility,
         groups: entities.groups,
+        fromBrains: entities.fromBrains,
         created: entities.created,
         updated: entities.updated,
         metadata: entities.metadata,
@@ -763,6 +765,7 @@ export class EntitySearch {
       contentHash: string;
       visibility: ContentVisibility;
       groups: string[] | null;
+      fromBrains: string[] | null;
       created: number;
       updated: number;
       metadata: unknown;
@@ -786,6 +789,7 @@ export class EntitySearch {
           contentHash: row.contentHash,
           visibility: row.visibility,
           groups: row.groups,
+          fromBrains: row.fromBrains,
           created: row.created,
           updated: row.updated,
           metadata,

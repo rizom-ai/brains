@@ -230,6 +230,7 @@ export {
   isFromSharedCopy,
   jobProgressChannel,
   matchSpaceSelector,
+  notePeerContent,
   permissionToVisibilityScope,
   type Conversation,
   type ConversationMessageActor,

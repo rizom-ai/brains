@@ -405,6 +405,22 @@ describe("PublicationQueueService with a publish time", () => {
     expect((await queueManager.getNext("social-post"))?.entityId).toBe("first");
   });
 
+  it("does not schedule what was written from another brain's content", async () => {
+    const { context, service, queueManager } = await createFixture();
+    const draft = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "first",
+    });
+    if (!draft) throw new Error("Missing draft");
+    await context.entityService.updateEntity({
+      entity: { ...draft, fromBrains: ["third.example"] },
+    });
+    await expect(
+      service.schedule("social-post", "first", "2999-01-01T09:00:00.000Z"),
+    ).rejects.toThrow("draft changed");
+    expect(await queueManager.list("social-post")).toEqual([]);
+  });
+
   it("queues a draft for a chosen time, keeps the time across a restart, and can take it away", async () => {
     const { context, queueManager, service } = await createFixture();
 

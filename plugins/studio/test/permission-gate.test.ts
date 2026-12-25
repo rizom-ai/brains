@@ -286,6 +286,16 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
+      routePath: "/studio/api/clear-from-brains",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/clear-from-brains", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/types",
       request: (cookie) => request("/studio/api/types", { cookie }),
     },
@@ -662,7 +672,8 @@ describe("Studio active-session gate inversion", () => {
         routeCase.routePath === "/studio/api/room-invitation" ||
         routeCase.routePath === "/studio/api/room-doors" ||
         routeCase.routePath === "/studio/api/room-notes" ||
-        routeCase.routePath === "/studio/api/record-sharing";
+        routeCase.routePath === "/studio/api/record-sharing" ||
+        routeCase.routePath === "/studio/api/clear-from-brains";
       if (adminOnly) {
         expect(trustedResponse.status).toBe(403);
         expect(await trustedResponse.json()).toEqual({

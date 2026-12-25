@@ -33,6 +33,7 @@ import {
   buildAgentContactCandidates,
   buildEntityMemoryRefs,
 } from "./entity-memory-refs";
+import { notePeerContent } from "@brains/operation-context";
 import { readForTurn } from "./turn-reads";
 import { buildConfirmedActionResult } from "./confirmed-action";
 import { composeConfirmationReply } from "./confirmation-reply";
@@ -195,6 +196,14 @@ export class ConfirmedActionRunner {
       // A disconnect may prevent dispatch. Once dispatched, the outcome must
       // reach conversation history even if nobody is waiting for the reply.
       signal?.throwIfAborted();
+      // What was approved was written in this conversation, from whatever its
+      // answers were made from.
+      notePeerContent(
+        await this.messages.sharedContentBehind(
+          conversationId,
+          userPermissionLevel,
+        ),
+      );
       try {
         result = await readForTurn(interfaceType, () =>
           runToolAtPlaceLevel(tool.tool, pendingConfirmation.args, context),

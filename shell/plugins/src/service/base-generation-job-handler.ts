@@ -10,6 +10,7 @@ import type {
   EntityMutationReceipt,
   EntityMutationReceiptKey,
 } from "@brains/entity-service";
+import { peerContentRead, trackPeerContent } from "@brains/operation-context";
 import type { Logger } from "@brains/utils/logger";
 import type { RetryScope } from "@brains/utils/retry-backoff";
 import type { ProgressReporter } from "@brains/utils/progress";
@@ -356,7 +357,12 @@ export abstract class BaseGenerationJobHandler<
       // instead of generating again.
       saved =
         (await this.savedByEarlierAttempt(jobId)) ??
-        (await this.generateAndSave(data, jobId, progressReporter));
+        // Written from what the job itself reads, and from what the turn that
+        // queued it had read.
+        (await trackPeerContent(
+          () => this.generateAndSave(data, jobId, progressReporter),
+          peerContentRead(),
+        ));
       const { entityId, generated } = saved;
 
       // Step 3: Post-creation hooks, once per job. A committed entity

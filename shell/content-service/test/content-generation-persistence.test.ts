@@ -25,6 +25,7 @@ import {
   createTestEntityAdapter,
   createMockDataSourceRegistry,
 } from "@brains/entity-service/test";
+import { notePeerContent } from "@brains/operation-context";
 import { createMockJobQueueService } from "@brains/job-queue/test";
 import { createMockAIService } from "@brains/ai-service/test";
 import { InMemoryTemplateRegistry, PermissionService } from "@brains/templates";
@@ -211,6 +212,27 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
       }
     },
   );
+
+  test("what is generated from another brain's content names that brain", async () => {
+    generate.mockImplementation(async () => {
+      notePeerContent(["third.example"]);
+      return "# Generated chapter";
+    });
+    await handler.process(await plan(), "job", createMockProgressReporter());
+    // Generated again, from this brain's own content: still that entry.
+    generate.mockResolvedValue("# Generated again");
+    await handler.process(await plan(true), "2", createMockProgressReporter());
+    expect(
+      await entities.getEntityRaw({
+        entityType: "book-section",
+        id: "book-1:part-1:chapter-2",
+        visibilityScope: "restricted",
+      }),
+    ).toMatchObject({
+      content: expect.stringContaining("Generated again"),
+      fromBrains: ["third.example"],
+    });
+  });
 
   test("cancellation during persist validation rolls back the write", async () => {
     const controller = new AbortController();

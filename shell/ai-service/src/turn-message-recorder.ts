@@ -6,16 +6,17 @@
  */
 
 import type { AskedBefore, AssistantTurn } from "@brains/contracts";
+import { distinctBrains } from "@brains/contracts";
 import { getGuestDisplayCards } from "@brains/contracts/chat";
 import {
   groupRecordsOf,
-  isFromSharedCopy,
+  sharedContentBrains,
   type ConversationMessageActor,
   type ConversationMessageSource,
   type IConversationService,
   type Message,
 } from "@brains/conversation-service";
-import { hasReadSharedCopy } from "@brains/entity-service";
+import { notePeerContent, peerContentRead } from "@brains/operation-context";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
   AgentConfig,
@@ -70,8 +71,8 @@ export interface MemberMessageMetadataParams {
   answerLevel?: UserPermissionLevel | undefined;
   /** The groups whose own records the answer was made from. */
   groupRecordsOf?: readonly string[] | undefined;
-  /** The answer may hold what another brain shared with this one. */
-  fromSharedCopy?: boolean | undefined;
+  /** The brains whose shared content the answer may hold. */
+  fromSharedCopy?: readonly string[] | undefined;
   actorAlreadyEnriched?: boolean;
 }
 
@@ -137,7 +138,9 @@ export class TurnMessageRecorder {
       stored.some((message) => groupRecordsOf(message).length > 0)
         ? await this.deps.memberGroupIds?.(asker.identity)
         : undefined;
-    return historyForTurn(stored, turn, memberGroupIds);
+    const history = historyForTurn(stored, turn, memberGroupIds);
+    notePeerContent(history.flatMap(sharedContentBrains));
+    return history;
   }
 
   /** A reply in the brain's own voice, attributed to its assistant actor. */
@@ -156,7 +159,7 @@ export class TurnMessageRecorder {
         actor: this.getAssistantActor(),
         source: this.buildAssistantSource(channelId, channelName),
         ...metadata,
-        fromSharedCopy: await this.mayHoldSharedCopy(
+        fromSharedCopy: await this.sharedContentBehind(
           conversationId,
           metadata.userPermissionLevel,
         ),
@@ -165,20 +168,23 @@ export class TurnMessageRecorder {
   }
 
   /**
-   * Whether this turn read a copy, or an earlier answer it builds on did. A
-   * public turn is given no answer from above its level, and no copy is public.
+   * The brains whose shared content this turn read, or an earlier answer it
+   * builds on holds. A public turn is given no answer from above its level,
+   * and nothing another brain shared is public.
    */
-  private async mayHoldSharedCopy(
+  public async sharedContentBehind(
     conversationId: string,
     level: UserPermissionLevel,
-  ): Promise<boolean> {
-    if (hasReadSharedCopy()) return true;
-    if (level === "public") return false;
+  ): Promise<string[]> {
+    if (level === "public") return peerContentRead();
     const earlier = await this.deps.conversationService.getMessages(
       conversationId,
       { limit: HISTORY_LIMIT },
     );
-    return earlier.some(isFromSharedCopy);
+    return distinctBrains([
+      ...peerContentRead(),
+      ...earlier.flatMap(sharedContentBrains),
+    ]);
   }
 
   /** A reply to a visitor: no actor, no source, public sources only. */

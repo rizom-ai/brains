@@ -7,6 +7,7 @@ import type {
   ProjectionWave,
   ProjectionWaveRule,
 } from "@brains/entity-service";
+import { readForOthers } from "@brains/entity-service";
 import type { JobHandler, JobInfo } from "@brains/job-queue";
 import type {
   ProjectionExecutionContext,
@@ -272,10 +273,14 @@ export class ProjectionRuleJobHandler implements JobHandler<
       currentRule.level,
     );
     signal.throwIfAborted();
-    const selectedInput = await rule.selectInput(
-      { waveId: parsedData.waveId, inputs: triggerInputs },
-      this.inputContext,
-      signal,
+    // What a rule derives is this brain's own, shown to whoever may see its
+    // type: it is given nothing written from what another brain shared.
+    const selectedInput = await readForOthers(() =>
+      rule.selectInput(
+        { waveId: parsedData.waveId, inputs: triggerInputs },
+        this.inputContext,
+        signal,
+      ),
     );
     const inputFingerprint = rule.fingerprint(selectedInput);
     const selectedDiagnostic = {

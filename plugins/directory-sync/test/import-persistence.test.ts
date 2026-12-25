@@ -120,6 +120,7 @@ describe("persistImportEntity authority", () => {
           persistenceOrigin: "directory-sync",
           conditionalWrite: { expectedRevision: null },
           contentForm: "document",
+          statesFromBrains: true,
         },
       }),
     );
@@ -134,6 +135,7 @@ describe("persistImportEntity authority", () => {
           replaceInstance: true,
           conditionalWrite: { expectedRevision: "observed-revision" },
           contentForm: "document",
+          statesFromBrains: true,
         },
       }),
     );
@@ -225,6 +227,37 @@ describe("persistImportEntity visibility", () => {
     const hash = f.entity().contentHash;
     expect(hash).toBe(computeContentHash(`canonical:restricted:${content}`));
     expect(hash).not.toBe(computeContentHash(content));
+  });
+});
+
+describe("persistImportEntity of an entry written from another brain's content", () => {
+  const marked = (): BaseEntity => ({
+    ...makeExistingEntity("public"),
+    fromBrains: ["third.example"],
+  });
+  it("takes the brains its file names, on a rebuild with nothing stored too", async () => {
+    const f = setup();
+    await f.importFile(
+      undefined,
+      "---\nfromBrains:\n  - third.example\n---\n# Note\n\nBody.",
+    );
+    expect(f.entity().fromBrains).toEqual(["third.example"]);
+    expect(f.upsert.mock.calls[0]?.[0].options).toMatchObject({
+      statesFromBrains: true,
+    });
+  });
+  it("takes a file that no longer names one as its owner clearing it", async () => {
+    const f = setup(marked());
+    await f.importFile(undefined, marked().content);
+    expect(f.entity().fromBrains).toEqual([]);
+  });
+  it("keeps the stored ones for a file with no place to name them", async () => {
+    const f = setup(marked());
+    spyOn(f.deps.entityService, "getEntityTypeConfig").mockReturnValue({
+      binaryStorage: "asset",
+    });
+    await f.importFile();
+    expect(f.entity().fromBrains).toEqual(["third.example"]);
   });
 });
 

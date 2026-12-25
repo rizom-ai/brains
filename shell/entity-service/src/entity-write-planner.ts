@@ -1,5 +1,11 @@
 import { and, eq } from "drizzle-orm";
-import { groupsAtVisibility } from "@brains/contracts";
+import {
+  distinctBrains,
+  groupsAtVisibility,
+  sameBrains,
+  SHARED_COPY_ENTITY_TYPE,
+} from "@brains/contracts";
+import { peerContentRead } from "@brains/operation-context";
 import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
@@ -8,6 +14,7 @@ import type { EntityDB } from "./db";
 import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
+import { extractFromBrainsFromMarkdown } from "./frontmatter";
 import { stableJson } from "./entity-revision";
 import {
   entityWriteConditionSchema,
@@ -79,6 +86,34 @@ function keptFor(
   return named.length > 0 ? { ...rest, groups: named } : rest;
 }
 
+/**
+ * The entity with the brains it was written from: the one place this is
+ * settled, whatever writes. A write adds each brain whose shared content was
+ * read for it to those the entry and its document name, so no writer has to
+ * know the rule, or can clear it by leaving the field out. Only a write that
+ * states them, a file's import or an owner's decision, may drop one. A copy
+ * is that brain's own entry, not one written from it.
+ */
+function writtenFrom(
+  entity: BaseEntity,
+  options: Pick<UpdateEntityOptions, "statesFromBrains"> | undefined,
+  stored: readonly string[] | undefined,
+): BaseEntity {
+  const { fromBrains = [], ...rest } = entity;
+  if (entity.entityType === SHARED_COPY_ENTITY_TYPE) return rest;
+  const brains = distinctBrains(
+    options?.statesFromBrains
+      ? fromBrains
+      : [
+          ...fromBrains,
+          ...(stored ?? []),
+          ...extractFromBrainsFromMarkdown(entity.content),
+          ...peerContentRead(),
+        ],
+  );
+  return brains.length > 0 ? { ...rest, fromBrains: brains } : rest;
+}
+
 export interface FoldRemoval {
   condition: EntityWritePrecondition & { expectedRevision: string };
   prior: BaseEntity;
@@ -110,6 +145,8 @@ export interface EntityUpdatePlan extends EntityWriteGuard {
   fold: FoldRemoval | undefined;
   receipt: EntityMutationReceiptEntry | undefined;
   previousMetadata: BaseEntity["metadata"];
+  /** The brains the stored row was written from. */
+  previousFromBrains: readonly string[];
   /** Every persisted field already matches the stored row. */
   unchanged: boolean;
 }
@@ -199,7 +236,11 @@ export class EntityWritePlanner {
       entity["entityType"],
       entityWithDefaults,
     );
-    const validatedEntity = keptFor(requested, requested.groups);
+    const validatedEntity = writtenFrom(
+      keptFor(requested, requested.groups),
+      options,
+      undefined,
+    );
 
     await validatePersist(this.entityRegistry, validatedEntity, "create");
     options?.signal?.throwIfAborted();
@@ -253,12 +294,12 @@ export class EntityWritePlanner {
     return rows.at(0)?.content;
   }
 
-  /** The groups the stored row is kept for, when it is stored. */
-  private async storedGroups(
+  /** Who the stored row is kept for and written from, when it is stored. */
+  private async storedPolicy(
     entity: BaseEntity,
-  ): Promise<string[] | undefined> {
+  ): Promise<Pick<BaseEntity, "groups" | "fromBrains">> {
     const rows = await this.db
-      .select({ groups: entities.groups })
+      .select({ groups: entities.groups, fromBrains: entities.fromBrains })
       .from(entities)
       .where(
         and(
@@ -267,7 +308,11 @@ export class EntityWritePlanner {
         ),
       )
       .limit(1);
-    return rows.at(0)?.groups ?? undefined;
+    const [row] = rows;
+    return {
+      ...(row?.groups && { groups: row.groups }),
+      ...(row?.fromBrains && { fromBrains: row.fromBrains }),
+    };
   }
 
   /**
@@ -325,9 +370,11 @@ export class EntityWritePlanner {
       updatedEntity,
     );
     // A write that says nothing about groups keeps the stored ones.
-    const validatedEntity = keptFor(
-      requested,
-      requested.groups ?? (await this.storedGroups(requested)),
+    const policy = await this.storedPolicy(requested);
+    const validatedEntity = writtenFrom(
+      keptFor(requested, requested.groups ?? policy.groups),
+      options,
+      policy.fromBrains,
     );
 
     const stored = this.entitySerializer.keepsStoredFrontmatter(
@@ -365,6 +412,7 @@ export class EntityWritePlanner {
         contentHash: entities.contentHash,
         visibility: entities.visibility,
         groups: entities.groups,
+        fromBrains: entities.fromBrains,
         metadata: entities.metadata,
       })
       .from(entities)
@@ -430,6 +478,7 @@ export class EntityWritePlanner {
         contentHash,
         stagedUpload,
         previousMetadata: existingEntity.metadata,
+        previousFromBrains: existingEntity.fromBrains ?? [],
         unchanged:
           !options?.replaceInstance &&
           !precondition &&
@@ -438,6 +487,10 @@ export class EntityWritePlanner {
           existingEntity.visibility === validatedEntity.visibility &&
           stableJson(existingEntity.groups ?? []) ===
             stableJson(validatedEntity.groups ?? []) &&
+          sameBrains(
+            existingEntity.fromBrains ?? [],
+            validatedEntity.fromBrains,
+          ) &&
           stableJson(existingEntity.metadata) === stableJson(metadata),
       },
     };

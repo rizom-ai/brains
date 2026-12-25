@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { Button, ConfirmDialog, Input, Textarea } from "@brains/app-ui-react";
 import { ApiError, type ImageDetails } from "./api";
+import { OtherBrains } from "./other-brains";
 import { RecordSharing } from "./record-sharing";
 import { useStudioApi } from "./studio-api-context";
 import { StudioEntityImage } from "./studio-entity-image";
@@ -146,6 +147,18 @@ export function StudioImageDetails(props: {
       </p>
     );
 
+  // Who may read it changed, which is a newer version of it.
+  const reload = (): void => {
+    if (!details) return;
+    void api.fetchImageDetails(details.id).then(
+      (latest) => {
+        setDetails(latest);
+        setShared(undefined);
+      },
+      () => undefined,
+    );
+  };
+
   return (
     <div {...stylex.props(styles.details)} data-studio-image-details="">
       <StudioEntityImage
@@ -162,6 +175,14 @@ export function StudioImageDetails(props: {
                 ? "Could not verify who else can see this image."
                 : "Shared with additional readers · They can see the image and its title."}
             </StudioStatus>
+          )}
+          {details && (
+            <OtherBrains
+              key={`brains:${details.id}:${details.contentHash}`}
+              entity={{ ...details, entityType: "image" }}
+              dirty={saving || title !== details.title || alt !== details.alt}
+              onCleared={reload}
+            />
           )}
           <label {...stylex.props(styles.label)}>
             <span {...stylex.props(f.label)}>Title</span>
@@ -209,15 +230,7 @@ export function StudioImageDetails(props: {
                 }}
                 dirty={saving || title !== details.title || alt !== details.alt}
                 onChange={setShared}
-                onWritten={() =>
-                  void api.fetchImageDetails(details.id).then(
-                    (latest) => {
-                      setDetails(latest);
-                      setShared(undefined);
-                    },
-                    () => undefined,
-                  )
-                }
+                onWritten={reload}
               />
             )}
           </div>

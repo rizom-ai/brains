@@ -4,7 +4,7 @@ import {
   normalizeContentVisibility,
   type ContentVisibility,
 } from "@brains/contracts";
-import { noteRowRead } from "./shared-copy-reads";
+import { noteRowRead } from "./peer-content-reads";
 
 const metadataSchema = z.record(z.string(), z.unknown());
 
@@ -19,6 +19,7 @@ export interface EntityData {
   contentHash: string;
   visibility: ContentVisibility;
   groups: string[] | null;
+  fromBrains: string[] | null;
   created: number;
   updated: number;
   metadata: Record<string, unknown>;
@@ -36,6 +37,7 @@ export function normalizeEntityRow(row: Entity): EntityData {
     contentHash: row.contentHash,
     visibility: normalizeContentVisibility(row.visibility),
     groups: row.groups,
+    fromBrains: row.fromBrains,
     created: row.created,
     updated: row.updated,
     metadata: metadataSchema.parse(row.metadata),

@@ -16,7 +16,10 @@ import {
   type MessageValidationSchema,
 } from "./message-validator";
 import { OperationProvenanceSchema } from "@brains/contracts";
-import { OperationContext } from "@brains/operation-context";
+import {
+  OperationContext,
+  outsidePeerContent,
+} from "@brains/operation-context";
 
 /**
  * Message bus for handling messages between components
@@ -90,9 +93,15 @@ export class MessageBus implements IMessageBus {
   async send<T = unknown>(
     request: MessageBusSendRequest<T>,
   ): Promise<MessageResponse> {
-    const response = await this.dispatchWithProvenance(request, (message) =>
-      this.publisher.publish(message, request.broadcast),
-    );
+    const dispatch = (): ReturnType<MessagePublisher["publish"]> =>
+      this.dispatchWithProvenance(request, (message) =>
+        this.publisher.publish(message, request.broadcast),
+      );
+    // Whoever hears of an event works on its own account; whoever answers a
+    // request works for the one that sent it.
+    const response = await (request.broadcast
+      ? outsidePeerContent(dispatch)
+      : dispatch());
     return toMessageResponse(request.type, response);
   }
 

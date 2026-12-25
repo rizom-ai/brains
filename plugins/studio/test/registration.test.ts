@@ -141,6 +141,7 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/published-records exact",
       "GET /studio/api/published-file exact",
       "POST /studio/api/record-sharing exact",
+      "POST /studio/api/clear-from-brains exact",
       "GET /studio/api/types exact",
       "GET /studio/api/palette exact",
       "POST /studio/api/related-entries exact",

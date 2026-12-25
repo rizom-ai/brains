@@ -8,7 +8,9 @@ import {
 import {
   type BaseEntity,
   EntityWriteConflictError,
+  extractFromBrainsFromMarkdown,
   extractGroupsFromMarkdown,
+  sameBrains,
   sameGroups,
 } from "@brains/sdk/internal/entity-runtime";
 import type { Logger } from "@brains/utils/logger";
@@ -134,6 +136,25 @@ function resolveImportGroups(
   return { groups: stored, retained: stored.length > 0 };
 }
 
+/**
+ * The brains a file says its entry was written from. The file is all there
+ * is to say of it: one that no longer names a brain is its owner clearing
+ * it, as whoever can write to the content decides what the entry holds. A
+ * file with no place to say it, such as an image, keeps the stored ones.
+ */
+function resolveImportFromBrains(
+  deps: ImportPersistenceDeps,
+  rawEntity: RawEntity,
+  parsedEntity: Partial<BaseEntity>,
+  existing: BaseEntity | null,
+): string[] {
+  if (parsedEntity.fromBrains) return parsedEntity.fromBrains;
+  return deps.entityService.getEntityTypeConfig(rawEntity.entityType)
+    .binaryStorage === "asset"
+    ? (existing?.fromBrains ?? [])
+    : extractFromBrainsFromMarkdown(rawEntity.content);
+}
+
 function frontmatterRecord(markdown: string): Record<string, unknown> {
   const { data } = readMarkdownFrontmatter(markdown);
   return isRecord(data) ? data : {};
@@ -141,13 +162,14 @@ function frontmatterRecord(markdown: string): Record<string, unknown> {
 
 /**
  * Whether the stored form drops a frontmatter field the file holds, at the
- * top level or one level inside an object. Visibility and groups are policy:
+ * top level or one level inside an object. Visibility, groups and the brains
+ * it was written from are policy:
  * a file may declare the ordinary case, while its stored form omits it.
  */
 function dropsFrontmatterFields(file: string, stored: string): boolean {
   const kept = frontmatterRecord(stored);
   return Object.entries(frontmatterRecord(file)).some(([key, value]) => {
-    if (key === "visibility" || key === "groups") return false;
+    if (["visibility", "groups", "fromBrains"].includes(key)) return false;
     if (!Object.hasOwn(kept, key)) return true;
     const keptValue = kept[key];
     return (
@@ -221,6 +243,12 @@ export async function persistImportEntity(
       content: rawEntity.content,
       visibility,
       groups,
+      fromBrains: resolveImportFromBrains(
+        deps,
+        rawEntity,
+        parsedEntity,
+        existing,
+      ),
       metadata: { ...adapterMetadata, ...sidecarMetadata },
       created: existing?.created ?? rawEntity.created.toISOString(),
       updated: rawEntity.updated.toISOString(),
@@ -286,6 +314,7 @@ export async function persistImportEntity(
             entity.contentHash)) &&
       existing.visibility === entity.visibility &&
       sameGroups(existing.groups, entity.groups) &&
+      sameBrains(existing.fromBrains, entity.fromBrains) &&
       Bun.deepEquals(existing.metadata, entity.metadata)
     ) {
       // The two agree: that is their base, whatever was recorded before.
@@ -330,6 +359,7 @@ export async function persistImportEntity(
       conditionalWrite: { expectedRevision: snapshot?.revision ?? null },
       // A file is a whole document: its header is the entity's fields.
       contentForm: "document" as const,
+      statesFromBrains: true,
     };
     // The upsert publishes the staged bytes or discards them itself.
     unpublished = undefined;

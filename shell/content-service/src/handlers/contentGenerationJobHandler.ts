@@ -5,6 +5,7 @@ import {
   type ContentGenerationJobData,
 } from "../generation-contracts";
 import type { JobHandler } from "@brains/job-queue";
+import { peerContentRead, trackPeerContent } from "@brains/operation-context";
 import { getErrorMessage } from "@brains/utils/error";
 import {
   EntityWriteConflictError,
@@ -49,7 +50,20 @@ export class ContentGenerationJobHandler implements JobHandler<"content-generati
     this.entityService = entityService;
   }
 
-  public async process(
+  /** What it generates names the brains whose shared content it read. */
+  public process(
+    data: ContentGenerationJobData,
+    jobId: string,
+    progressReporter: ProgressReporter,
+    signal?: AbortSignal,
+  ): Promise<GeneratedOutput> {
+    return trackPeerContent(
+      () => this.generate(data, jobId, progressReporter, signal),
+      peerContentRead(),
+    );
+  }
+
+  private async generate(
     data: ContentGenerationJobData,
     jobId: string,
     progressReporter: ProgressReporter,

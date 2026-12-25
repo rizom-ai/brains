@@ -609,6 +609,7 @@ export type {
 } from "@brains/entity-service";
 export {
   applyVisibilityToMarkdown,
+  extractFromBrainsFromMarkdown,
   extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
   BaseEntityAdapter,
@@ -674,6 +675,13 @@ export {
   type RelatedEntityReader,
 } from "./service/related-entities";
 export { paginationInfoSchema } from "@brains/entity-service";
+export {
+  notePeerContent,
+  outsidePeerContent,
+  peerContentRead,
+  trackPeerContent,
+} from "@brains/operation-context";
+export { readAsPeerBrain } from "@brains/entity-service";
 // How first-party types store their files (docs/external-plugin-authoring.md, The stored format).
 export {
   contentOfYamlFile,
@@ -860,6 +868,7 @@ export {
   groupRecordsOf,
   heldMessageIds,
   isFromSharedCopy,
+  sharedContentBrains,
   isTeamReadableAnswer,
   conversationMessageActorSchema,
   conversationMessageMetadataSchema,

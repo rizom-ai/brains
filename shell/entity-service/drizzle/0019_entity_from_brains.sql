@@ -1,0 +1,1 @@
+ALTER TABLE `entities` ADD `from_brains` text;

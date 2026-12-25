@@ -52,6 +52,7 @@ import {
 } from "@brains/plugins";
 
 // Entity service types
+import { readForOthers } from "@brains/entity-service";
 import type {
   DataSourceRegistry,
   IEntityRegistry,
@@ -352,10 +353,12 @@ export class Shell implements IShell {
       .getProjectionRulesSnapshot()
       .find(({ id }) => id === ruleId);
     if (!rule) throw new Error(`Unknown projection rule "${ruleId}"`);
-    const input = await rule.selectInput(
-      { waveId: "eval", inputs: options.inputs ?? [] },
-      this.createProjectionInputContext(),
-      signal,
+    const input = await readForOthers(() =>
+      rule.selectInput(
+        { waveId: "eval", inputs: options.inputs ?? [] },
+        this.createProjectionInputContext(),
+        signal,
+      ),
     );
     const derived = await rule.derive(
       input,

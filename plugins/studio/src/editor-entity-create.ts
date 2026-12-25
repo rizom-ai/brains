@@ -553,6 +553,8 @@ export async function handleCreateEntity(
     const current = await readDraftSource(context, access, source);
     if (current instanceof Response) return current;
     entity.created = new Date().toISOString();
+    // The draft is the note's own text: what another brain shared, it is too.
+    if (source.fromBrains) entity.fromBrains = source.fromBrains;
   }
   // Explicit paths are create-if-absent; other creation flows retain server-derived IDs.
   let result;

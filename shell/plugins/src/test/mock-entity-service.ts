@@ -1,3 +1,4 @@
+import { sameBrains } from "@brains/contracts";
 import {
   getVisibleContentVisibilities,
   entityRevision,
@@ -260,7 +261,7 @@ export function createMockEntityService(
       // `EntityInput<T>` leaves id, timestamps and contentHash to the service,
       // so the fake fills them the way the real one does rather than assuming
       // the caller passed a complete entity.
-      const { groups, ...input } = request.entity;
+      const { groups, fromBrains, ...input } = request.entity;
       const now = new Date().toISOString();
       const id = input.id ?? `entity-${Date.now()}`;
       const entity: BaseEntity = {
@@ -274,6 +275,7 @@ export function createMockEntityService(
         entityType: input.entityType,
         contentHash: "",
         ...(groups && { groups }),
+        ...(fromBrains && { fromBrains }),
       };
       store.types.add(entity.entityType);
       const { content, metadata } = store.serialize(
@@ -357,6 +359,7 @@ export function createMockEntityService(
       if (
         existing?.contentHash === contentHash &&
         existing.visibility === entity.visibility &&
+        sameBrains(existing.fromBrains, entity.fromBrains) &&
         JSON.stringify(existing.metadata) === JSON.stringify(metadata)
       ) {
         store.markExportIntent(

@@ -11,5 +11,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: Ask consultations deliberately use public, unsigned requests so the visitor cannot inherit the sending Brain’s trusted access.
-checkedAt: 0.2.0-alpha.1215 # Approved messages retain peer verification and signing. Peer address review: a request to another brain goes only to the address its name was checked public at as the request is sent; signatures and permission levels are unchanged.
+checkedAt: 0.2.0-alpha.1216 # Approved messages retain peer verification and signing. Peer address review: a request to another brain goes only to the address its name was checked public at as the request is sent; signatures and permission levels are unchanged. Entries from a shared copy review: an entry the brain writes from what another brain shared or answered stays in this brain, off public pages and out of published posts, until an admin allows it; what this capability offers is otherwise unchanged.
 ---

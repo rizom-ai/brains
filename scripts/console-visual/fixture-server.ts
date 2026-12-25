@@ -75,6 +75,7 @@ export async function startFixtureServer(
     reviewingSystem: false,
     refining: false,
     remembering: false,
+    fromOtherBrains: false,
     lastSystemSave: undefined,
   };
   const routes = createFixtureRoutes({

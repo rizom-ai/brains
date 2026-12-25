@@ -19,6 +19,7 @@ import {
   type PublishAuthContext,
 } from "./types/messages";
 import type { PipelineContext } from "./lib/pipeline-context";
+import { publicationRefusal } from "./pipeline-snapshot";
 import { PublishAttempts } from "./publish-attempts";
 import { publicationHolds, QUEUE_STATE_NAMESPACE, recordKey } from "./restore";
 
@@ -501,7 +502,7 @@ export class PublicationQueueService {
         if (schedulingDraft) {
           if (
             current.metadata["status"] !== "draft" ||
-            current.visibility !== "public"
+            publicationRefusal(current) !== undefined
           )
             return undefined;
           this.requirePublishFields(current);

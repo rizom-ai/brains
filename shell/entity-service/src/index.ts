@@ -277,8 +277,7 @@ export {
 } from "./entity-event-channels";
 export { buildGenerationStubEntity } from "./generation-stub";
 export { internalFullScope } from "./internal-scope";
-export { readAsPeerBrain } from "./reader-conditions";
-export { hasReadSharedCopy, trackSharedCopyReads } from "./shared-copy-reads";
+export { readAsPeerBrain, readForOthers } from "./reader-conditions";
 export { scopeEntityReads } from "./scoped-entity-reads";
 export type { EntityReadScope } from "./scoped-entity-reads";
 export { scopedDerivedId } from "./scoped-derived-id";
@@ -317,6 +316,7 @@ export {
   extractVisibilityFromMarkdown,
   applyVisibilityToMarkdown,
   applyGroupsToMarkdown,
+  extractFromBrainsFromMarkdown,
   extractGroupsFromMarkdown,
   hasVisibilityFrontmatter,
   type FrontmatterConfig,

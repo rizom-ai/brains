@@ -9,6 +9,7 @@ export {
   groupRecordsOf,
   heldMessageIds,
   isFromSharedCopy,
+  sharedContentBrains,
   isTeamReadableAnswer,
 } from "./held-messages";
 

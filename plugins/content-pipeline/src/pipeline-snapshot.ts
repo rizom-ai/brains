@@ -1,4 +1,5 @@
 import { entityTypeLabel } from "@brains/utils/string-utils";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import { compareIds } from "@brains/utils/sort";
 import { z } from "@brains/utils/zod";
@@ -187,11 +188,25 @@ interface PublicationPipelineSnapshotOptions {
   entityTypes?: string[];
 }
 
-export function publicationAccessMessage(
-  visibility: ContentVisibility,
-): string {
+function publicationAccessMessage(visibility: ContentVisibility): string {
   const audience = visibility === "restricted" ? "Restricted" : "Shared";
   return `${audience}. Only public entries can be published. Review visibility in Details.`;
+}
+
+/**
+ * Why an entry may not go out to everyone, when it may not: it is not public,
+ * or it was written from what another brain shared with this one alone.
+ */
+export function publicationRefusal(
+  entity: Pick<BaseEntity, "visibility"> & {
+    fromBrains?: readonly string[] | undefined;
+  },
+): string | undefined {
+  if (entity.visibility !== "public")
+    return publicationAccessMessage(entity.visibility);
+  return entity.fromBrains?.length
+    ? `Written from what ${entity.fromBrains.join(", ")} shared with this brain only. An admin can choose Allow sharing in Details.`
+    : undefined;
 }
 
 /** Build the content-pipeline-owned read model for operator surfaces. */
@@ -234,6 +249,7 @@ export async function getPublicationPipelineSnapshot(
       summary[parsedStatus.data] += 1;
       const error = entity.metadata["error"];
       const publishedAt = entity.metadata["publishedAt"];
+      const blocked = publicationRefusal(entity);
       entitiesByKey.set(entityKey(entityType, entity.id), {
         entityId: entity.id,
         entityType,
@@ -241,9 +257,7 @@ export async function getPublicationPipelineSnapshot(
         status: parsedStatus.data,
         updated: entity.updated,
         missing: missingPublishFields(requiredFields, entity),
-        ...(entity.visibility !== "public" && {
-          blocked: publicationAccessMessage(entity.visibility),
-        }),
+        ...(blocked && { blocked }),
         ...(typeof publishedAt === "string" ? { publishedAt } : {}),
         ...(typeof error === "string" ? { error } : {}),
       });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { a2aSharedEntityContract } from "@brains/contracts";
 import type { Plugin } from "@brains/plugins";
+import { peerContentRead, trackPeerContent } from "@brains/operation-context";
 import { createPluginHarness, expectSuccess } from "@brains/plugins/test";
 import {
   agentDiscoveryPlugins,
@@ -63,14 +64,19 @@ describe("agent_shared_entities", () => {
       entity: pricing,
     }));
 
-    const result = await harness.executeTool("agent_shared_entities", {
-      agent: "Peer.Example",
-      action: "show",
-      entityType: "note",
-      id: "pricing",
-    });
+    const [result, read] = await trackPeerContent(async () => [
+      await harness.executeTool("agent_shared_entities", {
+        agent: "Peer.Example",
+        action: "show",
+        entityType: "note",
+        id: "pricing",
+      }),
+      peerContentRead(),
+    ]);
 
     expectSuccess(result);
+    // What is written from it names the brain it was read from.
+    expect(read).toEqual(["peer.example"]);
     expect(result.data).toEqual({
       agent: "peer.example",
       entityType: "note",

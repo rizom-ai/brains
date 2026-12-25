@@ -38,6 +38,7 @@ import { type EntitySerializer } from "./entity-serializer";
 import type { EntityQueries } from "./entity-queries";
 import type { ProjectionStore } from "./projection-store";
 import type { EntityExportStore } from "./entity-export-store";
+import { sameBrains } from "@brains/contracts";
 import type { IJobQueueService } from "@brains/job-queue";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
@@ -333,6 +334,7 @@ export class EntityMutations {
           contentHash: plan.contentHash,
           visibility: entity.visibility,
           groups: entity.groups ?? null,
+          fromBrains: entity.fromBrains ?? null,
           metadata,
           created: new Date(entity.created).getTime(),
           updated: new Date(entity.updated).getTime(),
@@ -428,7 +430,14 @@ export class EntityMutations {
     });
     return this.writeUpdatedEntity(
       {
-        entity,
+        // What is folded in brings the brains it was written from.
+        entity: {
+          ...entity,
+          fromBrains: [
+            ...(entity.fromBrains ?? []),
+            ...(prior.fromBrains ?? []),
+          ],
+        },
         options: {
           ...options,
           conditionalWrite: { expectedRevision: targetRevision },
@@ -582,6 +591,7 @@ export class EntityMutations {
               contentHash,
               visibility: entity.visibility,
               groups: entity.groups ?? null,
+              fromBrains: entity.fromBrains ?? null,
               metadata,
               updated: new Date(entity.updated).getTime(),
             })
@@ -668,7 +678,7 @@ export class EntityMutations {
     this.logger.debug(
       `Updated entity ${entity.entityType}:${entity.id} immediately`,
     );
-    await this.versionsFollow(entity);
+    await this.versionsFollow(entity, plan.previousFromBrains);
 
     await this.events.changed(entityUpdatedChannel, {
       entityType: entity.entityType,
@@ -698,8 +708,17 @@ export class EntityMutations {
     );
   }
 
-  /** Bring an entry's language versions to its visibility. */
-  private async versionsFollow(entity: BaseEntity): Promise<void> {
+  /**
+   * Bring an entry's language versions to its visibility, and to a change in
+   * the brains it was written from: what they say beside those, a version
+   * was itself written from, and keeps.
+   */
+  private async versionsFollow(
+    entity: BaseEntity,
+    previously: readonly string[],
+  ): Promise<void> {
+    const brains = entity.fromBrains ?? [];
+    const moved = !sameBrains(brains, previously);
     const behind = (
       await versionsOf(
         this.entityRegistry,
@@ -707,7 +726,7 @@ export class EntityMutations {
         entity.id,
         this.db,
       )
-    ).filter(({ visibility }) => visibility !== entity.visibility);
+    ).filter(({ visibility }) => moved || visibility !== entity.visibility);
     await behind.reduce<Promise<void>>(async (previous, { id }) => {
       await previous;
       const data = await this.entityQueries.getEntityData(
@@ -720,7 +739,17 @@ export class EntityMutations {
         : null;
       if (version)
         await this.updateEntity({
-          entity: { ...version, visibility: entity.visibility },
+          entity: {
+            ...version,
+            visibility: entity.visibility,
+            fromBrains: [
+              ...(version.fromBrains ?? []).filter(
+                (brain) => !previously.includes(brain),
+              ),
+              ...brains,
+            ],
+          },
+          options: { statesFromBrains: true },
         });
     }, Promise.resolve());
   }

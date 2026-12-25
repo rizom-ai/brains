@@ -81,6 +81,7 @@ import { noteHeader, opensWithTitle, noteCardAction } from "./note-writing";
 import { useNoteDrafts } from "./studio-note-drafts";
 import { noteAudienceLabel } from "./studio-home-model";
 import { NotePostDraft } from "./note-post-draft";
+import { OtherBrains } from "./other-brains";
 import { draftAudiences } from "../../src/note-draft-contract";
 import {
   AUTOSAVE_DELAY_MS,
@@ -793,7 +794,9 @@ export function StudioEditorPane(
               }
               reveal={
                 (presentation === "document" && !editor.body.trim()) ||
-                (fieldIssues?.length ?? 0) > 0
+                (fieldIssues?.length ?? 0) > 0 ||
+                (mode.kind === "edit" &&
+                  (mode.entity.fromBrains?.length ?? 0) > 0)
               }
             >
               {presentation !== "document" && !systemDesign && (
@@ -819,6 +822,16 @@ export function StudioEditorPane(
                     </span>
                   ) : null}
                 </div>
+              )}
+              {mode.kind === "edit" && (
+                <OtherBrains
+                  key={`brains:${mode.entity.entityType}:${mode.entity.id}:${mode.entity.contentHash}`}
+                  entity={mode.entity}
+                  dirty={hasUnsavedChanges}
+                  onCleared={() =>
+                    props.openEntity(mode.entity.id, mode.entity.entityType)
+                  }
+                />
               )}
               <StudioEditorFields {...props} />
               <StudioSyncDetails

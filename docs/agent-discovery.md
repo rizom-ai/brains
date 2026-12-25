@@ -234,11 +234,31 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
   repo, and is never served onward to another brain: a peer's question is
   answered without the copies, however much this brain trusts that peer.
   An answer this brain gives from a copy is marked, and so is each
-  answer given while a marked one is in the conversation's recent history. Channel memory (decisions, insights and
-  action items) is made without the marked answers, so a copy's text does
-  not reach a peer that way. What a person writes in their own words, and an
-  entry someone asks the brain to write from a copy, are this brain's own
-  and are shared by their visibility.
+  answer given while a marked one is in the conversation's recent history.
+  Channel memory (decisions, insights and action items) is made without the
+  marked answers, so a copy's text does not reach a peer that way.
+- **An entry written from what a peer shared stays here.** The entry names
+  the peers in its `fromBrains` header, whatever its visibility. While it
+  names any, this brain's own people read it as usual and nothing gives it
+  to another brain or to the public: not an answer, a search, a list or a
+  count, not the sharing protocol, not a site page, a feed or a published
+  post, and topics and other derived entries are made without it.
+  - It is marked when a turn, a confirmed action, a single tool call or a job
+    one of them queued creates, changes or generates it after reading a copy,
+    an entry already marked, a peer's text (`agent_shared_entities` with
+    `show`) or a peer's answer (`agent_call`, `network_ask`), or with a
+    marked answer in the conversation the model was given. Listing contacts,
+    reading a peer's card or listing what a peer shares marks nothing.
+  - An admin ends it for one entry with **Allow sharing** in Studio, which
+    the audit log records. Nothing else does: a save that leaves the field out
+    keeps it. Removing `fromBrains` from the file in the content repo also
+    ends it, since whoever can push there decides what an entry holds, and
+    the repo's history records it.
+  - An image has no header, so its mark is stored with the entry only and is
+    lost if the brain is rebuilt from its files, as an image's visibility is.
+  - Entries written before this existed are not marked. Text a person carries
+    over themselves, or an outside assistant writes in a separate call from
+    the one it read with, is not either.
 - **A copy stays current while its owner shares it.** A daily check asks the
   owner again. New text replaces the copy. When the owner answers that it
   shares the entity no longer, the text is erased and a stub stays: the

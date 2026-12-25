@@ -3,14 +3,23 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createA2AInterface } from "@brains/a2a";
+import { createFakePeerFetch, type FakePeer } from "@brains/ai-evaluation";
 import type { AIGenerationSchema } from "@brains/ai-service";
 import type { App } from "@brains/app";
 import { AuthService, authServiceOf } from "@brains/auth-service";
-import { SHARED_COPY_ENTITY_TYPE } from "@brains/contracts";
+import {
+  type BaseEntity,
+  ENTITY_SHARING_EXTENSION_URI,
+  SHARED_COPY_ENTITY_TYPE,
+} from "@brains/contracts";
 import type { Shell, ShellDependencies } from "@brains/core";
 import { keyFingerprint, signRequest } from "@brains/http-signatures";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
-import { createMockProgressReporter } from "@brains/test-utils";
+import { JobQueueWorker } from "@brains/job-queue";
+import {
+  createMockProgressReporter,
+  createSilentLogger,
+} from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { MockLanguageModelV3 } from "ai/test";
 import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
@@ -33,6 +42,7 @@ const COPIED_WORD = "zephyranthes";
 const OWN_WORD = "kelpworthy";
 const COMMON = "harborside";
 const AGREED = `Go with that for ${COMMON}`;
+const GENERATE = "Write up";
 
 type Reply = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
 
@@ -62,9 +72,26 @@ const READS: [string, Record<string, unknown>][] = [
 /** What the tools gave the model in the turn that ran last. */
 let toldToModel = "";
 
+/** Another brain, which this one asks and takes nothing from. */
+const ANSWERED_WORD = "quillfeather";
+const ASKED_BRAIN: FakePeer = {
+  host: "fourth.example",
+  name: "Fourth",
+  kind: "person",
+  brainName: "Fourth",
+  about: "",
+  // Named in its answer to whatever it is asked.
+  skills: [{ id: ANSWERED_WORD, description: "", tags: [] }],
+};
+
+/** The tools the model calls in the next turn, in place of its reads. */
+let scripted: [string, Record<string, unknown>][] | undefined;
+
 const model = new MockLanguageModelV3({
   doGenerate: async ({ prompt }): Promise<Reply> => {
-    const told = prompt.filter(({ role }) => role === "tool");
+    // Of this turn alone: an earlier turn's answers are in the history.
+    const asked = prompt.map(({ role }) => role).lastIndexOf("user");
+    const told = prompt.slice(asked).filter(({ role }) => role === "tool");
     if (told.length > 0) {
       toldToModel = JSON.stringify(told);
       return {
@@ -81,8 +108,9 @@ const model = new MockLanguageModelV3({
         warnings: [],
       };
     }
+    const calls = scripted ?? READS;
     return {
-      content: READS.map(([toolName, input], index) => ({
+      content: calls.map(([toolName, input], index) => ({
         type: "tool-call" as const,
         toolCallId: `read-${index}`,
         toolName,
@@ -113,6 +141,12 @@ class MemoryModel extends MockLoadAIService {
       totalTokens: number;
     };
   }> {
+    const note = schema.safeParse({ title: "Generated", body: userPrompt });
+    if (note.success && userPrompt.includes(GENERATE))
+      return {
+        object: note.data,
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      };
     const lines = userPrompt.split("\n");
     const agreed = lines.find((line) => line.includes(AGREED));
     const found = {
@@ -148,6 +182,7 @@ let directory: string;
 let app: App;
 let shell: Shell;
 let peer: AuthService;
+let owner: string;
 
 beforeAll(async () => {
   directory = await mkdtemp(join(tmpdir(), "peer-question-copies-"));
@@ -177,7 +212,10 @@ beforeAll(async () => {
           plugin.id === "a2a"
             ? instantiatePluginPackageDefinition(
                 createA2AInterface({
-                  fetch: async (): Promise<Response> => Response.json(peerJwks),
+                  fetch: createFakePeerFetch(
+                    [ASKED_BRAIN],
+                    async (): Promise<Response> => Response.json(peerJwks),
+                  ),
                   resolveHostname: async () => ["93.184.216.34"],
                 }),
                 {},
@@ -205,7 +243,14 @@ beforeAll(async () => {
 
   const peerKey = peerJwks.keys.find((key) => key.alg === "EdDSA");
   if (!peerKey) throw new Error("Expected the peer's A2A key");
-  await authServiceOf(shell.getAuthRegistry()).grantA2APeerTrust({
+  const auth = authServiceOf(shell.getAuthRegistry());
+  const admin = await auth.createUser({
+    displayName: "Owner",
+    role: "admin",
+    status: "active",
+  });
+  owner = admin.userId;
+  await auth.grantA2APeerTrust({
     domain: PEER,
     keyFingerprint: keyFingerprint(peerKey),
     grantedLevel: "trusted",
@@ -217,6 +262,13 @@ beforeAll(async () => {
       entityType: "note",
       id: "own-rota",
       markdown: `---\ntitle: Own rota\nvisibility: shared\n---\nA ${OWN_WORD} week, ${COMMON}.\n`,
+    },
+  });
+  await entityService.createEntityFromMarkdown({
+    input: {
+      entityType: "agent",
+      id: ASKED_BRAIN.host,
+      markdown: `---\nname: Fourth\nkind: person\nbrainName: Fourth\nurl: "https://${ASKED_BRAIN.host}/a2a"\nstatus: approved\ndiscoveredAt: "2026-03-15T10:00:00.000Z"\n---\n\n# Agent\n\n## About\n\nPlans.\n\n## Skills\n\n- Design Gardens: Plan permaculture gardens.\n\n## Notes\n`,
     },
   });
   const now = "2026-12-07T00:00:00.000Z";
@@ -240,6 +292,9 @@ beforeAll(async () => {
       updated: now,
     },
   });
+  await turn("approves-a-contact", [
+    ["agent_set_standing", { agent: ASKED_BRAIN.host, contact: "approved" }],
+  ]);
 }, 120_000);
 
 afterAll(async () => {
@@ -255,9 +310,13 @@ const taskReply = z.object({
 });
 
 /** One signed request of the peer's. */
-async function call(method: string, params: unknown): Promise<string> {
+async function call(
+  method: string,
+  params: unknown,
+  extra: Record<string, string> = {},
+): Promise<string> {
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
-  const headers = new Headers({ "Content-Type": "application/json" });
+  const headers = new Headers({ "Content-Type": "application/json", ...extra });
   const key = await peer.getA2ASigningKey();
   await signRequest(
     { method: "POST", url: `${ORIGIN}/a2a`, headers, body },
@@ -371,3 +430,258 @@ it("keeps a copy out of the memory it makes of a chat space", async () => {
   // What was agreed is remembered; what another brain wrote is not.
   expect(decisions.map(({ content }) => content)).toEqual([`# ${AGREED}`]);
 }, 60_000);
+
+/** One turn of the owner's, in which the model calls these tools. */
+async function turn(
+  conversationId: string,
+  calls?: [string, Record<string, unknown>][],
+): Promise<void> {
+  scripted = calls;
+  const context = {
+    userPermissionLevel: "admin" as const,
+    interfaceType: "web-chat",
+    isAnchor: true,
+    actor: {
+      identity: { kind: "user" as const, userId: owner },
+      interfaceType: "web-chat",
+      role: "user" as const,
+    },
+  };
+  const agent = shell.getAgentService();
+  const response = await agent.chat("Go on.", conversationId, context);
+  scripted = undefined;
+  await (response.pendingConfirmations ?? []).reduce(
+    async (previous, { id }) => {
+      await previous;
+      const done = await agent.confirmPendingAction(
+        conversationId,
+        true,
+        id,
+        context,
+      );
+      expect(done.toolResults?.length ?? 0).toBeGreaterThan(0);
+    },
+    Promise.resolve(),
+  );
+}
+
+const save = (
+  title: string,
+  text: string,
+): [string, Record<string, unknown>] => [
+  "system_create",
+  {
+    entityType: "note",
+    title,
+    visibility: "shared",
+    source: { kind: "text", content: `${text}, ${COMMON}.` },
+  },
+];
+
+const stored = (id: string): Promise<BaseEntity | null> =>
+  shell
+    .getEntityService()
+    .getEntity({ entityType: "note", id, visibilityScope: "restricted" });
+
+/** What a brain this one trusts is told of one of its notes. */
+async function toldToPeer(id: string): Promise<string> {
+  scripted = [
+    ["system_get", { entityType: "note", id }],
+    ["system_list", { entityType: "note" }],
+    ...READS,
+  ];
+  await askAsPeer(`What do you know about ${COMMON}?`);
+  scripted = undefined;
+  // The path is live: what this brain itself wrote is read for the peer.
+  expect(toldToModel).toContain(OWN_WORD);
+  // And as its machine asks, with no model between.
+  const offered = await [
+    { op: "get", entityType: "note", id },
+    { op: "resolve", entityType: "note", id, shared: true },
+    { op: "list" },
+    { op: "search", query: COMMON },
+  ].reduce(
+    async (told, data) =>
+      (await told) +
+      (await call(
+        "message/send",
+        {
+          message: {
+            kind: "message",
+            messageId: crypto.randomUUID(),
+            role: "user",
+            parts: [{ kind: "data", data }],
+          },
+        },
+        { "X-A2A-Extensions": ENTITY_SHARING_EXTENSION_URI },
+      )),
+    Promise.resolve(""),
+  );
+  expect(offered).toContain("own-rota");
+  expect(offered.includes(`"id":"${id}"`)).toBe(
+    toldToModel.includes(`"id":"${id}"`),
+  );
+  return toldToModel + offered;
+}
+
+const progressMonitor: Parameters<typeof JobQueueWorker.createFresh>[1] = {
+  start: () => undefined,
+  stop: async () => undefined,
+  createProgressReporter: () => createMockProgressReporter(),
+  emitJobCompletion: async () => undefined,
+  emitJobFailure: async () => undefined,
+  handleJobStatusChange: async () => undefined,
+};
+
+const COPY_READ: [string, Record<string, unknown>] = [
+  "system_get",
+  { entityType: SHARED_COPY_ENTITY_TYPE, id: COPY_ID },
+];
+
+it("keeps a note written from a copy from another brain, until it is cleared", async () => {
+  await turn("written-from-a-copy", [COPY_READ]);
+  await turn("written-from-a-copy", [save("Written note", "Marigold")]);
+
+  const written = await stored("written-note");
+  expect(written?.content).toContain("Marigold");
+  expect(await toldToPeer("written-note")).not.toContain("Marigold");
+  expect(written?.fromBrains).toEqual(["third.example"]);
+
+  if (!written) throw new Error("Nothing written");
+  await shell.getEntityService().updateEntity({
+    entity: { ...written, fromBrains: [] },
+    options: { statesFromBrains: true },
+  });
+  expect(await toldToPeer("written-note")).toContain("Marigold");
+}, 120_000);
+
+it("keeps an entry of its own, changed in a turn that read a copy, from another brain", async () => {
+  await turn("unrelated", [save("Changed note", "Foxglove")]);
+  expect((await stored("changed-note"))?.fromBrains).toBeUndefined();
+  expect(await toldToPeer("changed-note")).toContain("Foxglove");
+
+  await turn("changed-from-a-copy", [
+    COPY_READ,
+    [
+      "system_update",
+      {
+        entityType: "note",
+        id: "changed-note",
+        operation: { content: `Larkspur, ${COMMON}.` },
+      },
+    ],
+  ]);
+  expect((await stored("changed-note"))?.content).toContain("Larkspur");
+  expect(await toldToPeer("changed-note")).not.toContain("Larkspur");
+}, 120_000);
+
+it("keeps what is generated from a copy from another brain", async () => {
+  await turn("generated-from-a-copy", [
+    COPY_READ,
+    [
+      "system_generate",
+      {
+        operation: {
+          kind: "prompt",
+          entityType: "note",
+          title: "Generated note",
+          prompt: `${GENERATE} the Snapdragon budget, ${COMMON}`,
+        },
+      },
+    ],
+  ]);
+  const jobs = shell.getJobQueueService();
+  const queued = (await jobs.getActiveJobs(["note:generation"])).at(0);
+  if (!queued) throw new Error("Nothing queued");
+  expect(queued.metadata["fromBrains"]).toEqual(["third.example"]);
+  const worker = JobQueueWorker.createFresh(
+    jobs,
+    progressMonitor,
+    createSilentLogger(),
+  );
+  await worker.start();
+  const finished = async (): Promise<string | undefined> => {
+    const status = (await jobs.getStatus(queued.id))?.status;
+    if (status !== "pending" && status !== "processing") return status;
+    await Bun.sleep(50);
+    return finished();
+  };
+  expect(await finished()).toBe("completed");
+  await worker.stop();
+
+  const written = await stored("generated-note");
+  expect(written?.content).toContain("Snapdragon");
+  expect(await toldToPeer("generated-note")).not.toContain("Snapdragon");
+  expect(written?.fromBrains).toEqual(["third.example"]);
+}, 120_000);
+
+it("keeps a saved answer made from a copy from another brain", async () => {
+  // Read by its own people, quoted, and only then asked to be kept.
+  await turn("answered-from-a-copy", READS.slice(1, 2));
+  await turn("answered-from-a-copy", [
+    [
+      "system_create",
+      {
+        entityType: "note",
+        title: "Saved answer",
+        visibility: "shared",
+        source: { kind: "prior-response", startsWith: "Here is what I found." },
+      },
+    ],
+  ]);
+
+  const written = await stored("saved-answer");
+  expect(written?.content).toContain(COPIED_WORD);
+  expect(await toldToPeer("saved-answer")).not.toContain(COPIED_WORD);
+  expect(written?.fromBrains).toEqual(["third.example"]);
+}, 120_000);
+
+const PEER_ASKS: [string, Record<string, unknown>][] = [
+  [
+    "agent_call",
+    { agent: ASKED_BRAIN.host, message: "Who plans permaculture gardens?" },
+  ],
+  ["network_ask", { question: "Who plans permaculture gardens?" }],
+];
+
+it.each(PEER_ASKS)(
+  "keeps what is written from a peer's answer to %s, no copy taken, from another brain",
+  async (tool, input) => {
+    const conversationId = `asked-by-${tool}`;
+    await turn(conversationId, [[tool, input]]);
+    const said = await shell
+      .getConversationService()
+      .getMessages(conversationId);
+    expect(said.map(({ content }) => content).join("\n")).toContain(
+      ANSWERED_WORD,
+    );
+    const id = `plan-by-${tool.replace("_", "-")}`;
+    await turn(conversationId, [save(id, "Hollyhock")]);
+
+    expect((await stored(id))?.content).toContain("Hollyhock");
+    expect(await toldToPeer(id)).not.toContain("Hollyhock");
+    expect((await stored(id))?.fromBrains).toEqual([ASKED_BRAIN.host]);
+  },
+  120_000,
+);
+
+it("keeps what is written from such an entry from another brain in turn", async () => {
+  await turn("first-hand", [COPY_READ, save("First hand", "Bergamot")]);
+  await turn("second-hand", [
+    ["system_get", { entityType: "note", id: "first-hand" }],
+    save("Second hand", "Chicory"),
+  ]);
+
+  expect(await toldToPeer("second-hand")).not.toContain("Chicory");
+  expect((await stored("second-hand"))?.fromBrains).toEqual(["third.example"]);
+}, 120_000);
+
+it("shares what is written in a turn that read no other brain's words", async () => {
+  await turn("own-words", [
+    ["system_list", { entityType: "agent" }],
+    save("Own words", "Tansy"),
+  ]);
+
+  expect((await stored("own-words"))?.fromBrains).toBeUndefined();
+  expect(await toldToPeer("own-words")).toContain("Tansy");
+}, 120_000);

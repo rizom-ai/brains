@@ -93,6 +93,7 @@ import type {
   PublishedRecord,
 } from "../../src/published-library";
 import { parseStudioHome, type StudioHome } from "../../src/home-contract";
+import type { ClearFromBrainsRequest } from "../../src/other-brains";
 import type {
   RecordSharingRequest,
   RecordSharingPanel,
@@ -587,6 +588,14 @@ export class StudioApi {
     input: RecordSharingRequest,
   ): Promise<RecordSharingPanel> {
     return this.sendJson(this.path("record-sharing"), input);
+  }
+
+  /** Let an entry written from other brains' content go out again. */
+  async clearFromBrains(input: ClearFromBrainsRequest): Promise<void> {
+    await this.sendJson<{ cleared: boolean }>(
+      this.path("clear-from-brains"),
+      input,
+    );
   }
 
   sharedFilePath(grantId: string, download = false): string {

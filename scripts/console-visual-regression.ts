@@ -78,6 +78,7 @@ import {
 import {
   captureEditorProperties,
   exerciseStudioEditor,
+  pullUpPhoneDetails,
 } from "./console-visual/studio-editor-flows";
 import {
   exerciseStudioAsk,
@@ -190,6 +191,10 @@ async function exerciseSurface(
   if (surface === "studio-conflict") await exerciseStudioConflict(page);
   if (surface === "studio-invalid") await exerciseStudioInvalid(visualCase);
   if (surface === "studio-upload") await exerciseStudioUpload(visualCase);
+  if (surface === "studio-other-brains") {
+    if (viewport.width <= 640) await pullUpPhoneDetails(page);
+    await waitForText(page, "atlas.example shared with this brain");
+  }
   if (
     ["studio-chat", "studio-administration", "studio-account"].includes(surface)
   )
@@ -301,6 +306,7 @@ try {
             fixtureServer.state.reviewingSystem = plan.reviewingSystem;
             fixtureServer.state.refining = plan.refining;
             fixtureServer.state.remembering = plan.remembering;
+            fixtureServer.state.fromOtherBrains = plan.fromOtherBrains;
             fixtureServer.state.showProjects =
               surface.startsWith("studio-projects");
             const page = await openCapturePage(

@@ -57,6 +57,12 @@ export interface EntityJobOptions {
    * either way.
    */
   contentForm?: EntityContentForm | undefined;
+  /**
+   * The write settles the brains the entry was written from: its
+   * `fromBrains` is stored as it is, and none clears it. For a file's import
+   * and an owner's own decision; any other write only adds to what is stored.
+   */
+  statesFromBrains?: boolean;
 }
 
 /** Options for updating an existing entity. */

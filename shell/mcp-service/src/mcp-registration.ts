@@ -5,6 +5,7 @@ import {
   type ActorRef,
 } from "@brains/contracts";
 import type { IMessageBus } from "@brains/messaging-service";
+import { trackPeerContent } from "@brains/operation-context";
 import {
   toolResponseSchema,
   toolSuccessSchema,
@@ -381,35 +382,39 @@ export function registerToolOnServer(
       });
 
       try {
-        const response = await messageBus.send({
-          type: PLUGIN_CHANNELS.toolExecute(pluginId),
-          payload: {
-            toolName: tool.name,
-            args: params,
-            progressToken,
-            // The bus is in-process, so the owning plugin reports progress
-            // straight to the calling client.
-            ...(progressToken !== undefined && {
-              sendProgress: (
-                notification: ProgressNotification,
-              ): Promise<void> =>
-                ctx.mcpReq.notify({
-                  method: "notifications/progress",
-                  params: { progressToken, ...notification },
-                }),
-            }),
-            interfaceType,
-            actor,
-            ...(displayName ? { displayName } : {}),
-            conversationId,
-            channelId,
-            channelName,
-            userPermissionLevel: permissionLevel,
-            isAnchor,
-            signal: ctx.mcpReq.signal,
-          },
-          sender: "MCPService",
-        });
+        // One call is a turn of its own: what it writes is written from what
+        // it read, as in a chat.
+        const response = await trackPeerContent(() =>
+          messageBus.send({
+            type: PLUGIN_CHANNELS.toolExecute(pluginId),
+            payload: {
+              toolName: tool.name,
+              args: params,
+              progressToken,
+              // The bus is in-process, so the owning plugin reports progress
+              // straight to the calling client.
+              ...(progressToken !== undefined && {
+                sendProgress: (
+                  notification: ProgressNotification,
+                ): Promise<void> =>
+                  ctx.mcpReq.notify({
+                    method: "notifications/progress",
+                    params: { progressToken, ...notification },
+                  }),
+              }),
+              interfaceType,
+              actor,
+              ...(displayName ? { displayName } : {}),
+              conversationId,
+              channelId,
+              channelName,
+              userPermissionLevel: permissionLevel,
+              isAnchor,
+              signal: ctx.mcpReq.signal,
+            },
+            sender: "MCPService",
+          }),
+        );
         const normalizedResponse = normalizeToolExecutionMessageResponse(
           response,
           {

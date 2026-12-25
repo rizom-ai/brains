@@ -100,7 +100,13 @@ export interface StoreEmbeddingData {
  */
 export type EntityInput<T extends BaseEntity> = Omit<
   T,
-  "id" | "created" | "updated" | "contentHash" | "visibility" | "groups"
+  | "id"
+  | "created"
+  | "updated"
+  | "contentHash"
+  | "visibility"
+  | "groups"
+  | "fromBrains"
 > & {
   id?: string;
   created?: string;
@@ -108,6 +114,8 @@ export type EntityInput<T extends BaseEntity> = Omit<
   visibility?: RawContentVisibility;
   /** The people groups the record is kept for; none on a public one. */
   groups?: string[];
+  /** The brains whose shared content it was written from, by domain. */
+  fromBrains?: string[];
 };
 
 export interface CreateEntityRequest<T extends BaseEntity> {

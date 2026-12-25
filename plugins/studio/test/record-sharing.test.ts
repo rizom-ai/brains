@@ -197,6 +197,7 @@ describe("Studio sharing with real auth and entity databases", () => {
     const method = !body
       ? "GET"
       : path === "record-sharing" ||
+          path === "clear-from-brains" ||
           path.startsWith("shared-search") ||
           path.startsWith("shared-chat")
         ? "POST"
@@ -1487,6 +1488,94 @@ describe("Studio sharing with real auth and entity databases", () => {
       ).status,
     ).toBe(200);
     expect((await api(url, guest)).status).toBe(404);
+  });
+  describe("an entry written from another brain's content", () => {
+    const opened = z.object({
+      entity: z.looseObject({
+        frontmatter: z.record(z.string(), z.unknown()),
+        fromBrains: z.array(z.string()).optional(),
+        canClearFromBrains: z.literal(true).optional(),
+        contentHash: z.string(),
+      }),
+    });
+    const open = async (
+      cookie: string,
+    ): Promise<z.output<typeof opened>["entity"]> =>
+      opened.parse(
+        await (await api("entities?type=note&id=budget", cookie)).json(),
+      ).entity;
+    beforeEach(async () => {
+      await service.updateEntity({
+        entity: {
+          ...original,
+          visibility: "shared",
+          fromBrains: ["atlas.example"],
+        },
+      });
+    });
+
+    it("says whose content it was, and that only an Admin can let it go out", async () => {
+      const forAlice = await open(alice);
+      expect(forAlice.fromBrains).toEqual(["atlas.example"]);
+      expect(forAlice.canClearFromBrains).toBeUndefined();
+      expect(forAlice.frontmatter["fromBrains"]).toBeUndefined();
+      const { contentHash, canClearFromBrains } = await open(admin);
+      expect(canClearFromBrains).toBe(true);
+
+      const input = { ...address, contentHash };
+      expect((await api("clear-from-brains", alice, input)).status).toBe(403);
+      expect(
+        (await api("clear-from-brains", admin, input, "https://other.test"))
+          .status,
+      ).toBe(403);
+      expect(
+        (
+          await api("clear-from-brains", admin, {
+            ...input,
+            contentHash: "old",
+          })
+        ).status,
+      ).toBe(409);
+      expect((await stored()).fromBrains).toEqual(["atlas.example"]);
+    });
+
+    it("lets an Admin end it, and records who did", async () => {
+      const { contentHash } = await open(admin);
+      const cleared = await api("clear-from-brains", admin, {
+        ...address,
+        contentHash,
+      });
+      expect(await cleared.json()).toEqual({ cleared: true });
+
+      const entry = await stored();
+      expect(entry.fromBrains).toBeUndefined();
+      expect(entry.content).not.toContain("fromBrains");
+      expect(entry.content).toContain("Quarterly forecast");
+      expect(entry.visibility).toBe("shared");
+      expect((await open(admin)).fromBrains).toBeUndefined();
+      expect(await auth.listAuditEvents()).toContainEqual(
+        expect.objectContaining({
+          action: "studio.entity.update.allowed",
+          targetId: "budget",
+          metadata: expect.objectContaining({
+            reason: "other-brains-cleared: atlas.example",
+          }),
+        }),
+      );
+    });
+
+    it("keeps it through an ordinary save, whoever's", async () => {
+      const { contentHash } = await open(admin);
+      const saved = await api("entities", admin, {
+        ...address,
+        baseContentHash: contentHash,
+        body: "Rewritten",
+        frontmatter: { visibility: "shared", fromBrains: [] },
+      });
+      expect(saved.status).toBe(200);
+      expect((await stored()).content).toContain("Rewritten");
+      expect((await stored()).fromBrains).toEqual(["atlas.example"]);
+    });
   });
   it("tells a Trusted editor that only an Admin can narrow an individually shared record", async () => {
     await service.updateEntity({

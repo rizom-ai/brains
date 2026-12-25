@@ -39,7 +39,7 @@ import {
 import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
 import { keptTargetsSchema } from "./kept-targets";
-import { readerConditions } from "./reader-conditions";
+import { readerConditions, writerConditions } from "./reader-conditions";
 import { withoutFrontmatterFields } from "./frontmatter-extensions";
 import { entityRevision } from "./entity-revision";
 import { canonicalProjectionJson } from "./projection-write-intent-applier";
@@ -207,17 +207,33 @@ export class EntityQueries {
     publishGate?: { publishedStatuses: PublishGate | undefined },
     keptTargets?: readonly SharingTarget[],
   ): Promise<EntityData | null> {
+    return this.readRow(
+      entityType,
+      id,
+      [
+        ...readerConditions(visibilityScope, keptTargets, [entityType]),
+        ...(publishGate
+          ? [publishedStatusCondition(publishGate.publishedStatuses)]
+          : []),
+      ],
+      options,
+    );
+  }
+
+  private async readRow(
+    entityType: string,
+    id: string,
+    admitted: SQL[],
+    options: EntityReadOptions,
+  ): Promise<EntityData | null> {
     options.signal?.throwIfAborted();
     this.logger.debug(`Getting entity of type ${entityType} with ID ${id}`);
 
     const conditions: SQL[] = [
       eq(entities.id, id),
       eq(entities.entityType, entityType),
-      ...readerConditions(visibilityScope, keptTargets, [entityType]),
+      ...admitted,
     ];
-    if (publishGate) {
-      conditions.push(publishedStatusCondition(publishGate.publishedStatuses));
-    }
 
     const result = await this.db
       .select({
@@ -252,10 +268,10 @@ export class EntityQueries {
   public async getEntityWriteSnapshot(
     request: GetEntityRequest,
   ): Promise<EntityWriteSnapshot | null> {
-    const data = await this.getEntityData(
+    const data = await this.readRow(
       request.entityType,
       request.id,
-      request.visibilityScope,
+      writerConditions(request.visibilityScope),
       request,
     );
     if (!data) return null;

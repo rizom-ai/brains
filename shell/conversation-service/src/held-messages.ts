@@ -1,3 +1,4 @@
+import { readFromBrains } from "@brains/contracts";
 import { coerceConversationMetadata } from "./metadata";
 
 /**
@@ -15,10 +16,12 @@ export const ANSWER_LEVEL_METADATA_KEY = "answerLevel" as const;
 export const GROUP_RECORDS_METADATA_KEY = "groupRecordsOf" as const;
 
 /**
- * On an answer that may hold what another brain shared with this one: it was
- * made from a copy, or in a conversation where an earlier answer was. Its
- * owner consented to this brain alone, so nothing is made from the answer
- * that this brain would share onward.
+ * On an answer that may hold what other brains shared with this one: their
+ * domains. It was made from a copy, from a brain's own answer or from an
+ * entry written from either, or in a conversation where an earlier answer
+ * was. Their owners consented to this brain alone, so nothing is made from
+ * the answer that this brain would share onward. The first answers so marked
+ * hold `true`, and name no brain.
  */
 export const FROM_SHARED_COPY_METADATA_KEY = "fromSharedCopy" as const;
 
@@ -48,6 +51,15 @@ export function isFromSharedCopy(
     coerceConversationMetadata(message.metadata)[
       FROM_SHARED_COPY_METADATA_KEY
     ] !== undefined
+  );
+}
+
+/** The brains whose shared content an answer may hold, by domain. */
+export function sharedContentBrains(
+  message: Pick<StoredMessage, "metadata">,
+): string[] {
+  return readFromBrains(
+    coerceConversationMetadata(message.metadata)[FROM_SHARED_COPY_METADATA_KEY],
   );
 }
 

@@ -11,7 +11,10 @@ import type {
 } from "./projection-contracts";
 import { entities } from "./schema/entities";
 import { sharingKeyForUpdate } from "./entity-sharing";
-import { applyGroupsToMarkdown } from "./frontmatter";
+import {
+  applyFromBrainsToMarkdown,
+  applyGroupsToMarkdown,
+} from "./frontmatter";
 import {
   projectionEntityOwners,
   type ProjectionChangedTarget,
@@ -102,6 +105,7 @@ export class ProjectionWriteIntentApplier {
         metadata: entities.metadata,
         visibility: entities.visibility,
         groups: entities.groups,
+        fromBrains: entities.fromBrains,
       })
       .from(entities)
       .where(
@@ -140,14 +144,19 @@ export class ProjectionWriteIntentApplier {
       return { entityType, entityId, operation: "delete" };
     }
 
-    // A rule never says whose record it is: the groups it is kept for stay.
+    // A rule never says whose record it is: the groups it is kept for stay,
+    // and so do the brains it was written from. A rule is given no entry that
+    // names a brain (see `readForOthers`), so it never adds one.
     const groups = groupsAtVisibility(
       existing?.groups ?? undefined,
       intent.entity.visibility,
     );
     const content = this.storagePolicy?.isAssetBacked(entityType)
       ? intent.entity.content
-      : applyGroupsToMarkdown(intent.entity.content, groups);
+      : applyFromBrainsToMarkdown(
+          applyGroupsToMarkdown(intent.entity.content, groups),
+          existing?.fromBrains ?? [],
+        );
     const candidate: ProjectionPersistEntity = {
       ...intent.entity,
       content,

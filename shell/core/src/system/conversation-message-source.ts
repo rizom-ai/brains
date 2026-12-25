@@ -3,8 +3,10 @@ import {
   groupRecordsOf,
   isSavableAssistantMessage,
   parseConversationMessageMetadata,
+  sharedContentBrains,
 } from "@brains/conversation-service";
 import type { ToolContext } from "@brains/mcp-service";
+import { notePeerContent } from "@brains/operation-context";
 import { computeContentHash } from "@brains/utils/hash";
 import type { z } from "@brains/utils/zod";
 import type {
@@ -128,6 +130,7 @@ export async function resolveConversationMessageContent(
     };
   }
 
+  notePeerContent(sharedContentBrains(message));
   if (!userSource) {
     return { success: true, messageId: message.id, content: message.content };
   }

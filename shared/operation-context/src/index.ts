@@ -4,6 +4,13 @@ import {
 } from "@brains/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 
+export {
+  notePeerContent,
+  outsidePeerContent,
+  peerContentRead,
+  trackPeerContent,
+} from "./peer-content";
+
 export interface OperationScope {
   readonly provenance: OperationProvenance;
   readonly operationId: string;

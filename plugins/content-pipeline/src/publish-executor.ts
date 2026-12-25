@@ -2,8 +2,10 @@ import { internalFullScope } from "@brains/sdk/internal/service-runtime";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { PublishResult } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
+import { publicationRefusal } from "./pipeline-snapshot";
 import type { ProviderRegistry } from "./provider-registry";
 import {
+  publishableEntity,
   publishableEntitySchema,
   type PublishableEntity,
 } from "./schemas/publishable";
@@ -134,6 +136,8 @@ export class PublishExecutor implements PublishEntityExecutor {
         error: `Cannot publish ${entityType}:${entity.id} to a public provider because visibility is ${entity.visibility}`,
       };
     }
+    const refusal = publicationRefusal(entity);
+    if (refusal) return { error: refusal };
 
     if (
       input.expectedContentHash !== undefined &&
@@ -431,7 +435,7 @@ export class PublishExecutor implements PublishEntityExecutor {
     entityType: string,
     id?: string,
     slug?: string,
-  ): Promise<PublishableEntity | null> {
+  ): Promise<ReturnType<typeof publishableEntity> | null> {
     // Read at full scope so the visibility gate in resolveCandidate can name
     // why a non-public entity cannot be published; an unscoped read sees
     // public entities only and would report it as missing.
@@ -444,7 +448,7 @@ export class PublishExecutor implements PublishEntityExecutor {
         ),
       });
       // Parsed as the entity service parses a read it is handed a schema for.
-      return entity ? publishableEntitySchema.parse(entity) : null;
+      return entity ? publishableEntity(entity) : null;
     }
 
     if (!slug) return null;
@@ -461,9 +465,7 @@ export class PublishExecutor implements PublishEntityExecutor {
         limit: 1,
       },
     });
-    const [entity] = entities.map((found) =>
-      publishableEntitySchema.parse(found),
-    );
+    const [entity] = entities.map(publishableEntity);
     return entity ?? null;
   }
 }
