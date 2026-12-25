@@ -12,6 +12,7 @@ import {
 } from "../src/lib/definition-registry";
 import { resetBootFn, setBootFn, type BootedBrain } from "../src/lib/boot";
 import { MIGRATION_PREFLIGHT_EXIT_CODE } from "../src/lib/migrate-child";
+import { InvalidSettingsError } from "@brains/utils/error";
 import type {
   SignalProcess,
   SpawnedProcess,
@@ -326,6 +327,24 @@ describe("builtin process supervision", () => {
     expect(result.message).toContain("No AI model configured");
     expect(result.exitCode).toBe(MIGRATION_PREFLIGHT_EXIT_CODE);
     expect(boot).not.toHaveBeenCalled();
+  });
+
+  it("does not call a setting that does not validate a failed migration", async () => {
+    setBootFn(async (): Promise<void> => {
+      throw new InvalidSettingsError([
+        { name: "kind", inBrainYaml: true, message: "Invalid input" },
+      ]);
+    });
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      { argv: ["start", "--child=migrate"], entrypointPath: "/tmp/brain.js" },
+    );
+
+    expect(result.message).toContain("kind: Invalid input");
+    expect(result.message).toContain(join(testDir, "brain.yaml"));
+    expect(result.exitCode).toBe(MIGRATION_PREFLIGHT_EXIT_CODE);
   });
 
   it("exits the migrate child with an ordinary failure when a migration fails", async () => {
