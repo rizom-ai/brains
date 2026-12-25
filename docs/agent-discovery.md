@@ -167,6 +167,10 @@ the agent network widget lists them only for the same people. A peer that
 stops trusting this brain, or that this brain stops approving, loses them at
 the next refresh. A peer that cannot be reached keeps them.
 
+`network_ask` picks among the contacts the asker may see. One saved as Shared
+is asked for a trusted or admin asker, one saved as Restricted for an admin,
+and neither is named to anyone else.
+
 ### <a name="the-discovered--approved--callable-lifecycle"></a>The discovered → approved → callable lifecycle
 
 This is the heart of cross-brain discovery: **discovery never implies access.**
@@ -199,12 +203,13 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
   record it the same way. `agent_connect` never changes a saved contact's
   standing: it refreshes the card of an approved one and refuses a discovered
   or archived one.
-- **Trusted inbound access lasts as long as the contact.** A peer keeps it
-  while its contact is saved under the same domain and not archived. It ends
-  when the contact is deleted, archived or given another address, whoever
-  makes the change: a tool, the Inbox, an edited file or an expired card. A
-  contact that went while the brain was stopped is caught up at the next
-  start. Approving or restoring a contact never grants it, and an archived
+- **What a peer is granted lasts as long as the contact.** The approval to
+  contact it and its trusted inbound access both end when the contact is
+  deleted or archived, whoever makes the change: a tool, the Inbox, an edited
+  file or an expired card. The access also ends when the contact is given
+  another address. A contact that went while the brain was stopped is caught
+  up at the next start. One saved again starts as any new contact does. Only
+  an admin can delete a contact, also where an owner lets others delete. Approving or restoring a contact never grants it, and an archived
   contact cannot be given it. When the access cannot be revoked, archiving
   stops there and says so, and the contact stays as it was.
 - **Shared entities travel without a model.** A brain declares the

@@ -211,6 +211,37 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     );
     expect(other.status).toBe(200);
     expect(await other.text()).not.toContain("The budget is agreed.");
+    const decision = z
+      .object({ entity: z.object({ contentHash: z.string() }) })
+      .parse(
+        await (
+          await request(member, "entities?type=decision&id=choose")
+        ).json(),
+      );
+    const follow = await request(member, "workspace", {
+      id: board,
+      action: {
+        actionId: "create",
+        input: {
+          title: "Implement the decision",
+          project: value,
+          expectedVisibility: "shared",
+          sourceDecisionId: "choose",
+          sourceDecisionHash: decision.entity.contentHash,
+        },
+      },
+    });
+    expect(follow.status, await follow.clone().text()).toBe(200);
+    expect(await follow.json()).toMatchObject({ result: {} });
+    const after = page.parse(
+      await (await request(member, `groups/members?${query}`)).json(),
+    );
+    expect(after.total).toBe(3);
+    expect(
+      after.entities.find(
+        (row) => row.entityType === "action-item" && row.id !== id,
+      )?.frontmatter,
+    ).toMatchObject({ sourceEntityType: "decision", sourceEntityId: "choose" });
   } finally {
     await app.stop();
     await directory.cleanup();

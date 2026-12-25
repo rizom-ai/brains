@@ -49,6 +49,8 @@ import {
   studioPrincipalIsAdmin,
 } from "./ui-utils";
 
+import { coordination } from "./project-coordination";
+import { TaskProposal } from "./task-proposal";
 const boardId = "action-board:board";
 const inboxId = "unified-inbox:inbox";
 const labels = { take: "to take", todo: "to do", doing: "doing", done: "done" };
@@ -683,6 +685,7 @@ function Project({
         </span>
       </article>
     );
+  const report = coordination(rows, new Date().toISOString().slice(0, 10));
   const tasks = [...counts.todo, ...counts.doing];
   const participants = new Set([
     ...(carrier ? [carrier] : []),
@@ -765,6 +768,50 @@ function Project({
             <h2 className={css("", s.eyebrow)}>Next step</h2>
             <div className={css("", s.step)}>{next || "No next step yet"}</div>
           </div>
+          <details className={css("", s.section)}>
+            <summary>
+              Project health · {report.risks.length} cards to check
+            </summary>
+            <p className={css("", s.small)}>
+              Open cards per person, not capacity. Shared work counts for each
+              person. Dates use UTC.
+            </p>
+            {[...report.load].map(([id, n]) => (
+              <div className={css("", s.spread, s.task)} key={id}>
+                {person(id)} <strong>{n}</strong>
+              </div>
+            ))}
+            <p>Unclaimed · {report.unclaimed}</p>
+            {report.risks.map(({ card, reasons }) => (
+              <div key={card.id} className={css("", s.task)}>
+                <Link navigate={navigate} to={entry(card)}>
+                  {entityTitle(card)}
+                </Link>{" "}
+                · {reasons.join(" · ")}
+              </div>
+            ))}
+            <h3 className={css("", s.eyebrow)}>Decision follow-through</h3>
+            {!report.decisions.length && <p>No current decisions here.</p>}
+            {report.decisions.map(({ decision, cards }) => (
+              <div key={decision.id} className={css("", s.task)}>
+                <Link navigate={navigate} to={entry(decision)}>
+                  {entityTitle(decision)}
+                </Link>
+                {cards.length ? (
+                  list(cards)
+                ) : (
+                  <p>No linked card visible in this project.</p>
+                )}
+                {board && (
+                  <TaskProposal
+                    title={entityTitle(decision)}
+                    decision={decision.id}
+                    project={project}
+                  />
+                )}
+              </div>
+            ))}
+          </details>
           <section className={css("", s.section)}>
             <div className={css("", s.headline)}>
               <h2 className={css("", s.eyebrow)}>
