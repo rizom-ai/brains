@@ -7,6 +7,7 @@ import {
   type Tool,
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
+import { formatEntryAddress } from "@brains/utils/entry-address";
 import { z } from "@brains/utils/zod";
 import { extractDomain } from "../lib/extract-domain";
 import {
@@ -14,7 +15,6 @@ import {
   askPeer,
   findSharedCopy,
   readAsOwnType,
-  sharedCopyId,
   storeSharedCopy,
   type Refusal,
   type SharedCopyContext,
@@ -125,7 +125,9 @@ export function createAgentSharedEntitiesTool(
           return { success: false, code: answer.code, error: answer.error };
         }
         const held = new Set(
-          (await activeCopies(context, agent)).map(({ entity }) => entity.id),
+          (await activeCopies(context, agent)).map(
+            ({ metadata }) => metadata.address,
+          ),
         );
         return {
           success: true,
@@ -134,7 +136,11 @@ export function createAgentSharedEntitiesTool(
             entities: answer.entities.map((offered) => ({
               ...offered,
               copied: held.has(
-                sharedCopyId(agent, offered.entityType, offered.id),
+                formatEntryAddress({
+                  brain: agent,
+                  type: offered.entityType,
+                  id: offered.id,
+                }),
               ),
             })),
           },
@@ -196,9 +202,12 @@ export function createAgentSharedEntitiesTool(
         ),
       });
 
-      const copyId = sharedCopyId(agent, entityType, id);
       if (action === "drop") {
-        const copy = await findSharedCopy(context, copyId);
+        const copy = await findSharedCopy(context.entityService, {
+          brain: agent,
+          type: entityType,
+          id,
+        });
         if (!copy) {
           return {
             success: false,

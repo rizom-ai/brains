@@ -1,5 +1,9 @@
 # @brains/utils
 
+## 0.2.0-alpha.1212
+
+No changes in this release.
+
 ## 0.2.0-alpha.1211
 
 No changes in this release.
