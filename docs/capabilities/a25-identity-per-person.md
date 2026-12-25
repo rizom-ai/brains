@@ -1,5 +1,6 @@
 ---
 id: A25
+# Local preview review at alpha.1203: the preview framed in Studio on localhost signs in with a frame-bound cookie; each person's identity is unchanged.
 theme: Multiple people on one brain
 title: A separate identity per person
 canDo: Give each person their own login, role and personal settings

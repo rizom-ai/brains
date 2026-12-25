@@ -1,5 +1,6 @@
 ---
 id: A41
+# Local preview review at alpha.1203: the preview framed in Studio on localhost signs in with a frame-bound cookie; Drive access is unchanged.
 theme: Capture and retain what people know
 title: Open the brain as a drive
 canDo: Open and edit the brain's files in Finder, Explorer or a file manager; every save gets the same checks and permissions as a Studio edit, and a save over a newer version is kept as a conflict in the Inbox

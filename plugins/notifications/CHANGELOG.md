@@ -1,5 +1,13 @@
 # @brains/notifications
 
+## 0.2.0-alpha.1209
+
+### Patch Changes
+
+- Updated dependencies [[`d449229`](https://github.com/rizom-ai/brains/commit/d44922915f6fd935979de1084d472337866f52e1)]:
+  - @brains/contracts@0.2.0-alpha.1209
+  - @brains/sdk@0.2.0-alpha.1209
+
 ## 0.2.0-alpha.1208
 
 ### Patch Changes
