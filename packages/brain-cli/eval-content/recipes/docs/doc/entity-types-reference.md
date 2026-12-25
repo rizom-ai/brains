@@ -330,7 +330,7 @@ The body is the losing file exactly as it arrived.
 
 ### `comment`
 
-A comment is a thread of remarks on a passage of an entry: what one person said about those words, the replies, and whether it is resolved. People write them from Studio, the Obsidian plugin, and Neovim; whoever can read the entry can read and answer its threads, and no thread is ever public. The passage is kept by its words and the words around it, not by its position, so a thread stays with its passage while the entry is edited, and says so when the passage is gone. Threads move with a renamed entry and are deleted with a deleted one. Nobody edits a thread as a file: it is not on the drive or in a vault, and it stays out of search, embeddings, and projections.
+A comment is a thread of remarks on a passage of an entry: what one person said about those words, the replies, and whether it is resolved. People write them from Studio, the Obsidian plugin, and Neovim; whoever can read the entry can read and answer its threads, and no thread is ever public. The passage is kept by its words and the words around it, not by its position, so a thread stays with its passage while the entry is edited, and says so when the passage is gone. Threads move with a renamed entry and are deleted with a deleted one. A thread the brain proposes from a conversation (see [Conversation entities](#conversation-entities)) carries `proposedFrom`, and `proposedPlace` and `proposedFor` when known, until someone accepts it; it is in no list of threads before that. Nobody edits a thread as a file: it is not on the drive or in a vault, and it stays out of search, embeddings, and projections.
 
 Key frontmatter:
 
@@ -386,7 +386,7 @@ Each SWOT item has a `title` and optional `detail`. The file states `derivedAt` 
 
 `decision`, `insight`, `action-item`, and `summary` belong to `@brains/conversation-memory`. Their files state a time range as `startedAt` and `endedAt`, and list each person in full in a People section that closes the body.
 
-The brain picks up memory in the chat spaces listed under `spaces` in `brain.yaml`. As messages arrive there, it records action items and decisions, and insights when the plugin's `captureInsights` option is on (it is off by default). It announces each batch in the channel, each line with an Undo; a notice it could not post becomes an Inbox item. What it records takes the plugin's `memoryVisibility`: `restricted` unless set, `shared` with the `team` bundle.
+The brain picks up memory in the chat spaces listed under `spaces` in `brain.yaml`. As messages arrive there, it records action items and decisions, and insights when the plugin's `captureInsights` option is on (it is off by default). With `captureComments` on (also off by default), what people say there about a passage of an entry they linked to is proposed as a [comment](#comment) on it, for a person to accept or dismiss. It announces each batch in the channel, each line with an Undo; a notice it could not post becomes an Inbox item. What it records takes the plugin's `memoryVisibility`: `restricted` unless set, `shared` with the `team` bundle.
 
 People see it in Studio, under Home: action items on the **Board** (with the `action-board` add-on), blocked ones also in the **Inbox**; decisions and insights on the **Memory** page, open to trusted members, with who decided or stated each, where it came from, whether it still holds, and what it replaced or was replaced by.
 
