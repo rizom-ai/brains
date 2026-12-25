@@ -493,8 +493,56 @@ describe("authorize request validation", () => {
       }),
     );
 
-    expect(response.status).toBe(400);
-    expect(await response.text()).toBe("Invalid authorization approval token");
+    // Nothing is approved: what is asked now is put to them first.
+    expect(response.status).toBe(303);
+    const again = new URL(response.headers.get("location") ?? "", ISSUER);
+    expect(again.pathname).toBe("/authorize");
+    expect(again.searchParams.get("scope")).toBe("mcp offline_access");
+    expect(again.searchParams.has("approval_token")).toBe(false);
+    expect(again.searchParams.has("code")).toBe(false);
+  });
+
+  it("asks again when an approval is sent twice, and takes the new one", async () => {
+    const service = await makeService();
+    const client = await registerTestClient(service);
+    const { cookie } = await service.createAuthSession();
+    const params = authorizeParams(client, await pkceChallenge("v"), {
+      scope: "mcp",
+    });
+    const page = async (path: string): Promise<string> => {
+      const response = await service.handleRequest(
+        new Request(new URL(path, ISSUER), { headers: { cookie } }),
+      );
+      expect(response.status).toBe(200);
+      return (
+        (await response.text()).match(
+          /name="approval_token" value="([^"]+)"/,
+        )?.[1] ?? ""
+      );
+    };
+    const approve = (token: string): Promise<Response> => {
+      const body = new URLSearchParams(params);
+      body.set("approval_token", token);
+      return service.handleRequest(
+        new Request(`${ISSUER}/authorize`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/x-www-form-urlencoded",
+            cookie,
+          },
+          body: body.toString(),
+        }),
+      );
+    };
+    const first = await page(`/authorize?${params}`);
+    expect((await approve(first)).status).toBe(302);
+    const second = await approve(first);
+    expect(second.status).toBe(303);
+    const next = await page(second.headers.get("location") ?? "");
+    expect(next).not.toBe(first);
+    const answer = await approve(next);
+    expect(answer.status).toBe(302);
+    expect(answer.headers.get("location")).toContain("code=");
   });
 
   it("carries an OIDC nonce through the page's own approval form", async () => {

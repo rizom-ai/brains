@@ -71,6 +71,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `method`                                        | `method` (`@brains/method`)                      | add-only      | Reusable instructions with a version and ordered steps.                            |
 | `book`, `book-section`                          | `book` (`@brains/book`)                          | add-only      | Imported books and their sections, read-only.                                      |
 | `seminar`                                       | `seminar` (`@brains/seminar`)                    | add-only      | One question put to approved peers, with their answers.                            |
+| `event`                                         | `calendar` (`@brains/calendar`)                  | add-only      | A calendar event, restricted or shared.                                            |
 | `contact-request`                               | `contact` (`@brains/contact`)                    | add-only      | Contact form submissions, restricted.                                              |
 | `quiz-result`                                   | `quiz` (`@brains/quiz`)                          | add-only      | A quiz taken, and the report written from it, restricted.                          |
 | `mail-item`                                     | `email-workflows` (`@brains/email-workflows`)    | add-only      | Restricted routing summaries of inbound email.                                     |
@@ -974,6 +975,23 @@ Key frontmatter:
 - `language`: the language the peers were asked to answer in
 
 The body holds the turns in the order they were taken, then the chair's closing. Each turn names its `round` (`opening`, `challenge`, or `rejoinder`), its speaker, whom it addresses, and either its text with the sources it returned or why the peer did not answer.
+
+### `event`
+
+An event is something planned on the brain's calendar, from the `calendar` add-on. `calendar_act` plans and moves events from a day and clock times; `calendar_list` reads them as the times they happen. An event is restricted or shared, never public. See [Calendar](./calendar.md).
+
+Key frontmatter:
+
+- `title`
+- `start`: when it starts, as a date and time with its offset, such as `2027-03-15T10:00:00+01:00`
+- `end`: when it ends; for an all-day event, its last day
+- `allDay`: `true` for an event that lasts whole days; its `start` and `end` are then at midnight UTC
+- `timezone`: the IANA zone its clock times are in, which a repeating event follows when the clocks change
+- `location` and `url`
+- `recurrence`: an RFC 5545 rule, such as `FREQ=WEEKLY;BYDAY=MO`, and `excludedDates`, the days it skips
+- `cancelled`: `true` for an event that is off but stays on the calendar
+
+The body holds the event's notes.
 
 ### `reference`
 
