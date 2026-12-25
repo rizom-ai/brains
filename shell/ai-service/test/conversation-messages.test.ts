@@ -631,8 +631,18 @@ describe("buildMessageWithAttachments", () => {
     const data = new Uint8Array([137, 80, 78, 71]);
     const describe = "Describe the picture";
     const cue =
-      "Describe the visible colors and shapes, not what the filename suggests";
+      "For a visual description, describe what you see, not what the filename suggests";
     const content = buildMessageWithAttachments(describe, [{ ...image, data }]);
+    const transcription = buildMessageWithAttachments(
+      "Transcribe only the text.",
+      [{ ...image, data }],
+    );
+    expect(JSON.stringify(transcription)).toContain(
+      "For transcription or extraction, return only what was requested",
+    );
+    expect(JSON.stringify(transcription)).toContain(
+      "Mention visible colors and shapes when relevant",
+    );
     expect(content).toEqual([
       { type: "text", text: expect.stringContaining(cue) },
       {

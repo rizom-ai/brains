@@ -98,16 +98,17 @@ describe("brain instructions", () => {
         "only facts explicitly linked to the requested subject",
       );
       expect(instructions).toContain(
-        "For one person's number, give only that number",
+        "If asked only for one person's number, give just that number",
       );
-      expect(instructions).toContain("Omit other contacts even as context");
+      expect(instructions).toContain("Include all requested details");
+      expect(instructions).toContain("omit unrequested contacts");
       expect(instructions).toContain(
         "Never transfer a date or time between events",
       );
-      expect(instructions).toContain("not stated");
+      expect(instructions).toContain("label each missing detail as not stated");
     }
     expect(buildInstructions(identity, "public")).not.toContain(
-      "For one person's number",
+      "If asked only for one person's number",
     );
   });
 

@@ -494,7 +494,7 @@ export function buildMessageWithAttachments(
         attachment.mediaType.toLowerCase().startsWith("image/") &&
         attachment.data.byteLength > 0,
     )
-      ? "If asked about an attached image, inspect the image itself. Describe the visible colors and shapes, not what the filename suggests. If it is unreadable, say so."
+      ? "If asked about an attached image, inspect the image itself. For a visual description, describe what you see, not what the filename suggests. Mention visible colors and shapes when relevant. For transcription or extraction, return only what was requested. If unreadable, say so."
       : "",
   ]
     .map((part) => part.trim())
