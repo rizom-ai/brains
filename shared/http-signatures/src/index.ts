@@ -26,6 +26,8 @@ const COVERED_COMPONENTS = [
 const DEFAULT_FRESHNESS_WINDOW_MS = 60_000;
 const DEFAULT_JWKS_TTL_MS = 60 * 60 * 1000;
 const DEFAULT_JWKS_TIMEOUT_MS = 5_000;
+/** Short, so a key a signer just published is found soon after. */
+const JWKS_REFETCH_INTERVAL_MS = 10_000;
 /** A key set is a few hundred bytes per key; this leaves room for rotation. */
 const DEFAULT_JWKS_MAX_BYTES = 64 * 1024;
 const DEFAULT_JWKS_MAX_ENTRIES = 256;
@@ -76,6 +78,8 @@ export interface JwksResolverOptions {
   maxResponseBytes?: number | undefined;
   /** How many key sets are kept; the oldest is dropped past it. */
   maxEntries?: number | undefined;
+  /** The clock; the system's when unset. */
+  now?: (() => number) | undefined;
 }
 
 interface JwksDocument {
@@ -113,6 +117,12 @@ interface CachedJwks {
   expiresAt: number;
 }
 
+/** The last time a key set was asked for, and what came of it. */
+interface JwksAttempt {
+  startedAt: number;
+  answer: Promise<JwksDocument>;
+}
+
 interface ParsedSignatureInput {
   params: string;
   components: string[];
@@ -132,7 +142,9 @@ export class JwksResolver {
   private readonly fetchFn: GuardedFetch;
   private readonly ttlMs: number;
   private readonly maxEntries: number;
+  private readonly now: () => number;
   private readonly cache = new Map<string, CachedJwks>();
+  private readonly attempts = new Map<string, JwksAttempt>();
 
   constructor(options: JwksResolverOptions = {}) {
     this.fetchFn = createSafePublicFetch({
@@ -144,6 +156,7 @@ export class JwksResolver {
     });
     this.ttlMs = options.ttlMs ?? DEFAULT_JWKS_TTL_MS;
     this.maxEntries = options.maxEntries ?? DEFAULT_JWKS_MAX_ENTRIES;
+    this.now = options.now ?? Date.now;
   }
 
   /** How many key sets are held now. */
@@ -164,16 +177,30 @@ export class JwksResolver {
     throw new HttpSignatureVerificationError(`No JWKS key found for ${keyId}`);
   }
 
-  private async getJwks(
+  /**
+   * The key set at a URL. However many requests name it, and whatever became
+   * of the last attempt, it is asked for once in a while: a sender chooses
+   * the key id, so a burst of bad signatures must not become one of fetches.
+   */
+  private getJwks(
     jwksUrl: string,
     forceRefresh: boolean,
   ): Promise<JwksDocument> {
-    const now = Date.now();
+    const now = this.now();
     const cached = this.cache.get(jwksUrl);
     if (!forceRefresh && cached && cached.expiresAt > now) {
-      return cached.jwks;
+      return Promise.resolve(cached.jwks);
     }
+    const last = this.attempts.get(jwksUrl);
+    if (last && last.startedAt + JWKS_REFETCH_INTERVAL_MS > now) {
+      return last.answer;
+    }
+    const answer = this.fetchJwks(jwksUrl, now);
+    this.remember(this.attempts, jwksUrl, { startedAt: now, answer });
+    return answer;
+  }
 
+  private async fetchJwks(jwksUrl: string, now: number): Promise<JwksDocument> {
     const response = await this.fetchFn(jwksUrl).catch((error: unknown) => {
       throw new HttpSignatureVerificationError(
         `Could not fetch JWKS from ${jwksUrl}: ${getErrorMessage(error, "request failed")}`,
@@ -188,17 +215,21 @@ export class JwksResolver {
     const jwks = parseJwksDocument(await response.json(), jwksUrl);
     const ttlMs =
       cacheTtlMs(response.headers.get("cache-control")) ?? this.ttlMs;
-    this.remember(jwksUrl, { jwks, expiresAt: now + ttlMs });
+    this.remember(this.cache, jwksUrl, { jwks, expiresAt: now + ttlMs });
     return jwks;
   }
 
   /** Newest last, so the first key is always the oldest one to drop. */
-  private remember(jwksUrl: string, entry: CachedJwks): void {
-    this.cache.delete(jwksUrl);
-    this.cache.set(jwksUrl, entry);
-    const oldest = this.cache.keys().next();
-    if (this.cache.size > this.maxEntries && !oldest.done) {
-      this.cache.delete(oldest.value);
+  private remember<T>(
+    entries: Map<string, T>,
+    jwksUrl: string,
+    entry: T,
+  ): void {
+    entries.delete(jwksUrl);
+    entries.set(jwksUrl, entry);
+    const oldest = entries.keys().next();
+    if (entries.size > this.maxEntries && !oldest.done) {
+      entries.delete(oldest.value);
     }
   }
 }
