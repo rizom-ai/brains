@@ -22,7 +22,6 @@ import {
 } from "./entity-action-policy";
 import {
   applyUpdateOperation,
-  visibilityAfter,
   brainOwnedChangeError,
   buildUpdateDiff,
   describeStoredChange,
@@ -31,6 +30,7 @@ import {
   requiredUpdateActionsOf,
   resolveReplacementContent,
   sourceFieldKeys,
+  readersAfter,
   validateUpdateOperation,
   withStoredSourceFields,
   type UpdateOperation,
@@ -47,6 +47,7 @@ import {
   createConfirmationGate,
   createSystemTool,
   getEntityDisplayLabel,
+  groupsRefusal,
   humanizeEntityType,
   notFoundHere,
 } from "./tool-helpers";
@@ -354,7 +355,10 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         entityRegistry,
         input.entityType,
         input.operation.fields,
-        { on: "update", allow: ["visibility", "coverImageId", "ogImageId"] },
+        {
+          on: "update",
+          allow: ["visibility", "groups", "coverImageId", "ogImageId"],
+        },
       );
       if (uneditable) return failure(uneditable);
       const reach = await keptReach(services, context, input.entityType);
@@ -396,9 +400,20 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         form,
       );
       if (invalid) return invalid;
-      const visibility = visibilityAfter(entity, operation);
+      let next: ReturnType<typeof readersAfter>;
+      try {
+        next = readersAfter(entity, operation);
+      } catch (error) {
+        return failure(getErrorMessage(error, "Invalid update"));
+      }
+      const groupsError = groupsRefusal(
+        actingPermissionLevel(context),
+        entity.groups,
+        next,
+      );
+      if (groupsError) return failure(groupsError);
       // Membership lets someone work on the record, not decide who reads it.
-      if (keptFor.length > 0 && visibility !== entity.visibility)
+      if (keptFor.length > 0 && next.visibility !== entity.visibility)
         return failure(
           `This record is kept for ${keptFor.join(", ")}. Its visibility cannot be changed here; an Admin decides who else reads it.`,
         );
@@ -408,7 +423,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       const toPublic = makesPublic(
         entity.entityType,
         entity,
-        { visibility },
+        next,
         entityRegistry,
       );
       const refusals = await Promise.all(

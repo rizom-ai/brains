@@ -115,6 +115,9 @@ export function createMockReceiptMethods(
         operation,
         entityType: entity.entityType,
         entityId: entity.id,
+        ...(input.followUps && {
+          followUps: structuredClone(input.followUps),
+        }),
       };
       store.entities.set(
         store.entityKey(entity.entityType, entity.id),

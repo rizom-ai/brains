@@ -1,5 +1,6 @@
 import {
   canWriteVisibility,
+  extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
   type CreateCheckResult,
   type CreateInput,
@@ -33,6 +34,7 @@ import {
   createExecutionContextFrom,
   createSystemTool,
   entityTypeRefusal,
+  groupsRefusal,
   guardError,
   guardRefusal,
   normalizeOptionalString,
@@ -151,6 +153,11 @@ function resolveCreateVisibility(
       `Cannot create entity with visibility "${effective}" — caller permission "${acting}" is not allowed to write at that level.`,
     );
   }
+  const groupsError = groupsRefusal(acting, undefined, {
+    visibility: effective,
+    groups: document ? (extractGroupsFromMarkdown(document) ?? []) : [],
+  });
+  if (groupsError) return guardError(groupsError);
   return { kind: "ok", value: declared };
 }
 
@@ -409,8 +416,15 @@ async function prepareCreate(
     sourced.value,
     content,
   );
+  // A section inferred from the pasted page isn't a choice by its author.
+  // Let the type's normal check supply its only section or ask which one.
+  // A retry using pinned text carries a separate answer, not a new page.
+  const fields = { ...input.fields };
+  if (source.unstatedSection && sourced.value.retry.kind !== "pinned") {
+    delete fields["section"];
+  }
   const stated = stateCreateInput(
-    input,
+    { ...input, fields },
     source,
     resolved.value,
     sourceContentForm(confirmationSource),

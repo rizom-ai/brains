@@ -277,6 +277,7 @@ export {
 } from "./entity-event-channels";
 export { buildGenerationStubEntity } from "./generation-stub";
 export { internalFullScope } from "./internal-scope";
+export { readAsPeerBrain } from "./reader-conditions";
 export { scopeEntityReads } from "./scoped-entity-reads";
 export type { EntityReadScope } from "./scoped-entity-reads";
 export { scopedDerivedId } from "./scoped-derived-id";
@@ -314,6 +315,8 @@ export {
   generateFrontmatter,
   extractVisibilityFromMarkdown,
   applyVisibilityToMarkdown,
+  applyGroupsToMarkdown,
+  extractGroupsFromMarkdown,
   hasVisibilityFrontmatter,
   type FrontmatterConfig,
 } from "./frontmatter";

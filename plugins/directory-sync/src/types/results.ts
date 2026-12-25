@@ -108,16 +108,27 @@ export const pullConflictSchema: z.ZodObject<
 /** A remote text a pull left out because the brain changed the same lines. */
 export type PullConflict = z.output<typeof pullConflictSchema>;
 
+/** A file git recognizes under another name, whether or not it was edited too. */
+export const fileRenameSchema: z.ZodObject<
+  { from: z.ZodString; to: z.ZodString },
+  z.core.$strict
+> = z.strictObject({ from: z.string().min(1), to: z.string().min(1) });
+
+export type FileRename = z.output<typeof fileRenameSchema>;
+
 export const pullResultSchema: z.ZodObject<
   {
     files: z.ZodArray<z.ZodString>;
     deletedFiles: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    renames: z.ZodOptional<z.ZodArray<typeof fileRenameSchema>>;
     conflicts: z.ZodOptional<z.ZodArray<typeof pullConflictSchema>>;
   },
   z.core.$strict
 > = z.strictObject({
   files: z.array(z.string()),
   deletedFiles: z.array(z.string()).optional(),
+  /** Which of the files are one file under another name; both names are in `files`. */
+  renames: z.array(fileRenameSchema).optional(),
   /** Every remote text not acknowledged yet, from this pull or an earlier one. */
   conflicts: z.array(pullConflictSchema).optional(),
 });
@@ -177,6 +188,7 @@ export const gitReconciliationDeltaSchema: z.ZodDiscriminatedUnion<
         checkpoint: typeof gitReconciliationCheckpointSchema;
         files: z.ZodArray<z.ZodString>;
         deletedFiles: z.ZodArray<z.ZodString>;
+        renames: z.ZodOptional<z.ZodArray<typeof fileRenameSchema>>;
       },
       z.core.$strict
     >,
@@ -198,6 +210,8 @@ export const gitReconciliationDeltaSchema: z.ZodDiscriminatedUnion<
     files: z.array(z.string()),
     /** Only deletions observed on the remote-tracking branch. */
     deletedFiles: z.array(z.string()),
+    /** Which of the files are one file under another name; both names are in `files`. */
+    renames: z.array(fileRenameSchema).optional(),
   }),
   z.strictObject({
     mode: z.literal("full"),

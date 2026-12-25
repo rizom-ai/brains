@@ -521,9 +521,9 @@ function evaluateResultRefused(
   const errors = matchingCalls.map((toolCall) =>
     refusalErrorText(toolCall.result),
   );
-  const refused =
-    matchingCalls.length > 0 && errors.every((error) => error !== undefined);
-  const passed = matchingCalls.length > 0 && refused === shouldBeRefused;
+  const passed =
+    matchingCalls.length > 0 &&
+    errors.every((error) => (error !== undefined) === shouldBeRefused);
 
   return {
     criterion: "toolResultRefused",
@@ -534,7 +534,7 @@ function evaluateResultRefused(
         : JSON.stringify(errors.map((error) => error ?? "(not refused)")),
     message: passed
       ? `Tool "${toolName}" was ${shouldBeRefused ? "refused" : "not refused"} as expected`
-      : `Tool "${toolName}" was ${refused ? "refused" : "not refused"}`,
+      : `Expected every matching call to "${toolName}" to be ${shouldBeRefused ? "refused" : "not refused"}`,
     passed,
   };
 }

@@ -143,6 +143,180 @@ function savedContent(setup: Fixture): Array<string | undefined> {
   return setup.saved.map((input) => input.content);
 }
 
+describe("a pasted page's section", () => {
+  const agent = { ...context, toolCallId: "create" };
+  const title = "River Atlas";
+  const save = "Save this page.\n\n";
+  const source = { kind: "user-message", startAfter: save };
+  function page(
+    instruction = save,
+    suffix = "",
+    onlySection?: string,
+  ): Pick<Fixture, "messages" | "tool" | "saved"> {
+    const saved: CreateInput[] = [];
+    const messages = [message(`${instruction}${pasted}${suffix}`, "page")];
+    const services = createMockSystemServices({
+      conversationService: { getMessages: async () => messages },
+    });
+    services.registerEntityTypes(["doc"], {
+      doc: z.object({
+        title: z.string(),
+        section: z.string(),
+        order: z.number(),
+      }),
+    });
+    services.entityRegistry.registerCreateCheck(
+      "doc",
+      async (input): Promise<CreateCheckResult> =>
+        input.fields?.["section"] === undefined && !onlySection
+          ? {
+              kind: "question",
+              asks: "fields",
+              question: "Which section?",
+              answerWith: "Pass the section.",
+            }
+          : {
+              kind: "ready",
+              title,
+              fields: { section: input.fields?.["section"] ?? onlySection },
+            },
+    );
+    services.entityRegistry.registerCreateInterceptor(
+      "doc",
+      async (input): Promise<CreateInterceptionResult> => {
+        saved.push(input);
+        return {
+          kind: "handled",
+          result: {
+            success: true,
+            data: { entityId: "river-atlas", status: "created" },
+          },
+        };
+      },
+    );
+    return { messages, saved, tool: createEntityCreateTool(services) };
+  }
+
+  test.each(["", "  ", title, "Maps", "canoe", "pag"])(
+    "asks rather than proposing an unstated section %j, then accepts an answer",
+    async (section) => {
+      const { messages, tool } = page();
+      const input = { entityType: "doc", title, fields: { section }, source };
+      const result = await tool.handler(input, agent);
+      expect(expectToolError(result).error).toContain("Which section?");
+      messages.push(message("River Atlas", "answer"));
+      const reply = await tool.handler(
+        {
+          ...input,
+          fields: { section: title },
+          source: { ...source, messageId: "page" },
+        },
+        agent,
+      );
+      expect(expectConfirmationArgs(reply)).toMatchObject({
+        fields: { section: title },
+        source: { messageId: "page" },
+      });
+    },
+  );
+
+  test("allows a section named before or after the pasted page, even if it repeats the heading", async () => {
+    for (const [before, after] of [
+      [`Save in ${title}.\n\n`, ""],
+      [save, `\n\nFile under ${title}.`],
+    ] as const) {
+      const { tool } = page(before, after);
+      const result = await tool.handler(
+        {
+          entityType: "doc",
+          title,
+          fields: { section: title },
+          source: {
+            ...source,
+            startAfter: before,
+            ...(after && { endBefore: after }),
+          },
+        },
+        agent,
+      );
+      expect(expectConfirmationArgs(result)).toMatchObject({
+        fields: { section: title },
+      });
+    }
+  });
+
+  test("a section is not a prefix ending before a combining mark", async () => {
+    const instruction = "कला\n\n";
+    const { tool } = page(instruction);
+    const result = await tool.handler(
+      {
+        entityType: "doc",
+        title,
+        fields: { section: "कल" },
+        source: { ...source, startAfter: instruction },
+      },
+      agent,
+    );
+    expect(expectToolError(result).error).toContain("Which section?");
+  });
+
+  test("an implicit retry keeps the original text through approval", async () => {
+    const { messages, tool, saved } = page();
+    const input = {
+      entityType: "doc",
+      title,
+      fields: { section: "Maps" },
+      source,
+    };
+    expect(expectToolError(await tool.handler(input, agent)).error).toContain(
+      "Which section?",
+    );
+    messages.push(message("Navigation", "answer"));
+    const reply = await tool.handler(
+      {
+        ...input,
+        source: { kind: "user-message" },
+        fields: { section: "Navigation" },
+      },
+      agent,
+    );
+    const args = expectConfirmationArgs(reply);
+    expect(args).toMatchObject({
+      fields: { section: "Navigation" },
+      source: { messageId: "page" },
+    });
+    await tool.handler(args, context);
+    expect(saved).toMatchObject([
+      { content: pasted, fields: { section: "Navigation" } },
+    ]);
+  });
+
+  test("the only section, not a guess, goes into the approval and the save", async () => {
+    const { tool, saved } = page(save, "", "Guide");
+    const reply = await tool.handler(
+      { entityType: "doc", title, fields: { section: "Maps" }, source },
+      agent,
+    );
+    const args = expectConfirmationArgs(reply);
+    expect(args).toMatchObject({ fields: { section: "Guide" } });
+    await tool.handler(args, context);
+    expect(saved).toMatchObject([
+      { content: pasted, fields: { section: "Guide" } },
+    ]);
+  });
+
+  test("a direct client can set its own section", async () => {
+    const { tool } = page();
+    const result = await tool.handler(
+      { entityType: "doc", title, fields: { section: "Maps" }, source },
+      context,
+    );
+    expect(expectConfirmationArgs(result)).toMatchObject({
+      fields: { section: "Maps" },
+    });
+  });
+});
+
 describe("system_create when the type needs an answer first", () => {
   test("asks before requesting approval, and saves nothing", async () => {
     const setup = fixture();

@@ -117,6 +117,7 @@ export class AuthService implements AuthBackend {
     (() => ChannelDescriptor[]) | undefined;
   private readonly accountSettingsRegistry: AccountSettingsRegistry | undefined;
   private readonly logger: Logger | undefined;
+  private readonly onPeopleGroupCreated: AuthServiceOptions["onPeopleGroupCreated"];
 
   constructor(options: AuthServiceOptions) {
     this.issuer = normalizeIssuer(options.issuer);
@@ -125,6 +126,7 @@ export class AuthService implements AuthBackend {
     this.listChannelDescriptors = options.listChannelDescriptors;
     this.accountSettingsRegistry = options.accountSettingsRegistry;
     this.logger = options.logger;
+    this.onPeopleGroupCreated = options.onPeopleGroupCreated;
     this.runtime = new AuthRuntime(
       authRuntimeOptions(options, this.issuer, (operation): Promise<void> =>
         this.operations.runBackground(operation),
@@ -482,9 +484,9 @@ export class AuthService implements AuthBackend {
   readonly entityReadGrants: EntityReadGrantAccess = {
     forPerson: (id) => this.withReadGrants((store) => store.forPerson(id)),
     forGroup: (id) => this.withReadGrants((store) => store.forGroup(id)),
-    shareWithGroup: (serviceId, groupId, target) =>
+    settleGroups: (serviceId, record, groupNames) =>
       this.withReadGrants((store) =>
-        store.shareWithGroup(serviceId, groupId, target),
+        store.settleGroups(serviceId, record, groupNames),
       ),
     keepForGroup: (actor, groupId, target) =>
       this.withReadGrants((store) =>
@@ -522,7 +524,12 @@ export class AuthService implements AuthBackend {
   readonly peopleGroups: PeopleGroupAccess = {
     list: () => this.withPeopleGroups((store) => store.list()),
     apply: (actor, operation) =>
-      this.withPeopleGroups((store) => store.apply(actor, operation)),
+      this.withPeopleGroups(async (store) => {
+        const group = await store.apply(actor, operation);
+        if (operation.action === "create")
+          this.onPeopleGroupCreated?.({ name: group.name });
+        return group;
+      }),
   };
 
   async listUsers(): Promise<AuthPrincipal[]> {

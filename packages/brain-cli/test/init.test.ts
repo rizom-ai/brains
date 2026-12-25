@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
+import { BRAIN_RECIPE_NAMES } from "../src/lib/brain-recipes";
 import {
   mkdirSync,
   mkdtempSync,
@@ -375,6 +376,24 @@ describe("brain init", () => {
       expect(readFileSync(chosen, "utf8")).toBe("Our own work");
     }
   });
+
+  // Every Markdown file at the root of the seed becomes a public note.
+  it.each([...BRAIN_RECIPE_NAMES])(
+    "explains the %s seed content outside of it, not as a note",
+    (recipe) => {
+      const dir = join(testDir, recipe);
+      scaffold(dir, { recipe });
+
+      expect(
+        readdirSync(join(dir, "seed-content"), { withFileTypes: true })
+          .filter((entry) => entry.isFile())
+          .map((entry) => entry.name),
+      ).toEqual([]);
+      expect(readFileSync(join(dir, "README.md"), "utf8")).toContain(
+        "- `seed-content/`",
+      );
+    },
+  );
 
   it("ships only fictional sample documents in recipe templates", () => {
     const recipesDir = join(import.meta.dir, "..", "templates", "recipes");
@@ -908,13 +927,13 @@ describe("brain init", () => {
       mkdirSync(join(testDir, "deploy"), { recursive: true });
       writeFileSync(
         join(testDir, "deploy", "Dockerfile"),
-        renderDockerfile()
-          .replace("curl ca-certificates git tini", "curl ca-certificates git")
-          .replace('ENTRYPOINT ["/usr/bin/tini", "--"]\n', "")
-          .replace(
-            'CMD ["bun", "--no-orphans", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
-            'CMD ["./node_modules/.bin/brain", "start"]',
+        readFileSync(
+          join(
+            import.meta.dir,
+            "fixtures/deploy-vintages/dockerfile.before-lockfile.txt",
           ),
+          "utf-8",
+        ),
       );
 
       scaffold(testDir, { recipe: "personal", deploy: true });
@@ -941,6 +960,7 @@ describe("brain init", () => {
         join(testDir, "deploy", "Dockerfile"),
         "utf-8",
       );
+      expect(dockerfile).toBe(renderDockerfile());
       expect(dockerfile).toContain("EXPOSE 8080");
       expect(dockerfile).toContain("curl ca-certificates git tini");
       expect(dockerfile).toContain('ENTRYPOINT ["/usr/bin/tini", "--"]');
@@ -1035,56 +1055,6 @@ volumes:
       expect(readFileSync(join(pin, "test.json"), "utf8")).toBe(
         "operator-owned",
       );
-    });
-
-    it("should reconcile prior generated deploy scripts when --deploy is used", () => {
-      writeFileSync(
-        join(testDir, "brain.yaml"),
-        [
-          "brain: brain",
-          "bundleContract: capability-bundles-v1",
-          "bundles: [core, site, publishing]",
-          "domain: mylittlephoney.com",
-          "",
-        ].join("\n"),
-      );
-
-      scaffold(testDir, { recipe: "personal", deploy: true });
-
-      const watchdogPath = join(
-        testDir,
-        "deploy",
-        "scripts",
-        "install-health-watchdog.ts",
-      );
-      const helpersPath = join(testDir, "deploy", "scripts", "helpers.ts");
-      const canonicalWatchdog = readFileSync(watchdogPath, "utf-8");
-      const canonicalHelpers = readFileSync(helpersPath, "utf-8");
-
-      // The pre-alpha.260 installer: no ownership-label constants, generic
-      // service-label selection.
-      const preLabelWatchdog = canonicalWatchdog
-        .replace(/export const BRAIN_WATCHDOG_LABEL[^]*?\n\n/, "")
-        .replace(
-          "--filter label=${BRAIN_WATCHDOG_LABEL_FILTER}",
-          "--filter label=service",
-        );
-      expect(preLabelWatchdog).toContain("--filter label=service");
-      writeFileSync(watchdogPath, preLabelWatchdog);
-      writeFileSync(
-        helpersPath,
-        `${canonicalHelpers}\n// prior generated vintage\n`,
-      );
-
-      const customScript = '#!/usr/bin/env bun\nconsole.log("custom");\n';
-      const dnsPath = join(testDir, "deploy", "scripts", "update-dns.ts");
-      writeFileSync(dnsPath, customScript);
-
-      scaffold(testDir, { recipe: "personal", deploy: true });
-
-      expect(readFileSync(watchdogPath, "utf-8")).toBe(canonicalWatchdog);
-      expect(readFileSync(helpersPath, "utf-8")).toBe(canonicalHelpers);
-      expect(readFileSync(dnsPath, "utf-8")).toBe(customScript);
     });
 
     it("should reconcile stale standalone deploy mounts when --deploy is used", () => {

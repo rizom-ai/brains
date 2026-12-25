@@ -38,6 +38,7 @@ import { createPendingEntity } from "./pending-ingestion";
 import { createUploadSaveHandler } from "./upload-save";
 import { sharedUploadScope } from "../service/upload-registry";
 import { admitPackageJob, toolCaller } from "../service/job-authority";
+import { readPlaceholder } from "../service/generation-placeholder";
 import type {
   AnyEntityDefinition,
   AnyEntityJobDeclaration,
@@ -504,7 +505,17 @@ export class EntityCreateRouter {
         ...queued,
         ...(entityId !== undefined && { entityId }),
         ...("generate" in job &&
-          definedFields({ source: generationSource(input) })),
+          definedFields({
+            placeholder:
+              entityId === undefined
+                ? undefined
+                : await readPlaceholder(
+                    context.entityService,
+                    this.entityType,
+                    entityId,
+                  ),
+            source: generationSource(input),
+          })),
       };
       const jobId = ownGeneration
         ? // Content work for the caller who asked, routed back to their

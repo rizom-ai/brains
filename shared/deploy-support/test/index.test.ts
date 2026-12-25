@@ -8,9 +8,7 @@ import {
   deployProvisionEnvSchema,
   deployScriptNames,
   ghcrImageRepository,
-  isStaleDeployDockerfile,
-  isStaleDeployMounts,
-  isStaleDeployScript,
+  isGeneratedCopy,
   renderDeployWorkflow,
   renderDockerfile,
   renderExtractBrainConfigScript,
@@ -109,78 +107,19 @@ describe("deploy templates", () => {
     }
   });
 
-  it("recognizes only the previous generated Docker runtime", () => {
-    const priorUncontainedRuntime = renderDockerfile().replace(
-      'CMD ["bun", "--no-orphans", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
-      'CMD ["bun", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
+  it("recognizes a generated copy only while it is untouched", () => {
+    const deploy = renderKamalDeploy({ serviceName: "brain" });
+    const withSecret = deploy.replace(
+      "    - OPENAI_API_KEY\n",
+      "    - OPENAI_API_KEY\n    - LINKEDIN_ACCESS_TOKEN\n",
     );
-    const priorUnscopedRuntime = renderDockerfile().replace(
-      '\nLABEL ai.rizom.brain.watchdog="true"\n',
-      "\n",
-    );
-    const priorHealthlessRuntime = renderDockerfile().replace(
-      /\nHEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \\\n {2}CMD curl --fail --silent --show-error http:\/\/127\.0\.0\.1:8080\/health\/live \|\| exit 1\n/,
-      "\n",
-    );
-    const legacy = priorHealthlessRuntime
-      .replace("curl ca-certificates git tini", "curl ca-certificates git")
-      .replace('ENTRYPOINT ["/usr/bin/tini", "--"]\n', "")
-      .replace(
-        'CMD ["bun", "--no-orphans", "./node_modules/@rizom/brain/dist/brain.js", "start"]',
-        'CMD ["./node_modules/.bin/brain", "start"]',
-      );
+    expect(withSecret).not.toBe(deploy);
 
-    const priorFleetSection = `# --- fleet: install published brain at pinned version (ops deploy) ---
-FROM runtime AS fleet
-ARG BRAIN_VERSION
-ARG SITE_PACKAGES
-RUN test -n "$BRAIN_VERSION" \\
- && printf '{"name":"rover-pilot-runtime","private":true}\\n' > package.json \\
- && if [ -n "$SITE_PACKAGES" ]; then \\
-      bun add @rizom/brain@$BRAIN_VERSION $SITE_PACKAGES; \\
-    else \\
-      bun add @rizom/brain@$BRAIN_VERSION; \\
-    fi
-`;
-    const current = renderDockerfile();
-    const standaloneStart = current.indexOf("# --- standalone:");
-    const fleetStart = current.indexOf("# --- fleet:");
-    const priorUnlockedStandalone = `${current.slice(0, standaloneStart)}# --- standalone: bake full project into image (brain-cli deploy) ---
-FROM runtime AS standalone
-COPY package.json ./package.json
-RUN bun install --production --ignore-scripts
-COPY . .
-
-${current.slice(fleetStart)}`;
-    const priorUnlockedFleet =
-      priorUnlockedStandalone.slice(
-        0,
-        priorUnlockedStandalone.indexOf("# --- fleet:"),
-      ) + priorFleetSection;
-    expect(isStaleDeployDockerfile(priorUnlockedStandalone)).toBe(true);
-    expect(
-      isStaleDeployDockerfile(`${priorUnlockedStandalone}\nRUN echo custom\n`),
-    ).toBe(false);
-    expect(isStaleDeployDockerfile(priorUnlockedFleet)).toBe(true);
-    expect(
-      isStaleDeployDockerfile(`${priorUnlockedFleet}\nRUN echo custom\n`),
-    ).toBe(false);
-    expect(isStaleDeployDockerfile(priorUncontainedRuntime)).toBe(true);
-    expect(isStaleDeployDockerfile(priorUnscopedRuntime)).toBe(true);
-    expect(isStaleDeployDockerfile(priorHealthlessRuntime)).toBe(true);
-    expect(isStaleDeployDockerfile(legacy)).toBe(true);
-    expect(isStaleDeployDockerfile(renderDockerfile())).toBe(false);
-    expect(isStaleDeployDockerfile("FROM scratch\n")).toBe(false);
-  });
-
-  it("recognizes the generated pre-readiness Kamal healthcheck", () => {
-    const previous = renderKamalDeploy({ serviceName: "brain" }).replace(
-      "path: /health/ready",
-      "path: /health",
-    );
-
-    expect(isStaleDeployMounts(previous, "brain")).toBe(true);
-    expect(isStaleDeployMounts("service: custom\n", "brain")).toBe(false);
+    expect(isGeneratedCopy("config/deploy.yml", deploy)).toBe(true);
+    expect(isGeneratedCopy("config/deploy.yml", withSecret)).toBe(false);
+    expect(isGeneratedCopy("deploy/Dockerfile", renderDockerfile())).toBe(true);
+    expect(isGeneratedCopy("deploy/Dockerfile", "FROM scratch\n")).toBe(false);
+    expect(isGeneratedCopy("README.md", deploy)).toBe(false);
   });
 
   it("checks proxied standalone hostnames and fails on TLS or origin errors", () => {
@@ -364,39 +303,6 @@ echo "$ALIAS_CODE"
     );
     expect(deployIndex).toBeGreaterThan(-1);
     expect(watchdogIndex).toBeGreaterThan(deployIndex);
-  });
-
-  it("reconciles prior generated deploy script vintages", () => {
-    for (const script of deployScriptNames) {
-      const canonical = readFileSync(resolveDeployScriptPath(script), "utf8");
-      const priorVintage = `${canonical}\n// prior generated vintage\n`;
-      const operatorOwned = '#!/usr/bin/env bun\nconsole.log("custom");\n';
-
-      expect(isStaleDeployScript(script, canonical, canonical)).toBe(false);
-      expect(isStaleDeployScript(script, priorVintage, canonical)).toBe(true);
-      expect(isStaleDeployScript(script, operatorOwned, canonical)).toBe(false);
-    }
-  });
-
-  it("flags the pre-label health watchdog installer as stale", () => {
-    const canonical = readFileSync(
-      resolveDeployScriptPath("install-health-watchdog.ts"),
-      "utf8",
-    );
-    const preLabelInstaller = canonical
-      .replace(/export const BRAIN_WATCHDOG_LABEL[^]*?\n\n/, "")
-      .replace(
-        "--filter label=${BRAIN_WATCHDOG_LABEL_FILTER}",
-        "--filter label=service",
-      );
-    expect(preLabelInstaller).toContain("--filter label=service");
-    expect(
-      isStaleDeployScript(
-        "install-health-watchdog.ts",
-        preLabelInstaller,
-        canonical,
-      ),
-    ).toBe(true);
   });
 
   it("exports deploy env schema fragments", () => {

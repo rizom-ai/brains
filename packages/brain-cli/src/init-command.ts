@@ -147,11 +147,17 @@ export const initCommand: BrainCommand = defineCommand({
 
     mkdirSync(dir, { recursive: true });
     const { scaffold } = await import("./commands/init");
-    scaffold(dir, finalOptions);
+    const { keptDeployFiles } = scaffold(dir, finalOptions);
 
     return {
       success: true,
-      message: `Brain instance ready in ${dir}`,
+      message: [
+        `Brain instance ready in ${dir}`,
+        ...keptDeployFiles.map(
+          (file) =>
+            `Kept ${file}: it differs from this version's file and may hold your edits. brain init ${target} --deploy --regen replaces it.`,
+        ),
+      ].join("\n"),
     };
   },
 });

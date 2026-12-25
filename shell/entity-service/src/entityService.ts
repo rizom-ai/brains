@@ -16,6 +16,7 @@ import type {
 } from "./entity-grouping";
 import { SHELL_CHANNELS } from "@brains/contracts";
 import type { EntityDB } from "./db";
+import type { RecordWithGroups } from "./entity-service-types";
 import { dbUrlToPath, type EmbeddingDB } from "./db/embedding-db";
 import type {
   EntityDbConfig,
@@ -575,6 +576,11 @@ export class EntityService implements IEntityService {
 
   public deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
     return this.writes.deleteEntity(request);
+  }
+
+  public async listRecordsWithGroups(): Promise<RecordWithGroups[]> {
+    await this.initialize();
+    return this.entityQueries.listRecordsWithGroups();
   }
 
   public purgeEntityType(entityType: string): Promise<number> {
