@@ -69,6 +69,7 @@ import documentPackage, {
   documentDescriptionPackage,
 } from "@brains/document-plugin";
 import emailInterface from "@brains/email";
+import calendarPackage from "@brains/calendar";
 import discussionsPackage from "@brains/discussions";
 import emailWorkflowsPackage from "@brains/email-workflows";
 import imagePackage, { imageAltTextPackage } from "@brains/image-plugin";
@@ -710,6 +711,10 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     ),
     packageCapability("hacker-news", "@brains/hacker-news", hackerNewsPackage, {
       pluginId: "hacker-news",
+    }),
+    // The calendar and its event type, which installs as itself.
+    packageCapability("calendar", "@brains/calendar", calendarPackage, {
+      pluginId: "calendar",
     }),
     packageCapability(
       "unified-inbox",

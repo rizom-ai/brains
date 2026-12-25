@@ -91,6 +91,13 @@ docs:
     description: Mount the brain as a network drive and keep an Obsidian vault in step with it
     source: docs/drive-and-obsidian.md
 
+  - id: calendar
+    title: Calendar
+    section: Use a brain
+    order: 5
+    description: Keep events, follow other calendars and connect Google Calendar
+    source: docs/calendar.md
+
   - id: entity-types-reference
     title: Entity Types Reference
     section: Technical reference
