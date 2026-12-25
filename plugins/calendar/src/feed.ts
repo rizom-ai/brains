@@ -8,6 +8,7 @@ import {
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import { toICalendar } from "./ics-write";
+import { PUBLIC_FEED_PATH } from "./public-events";
 import type { CalendarEntry } from "./model";
 import type { Kept } from "./store";
 
@@ -40,7 +41,11 @@ type NoInput = z.ZodObject<Record<never, never>>;
 type LinksOutputSchema = z.ZodObject<{
   links: z.ZodArray<
     z.ZodObject<{
-      id: z.ZodEnum<{ restricted: "restricted"; shared: "shared" }>;
+      id: z.ZodEnum<{
+        restricted: "restricted";
+        shared: "shared";
+        public: "public";
+      }>;
       label: z.ZodString;
       description: z.ZodString;
       url: z.ZodString;
@@ -50,7 +55,7 @@ type LinksOutputSchema = z.ZodObject<{
 export const linksOutput: LinksOutputSchema = z.object({
   links: z.array(
     z.object({
-      id: z.enum(FEED_SCOPES),
+      id: z.enum([...FEED_SCOPES, "public"]),
       label: z.string(),
       description: z.string(),
       url: z.string(),
@@ -66,7 +71,7 @@ export const calendarLinks: ReadDefinition<
 > = defineRead({
   name: "links",
   description:
-    "Read the addresses another calendar (Google Calendar, Apple Calendar, Outlook) subscribes to, to show the brain's events: one for every event and one for the team's events only. Whoever holds an address reads those events, so hand one only to the person who asked.",
+    "Read the addresses another calendar (Google Calendar, Apple Calendar, Outlook) subscribes to, to show the brain's events: one for every event, one for the team's events only, and one for the public events. Whoever holds one of the first two reads those events, so hand one only to the person who asked; the public one is no secret.",
   permission: "admin",
   input: z.object({}),
   output: linksOutput,
@@ -90,6 +95,12 @@ export const calendarResetLinks: ActionDefinition<
   output: z.object({ reset: z.boolean() }),
 });
 
+const PUBLIC_LABEL = {
+  label: "Public events",
+  description:
+    "Only events anyone may see. Safe to put on a site; it is the same address for everyone.",
+};
+
 function digest(value: string): Buffer {
   return createHash("sha256").update(value).digest();
 }
@@ -101,7 +112,7 @@ export interface FeedDeps {
   /** The brain's name, which the calendar carries. */
   name(): string;
   /** The brain's events as an address's scope sees them. */
-  events(scope: FeedScope): Promise<CalendarEntry[]>;
+  events(scope: FeedScope | "public"): Promise<CalendarEntry[]>;
   now(): Date;
 }
 
@@ -112,6 +123,8 @@ export interface CalendarFeed {
   reset(): Promise<{ reset: boolean }>;
   /** The feed, admitted without a login: its address is the secret. */
   route(): WebRouteDefinition;
+  /** The public events, for anyone: the address is the same for everyone. */
+  publicRoute(): WebRouteDefinition;
 }
 
 export function calendarFeed(deps: FeedDeps): CalendarFeed {
@@ -131,23 +144,31 @@ export function calendarFeed(deps: FeedDeps): CalendarFeed {
   const notFound = (): Response => new Response("Not found", { status: 404 });
   return {
     read: async () => ({
-      links: await Promise.all(
-        FEED_SCOPES.map(async (scope) => {
-          await deps.links.setIfNotExists(scope, {
-            token: randomBytes(32).toString("base64url"),
-          });
-          const kept = await deps.links.get(scope);
-          if (!kept) throw new Error(`The ${scope} calendar address was lost`);
-          return {
-            id: scope,
-            ...LABELS[scope],
-            url: new URL(
-              `${FEED_PATH}/${kept.token}.ics`,
-              deps.origin,
-            ).toString(),
-          };
-        }),
-      ),
+      links: [
+        ...(await Promise.all(
+          FEED_SCOPES.map(async (scope) => {
+            await deps.links.setIfNotExists(scope, {
+              token: randomBytes(32).toString("base64url"),
+            });
+            const kept = await deps.links.get(scope);
+            if (!kept)
+              throw new Error(`The ${scope} calendar address was lost`);
+            return {
+              id: scope,
+              ...LABELS[scope],
+              url: new URL(
+                `${FEED_PATH}/${kept.token}.ics`,
+                deps.origin,
+              ).toString(),
+            };
+          }),
+        )),
+        {
+          id: "public" as const,
+          ...PUBLIC_LABEL,
+          url: new URL(PUBLIC_FEED_PATH, deps.origin).toString(),
+        },
+      ],
     }),
     reset: async (): ReturnType<CalendarFeed["reset"]> => {
       await deps.links.clear();
@@ -180,6 +201,26 @@ export function calendarFeed(deps: FeedDeps): CalendarFeed {
           },
         });
       },
+    }),
+    publicRoute: () => ({
+      path: PUBLIC_FEED_PATH,
+      method: "GET",
+      public: true,
+      handler: async (): Promise<Response> =>
+        new Response(
+          toICalendar({
+            name: deps.name(),
+            host: new URL(deps.origin).host,
+            entries: await deps.events("public"),
+            now: deps.now(),
+          }),
+          {
+            headers: {
+              "content-type": "text/calendar; charset=utf-8",
+              "cache-control": "public, max-age=300",
+            },
+          },
+        ),
     }),
   };
 }

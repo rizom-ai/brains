@@ -541,9 +541,20 @@ export const calendarWorkspace: ReturnType<
                     hint: "Leave empty for an event that happens once.",
                     options: REPEATS,
                   },
-                  shared: {
-                    label: "The whole team sees it",
-                    control: "checkbox" as const,
+                  visibility: {
+                    label: "Who sees it",
+                    control: "select" as const,
+                    hint: "Left empty, only Admins. A public event is on the site.",
+                    options: [
+                      { value: "restricted", label: "Only Admins" },
+                      { value: "shared", label: "The whole team" },
+                      { value: "public", label: "Anyone" },
+                    ],
+                  },
+                  dateLabel: {
+                    label: "Date as the site words it",
+                    control: "text" as const,
+                    hint: "For a date not fixed yet, such as Early February 2027.",
                   },
                   notes: { label: "Notes", control: "textarea" as const },
                 },

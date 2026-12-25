@@ -166,7 +166,7 @@ describe("creating an event", () => {
     expect((await stored())[0]?.id).toBe("late-call-2027-03-16");
   });
 
-  it("is never public, and says so", async () => {
+  it("is kept only once the request says who sees it", async () => {
     const result = await create({
       title: "Kickoff",
       content: "Bring the plan.",
@@ -174,6 +174,22 @@ describe("creating an event", () => {
     });
     expect(JSON.stringify(result)).toContain("restricted");
     expect(await stored()).toHaveLength(0);
+  });
+
+  it("can be public, with how its date reads while it is not fixed", async () => {
+    await create({
+      title: "Open evening",
+      visibility: "public",
+      content: "Everyone is welcome.",
+      fields: {
+        start: "2027-02-01T00:00:00Z",
+        allDay: true,
+        dateLabel: "Early February 2027",
+      },
+    });
+    const [event] = await stored();
+    expect(event?.visibility).toBe("public");
+    expect(event?.metadata).toMatchObject({ dateLabel: "Early February 2027" });
   });
 
   it("can be shared with the team", async () => {
