@@ -266,6 +266,7 @@ A record read through an `EntityReader`, or handed to any declared slot, is an `
 - `defaultSort` sets the default `system_list` order: at most ten `{ field, direction: "asc" | "desc", nullsFirst?, nullsLast? }` entries with field names of 1–100 characters.
 - `markdownImport: true` opts into upload text extraction through `system_create`; it grants no write permission.
 - `retiredFields` and `translatedFields` name frontmatter keys the type no longer owns: retired keys are read past and removed on start, translated keys are still read and moved to their new field.
+- `guardedFields` names fields an ordinary write leaves as stored, and a create leaves out, whoever writes. Only an action of the brain that names the field, or the import of the record’s own file, sets one.
 - `containedIn` names the type whose records contain this one, as a book contains its sections.
 - `memberGroup: { label, multiple }` declares the group this collection type's members join it through, as posts join a series: a list field on the member named after this type, holding the collection's title.
 - `freezesReferences: { field, statuses, types }` holds local entries read-only while an owner has a matching status and names them in its array of entry addresses. Only the listed target types are affected. A heading freezes the entire entry. Remote links have no effect. Frozen entries remain readable but are excluded from normal search.

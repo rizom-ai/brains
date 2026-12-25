@@ -2,7 +2,8 @@ import { expect, it } from "bun:test";
 import { RoomPlan } from "../src/room-plan";
 import { RoomVault } from "../src/room-vault";
 import { attention } from "../ui-react/src/room-attention";
-import type { Room } from "@brains/contracts";
+import type { Room, RoomMissedView } from "@brains/contracts";
+import type { Rule } from "../src/room-plan-contract";
 const room: Room = {
   id: "!room",
   name: "Launch",
@@ -92,7 +93,16 @@ it("claims a watch once across hosts, never sends old text, and discards a match
     ],
   };
   let calls = 0;
-  const run = async (ids: string[]): Promise<string> => {
+  const read = async (): Promise<RoomMissedView> => ({
+    hasBrain: true,
+    you: "Me",
+    isAll: true,
+    said: [
+      { id: "1", from: "Bob", sentAt: 100, text: "Can you review Friday?" },
+      { id: "2", from: "Bob", sentAt: 2000, text: "Report" },
+    ],
+  });
+  const run = async (_rule: Rule, ids: string[]): Promise<string> => {
     expect(ids).toEqual(["2"]);
     calls++;
     await a.change(
@@ -104,7 +114,9 @@ it("claims a watch once across hosts, never sends old text, and discards a match
     return "2";
   };
   await Promise.all(
-    [a, b].map((plan) => plan.tick(owner, [fresh], 1000 + 900000, run)),
+    [a, b].map((plan) =>
+      plan.tick(owner, { rooms: [fresh] }, 1000 + 900000, { read, run }),
+    ),
   );
   expect(calls).toBe(1);
   expect((await a.view(owner, [fresh])).rules).toEqual([]);

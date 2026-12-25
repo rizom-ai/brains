@@ -166,6 +166,78 @@ export function dropFields(
   return result === record ? undefined : result;
 }
 
+/** The fields a type guards that a write was not given leave to set. */
+export function withheldFields(
+  config: { guardedFields?: readonly string[] | undefined },
+  options:
+    { guardedFields?: readonly string[] | "all" | undefined } | undefined,
+): readonly string[] {
+  const given = options?.guardedFields ?? [];
+  return given === "all"
+    ? []
+    : (config.guardedFields ?? []).filter((field) => !given.includes(field));
+}
+
+/** A record with these keys as another holds them: absent where it has none. */
+function withKeysOf(
+  record: Record<string, unknown>,
+  keys: readonly string[],
+  source: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const changed = keys.filter(
+    (key) => JSON.stringify(record[key]) !== JSON.stringify(source[key]),
+  );
+  if (changed.length === 0) return undefined;
+  return Object.fromEntries(
+    Object.entries({
+      ...record,
+      ...Object.fromEntries(changed.map((key) => [key, source[key]])),
+    }).filter(([key, value]) => value !== undefined || !changed.includes(key)),
+  );
+}
+
+/**
+ * A written record with the given fields as the stored one has them, in its
+ * metadata and in the header of its document: absent where nothing is stored.
+ */
+export function withStoredFields<
+  T extends { content: string; metadata: Record<string, unknown> },
+>(
+  written: T,
+  fields: readonly string[],
+  stored?: { content: string; metadata: Record<string, unknown> },
+): T {
+  if (fields.length === 0) return written;
+  const metadata = withKeysOf(written.metadata, fields, stored?.metadata ?? {});
+  const document = readMarkdownFrontmatter(written.content);
+  const header = recordSchema.safeParse(document.data);
+  // A body alone states no header: its fields are the metadata's to write.
+  const kept =
+    header.success && Object.keys(header.data).length > 0
+      ? withKeysOf(header.data, fields, storedHeader(stored))
+      : undefined;
+  return {
+    ...written,
+    ...(metadata && { metadata }),
+    ...(kept && {
+      content:
+        Object.keys(kept).length > 0
+          ? generateMarkdown(kept, document.content)
+          : headerlessDocument(document.content),
+    }),
+  };
+}
+
+function storedHeader(
+  stored: { content: string } | undefined,
+): Record<string, unknown> {
+  if (!stored) return {};
+  const header = recordSchema.safeParse(
+    readMarkdownFrontmatter(stored.content).data,
+  );
+  return header.success ? header.data : {};
+}
+
 /** Markdown with the given frontmatter keys removed; unchanged when it has none of them. */
 export function withoutFrontmatterFields(
   content: string,
