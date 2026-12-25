@@ -2,6 +2,7 @@ import { documentOrigin } from "@brains/document";
 import { detectImageFormatFromBytes, imageMediaType } from "@brains/image";
 import {
   contentOfYamlFile,
+  extractGroupsFromMarkdown,
   yamlFileOf,
 } from "@brains/sdk/internal/entity-runtime";
 import type { ServiceEntityMirrorClient } from "@brains/sdk/internal/service-runtime";
@@ -225,9 +226,11 @@ export class FileOperations {
     if (!(await pathExists(oldPath))) return;
     const old = await readFile(oldPath, "utf-8");
     const read = this.entityService.deserializeEntity(old, entity.entityType);
+    const groups = extractGroupsFromMarkdown(old);
     const asWritten = this.entityService.serializeEntity({
       ...entity,
       ...read,
+      ...(groups && { groups }),
       content: read.content ?? old,
     });
     if (computeContentHash(asWritten) !== computeContentHash(serialized))
@@ -623,11 +626,18 @@ export class FileOperations {
   ): Promise<void> {
     const metadata = entity.metadata;
     const persistable: Record<string, unknown> = {};
-    // Like Markdown frontmatter, only the record's visibility travels with it.
-    if (entity.visibility !== "public")
+    // Like Markdown frontmatter, who may read the record travels with it.
+    if (entity.visibility !== "public") {
       persistable["visibility"] = entity.visibility;
+      if (entity.groups?.length) persistable["groups"] = entity.groups;
+    }
     for (const [key, value] of Object.entries(metadata)) {
-      if (key === "mimeType" || key === "sizeBytes" || key === "visibility")
+      if (
+        key === "mimeType" ||
+        key === "sizeBytes" ||
+        key === "visibility" ||
+        key === "groups"
+      )
         continue;
       if (value === undefined) continue;
       persistable[key] = value;

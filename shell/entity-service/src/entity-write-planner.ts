@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { groupsAtVisibility } from "@brains/contracts";
 import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
@@ -66,6 +67,16 @@ function assertFixedVisibility(
       message: `A ${entity.entityType} is always ${fixed}; it cannot be stored as ${entity.visibility}.`,
     },
   ]);
+}
+
+/** The entity kept for these groups, or for none when it is public. */
+function keptFor(
+  entity: BaseEntity,
+  groups: readonly string[] | undefined,
+): BaseEntity {
+  const { groups: _requested, ...rest } = entity;
+  const named = groupsAtVisibility(groups, entity.visibility);
+  return named.length > 0 ? { ...rest, groups: named } : rest;
 }
 
 export interface FoldRemoval {
@@ -184,10 +195,11 @@ export class EntityWritePlanner {
       contentHash: computeContentHash(current.content),
     };
 
-    const validatedEntity = this.entityRegistry.validateEntity(
+    const requested = this.entityRegistry.validateEntity(
       entity["entityType"],
       entityWithDefaults,
     );
+    const validatedEntity = keptFor(requested, requested.groups);
 
     await validatePersist(this.entityRegistry, validatedEntity, "create");
     options?.signal?.throwIfAborted();
@@ -241,6 +253,23 @@ export class EntityWritePlanner {
     return rows.at(0)?.content;
   }
 
+  /** The groups the stored row is kept for, when it is stored. */
+  private async storedGroups(
+    entity: BaseEntity,
+  ): Promise<string[] | undefined> {
+    const rows = await this.db
+      .select({ groups: entities.groups })
+      .from(entities)
+      .where(
+        and(
+          eq(entities.id, entity.id),
+          eq(entities.entityType, entity.entityType),
+        ),
+      )
+      .limit(1);
+    return rows.at(0)?.groups ?? undefined;
+  }
+
   /**
    * Validate and serialize an update, read the row it replaces, and settle
    * every check that can refuse or skip it before a transaction opens.
@@ -291,9 +320,14 @@ export class EntityWritePlanner {
       contentHash: computeContentHash(current.content),
     };
 
-    const validatedEntity = this.entityRegistry.validateEntity(
+    const requested = this.entityRegistry.validateEntity(
       entity.entityType,
       updatedEntity,
+    );
+    // A write that says nothing about groups keeps the stored ones.
+    const validatedEntity = keptFor(
+      requested,
+      requested.groups ?? (await this.storedGroups(requested)),
     );
 
     const stored = this.entitySerializer.keepsStoredFrontmatter(
@@ -330,6 +364,7 @@ export class EntityWritePlanner {
       .select({
         contentHash: entities.contentHash,
         visibility: entities.visibility,
+        groups: entities.groups,
         metadata: entities.metadata,
       })
       .from(entities)
@@ -401,6 +436,8 @@ export class EntityWritePlanner {
           !receipt &&
           existingEntity.contentHash === contentHash &&
           existingEntity.visibility === validatedEntity.visibility &&
+          stableJson(existingEntity.groups ?? []) ===
+            stableJson(validatedEntity.groups ?? []) &&
           stableJson(existingEntity.metadata) === stableJson(metadata),
       },
     };

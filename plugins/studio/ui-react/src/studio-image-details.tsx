@@ -209,6 +209,15 @@ export function StudioImageDetails(props: {
                 }}
                 dirty={saving || title !== details.title || alt !== details.alt}
                 onChange={setShared}
+                onWritten={() =>
+                  void api.fetchImageDetails(details.id).then(
+                    (latest) => {
+                      setDetails(latest);
+                      setShared(undefined);
+                    },
+                    () => undefined,
+                  )
+                }
               />
             )}
           </div>

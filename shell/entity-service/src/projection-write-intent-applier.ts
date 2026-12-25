@@ -1,5 +1,6 @@
 import { deleteEntityFts, insertEntityFts } from "./entity-fts";
 import { and, eq } from "drizzle-orm";
+import { groupsAtVisibility } from "@brains/contracts";
 import { computeContentHash } from "@brains/utils/hash";
 import type { EntityDB } from "./db";
 import type { EntityExportStore } from "./entity-export-store";
@@ -10,6 +11,7 @@ import type {
 } from "./projection-contracts";
 import { entities } from "./schema/entities";
 import { sharingKeyForUpdate } from "./entity-sharing";
+import { applyGroupsToMarkdown } from "./frontmatter";
 import {
   projectionEntityOwners,
   type ProjectionChangedTarget,
@@ -99,6 +101,7 @@ export class ProjectionWriteIntentApplier {
         created: entities.created,
         metadata: entities.metadata,
         visibility: entities.visibility,
+        groups: entities.groups,
       })
       .from(entities)
       .where(
@@ -137,9 +140,18 @@ export class ProjectionWriteIntentApplier {
       return { entityType, entityId, operation: "delete" };
     }
 
+    // A rule never says whose record it is: the groups it is kept for stay.
+    const groups = groupsAtVisibility(
+      existing?.groups ?? undefined,
+      intent.entity.visibility,
+    );
+    const content = this.storagePolicy?.isAssetBacked(entityType)
+      ? intent.entity.content
+      : applyGroupsToMarkdown(intent.entity.content, groups);
     const candidate: ProjectionPersistEntity = {
       ...intent.entity,
-      contentHash: computeContentHash(intent.entity.content),
+      content,
+      contentHash: computeContentHash(content),
       created: new Date(existing?.created ?? changedAt).toISOString(),
       updated: new Date(changedAt).toISOString(),
     };
@@ -214,6 +226,7 @@ export class ProjectionWriteIntentApplier {
           contentHash,
           metadata: entity.metadata,
           visibility: entity.visibility,
+          groups: groups.length > 0 ? groups : null,
           updated: changedAt,
         })
         .where(

@@ -102,6 +102,8 @@ export interface FieldDescriptor {
   required?: boolean;
   default?: unknown;
   options?: string[];
+  /** What an option is called, where its own words would not say it. */
+  optionLabels?: Record<string, string>;
   condition?: { field: string; value: unknown };
   field?: FieldDescriptor;
   fields?: FieldDescriptor[];
@@ -232,6 +234,8 @@ interface SharingDisclosure {
 
 export interface EntityDetail extends EntitySummary, SharingDisclosure {
   sourceNoteId?: string;
+  /** Who may read it, asked for this entry instead of as its type asks. */
+  accessFields?: FieldDescriptor[];
   body: string;
   contentHash: string;
   created: string;

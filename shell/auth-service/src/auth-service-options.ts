@@ -1,4 +1,7 @@
-import type { AuthIdentityLinkedPayload } from "@brains/contracts";
+import type {
+  AuthIdentityLinkedPayload,
+  PeopleGroupCreatedPayload,
+} from "@brains/contracts";
 import { isLoopbackIssuer, normalizeIssuer } from "@brains/plugins";
 import type {
   AccountSettingsRegistry,
@@ -73,6 +76,8 @@ export interface AuthServiceOptions {
   onAccountDeleted?: (actorId: string) => void;
   /** Told when an identity came with a brain the person linked. */
   onIdentityLinked?: (linked: AuthIdentityLinkedPayload) => void;
+  /** Told when there is a new people group to keep records for. */
+  onPeopleGroupCreated?: (created: PeopleGroupCreatedPayload) => void;
   accountSettingsRegistry?: AccountSettingsRegistry;
   logger?: Logger;
 }

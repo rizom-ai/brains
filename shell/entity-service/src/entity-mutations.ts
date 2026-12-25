@@ -330,6 +330,7 @@ export class EntityMutations {
           content: markdown,
           contentHash: plan.contentHash,
           visibility: entity.visibility,
+          groups: entity.groups ?? null,
           metadata,
           created: new Date(entity.created).getTime(),
           updated: new Date(entity.updated).getTime(),
@@ -578,6 +579,7 @@ export class EntityMutations {
               content: markdown,
               contentHash,
               visibility: entity.visibility,
+              groups: entity.groups ?? null,
               metadata,
               updated: new Date(entity.updated).getTime(),
             })

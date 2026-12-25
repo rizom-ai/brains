@@ -40,6 +40,7 @@ import { handleFormTrial } from "./form-trial";
 import { collectionMembersPage, collectionMemberCounts } from "./collections";
 import { handleGroupingRead } from "./editor-groupings";
 import {
+  defaultVisibility,
   handleCreateEntity,
   handlePreviewDestination,
 } from "./editor-entity-create";
@@ -200,14 +201,25 @@ export function createEditorRoutes(
         headers: { "Cache-Control": "no-store" },
       });
     }
+    const levels = await Promise.all(
+      ["note", "document"].map(async (type) => ({
+        type,
+        level: await defaultVisibility(context, resolution.access, type),
+      })),
+    );
+    const noPublic = levels.flatMap(({ type, level }) =>
+      level === "public" ? [] : [type],
+    );
     return new Response(
       renderEditorShellHtml({
         assetPath: `${assetPrefix}/${manifest.entrypoints.script}`,
         stylesheetPath: `${assetPrefix}/${manifest.entrypoints.stylesheet}`,
         basePath: shellPath,
         sharedNotes:
-          options.defaultNoteVisibility === "shared" &&
-          canWriteVisibility(resolution.access.permissionLevel, "shared"),
+          noPublic.includes("note") ||
+          (options.defaultNoteVisibility === "shared" &&
+            canWriteVisibility(resolution.access.permissionLevel, "shared")),
+        noPublic,
         sessionHref: `/logout?return_to=${encodeURIComponent(returnTo)}`,
         dashboardHref: `${dashboardHref ?? "/dashboard"}?view=public`,
         // A brain with a public site offers it from the account menu.
@@ -313,6 +325,7 @@ export function createEditorRoutes(
       routePath,
       assignments: options.assignments,
       roomPreferences: options.roomPreferences,
+      roomPlan: options.roomPlan,
     }),
     ...commentsRoutes({ api, getContext }),
     ...sharingRoutes({
@@ -360,7 +373,7 @@ export function createEditorRoutes(
           context,
           routePath,
           query,
-          visibilityScope: access.visibilityScope,
+          access,
           entityDisplay,
         }).catch(() => []);
         const actions = await workspaceRegistry.listPaletteActions(
@@ -389,7 +402,7 @@ export function createEditorRoutes(
             routePath,
             query,
             related: true,
-            visibilityScope: access.visibilityScope,
+            access,
             entityDisplay: getEntityDisplay(),
           });
           return jsonResponse(

@@ -192,6 +192,28 @@ async function bookmark(
 }
 
 describe("picking up a channel's action items", () => {
+  it("skips an answer made from a group's own records, and what was asked for it", async () => {
+    const answered: Message[] = [
+      ...channel.slice(0, 3),
+      message(4, jo, "What will the board cut?"),
+      {
+        ...message(5, jo, "The board will cut the choir."),
+        role: "assistant",
+        metadata: { groupRecordsOf: ["grp_board"] },
+      },
+      message(6, niels, "Thanks all."),
+    ];
+    const { deps, extract } = brain(answered);
+    expect(await pickUpChannel(deps, CONVERSATION, "job-1")).toMatchObject({
+      status: "processed",
+      through: 6,
+    });
+    const read = JSON.stringify(extract.mock.calls);
+    expect(read).toContain("The INC meeting went well.");
+    expect(read).toContain("Thanks all.");
+    expect(read).not.toContain("board");
+  });
+
   it("adds a shared card per item, named by its message, and moves the bookmark", async () => {
     const { context, deps, found } = brain();
     found([item(2, jo, "Send INC the proposal")]);

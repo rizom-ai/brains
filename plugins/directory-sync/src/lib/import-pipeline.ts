@@ -14,10 +14,8 @@ import type { ImportResult, RawEntity } from "../types";
 import type { FileOperations } from "./file-operations";
 import type { Quarantine } from "./quarantine";
 import type { ImageJobQueueDeps } from "./image-job-queue";
-import {
-  getImportContentSkipMessage,
-  getImportContentSkipReason,
-} from "./import-content-filter";
+import { unwrittenFile } from "@brains/entity-placement";
+import { getImportContentSkipMessage } from "./import-content-filter";
 import { deserializeImportEntity } from "./import-deserialization";
 import { queueImportImageConversions } from "./import-image-conversions";
 import { getImportPathDecision } from "./import-path-filter";
@@ -200,7 +198,7 @@ async function processEntityImport(
     ReturnType<ServiceEntityMirrorClient["getEntityWriteSnapshot"]>
   >,
 ): Promise<void> {
-  const contentSkipReason = getImportContentSkipReason(rawEntity);
+  const contentSkipReason = unwrittenFile(rawEntity.content);
   if (contentSkipReason) {
     deps.logger.debug(getImportContentSkipMessage(contentSkipReason), {
       path: filePath,

@@ -294,7 +294,7 @@ describe("picking up a channel's insights", () => {
     const shared: unknown[] = [];
     const group = mock(async (): ReturnType<ChannelPickupDeps["group"]> => ({
       userIds: new Set(["usr_jo"]),
-      share: async (record: unknown): Promise<void> => {
+      share: async (record: unknown): Promise<undefined> => {
         shared.push(record);
       },
     }));
@@ -341,7 +341,7 @@ describe("picking up a channel's insights", () => {
         },
         group: async () => ({
           userIds: new Set(),
-          share: async (record): Promise<void> => {
+          share: async (record): Promise<undefined> => {
             shared.push(record);
           },
         }),
@@ -371,10 +371,33 @@ describe("picking up a channel's insights", () => {
     ]);
   });
 
+  it("still knows what it wrote as its own once the record names the group", async () => {
+    said = groupFirst(3);
+    found = [learned(3, "Freelancers leave at the company field")];
+    const share = async ({
+      id,
+    }: {
+      id: string;
+    }): Promise<{ replaced: string; hash: string }> => {
+      const [stored] = await insights();
+      if (stored?.id !== id) throw new Error("Not the insight");
+      return { replaced: stored.contentHash, hash: "named" };
+    };
+    await pickUpChannel(
+      { ...pickup(true), group: async () => ({ userIds: new Set(), share }) },
+      CONVERSATION,
+      "job-1",
+    );
+    const [stored] = await insights();
+    expect((await deps.bookmarks.get(CONVERSATION))?.own).toEqual({
+      [stored?.id ?? ""]: "named",
+    });
+  });
+
   it("counts a group's batch as done only once it is shared", async () => {
     said = groupFirst(3);
     found = [learned(3, "Freelancers leave at the company field")];
-    const share = mock(async (): Promise<void> => {
+    const share = mock(async (): Promise<undefined> => {
       throw new Error("away");
     });
     const group = async (): ReturnType<ChannelPickupDeps["group"]> => ({
@@ -388,7 +411,7 @@ describe("picking up a channel's insights", () => {
     const bookmark = await deps.bookmarks.get(CONVERSATION);
     expect(bookmark?.processedThrough).toBe(0);
 
-    share.mockImplementation(async () => {});
+    share.mockImplementation(async () => undefined);
     await pickUpChannel(run, CONVERSATION, "job-2");
     expect(share).toHaveBeenCalledTimes(2);
     expect(await insights()).toHaveLength(1);
@@ -398,7 +421,7 @@ describe("picking up a channel's insights", () => {
     said = groupFirst(2);
     const group = async (): ReturnType<ChannelPickupDeps["group"]> => ({
       userIds: new Set(),
-      share: async (): Promise<void> => {},
+      share: async (): Promise<undefined> => undefined,
     });
 
     await pickUpChannel({ ...pickup(true), group }, CONVERSATION, "job-1");
@@ -432,7 +455,7 @@ describe("picking up a channel's insights", () => {
     extract.mockResolvedValueOnce({
       claims: [learned(3, "Team finding", said)],
     });
-    const share = mock(async (): Promise<void> => {});
+    const share = mock(async (): Promise<undefined> => undefined);
     const result = await pickUpChannel(
       {
         ...pickup(true),

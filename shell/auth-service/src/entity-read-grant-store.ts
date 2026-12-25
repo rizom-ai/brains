@@ -1,6 +1,7 @@
 import {
   entityReadGrantOperationSchema,
   entitySharingTargetSchema,
+  peopleGroupNameKey,
   type EntityReadGrantOperation as Operation,
   type EntityReadGrantReader as Reader,
   type EntitySharingTarget as Target,
@@ -155,13 +156,128 @@ export class EntityReadGrantStore {
       .orderBy(entityGroupReadGrants.id);
   }
 
-  async shareWithGroup(
+  /** What a record's group grants are, whichever instance they are for. */
+  private async groupGrantsOf(
+    db: Pick<AuthRuntimeDB, "select">,
+    { entityType, entityId }: Omit<Target, "sharingKey">,
+  ): Promise<{ id: string; groupId: string; sharingKey: string }[]> {
+    return db
+      .select({
+        id: entityGroupReadGrants.id,
+        groupId: entityGroupReadGrants.groupId,
+        sharingKey: entityGroupReadGrants.sharingKey,
+      })
+      .from(entityGroupReadGrants)
+      .where(
+        and(
+          eq(entityGroupReadGrants.entityType, entityType),
+          eq(entityGroupReadGrants.entityId, entityId),
+        ),
+      );
+  }
+
+  async settleGroups(
     serviceId: string,
+    record: Omit<Target, "sharingKey"> & { sharingKey: string | null },
+    groupNames: readonly string[],
+  ): Promise<void> {
+    const { entityType, entityId, sharingKey } = record;
+    // Every write of every record asks: most name no group and have no grant.
+    if (
+      groupNames.length === 0 &&
+      (await this.groupGrantsOf(this.db, record)).length === 0
+    )
+      return;
+    await this.db.transaction(async (tx) => {
+      const named = new Set(groupNames.map(peopleGroupNameKey));
+      const groups = named.size
+        ? await tx
+            .select({ id: authPeopleGroups.id, name: authPeopleGroups.name })
+            .from(authPeopleGroups)
+        : [];
+      const wanted = new Set(
+        groups.flatMap(({ id, name }) =>
+          sharingKey !== null && named.has(peopleGroupNameKey(name))
+            ? [id]
+            : [],
+        ),
+      );
+      const held = await this.groupGrantsOf(tx, record);
+      const audit = new AuthAuditStore(tx);
+      const entry = async (
+        action: string,
+        targetId: string,
+        groupId: string,
+      ): Promise<void> => {
+        await audit.append({
+          action,
+          targetType: "entity_read_grant",
+          targetId,
+          metadata: { groupId, serviceId },
+        });
+      };
+      for (const grant of held) {
+        if (grant.sharingKey === sharingKey && wanted.delete(grant.groupId))
+          continue;
+        await tx
+          .delete(entityGroupReadGrants)
+          .where(eq(entityGroupReadGrants.id, grant.id));
+        await entry("auth.entity_read.revoked", grant.id, grant.groupId);
+      }
+      if (sharingKey === null) return;
+      for (const groupId of wanted) {
+        const id = createPrefixedId("ergg");
+        await tx.insert(entityGroupReadGrants).values({
+          id,
+          groupId,
+          entityType,
+          entityId,
+          sharingKey,
+          grantedBy: serviceId,
+          createdAt: Date.now(),
+        });
+        await entry("auth.entity_read.granted", id, groupId);
+      }
+    });
+  }
+
+  /**
+   * A record one of the group's own members made for it, or an Admin did.
+   * The actor is checked in the write itself: being let in by a route is
+   * not being a member now.
+   */
+  async keepForGroup(
+    actorUserId: string,
     groupId: string,
     input: Target,
   ): Promise<void> {
     const target = entitySharingTargetSchema.parse(input);
     await this.db.transaction(async (tx) => {
+      const [actor] = await tx
+        .select({ role: authUsers.role, personId: authUsers.personId })
+        .from(authUsers)
+        .where(
+          and(eq(authUsers.id, actorUserId), eq(authUsers.status, "active")),
+        );
+      const [member] = actor
+        ? await tx
+            .select({ id: authPeopleGroupMembers.id })
+            .from(authPeopleGroupMembers)
+            .where(
+              and(
+                eq(authPeopleGroupMembers.groupId, groupId),
+                eq(authPeopleGroupMembers.personId, actor.personId),
+              ),
+            )
+        : [];
+      const [group] = await tx
+        .select({ id: authPeopleGroups.id })
+        .from(authPeopleGroups)
+        .where(eq(authPeopleGroups.id, groupId));
+      if (!group || !actor || (actor.role !== "admin" && !member))
+        throw new Error(
+          "Only an active member of the group, or an Admin, keeps a record for it",
+        );
       const [grant] = await tx
         .insert(entityGroupReadGrants)
         .values({
@@ -170,17 +286,18 @@ export class EntityReadGrantStore {
           entityType: target.entityType,
           entityId: target.entityId,
           sharingKey: target.sharingKey,
-          grantedBy: serviceId,
+          grantedBy: actorUserId,
           createdAt: Date.now(),
         })
         .onConflictDoNothing()
         .returning({ id: entityGroupReadGrants.id });
       if (!grant) return;
       await new AuthAuditStore(tx).append({
+        actorUserId,
         action: "auth.entity_read.granted",
         targetType: "entity_read_grant",
         targetId: grant.id,
-        metadata: { groupId, serviceId },
+        metadata: { groupId },
       });
     });
   }

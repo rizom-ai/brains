@@ -1,3 +1,4 @@
+import type { EntitySharingTarget } from "@brains/contracts";
 import type {
   BaseEntity,
   ContentVisibility,
@@ -45,6 +46,8 @@ export interface EntityIdentifierRef {
 /** Who is looking: the scope is required, so no caller reads public-only by omission. */
 export interface EntityLookupScope {
   visibilityScope: ContentVisibility;
+  /** Records kept for the caller's groups, admitted beside the scope. */
+  keptTargets?: readonly EntitySharingTarget[];
   logger?: Logger;
   read?: EntityLookupOptions;
 }
@@ -66,8 +69,9 @@ export interface ResolveEntityOptions extends EntityLookupScope {
 export async function findEntityByIdentifier(
   entityService: EntityLookupReads,
   { entityType, identifier }: EntityIdentifierRef,
-  { visibilityScope, logger, read = {} }: EntityLookupScope,
+  { visibilityScope, keptTargets, logger, read = {} }: EntityLookupScope,
 ): Promise<BaseEntity | null> {
+  const scope = { visibilityScope, ...(keptTargets && { keptTargets }) };
   const readOptions: EntityLookupOptions = {
     ...(read.signal && { signal: read.signal }),
     ...(read.publishedOnly && { publishedOnly: true }),
@@ -78,7 +82,7 @@ export async function findEntityByIdentifier(
     const byId = await entityService.getEntityRaw({
       entityType,
       id: identifier,
-      visibilityScope,
+      ...scope,
       ...readOptions,
     });
     readOptions.signal?.throwIfAborted();
@@ -88,7 +92,7 @@ export async function findEntityByIdentifier(
       entityType,
       options: {
         limit: 1,
-        filter: { metadata: { slug: identifier }, visibilityScope },
+        filter: { metadata: { slug: identifier }, ...scope },
         ...readOptions,
       },
     });
@@ -99,7 +103,7 @@ export async function findEntityByIdentifier(
       entityType,
       options: {
         limit: 1,
-        filter: { metadata: { title: identifier }, visibilityScope },
+        filter: { metadata: { title: identifier }, ...scope },
         ...readOptions,
       },
     });
@@ -113,7 +117,7 @@ export async function findEntityByIdentifier(
       const byNameAsId = await entityService.getEntityRaw({
         entityType,
         id: nameAsId,
-        visibilityScope,
+        ...scope,
         ...readOptions,
       });
       readOptions.signal?.throwIfAborted();
@@ -124,7 +128,7 @@ export async function findEntityByIdentifier(
       entityType,
       options: {
         limit: 1,
-        filter: { metadata: { title: slugify(identifier) }, visibilityScope },
+        filter: { metadata: { title: slugify(identifier) }, ...scope },
         ...readOptions,
       },
     });
@@ -133,7 +137,7 @@ export async function findEntityByIdentifier(
 
     const entities = await entityService.listEntities({
       entityType,
-      options: { limit: 200, filter: { visibilityScope }, ...readOptions },
+      options: { limit: 200, filter: scope, ...readOptions },
     });
     readOptions.signal?.throwIfAborted();
     const normalizedIdentifier = slugify(identifier);

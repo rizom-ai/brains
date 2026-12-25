@@ -179,7 +179,11 @@ describe("sharing a chat", () => {
           usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
         };
       },
-      confirmPendingAction: () => Promise.reject(new Error("unused")),
+      // Nothing waits for approval any more.
+      confirmPendingAction: async () => ({
+        text: "That approval has expired.",
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      }),
       invalidateAgent: () => undefined,
     });
     plugin = createWebChatPlugin(
@@ -292,6 +296,89 @@ describe("sharing a chat", () => {
       { id: "a2" },
     ]);
     expect(await readBy("Guest")).toEqual([]);
+  });
+
+  it("keeps an answer made from a group's own records from whoever it is shared with", async () => {
+    chats = [chat("festival", "prsn_Bob")];
+    const level = { userPermissionLevel: "trusted" };
+    messages = [
+      says("q1", "user", "What will the board cut?", level),
+      says("a1", "assistant", "The board will cut the choir.", {
+        ...level,
+        groupRecordsOf: ["grp_board"],
+      }),
+      says("q2", "user", "Who opens the festival?", level),
+      says("a2", "assistant", "The choir does.", level),
+    ];
+    expect((await readersFor("Bob")).owned?.held).toBe(1);
+    // Even with the group itself: who is in it changes, a chat does not.
+    await share("Bob", { kind: "group", groupId: "grp_board" });
+    expect((await readBy("Ada")).map(({ id }) => id)).toEqual(["q2", "a2"]);
+    await share("Bob", { kind: "team" });
+    for (const name of ["Ada", "Root", "Cy"])
+      expect((await readBy(name)).map(({ id }) => id)).toEqual(["q2", "a2"]);
+    expect(await readBy("Bob")).toEqual([
+      { id: "q1", onlyYou: true },
+      { id: "a1", onlyYou: true },
+      { id: "q2" },
+      { id: "a2" },
+    ]);
+    expect(await listedFor("Cy", "?q=board")).toEqual([]);
+    for (const name of ["Bob", "Cy"])
+      expect(
+        (await as(name, "POST", "/sessions?id=festival", { messageId: "a1" }))
+          .status,
+      ).not.toBe(200);
+  });
+
+  it("keeps a lapsed approval with the groups whose records its request showed", async () => {
+    chats = [chat("festival", "prsn_Bob")];
+    messages = [
+      says("q1", "user", "Rewrite the minutes", {}),
+      says("a1", "assistant", "Shall I?", {
+        userPermissionLevel: "trusted",
+        groupRecordsOf: ["grp_board"],
+        cards: [
+          {
+            kind: "tool-approval",
+            id: "approval:1",
+            toolName: "system_update",
+            summary: "Cut the choir?",
+            state: "approval-requested",
+          },
+        ],
+      }),
+    ];
+    const shell = harness.getMockShell();
+    const added: unknown[] = [];
+    shell.getConversationService().addMessage = async ({
+      metadata,
+    }): Promise<void> => {
+      added.push(metadata);
+    };
+    const answered = await as("Bob", "POST", "", {
+      id: "festival",
+      messages: [
+        {
+          id: "a1",
+          role: "assistant",
+          parts: [
+            {
+              type: "dynamic-tool",
+              toolCallId: "call-1",
+              toolName: "system_update",
+              state: "approval-responded",
+              title: "Cut the choir?",
+              input: {},
+              approval: { id: "approval:1", approved: true },
+            },
+          ],
+        },
+      ],
+    });
+    await answered.text();
+    expect(JSON.stringify(added)).toContain("Cut the choir?");
+    expect(added).toMatchObject([{ groupRecordsOf: ["grp_board"] }]);
   });
 
   function appendHeldTurns(count: number): void {
@@ -415,6 +502,7 @@ describe("sharing a chat", () => {
   it("is continued by the others, showing what the team may see to each", async () => {
     await (await ask("Ada")).text();
     expect(turns[0]?.[2]).not.toHaveProperty("audience");
+    expect(turns[0]?.[2]).toMatchObject({ onlyAskerReads: true });
     await share("Ada", { kind: "people", personIds: ["prsn_Bob"] });
     await (await ask("Bob")).text();
     await (await ask("Ada")).text();
@@ -429,6 +517,8 @@ describe("sharing a chat", () => {
         audience: { permissionLevel: "trusted", sharedChat: true },
       },
     ]);
+    for (const [, , context] of turns.slice(1))
+      expect(context).not.toHaveProperty("onlyAskerReads");
     expect((await ask("Cy")).status).toBe(404);
   });
 

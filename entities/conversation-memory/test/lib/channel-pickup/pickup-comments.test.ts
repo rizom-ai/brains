@@ -290,7 +290,7 @@ describe("proposing comments while picking up a channel", () => {
         ...commenting(),
         group: async () => ({
           userIds: new Set(),
-          share: async (): Promise<void> => undefined,
+          share: async (): Promise<undefined> => undefined,
         }),
       },
       CONVERSATION,
