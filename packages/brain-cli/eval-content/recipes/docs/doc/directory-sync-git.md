@@ -231,6 +231,22 @@ If the entity also changed in the brain since the file and the entity last agree
 
 When a watched file is removed and `deleteOnFileRemoval` is enabled (the default), directory-sync deletes the matching Brain entity. That deletion is then committed and pushed. An entity that changed in the brain since the file last matched it is not deleted; its file is written back instead.
 
+### Renamed files
+
+A renamed file is the same entity under another id. Comments and everything else kept for the entity move with it.
+
+```text
+a file is gone and a new one of the same type is there
+  -> pulled from Git, and Git calls it a rename (at least half of it unchanged)
+       -> the entity is renamed; an edit made with the rename is imported onto it
+  -> seen in the directory, and the new file holds exactly what the old one last held
+       -> the entity is renamed
+  -> anything else, an empty file, or a new id that is already taken
+       -> the old entity is deleted and the new file imported
+```
+
+The watcher waits three seconds after a file is removed, so that a file that turns up under a new name is recognized as a rename. Links to the old name are not rewritten. With `deleteOnFileRemoval` off, the old entity stays and the renamed file is imported as a new one.
+
 ## Manual sync
 
 Directory sync gives the agent three tools, Admin only:

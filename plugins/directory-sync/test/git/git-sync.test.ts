@@ -482,6 +482,54 @@ describe("GitSync (simplified)", () => {
       );
     });
 
+    it("tells which files a pull renamed, edited or not, by git's own threshold", async () => {
+      const gs = await createGitSync();
+      await gs.initialize();
+      const checkpoint = await createBaseline(gs);
+      const lines = (name: string): string =>
+        Array.from({ length: 10 }, (_, line) => `${name} ${line}\n`).join("");
+      const cloneDir = join(testDir, "rename-clone");
+      await seedClone(cloneDir);
+      writeFileSync(join(cloneDir, "moved.md"), lines("moved"));
+      writeFileSync(join(cloneDir, "edited.md"), lines("edited"));
+      writeFileSync(join(cloneDir, "rewritten.md"), lines("rewritten"));
+      writeFileSync(join(cloneDir, "empty.md"), "");
+      await commitAndPush(cloneDir, "four files");
+      await gs.pull();
+      const before = await gs.getReconciliationDelta(checkpoint);
+      if (before.mode !== "incremental") throw new Error("Expected a delta");
+      expect(before.renames).toBeUndefined();
+
+      await runGit(["mv", "moved.md", "Café moved.md"], cloneDir);
+      await runGit(["mv", "edited.md", "edited-too.md"], cloneDir);
+      writeFileSync(
+        join(cloneDir, "edited-too.md"),
+        `${lines("edited")}One more line\n`,
+      );
+      await runGit(["mv", "rewritten.md", "other.md"], cloneDir);
+      writeFileSync(join(cloneDir, "other.md"), lines("something else"));
+      await runGit(["mv", "empty.md", "still-empty.md"], cloneDir);
+      await commitAndPush(cloneDir, "renames");
+      const pulled = await gs.pull();
+      const delta = await gs.getReconciliationDelta(before.checkpoint);
+
+      const renames = [
+        { from: "edited.md", to: "edited-too.md" },
+        { from: "moved.md", to: "Café moved.md" },
+      ];
+      const sorted = (
+        found: { from: string; to: string }[] | undefined,
+      ): { from: string; to: string }[] =>
+        [...(found ?? [])].sort((a, b) => a.from.localeCompare(b.from));
+      expect(sorted(pulled.renames)).toEqual(renames);
+      if (delta.mode !== "incremental") throw new Error("Expected a delta");
+      expect(sorted(delta.renames)).toEqual(renames);
+      // The changed paths list a rename as before: a removal and a new file.
+      expect(delta.deletedFiles).toEqual(
+        expect.arrayContaining(["edited.md", "moved.md", "rewritten.md"]),
+      );
+    });
+
     it("does not classify a local export deletion as a remote deletion", async () => {
       const gs = await createGitSync();
       await gs.initialize();

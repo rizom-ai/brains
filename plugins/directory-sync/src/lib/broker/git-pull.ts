@@ -1,7 +1,7 @@
 import type { SimpleGit } from "simple-git";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
-import type { PullResult } from "../../types";
+import type { FileRename, PullResult } from "../../types";
 import {
   commitGitChanges,
   pushGitChanges,
@@ -208,6 +208,11 @@ async function getPullChanges(
       ? await getChangedPaths(git, remoteHeadBefore, remoteHeadAfter)
       : undefined;
 
+  const renames =
+    headBefore === headAfter
+      ? []
+      : await getRenamedPaths(git, headBefore, headAfter);
+
   return {
     files: [
       ...new Set([...localChanges.files, ...(remoteChanges?.files ?? [])]),
@@ -216,6 +221,7 @@ async function getPullChanges(
       git,
       remoteChanges?.deletedFiles ?? localChanges.deletedFiles,
     ),
+    ...(renames.length > 0 && { renames }),
   };
 }
 
@@ -269,6 +275,38 @@ async function withUnacknowledgedConflicts(
 ): Promise<PullResult> {
   const conflicts = await listPullConflicts(baseDir);
   return conflicts.length === 0 ? result : { ...result, conflicts };
+}
+
+/**
+ * The files git recognizes under another name between two commits: the ones
+ * that moved unchanged, and the ones edited too that still hold half of what
+ * they held (git's own threshold). Asked for apart from the changed paths,
+ * which list a rename as a removed file and a new one, as imports and remote
+ * deletions need them.
+ */
+export async function getRenamedPaths(
+  git: SimpleGit,
+  from: string,
+  to: string,
+): Promise<FileRename[]> {
+  const diff = await git.raw([
+    "diff",
+    "--name-status",
+    "-z",
+    "--find-renames",
+    "--no-rename-empty",
+    "--diff-filter=R",
+    from,
+    to,
+  ]);
+  // A score, the old name and the new name, for each.
+  const fields = diff.split("\0");
+  return fields.flatMap((field, index) => {
+    const [before, after] = [fields[index + 1], fields[index + 2]];
+    return index % 3 === 0 && field.startsWith("R") && before && after
+      ? [{ from: before, to: after }]
+      : [];
+  });
 }
 
 export async function getChangedPaths(

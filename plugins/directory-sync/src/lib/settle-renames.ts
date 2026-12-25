@@ -1,0 +1,284 @@
+import { basename } from "node:path";
+import { CONFLICT_ENTITY_TYPE } from "@brains/contracts";
+import {
+  internalFullScope,
+  type ServiceEntityMirrorClient,
+} from "@brains/sdk/internal/service-runtime";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { getErrorMessage } from "@brains/utils/error";
+import { computeContentHash } from "@brains/utils/hash";
+import type { Logger } from "@brains/utils/logger";
+import type { FileRename } from "../types";
+import { findOrphans, type CleanupPipelineDeps } from "./cleanup-pipeline";
+import {
+  getDocumentSidecarPath,
+  isDocumentSidecarFile,
+} from "./document-file-utils";
+import { storedBytesDigest, type FileOperations } from "./file-operations";
+import { fileDigest } from "./fs-utils";
+import { toSyncRelativePath } from "./path-utils";
+import type { SyncBaseStore } from "./sync-base";
+
+export interface SettleRenamesDeps {
+  syncPath: string;
+  logger: Logger;
+  entityService: Pick<
+    ServiceEntityMirrorClient,
+    "getEntityRaw" | "getEntityTypeConfig" | "renameEntity"
+  >;
+  fileOperations: Pick<
+    FileOperations,
+    | "fileExists"
+    | "getAllSyncFiles"
+    | "getEntityDeletePaths"
+    | "getEntityFilePath"
+    | "getPendingDeleteTarget"
+    | "readStoredText"
+  >;
+  base: SyncBaseStore;
+  /** Whether a type is kept out of the content repo: it has no files to move. */
+  keptOutOfRepo(entityType: string): boolean;
+}
+
+/**
+ * Give the entity of each renamed file its new id, so that everything kept
+ * by id moves with it: a deletion and a new entity would drop it. Answers the
+ * renames that were made. Any other stays what it is without this, a removed
+ * file and a new one: a file that changed type, an id that is taken, or an
+ * entity that cannot be renamed.
+ *
+ * Only the id changes here. The file under its new name is imported as any
+ * changed file is, against the version it last agreed with the entity on.
+ */
+export async function settleRenames(
+  deps: SettleRenamesDeps,
+  renames: readonly FileRename[],
+): Promise<FileRename[]> {
+  const settled: FileRename[] = [];
+  for (const rename of renames) {
+    if (await settleRename(deps, rename)) settled.push(rename);
+  }
+  return settled;
+}
+
+async function settleRename(
+  deps: SettleRenamesDeps,
+  { from, to }: FileRename,
+): Promise<boolean> {
+  const { base, entityService, fileOperations, logger } = deps;
+  // A document's sidecar goes where its file goes.
+  if (isDocumentSidecarFile(from) || isDocumentSidecarFile(to)) return false;
+  const old = fileOperations.getPendingDeleteTarget(from);
+  const renamed = fileOperations.getPendingDeleteTarget(to);
+  if (
+    !old ||
+    renamed?.entityType !== old.entityType ||
+    renamed.entityId === old.entityId
+  )
+    return false;
+  const { entityType, entityId: id } = old;
+  const newId = renamed.entityId;
+  if (entityType === CONFLICT_ENTITY_TYPE || deps.keptOutOfRepo(entityType))
+    return false;
+  if (!(await fileOperations.fileExists(renamed.filePath))) return false;
+  if (await hasFileLeft(deps, entityType, id)) return false;
+  const entity = await readEntity(deps, entityType, id);
+  // The brain's own rename, exported and read back.
+  if (!entity) return false;
+
+  const hash = await base.get(entityType, id);
+  const fileBytes = await base.fileBytes(entityType, id);
+  try {
+    const result = await entityService.renameEntity({
+      entityType,
+      id,
+      newId,
+      options: {
+        // The file holds this version already, unless the brain changed it
+        // since: then the change is still to be written to the new file.
+        persistenceOrigin:
+          hash === undefined || hash === entity.contentHash
+            ? "directory-sync"
+            : "ordinary",
+      },
+    });
+    if (!result.renamed) return false;
+  } catch (error) {
+    // The new id is taken, or the entity changed meanwhile. The removal and
+    // the new file are then synced each for itself, as before.
+    logger.info("A renamed file's entity could not be renamed with it", {
+      entityType,
+      from: id,
+      to: newId,
+      error: getErrorMessage(error),
+    });
+    return false;
+  }
+  if (hash !== undefined) await base.set(entityType, newId, hash, fileBytes);
+  await base.delete(entityType, id);
+  logger.info("Renamed an entity with its file", {
+    entityType,
+    from: id,
+    to: newId,
+  });
+  return true;
+}
+
+/** Whether a file still holds the entity, or was set aside as unreadable. */
+async function hasFileLeft(
+  deps: SettleRenamesDeps,
+  entityType: string,
+  id: string,
+): Promise<boolean> {
+  const paths = deps.fileOperations.getEntityDeletePaths(entityType, id);
+  const present = await Promise.all(
+    paths
+      .flatMap((path) => [path, `${path}.invalid`])
+      .map((path) => deps.fileOperations.fileExists(path)),
+  );
+  return present.includes(true);
+}
+
+function readEntity(
+  deps: SettleRenamesDeps,
+  entityType: string,
+  id: string,
+): Promise<BaseEntity | null> {
+  return deps.entityService.getEntityRaw({
+    entityType,
+    id,
+    visibilityScope: internalFullScope("rename an entity with its file"),
+    source: true,
+  });
+}
+
+/**
+ * The files among `removed` and `added` that are one file under another
+ * name: of the same type, and holding what the removed file last held.
+ */
+export async function matchRenames(
+  deps: SettleRenamesDeps,
+  removed: readonly string[],
+  added: readonly string[],
+): Promise<FileRename[]> {
+  if (removed.length === 0 || added.length === 0) return [];
+  const gone = await Promise.all(
+    removed.map(async (path) => ({ path, held: await lastHeld(deps, path) })),
+  );
+  const taken = new Set<string>();
+  const renames: FileRename[] = [];
+  for (const to of added) {
+    const holds = await heldNow(deps, to);
+    if (holds === undefined) continue;
+    const candidates = gone.filter(
+      ({ path, held }) => !taken.has(path) && held.includes(holds),
+    );
+    // Of several files that held the same, the one that kept its name moved.
+    const match =
+      candidates.find(({ path }) => basename(path) === basename(to)) ??
+      candidates[0];
+    if (!match) continue;
+    taken.add(match.path);
+    renames.push({ from: match.path, to });
+  }
+  return renames;
+}
+
+const holding = (entityType: string, digest: string): string =>
+  `${entityType}:${digest}`;
+
+const keepsBytes = (deps: SettleRenamesDeps, entityType: string): boolean =>
+  deps.entityService.getEntityTypeConfig(entityType).binaryStorage === "asset";
+
+/** What a removed file held when it was last read or written. */
+async function lastHeld(
+  deps: SettleRenamesDeps,
+  path: string,
+): Promise<string[]> {
+  const target = deps.fileOperations.getPendingDeleteTarget(path);
+  if (!target) return [];
+  const { entityType, entityId } = target;
+  const digests = keepsBytes(deps, entityType)
+    ? [
+        storedBytesDigest(
+          (await readEntity(deps, entityType, entityId))?.content ?? "",
+        ),
+      ]
+    : [
+        await deps.base.fileBytes(entityType, entityId),
+        await deps.base.get(entityType, entityId),
+      ];
+  return digests.flatMap((digest) =>
+    digest === undefined ? [] : [holding(entityType, digest)],
+  );
+}
+
+/** What an added file holds; nothing for an empty one, which resembles any other. */
+async function heldNow(
+  deps: SettleRenamesDeps,
+  path: string,
+): Promise<string | undefined> {
+  if (isDocumentSidecarFile(path)) return undefined;
+  const target = deps.fileOperations.getPendingDeleteTarget(path);
+  if (!target) return undefined;
+  const { entityType, filePath } = target;
+  try {
+    if (keepsBytes(deps, entityType))
+      return holding(entityType, await fileDigest(filePath));
+    const text = await deps.fileOperations.readStoredText(filePath);
+    return text.trim() === ""
+      ? undefined
+      : holding(entityType, computeContentHash(text));
+  } catch (error) {
+    // Gone again or unreadable: the import says what it is.
+    deps.logger.debug("Could not read an added file to tell a rename", {
+      path,
+      error: getErrorMessage(error),
+    });
+    return undefined;
+  }
+}
+
+/**
+ * The files of the directory that were renamed since sync last saw it: new
+ * ones that hold what a file now missing last held.
+ */
+export async function findRenames(
+  deps: SettleRenamesDeps,
+  cleanup: CleanupPipelineDeps,
+): Promise<FileRename[]> {
+  const added: { path: string; entityType: string }[] = [];
+  for (const path of await deps.fileOperations.getAllSyncFiles()) {
+    const target = deps.fileOperations.getPendingDeleteTarget(path);
+    if (!target) continue;
+    const { entityType, entityId } = target;
+    if ((await deps.base.get(entityType, entityId)) !== undefined) continue;
+    if (await readEntity(deps, entityType, entityId)) continue;
+    added.push({ path, entityType });
+  }
+  // Entities are only looked through for the types that have a new file.
+  const entityTypes = new Set(added.map(({ entityType }) => entityType));
+  const removed: string[] = [];
+  for (const entityType of entityTypes) {
+    if (deps.keptOutOfRepo(entityType)) continue;
+    const orphans = await findOrphans(cleanup, entityType);
+    removed.push(
+      ...orphans.map(({ entity }) =>
+        toSyncRelativePath(
+          deps.syncPath,
+          deps.fileOperations.getEntityFilePath(entity),
+        ),
+      ),
+    );
+  }
+  return matchRenames(
+    deps,
+    removed,
+    added.map(({ path }) => path),
+  );
+}
+
+/** The paths of files, each with the sidecar a document has beside it. */
+export function withSidecars(paths: readonly string[]): Set<string> {
+  return new Set(paths.flatMap((path) => [path, getDocumentSidecarPath(path)]));
+}
