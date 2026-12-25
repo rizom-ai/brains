@@ -33,7 +33,7 @@ Each phase is its own change, tests first.
 3. **A member finds the room's records wherever they work.** Chat with the brain, search, the Library, the drive and MCP read a group's records for its members, and for nobody else. The editor's side panels follow here too: on a group's note a member cannot yet use Ask, field suggestions, language versions or **Keep mine** after a conflict, and the note is not in the Library's lists.
 4. **Moving outward.** A member with the right moves a record from a room to a wider place. Publishing is a right of its own, and someone without it proposes publication.
 5. **The place travels with the record.** The group is stored with the record in the content repository, so a rebuild, an outside edit and a rename keep it. Many records are placed at once.
-6. **Rooms beside a public site.** A test app runs both, and one end-to-end test shows a room's record never reaches a visitor or the built site.
+6. **Rooms beside a public site.** Built. The `rooms-site` test app runs a public site, Studio, the team bundle and Matrix rooms on one brain. One test on a whole in-process brain (`packages/brain-cli/test/rooms-beside-site.test.ts`) shows that a group's record reaches its members and nobody else: not the store at public or shared scope, the brain's tools, Studio for an outsider or a Public account, the built site with its feed and sitemap, or a peer brain. Vector search is not covered there: the test runs without an embedding model.
 
 ## Related
 
