@@ -7,11 +7,14 @@ import type {
   AuthAppPasswordGrant,
 } from "@brains/contracts";
 import {
+  canWriteGroups,
   canWriteVisibility,
+  extractGroupsFromMarkdown,
   getPublishBoundaryState,
   makesPublic,
   makingPublicRefusal,
   requiredUpdateActions,
+  sameGroups,
   isEntityValidationError,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
@@ -226,7 +229,11 @@ async function updateEntityFile(
   if ("status" in document) return document;
   // An edit the type reads to what is already stored changes nothing,
   // whatever version it was based on.
-  if (readsAsStored(writes, document.parsed, existing)) {
+  if (
+    readsAsStored(writes, document.parsed, existing) &&
+    (document.groups === undefined ||
+      sameGroups(document.groups, existing.groups))
+  ) {
     await deps.mount.held(existing.contentHash);
     return {
       status: 204,
@@ -245,6 +252,8 @@ async function updateEntityFile(
     metadata,
     // A file that names no visibility carries no opinion about it.
     visibility: document.parsed.visibility ?? existing.visibility,
+    // Nor one that names no groups about those.
+    ...(document.groups && { groups: document.groups }),
   };
 
   // Every action the save needs: publishing is not permission to edit.
@@ -254,9 +263,11 @@ async function updateEntityFile(
     "update",
     entity,
     requiredUpdateActions(existing.entityType, existing, entity, deps.reader),
-    existing,
+    { stored: existing, groups: document.groups },
   );
   if (refused) return refused;
+  if (opensToAll(document.groups, entity.visibility, existing.groups))
+    return publicForGroup();
 
   if (loses) {
     return keepAsConflict(deps, request, {
@@ -394,6 +405,7 @@ async function createEntityFile(
     content: document.text,
     metadata,
     visibility,
+    ...(document.groups && { groups: document.groups }),
   };
 
   const startsPublished =
@@ -410,8 +422,10 @@ async function createEntityFile(
     "create",
     entity,
     startsPublished ? ["create", "publish"] : ["create"],
+    { groups: document.groups },
   );
   if (refused) return refused;
+  if (opensToAll(document.groups, visibility)) return publicForGroup();
 
   const result = await attemptAsync(() =>
     writes.createEntity({
@@ -748,21 +762,55 @@ export async function deleteEntityFile(
   return { status: 204 };
 }
 
+/**
+ * Whether a file names a group for an entry it makes, or leaves, public: read
+ * so, it would open to everyone what is meant for a few. Taking an entry
+ * public that its groups had is a change of readers like any other.
+ */
+function opensToAll(
+  groups: readonly string[] | undefined,
+  visibility: ContentVisibility,
+  stored?: readonly string[],
+): boolean {
+  return (
+    visibility === "public" &&
+    groups !== undefined &&
+    groups.length > 0 &&
+    !sameGroups(groups, stored)
+  );
+}
+
+const publicForGroup = (): WriteOutcome => ({
+  status: 422,
+  message:
+    "A public entry is not kept for groups. Set visibility to restricted, or remove the groups",
+});
+
 /** The uploaded bytes as the document its type reads, or why they are not one. */
 function readDocument(
   writes: DavWrites,
   bytes: Uint8Array,
   entityType: string,
-): { text: string; parsed: Partial<BaseEntity> } | WriteOutcome {
+):
+  | {
+      text: string;
+      parsed: Partial<BaseEntity>;
+      /** The people groups its header names; none when it does not say. */
+      groups: string[] | undefined;
+    }
+  | WriteOutcome {
   const text = decodeUtf8(bytes);
   if (text === undefined) {
     return { status: 422, message: "The file is not UTF-8 text" };
   }
-  const parsed = attempt(() => writes.deserializeEntity(text, entityType));
+  const parsed = attempt(() => ({
+    parsed: writes.deserializeEntity(text, entityType),
+    groups: extractGroupsFromMarkdown(text),
+  }));
   // Whatever stops the type from reading the document — a schema it fails or
   // frontmatter that is not YAML — is the file's fault, and says so.
   return parsed.ok
-    ? { text, parsed: parsed.value }
+    ? { text, ...parsed.value }
     : {
         status: 422,
         message: getErrorMessage(parsed.error, "The file cannot be read"),
@@ -798,10 +846,10 @@ async function defaultVisibility(
 /**
  * Why this person may not make the change, recorded, or nothing. A record
  * their role does not read is on their drive because it is kept for their
- * group: they edit its text, given as `edited`, and leave its readers as
- * they are. Creating, deleting, renaming and replacing a file's bytes stay
- * with whoever may write at its level; the last two would also end the
- * group's access.
+ * group: they edit its text, saved over `document.stored`, and leave its
+ * readers as they are. Creating, deleting, renaming and replacing a file's
+ * bytes stay with whoever may write at its level. The groups a document names
+ * are an Admin's to change, on any record.
  */
 async function refusal(
   deps: WriteDeps,
@@ -809,9 +857,10 @@ async function refusal(
   operation: Operation,
   entity: Pick<BaseEntity, "id" | "entityType" | "visibility">,
   actions: Array<"create" | "update" | "delete" | "publish">,
-  edited?: BaseEntity,
+  document?: { stored?: BaseEntity; groups: string[] | undefined },
 ): Promise<WriteOutcome | undefined> {
   const level = grant.principal.permissionLevel;
+  const edited = document?.stored;
   const groups = await deps.memberGroupNames();
   const [denied] = actions.flatMap((action) => {
     const allowed = attempt(() =>
@@ -839,6 +888,17 @@ async function refusal(
         ? makingPublicRefusal(entity.entityType, denied.error)
         : getErrorMessage(denied.error, "Not allowed"),
     );
+  }
+  if (!canWriteGroups(level, document?.stored?.groups, document?.groups)) {
+    await audit(
+      deps.writes,
+      grant,
+      operation,
+      "denied",
+      entity,
+      "visibility-policy",
+    );
+    return forbidden("Only an Admin changes the groups an entry is kept for");
   }
   const current = edited ?? entity;
   const viaGroup =

@@ -3,12 +3,15 @@ import {
   recordConflictContract,
 } from "@brains/contracts";
 import {
+  canWriteGroups,
   canWriteVisibility,
+  groupsAtVisibility,
   editableFieldsOf,
   generateMarkdownWithFrontmatter,
   makesPublic,
   preserveSourceFrontmatter,
   requiredUpdateActions,
+  sameGroups,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
@@ -25,7 +28,8 @@ import {
   resolveStudioVisibility,
   splitEntityContent,
   stripStudioPolicyMetadata,
-  withStudioVisibility,
+  statedGroups,
+  withStudioPolicy,
 } from "./editor-content";
 import {
   type StudioRequestAccess,
@@ -207,11 +211,15 @@ async function saveStudioEntity(
       Object.hasOwn(schema.shape, key),
     ),
   );
+  // The fields name them, or a raw document does in its own header.
+  const named = statedGroups(payload.frontmatter, raw ? body : undefined);
+  if (named instanceof Response) return named;
+  const groups = named.groups ?? existing.groups;
   const serialized = raw
     ? body
     : generateMarkdownWithFrontmatter(
         body,
-        withStudioVisibility(claimedFields, visibility.visibility),
+        withStudioPolicy(claimedFields, visibility.visibility, groups),
       );
   // An unparseable definition document cannot supply unclaimed fields. Its
   // full source was shown for explicit repair; the replacement passed strict
@@ -233,6 +241,7 @@ async function saveStudioEntity(
     content,
     metadata: stripStudioPolicyMetadata(parsed.metadata ?? existing.metadata),
     visibility: visibility.visibility,
+    groups: groupsAtVisibility(groups, visibility.visibility),
   };
 
   // Every action the save needs: publishing is not permission to edit.
@@ -279,9 +288,12 @@ async function saveStudioEntity(
   const asked = requestedGroup(payload.frontmatter);
   const movesOut = viaGroup && entity.visibility !== existing.visibility;
   const moved =
-    asked !== undefined &&
-    asked.toLowerCase() !== group?.toLowerCase() &&
-    !(asked === "" && movesOut);
+    // Naming another group, or dropping one, is an Admin's. A record moved
+    // out goes on naming the group it is kept for.
+    !canWriteGroups(access.permissionLevel, existing.groups, named.groups) ||
+    (asked !== undefined &&
+      asked.toLowerCase() !== group?.toLowerCase() &&
+      !(asked === "" && movesOut));
   if (moved) {
     await recordStudioMutationAudit(
       recordAuditEvent,
@@ -296,7 +308,7 @@ async function saveStudioEntity(
       {
         error: group
           ? `This is kept for ${group}. You can share it with everyone invited in; only an Admin gives it to another group or takes it from this one.`
-          : "Keeping an entry for a group is chosen when it is written.",
+          : "Keeping an entry for a group is chosen when it is written. Later an Admin changes it.",
       },
       403,
     );
@@ -338,7 +350,8 @@ async function saveStudioEntity(
     // from: a second click on Save, or a retry of one that went through.
     if (
       content === existing.content &&
-      entity.visibility === existing.visibility
+      entity.visibility === existing.visibility &&
+      sameGroups(entity.groups, existing.groups)
     ) {
       return jsonResponse({ entityId: id, jobId: "", skipped: true });
     }

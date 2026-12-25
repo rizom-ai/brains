@@ -244,7 +244,12 @@ export interface ChannelPickupDeps {
 /** A people group whose room is read: what is found there is its alone. */
 export interface PickupGroup {
   userIds: ReadonlySet<string>;
-  share(record: { entityType: string; id: string }): Promise<void>;
+  /** The record names the group from then on: the hash that replaced, and its
+   * new one. Nothing for a record that is gone. */
+  share(record: {
+    entityType: string;
+    id: string;
+  }): Promise<{ replaced: string; hash: string } | undefined>;
 }
 
 /**
@@ -780,26 +785,42 @@ export async function pickUpChannel(
       }),
     ),
   ];
-  // What the pickup wrote or rewrote, by the hash it now has.
-  const written = Object.fromEntries(
-    [...(decided?.claims ?? []), ...(decided?.superseded ?? [])].flatMap(
-      ({ id, hash }) => (hash ? [[id, hash]] : []),
-    ),
-  );
 
   // Before the batch counts as done, so a run that died here shares on its
   // next try. Until then only admins can read what it wrote.
+  const shares: Array<
+    [string, Awaited<ReturnType<NonNullable<typeof group>["share"]>>]
+  > = [];
   if (group) {
     if (!(await stillClaimed())) return { status: "claimed-elsewhere" };
-    await Promise.all([
-      ...found.map(({ id }) =>
+    await Promise.all(
+      found.map(({ id }) =>
         group.share({ entityType: ACTION_ITEM_ENTITY_TYPE, id }),
       ),
-      ...(decided?.claims ?? []).map(({ kind, id }) =>
-        group.share({ entityType: claimEntityType(kind), id }),
-      ),
-    ]);
+    );
+    shares.push(
+      ...(await Promise.all(
+        (decided?.claims ?? []).map(
+          async ({ kind, id }): Promise<(typeof shares)[number]> => [
+            id,
+            await group.share({ entityType: claimEntityType(kind), id }),
+          ],
+        ),
+      )),
+    );
   }
+  // What the pickup wrote or rewrote, by the hash it now has. Sharing names
+  // the group in the record; one edited before that is no longer its own.
+  const shareOf = new Map(shares);
+  const written = Object.fromEntries(
+    [...(decided?.claims ?? []), ...(decided?.superseded ?? [])].flatMap(
+      ({ id, hash }) => {
+        if (!hash) return [];
+        const share = shareOf.get(id);
+        return [[id, share?.replaced === hash ? share.hash : hash]];
+      },
+    ),
+  );
 
   // Finish only while the claim is still this run's; announce everything
   // the batch did that no earlier notice lists, so a crashed run's is too.

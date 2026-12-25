@@ -134,16 +134,76 @@ describe("people groups and the records shared with them", () => {
     expect(await grants.forGroup("grp_other")).toEqual([]);
   });
 
-  test("a package shares what it made for a group with that group, once", async () => {
-    const groupId = await board();
-    await grants.shareWithGroup("conversation-memory", groupId, target);
-    await grants.shareWithGroup("conversation-memory", groupId, target);
-    expect(await grants.forGroup(groupId)).toMatchObject([target]);
+  const settle = (
+    names: string[],
+    sharingKey: string | null = target.sharingKey,
+  ): Promise<void> =>
+    grants.settleGroups("record-groups", { ...target, sharingKey }, names);
+
+  test("a record's group grants follow the groups it names", async () => {
+    const boardId = await board();
+    const { id: financeId } = await groups.apply(admin.id, {
+      action: "create",
+      name: "Finance",
+    });
+    // Whatever the case; a name no group has yet gives nobody access.
+    await settle(["board", "Later"]);
+    await settle(["board", "Later"]);
+    expect(await grants.forGroup(boardId)).toMatchObject([target]);
     expect(await grants.forPerson(anna.personId)).toHaveLength(1);
     expect(await grants.forPerson(chloe.personId)).toEqual([]);
-    await expect(
-      grants.shareWithGroup("conversation-memory", "grp_gone", target),
-    ).rejects.toThrow();
+
+    await settle(["Finance"]);
+    expect(await grants.forGroup(boardId)).toEqual([]);
+    expect(await grants.forGroup(financeId)).toMatchObject([target]);
+
+    await settle([]);
+    expect(await grants.forGroup(financeId)).toEqual([]);
+    const audit = await new AuthAuditStore(database.db).list();
+    expect(
+      audit
+        .filter(({ action }) => action.startsWith("auth.entity_read"))
+        .map(({ action, actorUserId, metadata }) => [
+          action,
+          actorUserId ?? null,
+          metadata,
+        ])
+        .reverse(),
+    ).toEqual(
+      [
+        ["auth.entity_read.granted", boardId],
+        ["auth.entity_read.revoked", boardId],
+        ["auth.entity_read.granted", financeId],
+        ["auth.entity_read.revoked", financeId],
+      ].map(([action, groupId]) => [
+        action,
+        null,
+        { groupId, serviceId: "record-groups" },
+      ]),
+    );
+  });
+
+  test("a new instance of a record takes its group grants over, and no one's own", async () => {
+    const boardId = await board();
+    await settle(["Board"]);
+    await grants.apply(admin.id, {
+      action: "grant",
+      ...target,
+      operationId: "person",
+      personId: chloe.personId,
+    });
+    const next = randomUUID();
+    await settle(["Board"], next);
+    expect(await grants.forGroup(boardId)).toMatchObject([
+      { ...target, sharingKey: next },
+    ]);
+    // Bound to the instance it was given for, and left to end with it.
+    expect(await grants.forPerson(chloe.personId)).toMatchObject([target]);
+
+    // Without an instance to bind to, nothing is granted and what was ends.
+    await settle(["Board"], null);
+    expect(await grants.forGroup(boardId)).toEqual([]);
+    expect(await grants.forPerson(chloe.personId)).toHaveLength(1);
   });
 
   test("a member keeps a record for their own group; anyone else is refused", async () => {

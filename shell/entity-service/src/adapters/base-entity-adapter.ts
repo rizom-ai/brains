@@ -4,7 +4,7 @@ import {
   parseMarkdownWithFrontmatter,
   generateMarkdownWithFrontmatter,
   generateFrontmatter,
-  stripSystemVisibility,
+  stripSystemFrontmatter,
 } from "../frontmatter";
 import { EntityValidationError } from "../errors";
 
@@ -28,7 +28,7 @@ function systemTolerant<T>(schema: { parse(data: unknown): T }): {
   parse(data: unknown): T;
 } {
   return {
-    parse: (data: unknown): T => schema.parse(stripSystemVisibility(data)),
+    parse: (data: unknown): T => schema.parse(stripSystemFrontmatter(data)),
   };
 }
 
