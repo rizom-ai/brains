@@ -15,6 +15,7 @@ import { studioPrincipalId } from "./ui-utils";
 import { roomStyles } from "./studio-rooms.styles";
 import { chatClass } from "./studio-chat-layout.styles";
 
+import { TaskProposal } from "./task-proposal";
 const labels = {
   proposal: "Proposal",
   decision: "Decision",
@@ -35,6 +36,7 @@ export function DiscussionReview({
   const api = useStudioApi();
   const owner = studioPrincipalId();
   const meeting = kind === "meeting";
+  const commitments = kind === "commitments";
   const [agenda, edit] = useState("");
   const [personal, setPersonal] = useState(false);
   const [draft, revise] = useState("");
@@ -126,17 +128,36 @@ export function DiscussionReview({
       className={chatClass("", roomStyles.review)}
     >
       <strong>
-        {meeting ? "Meeting mode" : "Propose a decision"} · Private
+        {commitments
+          ? "Commitments"
+          : meeting
+            ? "Meeting mode"
+            : "Propose a decision"}{" "}
+        · Private
       </strong>
       <small>
-        Uses recent readable room messages. Check evidence before sharing. No
-        posting or record creation.
+        Uses recent readable room messages. Check evidence before sharing.{" "}
+        {commitments
+          ? "Possible promises and questions only. Someone may have followed up elsewhere. Nothing is posted or assigned automatically."
+          : "No posting or record creation."}
       </small>
       <Textarea
-        aria-label={meeting ? "Meeting agenda" : "Decision to consider"}
+        aria-label={
+          commitments
+            ? "Focus for commitments"
+            : meeting
+              ? "Meeting agenda"
+              : "Decision to consider"
+        }
         maxLength={800}
         value={agenda}
-        placeholder={meeting ? "Agenda and questions" : "What needs deciding?"}
+        placeholder={
+          commitments
+            ? "Optional topic"
+            : meeting
+              ? "Agenda and questions"
+              : "What needs deciding?"
+        }
         onChange={(e) => edit(e.target.value)}
       />
       <label>
@@ -155,7 +176,11 @@ export function DiscussionReview({
           disabled={busy}
           onClick={() => void run(live)}
         >
-          {meeting ? "Update minutes" : "Draft proposal"}
+          {commitments
+            ? "Find commitments"
+            : meeting
+              ? "Update minutes"
+              : "Draft proposal"}
         </Button>
         {meeting &&
           (live ? (
@@ -207,7 +232,7 @@ export function DiscussionReview({
               ? `${view.count} messages${view.partial ? " · incomplete history" : ""} · ${view.points.length} supported points`
               : "")}
       </small>
-      {view && !meeting && (
+      {view && !meeting && !commitments && (
         <Textarea
           aria-label="Editable proposal"
           value={draft}
@@ -215,9 +240,12 @@ export function DiscussionReview({
         />
       )}
       {view?.points.map((point, i) => (
-        <details key={`${point.id}:${i}`}>
+        <details key={JSON.stringify([point.id, i, point.text])}>
           <summary>
-            {labels[point.kind]} · {point.text}
+            {commitments && point.kind === "action"
+              ? "Possible commitment"
+              : labels[point.kind]}{" "}
+            · {point.text}
           </summary>
           <p>
             {point.from}: {point.excerpt}
@@ -229,6 +257,32 @@ export function DiscussionReview({
           >
             Open evidence
           </a>
+          {commitments && (
+            <>
+              <p>
+                Suggested follow-up · Could you share an update on this?{" "}
+                {point.text}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      `Could you share an update on this? ${point.text}`,
+                    );
+                    tell("Copied a private reminder draft.");
+                  } catch {
+                    // The visible draft can still be selected manually.
+                    tell("Select the reminder to copy it manually.");
+                  }
+                }}
+              >
+                Copy reminder
+              </Button>
+              {point.kind === "action" && <TaskProposal title={point.text} />}
+            </>
+          )}
         </details>
       ))}
       {view && view.points.length > 0 && (

@@ -471,6 +471,8 @@ export const boardWorkspace: StudioWorkspaceDefinition<
         expectedVisibility: data.cardVisibility,
         sourceNoteId: "",
         sourceNoteHash: "",
+        sourceDecisionId: "",
+        sourceDecisionHash: "",
       },
       form: {
         presentation: "disclosure" as const,

@@ -51,7 +51,9 @@ export function RoomFilters({
   const focus = useRoomFocus(room);
   const [error, fail] = useState(false);
   const [assign, setAssign] = useState(false);
-  const [review, setReview] = useState<"meeting" | "decision">();
+  const [review, setReview] = useState<
+    "meeting" | "decision" | "commitments"
+  >();
   const brain =
     room.kind !== "brain" &&
     room.access === "ready" &&
@@ -117,6 +119,14 @@ export function RoomFilters({
                 onClick={() => setReview("meeting")}
               >
                 Meeting mode
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setReview("commitments")}
+              >
+                Commitments
               </Button>
             </>
           )}

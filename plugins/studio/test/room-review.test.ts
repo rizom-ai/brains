@@ -15,6 +15,34 @@ const source = {
     },
   ],
 };
+it("keeps commitments and unanswered questions separate from suggestions and rejects unsupported evidence", async () => {
+  const review = reviewInput.parse({
+    kind: "commitments",
+    agenda: "Launch",
+    personal: false,
+  });
+  const result = await reviewDiscussion(
+    source,
+    review,
+    "PRIVATE",
+    async (prompt) => {
+      expect(prompt).toContain("explicit promises");
+      expect(prompt).not.toContain("PRIVATE");
+      return {
+        points: [
+          { kind: "action", index: 1, text: "Check launch" },
+          { kind: "question", index: 0, text: "When?" },
+          { kind: "decision", index: 1, text: "Not a promise" },
+          { kind: "action", index: 2, text: "Invented" },
+        ],
+      };
+    },
+  );
+  expect(result.points.map((p) => [p.kind, p.id])).toEqual([
+    ["action", "$new"],
+    ["question", "$old"],
+  ]);
+});
 const input = {
   kind: "meeting" as const,
   agenda: "Review dates",

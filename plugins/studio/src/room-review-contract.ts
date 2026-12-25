@@ -1,12 +1,12 @@
 import { z } from "@brains/utils/zod";
 export interface ReviewInput {
-  kind: "meeting" | "decision";
+  kind: "meeting" | "decision" | "commitments";
   agenda: string;
   personal: boolean;
   since?: number | undefined;
 }
 export const reviewInput: z.ZodType<ReviewInput> = z.strictObject({
-  kind: z.enum(["meeting", "decision"]),
+  kind: z.enum(["meeting", "decision", "commitments"]),
   agenda: z.string().trim().max(800),
   personal: z.boolean(),
   since: z.number().int().nonnegative().optional(),
