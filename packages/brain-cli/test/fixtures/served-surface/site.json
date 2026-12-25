@@ -175,6 +175,14 @@
             "status": "running"
           },
           {
+            "name": "shell:generation-retention",
+            "pluginId": "shell",
+            "status": "running",
+            "health": {
+              "status": "unknown"
+            }
+          },
+          {
             "name": "shell:guest-retention",
             "pluginId": "shell",
             "status": "running",
