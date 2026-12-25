@@ -9,6 +9,7 @@ import { hashToken } from "./token-hash";
 import type { AuthUserRole } from "./user-store";
 
 export const PREVIEW_LOGIN_PATH = "/auth/preview";
+const LOCAL_PREVIEW_HOST = "preview.localhost";
 const LOGIN_SECONDS = 5 * 60;
 const CODE_SECONDS = 60;
 const MAX_ENTRIES = 1024;
@@ -54,17 +55,17 @@ function redirect(location: string, cookie?: string): Response {
   });
 }
 
-function refused(status = 400): Response {
-  return new Response(
-    "Preview login unavailable. Reopen the preview to try again.",
-    {
-      status,
-      headers: {
-        "Cache-Control": "no-store",
-        "Referrer-Policy": "no-referrer",
-      },
+function refused(
+  status = 400,
+  message = "Preview login unavailable. Reopen the preview to try again.",
+): Response {
+  return new Response(message, {
+    status,
+    headers: {
+      "Cache-Control": "no-store",
+      "Referrer-Policy": "no-referrer",
     },
-  );
+  });
 }
 
 /** A clear stop for a signed-in member, never another trip through login. */
@@ -82,7 +83,7 @@ function adminsOnly(siteHref: string, signInAgainPath?: string): Response {
 function previewOrigin(options: PreviewLoginOptions): URL | undefined {
   const issuer = new URL(options.issuer);
   if (["localhost", "127.0.0.1", "[::1]"].includes(issuer.hostname)) {
-    issuer.hostname = "preview.localhost";
+    issuer.hostname = LOCAL_PREVIEW_HOST;
     return issuer;
   }
   if (!options.previewUrl || issuer.protocol !== "https:") return undefined;
@@ -90,6 +91,18 @@ function previewOrigin(options: PreviewLoginOptions): URL | undefined {
   return preview.protocol === "https:" && preview.origin !== issuer.origin
     ? preview
     : undefined;
+}
+
+/**
+ * Studio frames the preview. A deployed brain's two hosts are one site, but to
+ * a browser localhost and preview.localhost are two, and a cross-site frame
+ * neither keeps nor sends a Lax cookie.
+ */
+function inCrossSiteFrame(request: Request, preview: URL): boolean {
+  return (
+    preview.hostname === LOCAL_PREVIEW_HOST &&
+    request.headers.get("sec-fetch-dest") === "iframe"
+  );
 }
 
 function matchesHost(request: Request, origin: URL): boolean {
@@ -130,9 +143,18 @@ export class PreviewLogin {
         : "brains_preview";
   }
 
-  private cookie(token: string, seconds: number): string {
+  /**
+   * In the local frame the cookie is `Partitioned`: the browser keeps it for
+   * this preview inside this Studio, and sends it to no other embedder. That
+   * needs `Secure`, which Chrome takes from plain http://localhost. A browser
+   * that does not is told so by the refusal in {@link authorize}.
+   */
+  private cookie(token: string, seconds: number, crossSite: boolean): string {
     const secure = this.preview?.protocol === "https:" ? "; Secure" : "";
-    return `${this.cookieName}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure}`;
+    const scope = crossSite
+      ? "; SameSite=None; Secure; Partitioned"
+      : `; SameSite=Lax${secure}`;
+    return `${this.cookieName}=${token}; Path=/; HttpOnly; Max-Age=${seconds}${scope}`;
   }
 
   /** Runs only on the production auth route. The ordinary passkey page returns
@@ -174,9 +196,17 @@ export class PreviewLogin {
     const url = new URL(request.url);
     const token = getCookie(request.headers.get("cookie"), this.cookieName);
     const browserHash = token && hashToken(token);
+    const crossSite = inCrossSiteFrame(request, this.preview);
     if (url.pathname === PREVIEW_LOGIN_PATH) {
       const code = url.searchParams.get("code");
-      if (request.method !== "GET" || !code || !browserHash) return refused();
+      if (request.method !== "GET" || !code) return refused();
+      if (!browserHash)
+        return crossSite
+          ? refused(
+              400,
+              "This browser does not keep the local preview signed in inside Studio. Choose Open preview to see it in a tab.",
+            )
+          : refused();
       const key = hashToken(code);
       const handoff = this.codes.get(key);
       if (handoff?.browserHash !== browserHash) return refused();
@@ -188,7 +218,7 @@ export class PreviewLogin {
       const grant = issue(this.grants, handoff.session);
       return redirect(
         handoff.returnTo,
-        this.cookie(grant, handoff.session.expiresAt - this.now()),
+        this.cookie(grant, handoff.session.expiresAt - this.now(), crossSite),
       );
     }
     if (browserHash) {
@@ -210,7 +240,7 @@ export class PreviewLogin {
     });
     return redirect(
       `${this.options.issuer}${PREVIEW_LOGIN_PATH}?state=${state}`,
-      this.cookie(verifier, LOGIN_SECONDS),
+      this.cookie(verifier, LOGIN_SECONDS, crossSite),
     );
   }
 }
