@@ -16,6 +16,7 @@ import { useNoteDrafts } from "./studio-note-drafts";
 import { isRecord } from "@brains/utils/is-record";
 import { noteAudienceLabel } from "./studio-home-model";
 import { usePhoneLayout } from "./use-phone-layout";
+import { ForYouButton } from "./for-you-button";
 import { phoneInbox } from "./studio-inbox";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
@@ -116,6 +117,10 @@ export function StudioWorkspacePane(
   } = props;
   const { declarativeHead } = props.model;
   const phone = usePhoneLayout();
+  const personal =
+    activeWorkspaceId === "unified-inbox:inbox"
+      ? props.workspaces.find((w) => w.id === "web-chat:chat")?.chatApiPath
+      : undefined;
   const compactBoard = phone && activeWorkspaceId === "action-board:board";
   const compactRows =
     phone &&
@@ -217,10 +222,12 @@ export function StudioWorkspacePane(
               ),
             }
           : {})}
-        {...((declarativeHead.primaryAction !== undefined ||
+        {...((personal !== undefined ||
+          declarativeHead.primaryAction !== undefined ||
           (detail?.record !== undefined && activeWorkspaceId !== null)) && {
           action: (
             <>
+              {personal && <ForYouButton apiPath={personal} />}
               {declarativeHead.primaryAction &&
                 (activeWorkspaceId === "action-board:board" &&
                 declarativeHead.primaryAction.actionId === "create" ? (

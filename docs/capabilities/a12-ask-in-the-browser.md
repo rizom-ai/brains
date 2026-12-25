@@ -1,5 +1,6 @@
 ---
 id: A12
+# Reviewed at alpha.1203: explicit watches and schedules use private room analysis.
 theme: Find answers and ask questions
 title: Ask it in the browser
 # At alpha.1190 the agent asks which service to connect when unclear; citations are unchanged.

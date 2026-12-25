@@ -1,5 +1,6 @@
 ---
 id: A24
+# Reviewed at alpha.1203: room schedules cannot publish.
 theme: Publishing and external presence
 title: Publishing pipeline
 # At alpha.1190 a LinkedIn setup link neither saves settings nor schedules a post.

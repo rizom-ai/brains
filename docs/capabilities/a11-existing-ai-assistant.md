@@ -1,5 +1,6 @@
 ---
 id: A11
+# Reviewed at alpha.1203: no new MCP actions or delegated tool authority.
 theme: Find answers and ask questions
 title: Use it from an existing AI assistant
 # Clarifying connection requests at alpha.1190 leaves the MCP sign-in flow unchanged.

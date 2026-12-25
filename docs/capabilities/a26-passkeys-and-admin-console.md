@@ -1,5 +1,6 @@
 ---
 id: A26
+# Reviewed at alpha.1203: no change to Admin-only Inbox access.
 theme: Multiple people on one brain
 title: Passkey login + admin console
 # At alpha.1190 loading an authorized Administration form does not perform its action or grant access.

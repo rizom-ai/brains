@@ -1,5 +1,6 @@
 ---
 id: A8
+# Reviewed at alpha.1203: decision drafts stay separate from entity saves.
 theme: Capture and retain what people know
 title: Edit content in a browser
 # At alpha.1190 field suggestions apply to connection forms only, not content editors.
