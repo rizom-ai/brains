@@ -487,7 +487,12 @@ export function createEditorRoutes(
     api(
       "POST",
       "form-trial",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        // The draft on trial is a whole entry, not saved yet.
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request): Promise<Response> => {
         return handleFormTrial(getContext(), request);
       },
@@ -495,7 +500,12 @@ export function createEditorRoutes(
     api(
       "POST",
       "form-file",
-      { level: "trusted", sameOrigin: "json" },
+      {
+        level: "trusted",
+        sameOrigin: "json",
+        // The form's table goes with the file, with every text it holds.
+        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
+      },
       async (request): Promise<Response> => {
         return handleFormFile(getContext(), request);
       },

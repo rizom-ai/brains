@@ -34,6 +34,12 @@ interface WebChatRouteHandlers {
 /** A message's text may be a million characters, some of several bytes. */
 const MESSAGE_MAX_BODY_BYTES = 4 * 1024 * 1024;
 
+/**
+ * Some clients send the conversation again with every message: up to 200
+ * messages, with files of up to 2 MB written into them.
+ */
+const CONVERSATION_MAX_BODY_BYTES = 32 * 1024 * 1024;
+
 interface CreateWebChatRoutesOptions {
   routePath: string;
   apiPath: string;
@@ -98,7 +104,7 @@ export function createWebChatRoutes({
       method: "POST",
       public: true,
       role: "chat-api",
-      maxBodyBytes: MESSAGE_MAX_BODY_BYTES,
+      maxBodyBytes: CONVERSATION_MAX_BODY_BYTES,
       handler: (request): Promise<Response> =>
         handlers.handleChatRequest(request),
     },

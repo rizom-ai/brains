@@ -14,6 +14,6 @@
 "@brains/paperstage-intake": patch
 ---
 
-A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: chat messages and MCP calls 4 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 16 MB, uploads 25 MB and room files 24 MB. The drive and the Matrix homeserver still apply limits of their own.
+A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent and MCP calls 4 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 16 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
 
 What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.

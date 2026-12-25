@@ -1022,7 +1022,7 @@ describe("WebChatPlugin", () => {
         maxBodyBytes ? [[path, maxBodyBytes]] : [],
       ),
     ).toEqual([
-      ["/api/chat", 4 * 1024 * 1024],
+      ["/api/chat", 32 * 1024 * 1024],
       ["/api/chat/uploads", 50 * 1024 * 1024 + 16_384],
       ["/api/agent/chat", 4 * 1024 * 1024],
     ]);
