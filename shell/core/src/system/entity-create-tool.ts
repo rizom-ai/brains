@@ -416,8 +416,15 @@ async function prepareCreate(
     sourced.value,
     content,
   );
+  // A section inferred from the pasted page isn't a choice by its author.
+  // Let the type's normal check supply its only section or ask which one.
+  // A retry using pinned text carries a separate answer, not a new page.
+  const fields = { ...input.fields };
+  if (source.unstatedSection && sourced.value.retry.kind !== "pinned") {
+    delete fields["section"];
+  }
   const stated = stateCreateInput(
-    input,
+    { ...input, fields },
     source,
     resolved.value,
     sourceContentForm(confirmationSource),
