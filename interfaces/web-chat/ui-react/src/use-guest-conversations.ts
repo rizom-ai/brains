@@ -4,6 +4,35 @@ const locatorKey = "brain-ask-conversation";
 const listKey = `${locatorKey}-list`;
 const guestLocator = /^guest-[a-f0-9]{64}$/;
 
+// Only a locator crosses sign-in. Neither the URL nor storage gets a
+// question, reply, recipient, account ID or pending approval.
+const returnKey = "brain-ask-review";
+export function rememberReview(id: string): boolean {
+  if (!guestLocator.test(id) || savedLocator() !== id) return false;
+  try {
+    sessionStorage.setItem(returnKey, id);
+    return sessionStorage.getItem(returnKey) === id;
+  } catch {
+    return false;
+  }
+}
+export function takeReview(): string | undefined {
+  try {
+    const locator = sessionStorage.getItem(returnKey);
+    sessionStorage.removeItem(returnKey);
+    return window.location.pathname === "/ask" &&
+      window.location.search === "?review=1" &&
+      locator &&
+      guestLocator.test(locator) &&
+      savedLocator() === locator
+      ? locator
+      : undefined;
+  } catch {
+    // If storage access or removal fails, do not restore a review we cannot consume.
+    return undefined;
+  }
+}
+
 /**
  * Read and write this tab's saved conversation list.
  *

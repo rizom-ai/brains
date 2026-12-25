@@ -105,6 +105,8 @@ export {
   a2aEntrySearchContract,
   entrySearchAcrossBrainsContract,
   connectedBrainsContract,
+  consultationPeersContract,
+  consultationInterfaceType,
   entryLinkResolveContract,
   type ConnectedBrains,
   type EntryLinkResolution,

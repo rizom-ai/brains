@@ -48,7 +48,7 @@ export async function prepareAnchorChat(
     mcpService
       .listAgentToolsForPermissionLevel("admin")
       .map(({ tool }) => tool),
-    { prepareModelInputs: false },
+    { callerLevel: "admin", prepareModelInputs: false },
   );
   deadline.throwIfAborted();
   if (!available.some(({ name }) => name === "system_search")) return;
