@@ -1857,6 +1857,7 @@
       "devDependencies": {
         "@brains/auth-service": "workspace:*",
         "@brains/build-tools": "workspace:*",
+        "@brains/comments": "workspace:*",
         "@brains/entity-service": "workspace:*",
         "@brains/plugins": "workspace:*",
         "@brains/templates": "workspace:*",
@@ -2715,6 +2716,7 @@
       "devDependencies": {
         "@brains/ai-service": "workspace:*",
         "@brains/atproto": "workspace:*",
+        "@brains/comments": "workspace:*",
         "@brains/content-service": "workspace:*",
         "@brains/conversation-service": "workspace:*",
         "@brains/entity-service": "workspace:*",
