@@ -20,6 +20,7 @@
   "devDependencies": {
     "@brains/ai-service": "workspace:*",
     "@brains/atproto": "workspace:*",
+    "@brains/comments": "workspace:*",
     "@brains/content-service": "workspace:*",
     "@brains/conversation-service": "workspace:*",
     "@brains/entity-service": "workspace:*",
