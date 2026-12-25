@@ -8,8 +8,11 @@ import { admitKept } from "./kept-targets";
 import { entities } from "./schema/entities";
 import { getVisibleContentVisibilities, type ContentVisibility } from "./types";
 
-/** Set while a read is made for another brain. */
-const peerBrainReads = new AsyncLocalStorage<true>();
+/**
+ * Set while a read is made for another brain. Made on the first such read:
+ * Studio's browser bundle loads this module, and has no AsyncLocalStorage.
+ */
+let peerBrainReads: AsyncLocalStorage<true> | undefined;
 
 /**
  * Run something for another brain: until it settles, no read of this service
@@ -19,12 +22,13 @@ const peerBrainReads = new AsyncLocalStorage<true>();
  * own reads too, so a tool needs no rule of its own.
  */
 export function readAsPeerBrain<T>(run: () => T): T {
+  peerBrainReads ??= new AsyncLocalStorage<true>();
   return peerBrainReads.run(true, run);
 }
 
 /** Nothing to add for this brain's own people; a peer never reads a copy. */
 export function withheldFromPeerBrain(): SQL[] {
-  return peerBrainReads.getStore()
+  return peerBrainReads?.getStore()
     ? [ne(entities.entityType, SHARED_COPY_ENTITY_TYPE)]
     : [];
 }
