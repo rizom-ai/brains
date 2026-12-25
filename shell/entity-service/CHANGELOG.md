@@ -1,5 +1,18 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1205
+
+### Patch Changes
+
+- [#1977](https://github.com/rizom-ai/brains/pull/1977) [`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A record kept for a group stays with it. Its file names the group in `groups`, beside `visibility`, so an edit outside Studio, a rename or a rebuild from the content repository no longer ends the group's access. An Admin places many records at once by writing `groups` in their files. A member cannot change it. Images keep their group through edits in the brain, but not through a rebuild from files, which cannot name one.
+- Updated dependencies [[`0e391cb`](https://github.com/rizom-ai/brains/commit/0e391cb129ffcc1ac467eb378979346da15fbd63)]:
+  - @brains/contracts@0.2.0-alpha.1205
+  - @brains/job-queue@0.2.0-alpha.1205
+  - @brains/messaging-service@0.2.0-alpha.1205
+  - @brains/assets@0.2.0-alpha.1205
+  - @brains/db@0.2.0-alpha.1205
+  - @brains/utils@0.2.0-alpha.1205
+
 ## 0.2.0-alpha.1204
 
 ### Patch Changes
