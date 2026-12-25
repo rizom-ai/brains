@@ -1,5 +1,5 @@
 import { z } from "@brains/utils/zod";
-import type { BotSession } from "./bot-session";
+import { MatrixRequestError, type BotSession } from "./bot-session";
 import { CLOSED_ROOM_STATE } from "./closed-room";
 
 /** Someone the brain knows, and how they can be brought into a room. */
@@ -34,8 +34,40 @@ export interface KeepRoomInput {
   isDoor?: ((matrixUserId: string) => boolean) | undefined;
   /** Whether this brain is the one to make the room, now that there is none. */
   mayMake(): Promise<boolean>;
+  refusals: InviteRefusals;
   /** Told of what did not work out; the next call tries it again. */
   failed(error: unknown): void;
+}
+
+/** How long before an account the homeserver refused is invited again. */
+const REFUSED_MS = 24 * 60 * 60_000;
+
+/**
+ * The invitations the homeserver refused for what they are: to something that
+ * is no Matrix id, or to an account that may not come in. Asking again each
+ * round changes nothing.
+ */
+export class InviteRefusals {
+  private readonly now: () => number;
+  private readonly refusedAt = new Map<string, number>();
+
+  constructor(now: () => number) {
+    this.now = now;
+  }
+
+  holds(roomId: string, account: string): boolean {
+    const since = this.refusedAt.get(`${roomId} ${account}`);
+    return since !== undefined && this.now() - since < REFUSED_MS;
+  }
+
+  /** Remember an invitation that failed, if it would fail again. */
+  note(roomId: string, account: string, error: unknown): void {
+    if (
+      error instanceof MatrixRequestError &&
+      [400, 403, 404].includes(error.status)
+    )
+      this.refusedAt.set(`${roomId} ${account}`, this.now());
+  }
 }
 
 /** Which brain is making the room, and since when. */
@@ -189,17 +221,26 @@ function membersOf(state: RoomState): [string, Membership][] {
 }
 
 async function bringIn(
-  { request }: KeepRoomInput,
+  { request, refusals, failed }: KeepRoomInput,
   roomId: string,
   { accounts, device }: TeamMember,
   members: ReadonlyMap<string, Membership>,
 ): Promise<void> {
   const wanted = accounts.filter((id) => !members.get(id)?.leftByChoice);
+  const invited = new Set<string>();
   for (const id of wanted) {
-    if (members.get(id)?.present) continue;
-    await request("POST", `${roomPath(roomId)}/invite`, { user_id: id });
+    if (members.get(id)?.present) invited.add(id);
+    if (invited.has(id) || refusals.holds(roomId, id)) continue;
+    // One account that cannot come in does not keep their others out.
+    try {
+      await request("POST", `${roomPath(roomId)}/invite`, { user_id: id });
+      invited.add(id);
+    } catch (error) {
+      refusals.note(roomId, id, error);
+      failed(error);
+    }
   }
-  if (!device || !wanted.includes(device.matrixUserId)) return;
+  if (!device || !invited.has(device.matrixUserId)) return;
   if (!members.get(device.matrixUserId)?.joined) await device.join(roomId);
 }
 

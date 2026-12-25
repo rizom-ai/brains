@@ -20,6 +20,16 @@ const interactiveAuthSchema = z.object({ session: z.string() });
 /** The device the brain's own room work logs in as. */
 export const BOT_ROOMS_DEVICE_ID = "brain-peer-rooms";
 
+/** The homeserver answered a request with an error. */
+export class MatrixRequestError extends Error {
+  readonly status: number;
+
+  constructor(method: string, path: string, status: number) {
+    super(`Matrix ${method} ${path} failed: ${status}`);
+    this.status = status;
+  }
+}
+
 /**
  * The brain's bot, signed in to its homeserver for the brain's own room
  * work: logs in with its password on first use, and again when the
@@ -59,7 +69,7 @@ export class BotSession {
       this.accessToken = undefined;
     }
     if (!response.ok) {
-      throw new Error(`Matrix ${method} ${path} failed: ${response.status}`);
+      throw new MatrixRequestError(method, path, response.status);
     }
     return response.json();
   }

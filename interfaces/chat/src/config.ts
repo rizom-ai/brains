@@ -1,5 +1,5 @@
 import { z } from "@brains/utils/zod";
-import { MATRIX_USER_ID_PATTERN } from "./matrix-delivery";
+import { MATRIX_USER_ID_PATTERN } from "@brains/contracts";
 
 const blockedUrlDomainsDefault: string[] = [
   "meet.google.com",

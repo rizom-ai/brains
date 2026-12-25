@@ -19,7 +19,7 @@ type GroupRoom = z.output<typeof groupRoomSchema>;
 
 export interface GroupRoomsInput extends Pick<
   KeepRoomInput,
-  "request" | "botUserId" | "serverName" | "failed" | "isDoor"
+  "request" | "botUserId" | "serverName" | "failed" | "isDoor" | "refusals"
 > {
   groups: PeopleGroup[];
   people: GroupMember[];

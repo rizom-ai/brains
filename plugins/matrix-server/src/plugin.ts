@@ -57,6 +57,7 @@ import { brainChatStateSchema, keepOpening, openBrainChat } from "./brain-chat";
 import {
   claimRoomMaking,
   EVERYONE_ROOM,
+  InviteRefusals,
   keepRoom,
   roomClaimSchema,
 } from "./kept-room";
@@ -94,6 +95,7 @@ import {
   linkRouteHandler,
   MATRIX_LINK_PATH,
   MatrixLinks,
+  matrixIdOf,
   matrixLinkStateSchema,
 } from "./matrix-links";
 import {
@@ -422,14 +424,8 @@ export function createMatrixServerPackage(
             const bot = await botSession;
             if (!bot) return;
             const accounts = (await requireAuth().listUserIdentities(userId))
-              .filter(
-                (identity) =>
-                  identity.type === "matrix" &&
-                  !identity.revokedAt &&
-                  identity.label !== undefined &&
-                  identity.label !== matrixUserId,
-              )
-              .map((identity) => identity.label ?? "");
+              .flatMap((identity) => matrixIdOf(identity) ?? [])
+              .filter((id) => id !== matrixUserId);
             await inviteToSharedRooms({
               bot,
               botUserId,
@@ -452,8 +448,9 @@ export function createMatrixServerPackage(
             const identity = (
               await requireAuth().listUserIdentities(payload.userId)
             ).find((candidate) => candidate.id === payload.identityId);
-            if (!identity?.label || identity.revokedAt) return;
-            await inviteLinkedAccount(payload.userId, identity.label);
+            const matrixUserId = identity && matrixIdOf(identity);
+            if (matrixUserId)
+              await inviteLinkedAccount(payload.userId, matrixUserId);
           },
           { mode: "observe" },
         );
@@ -479,22 +476,22 @@ export function createMatrixServerPackage(
           linked: {
             list: async (userId): Promise<LinkedAccount[]> => {
               const identities = await requireAuth().listUserIdentities(userId);
-              return identities
-                .filter(
-                  (identity) =>
-                    identity.type === "matrix" &&
-                    !identity.revokedAt &&
-                    identity.label !== undefined &&
-                    !identity.label.endsWith(`:${config.serverName}`),
+              return identities.flatMap((identity) => {
+                const matrixUserId = matrixIdOf(identity);
+                if (
+                  !matrixUserId ||
+                  matrixUserId.endsWith(`:${config.serverName}`)
                 )
-                .map((identity) => {
-                  const brain = brainItCameWith(identity, identities);
-                  return {
+                  return [];
+                const brain = brainItCameWith(identity, identities);
+                return [
+                  {
                     id: identity.id,
-                    matrixUserId: identity.label ?? "",
+                    matrixUserId,
                     ...(brain ? { brain } : {}),
-                  };
-                });
+                  },
+                ];
+              });
             },
             unlink: (userId, id): Promise<void> =>
               requireAuth().detachOwnIdentity({ userId, identityId: id }),
@@ -898,9 +895,9 @@ export function createMatrixServerPackage(
               peopleState.get(person.userId),
               auth.listUserIdentities(person.userId),
             ]);
-            const linked = identities
-              .filter(({ type, revokedAt }) => type === "matrix" && !revokedAt)
-              .flatMap(({ label }) => label ?? []);
+            const linked = identities.flatMap(
+              (identity) => matrixIdOf(identity) ?? [],
+            );
             return {
               personId: person.personId,
               // A public account is an outsider's: what the team says is not theirs.
@@ -1213,6 +1210,7 @@ export function createMatrixServerPackage(
               Date.now,
             );
           const keptRounds = new SerialQueue();
+          const refusals = new InviteRefusals(Date.now);
           const tendKeptRooms = (): Promise<void> =>
             keptRounds.run(async () => {
               const failed = (error: unknown): void =>
@@ -1257,6 +1255,7 @@ export function createMatrixServerPackage(
                   serverName: config.serverName,
                   people: members,
                   isDoor: (id: string): boolean => doorAccounts.isOurs(id),
+                  refusals,
                   failed,
                 };
                 everyone = await keepRoom({

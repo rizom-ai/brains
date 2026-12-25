@@ -8,10 +8,12 @@ import {
 import {
   claimRoomMaking,
   EVERYONE_ROOM,
+  InviteRefusals,
   keepRoom,
   type RoomClaim,
   type TeamMember,
 } from "../src/kept-room";
+import { MatrixRequestError } from "../src/bot-session";
 
 const BOT = "@_brain:brain";
 const ALIAS = "#everyone:brain";
@@ -33,6 +35,8 @@ class Homeserver {
   readonly aliases = new Map<string, string>();
   readonly requests: string[] = [];
   refuseInvite: string | undefined;
+  /** What it answers when it refuses. */
+  refusal = 500;
 
   addRoom(
     alias: string,
@@ -124,7 +128,11 @@ class Homeserver {
       ];
     }
     const { user_id: who } = z.looseObject({ user_id: z.string() }).parse(body);
-    if (parts[2] === "invite" && this.refuseInvite === who) return refuse(500);
+    if (parts[2] === "invite" && this.refuseInvite === who) {
+      if (!allowed.includes(this.refusal))
+        throw new MatrixRequestError("POST", path, this.refusal);
+      return undefined;
+    }
     room.members.set(who, {
       membership: parts[2] === "invite" ? "invite" : "leave",
       sender: BOT,
@@ -176,6 +184,10 @@ beforeEach(() => {
 });
 
 const problems: unknown[] = [];
+let refusals: InviteRefusals;
+beforeEach(() => {
+  refusals = new InviteRefusals(() => now);
+});
 let left: string[] | undefined;
 const keep = async (...people: TeamMember[]): Promise<string | undefined> => {
   const kept = await keepRoom({
@@ -186,6 +198,7 @@ const keep = async (...people: TeamMember[]): Promise<string | undefined> => {
     serverName: "brain",
     people,
     mayMake: () => claimRoomMaking(claims, () => now),
+    refusals,
     failed: (error) => void problems.push(error),
   });
   left = kept?.left;
@@ -329,6 +342,40 @@ describe("the team's room", () => {
     expect(membership("@ada:brain")).toBe("join");
   });
 
+  it("does not ask again each round for an account the homeserver refuses", async () => {
+    server.refuseInvite = "@ada:elsewhere";
+    server.refusal = 403;
+    const ada = member("ada", { accounts: ["@ada:elsewhere", "@ada:brain"] });
+    await keep(ada);
+    // Her other account comes in all the same.
+    expect(membership("@ada:brain")).toBe("join");
+    expect(problems).toHaveLength(1);
+    expect(String(problems[0])).toContain("403");
+
+    server.requests.splice(0);
+    now += 60_000;
+    await keep(ada);
+    expect(server.requests).toEqual(["GET state"]);
+    expect(problems).toHaveLength(1);
+
+    // What was wrong may be right a day later.
+    server.refuseInvite = undefined;
+    now += 24 * 60 * 60_000;
+    await keep(ada);
+    expect(membership("@ada:elsewhere")).toBe("invite");
+  });
+
+  it("asks again at once when the homeserver only could not", async () => {
+    server.refuseInvite = "@ada:elsewhere";
+    const ada = member("ada", { accounts: ["@ada:elsewhere"] });
+    await keep(ada);
+    server.refusal = 429;
+    await keep(ada);
+    server.refuseInvite = undefined;
+    await keep(ada);
+    expect(membership("@ada:elsewhere")).toBe("invite");
+  });
+
   it("keeps everyone when the list of people comes back empty", async () => {
     await keep(member("ada"));
     await keep();
@@ -362,6 +409,7 @@ describe("a group's room", () => {
         delete: async (key) => void kept.delete(key),
       },
       mayMake: async () => true,
+      refusals,
       failed: (error) => void problems.push(error),
     });
   const room = (): Room => {

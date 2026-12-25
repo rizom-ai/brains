@@ -85,6 +85,12 @@ export interface AuthIdentitySummary {
   createdAt: number;
 }
 
+/** What the brain's own code reads of an identity. No admin answer holds it. */
+export interface AuthIdentityDetail extends AuthIdentitySummary {
+  /** The account on its channel; a label can be any name for it. */
+  subject?: string | undefined;
+}
+
 export interface AuthAuditEventSummary {
   id: string;
   actorUserId?: string | undefined;
