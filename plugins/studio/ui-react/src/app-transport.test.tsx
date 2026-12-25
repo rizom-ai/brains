@@ -1848,8 +1848,11 @@ describe("Studio App transport", () => {
         .querySelector<HTMLButtonElement>(".studio-skip-content")
         ?.click(),
     );
-    expect(document.activeElement).toBe(form);
-    expect(form.getAttribute("role")).toBe("main");
+    const main = form.closest("main");
+    expect(form.getAttribute("aria-label")).toBe("Document editor");
+    expect(main).not.toBeNull();
+    expect(document.activeElement).toBe(main);
+    expect(form.hasAttribute("role")).toBe(false);
     let submissions = 0;
     form.requestSubmit = (): void => {
       submissions += 1;

@@ -1,5 +1,21 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1202
+
+### Patch Changes
+
+- [#1937](https://github.com/rizom-ai/brains/pull/1937) [`f322445`](https://github.com/rizom-ai/brains/commit/f3224458ade1eda6a6e19d945e5b4c933910e2f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain can suggest comments from conversations. With `captureComments` on for conversation memory (off unless turned on), what people say about a passage of an entry, in the room about that entry or in a channel where they linked to it, is suggested as a comment on it, in their own words and under their own names. Suggestions show beside the entry in Studio, where **Add to comments** makes one a thread and **Dismiss** removes it; until then only the people of that conversation see it. A room about an entry is read for this alone: nothing else is recorded from it. A passage found from words read off the page now takes in the Markdown mark it opens or closes.
+- Updated dependencies [[`f322445`](https://github.com/rizom-ai/brains/commit/f3224458ade1eda6a6e19d945e5b4c933910e2f4), [`2e9beb4`](https://github.com/rizom-ai/brains/commit/2e9beb4fb7dbbf7f019cafe9ae2f44ed944e4d87)]:
+  - @brains/contracts@0.2.0-alpha.1202
+  - @brains/conversation-service@0.2.0-alpha.1202
+  - @brains/utils@0.2.0-alpha.1202
+  - @brains/document@0.2.0-alpha.1202
+  - @brains/entity-service@0.2.0-alpha.1202
+  - @brains/identity-service@0.2.0-alpha.1202
+  - @brains/mcp-service@0.2.0-alpha.1202
+  - @brains/messaging-service@0.2.0-alpha.1202
+  - @brains/templates@0.2.0-alpha.1202
+
 ## 0.2.0-alpha.1201
 
 ### Patch Changes

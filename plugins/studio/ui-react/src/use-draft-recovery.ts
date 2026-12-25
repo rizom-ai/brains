@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldDescriptor } from "./api";
 import {
   draftKey,
@@ -58,7 +58,17 @@ export function useDraftRecovery(input: {
     // The clock is read when the entry opens, not on every render.
     [key, storage],
   );
-  const [decided, setDecided] = useState<string | null>(null);
+  const [decided, setDecided] = useState<StoredDraft | null>(null);
+  const entity = editor.mode.kind === "edit" ? editor.mode.entity : null;
+  const baseVersionHashes = useMemo(
+    () =>
+      entity?.versions &&
+      Object.fromEntries(
+        entity.versions.map((v) => [v.language, v.contentHash]),
+      ),
+    [entity],
+  );
+  const needsReview = editor.save.kind === "conflict" || editor.needsReview;
   const differs =
     stored !== null &&
     (stored.body !== editor.body ||
@@ -69,30 +79,56 @@ export function useDraftRecovery(input: {
       Object.entries(stored.versions ?? {}).some(([language, texts]) =>
         versionChanged(texts, editor.versions?.[language]),
       ));
-  const offer = stored && differs && decided !== key ? stored : null;
+  const offer = stored && differs && decided !== stored ? stored : null;
   const secretFields = input.fields
     .filter((field) => field.secret === true)
     .map((field) => field.name);
 
+  const creation = useRef<{ key: string; value: string } | null>(null);
   useEffect(() => {
-    if (!key || !storage || offer) return;
+    if (!key || !storage || offer) {
+      creation.current = null;
+      return;
+    }
+    // The first save changes the recovery key. Retire only this tab's copy,
+    // and only once later edits are safe under the assigned entry's key.
+    const retireCreation = (): void => {
+      const previous = creation.current;
+      creation.current = null;
+      if (
+        previous &&
+        entity &&
+        input.principalId &&
+        previous.key ===
+          draftKey(input.principalId, `${entity.entityType}:create`) &&
+        previous.key !== key &&
+        storage.getItem(previous.key) === previous.value
+      ) {
+        forgetDraft(storage, previous.key);
+      }
+    };
     if (!hasUnsavedChanges) {
-      attempt(() => forgetDraft(storage, key));
+      attempt(() => {
+        forgetDraft(storage, key);
+        retireCreation();
+      });
       return;
     }
     const timer = setTimeout(() => {
-      attempt(() =>
-        keepDraft(storage, key, {
+      attempt(() => {
+        const value = keepDraft(storage, key, {
           draft: editor.draft,
           body: editor.body,
           ...(editor.versions && { versions: editor.versions }),
-          ...(editor.mode.kind === "edit" && {
-            baseContentHash: editor.mode.entity.contentHash,
-          }),
+          ...(entity && { baseContentHash: entity.contentHash }),
+          ...(baseVersionHashes && { baseVersionHashes }),
+          ...(needsReview && { needsReview }),
           savedAt: now(),
           secretFields,
-        }),
-      );
+        });
+        if (entity) retireCreation();
+        else creation.current = { key, value };
+      });
     }, delay);
     return (): void => clearTimeout(timer);
     // secretFields is derived from fields each render; its names are what count.
@@ -104,23 +140,33 @@ export function useDraftRecovery(input: {
     editor.draft,
     editor.body,
     editor.versions,
+    entity,
+    baseVersionHashes,
+    needsReview,
   ]);
 
   return {
     offer: offer ? { savedAt: offer.savedAt } : null,
     restore: (): void => {
-      if (!stored || !key) return;
+      if (!stored || !key || editor.save.kind === "saving") return;
+      const stale =
+        entity &&
+        (stored.needsReview === true ||
+          stored.baseContentHash !== entity.contentHash ||
+          (stored.versions &&
+            versionChanged(stored.baseVersionHashes, baseVersionHashes)));
       dispatch({
         type: "draftRestored",
+        ...(stale && { needsReview: true }),
         draft: stored.draft,
         body: stored.body,
         versions: stored.versions,
       });
-      setDecided(key);
+      setDecided(stored);
     },
     discard: (): void => {
       if (key && storage) attempt(() => forgetDraft(storage, key));
-      setDecided(key);
+      setDecided(stored);
     },
     forget: (): void => {
       if (key && storage) attempt(() => forgetDraft(storage, key));

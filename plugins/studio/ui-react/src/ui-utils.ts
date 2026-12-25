@@ -17,6 +17,11 @@ export function studioPrincipalId(): string | undefined {
   return studioRootAttribute("data-studio-principal-id");
 }
 
+/** Whether Studio was rendered for an admin. The server decides again. */
+export function studioPrincipalIsAdmin(): boolean {
+  return studioRootAttribute("data-studio-principal-role") === "admin";
+}
+
 /** Hand the browser a text file to save. */
 export function saveTextFile(name: string, text: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
