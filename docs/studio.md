@@ -108,6 +108,10 @@ Other pages in Home:
 
 When the corresponding workspace is available to you, switch from **List** to **Board** to browse action items or opportunities by status. Both views use the same folder, search, filters and order. Open a title to read the entry. To take or move a card, use the original Board.
 
+Open **Knowledge** on a project to browse its action items or opportunities, or choose a **Project** in the Library. The selection follows the project's exact grouping value, not its title. Two projects with the same title show their different values in the picker. Only entries you can already read appear. Choose **All projects** to remove the project filter, including entries with no project.
+
+Open an action item in that selection to work on the card, or choose **Open project Board** for the whole project. The Board keeps its own filters, actions and confirmations. Use your browser's Back button to return to the Library selection. If the project is no longer available, Studio won't silently show all entries instead.
+
 For opportunities, **Calendar** shows deadlines, not events. Choose a month with deadlines or look below the calendar for opportunities without one. Switching views never creates an event or changes a record. For large selections, use **Next** and **Previous** to browse 100 entries at a time. Each Board column has its own pages and full count. On Calendar, the month choices and undated entries reflect the current page.
 
 Library keeps the same order on desktop and phone. **Your content** starts with Notes, Refined notes and Links, followed by writing such as Posts and Newsletters. Notes stays first even before you save your first note. Opening another type never moves it up the list.

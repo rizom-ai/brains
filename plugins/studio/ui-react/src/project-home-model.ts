@@ -77,6 +77,7 @@ export async function readBriefs(
   api: Pick<StudioApi, "fetchEntities">,
   key: string,
   signal: AbortSignal,
+  principal?: string,
 ): Promise<EntitySummary[]> {
   const rows = await allPages(signal, (offset) =>
     api.fetchEntities(
@@ -86,6 +87,7 @@ export async function readBriefs(
         offset,
         limit: 100,
       }),
+      principal ? { principal, signal } : undefined,
     ),
   );
   return rows.filter(

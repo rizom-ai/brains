@@ -330,6 +330,12 @@ export async function handleGetEntityHierarchy(
     return jsonResponse({ error: "type query parameter is required" }, 400);
   if (!(await getTypeCapabilities(context, entityType, access)))
     return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
+  const principal = request.headers.get("X-Studio-Principal");
+  if (
+    (principal !== null || params.has("projectId")) &&
+    principal !== access.principal.userId
+  )
+    return jsonResponse({ error: "Selection unavailable" }, 404);
   const query = studioCollectionQuerySchema.safeParse(
     studioCollectionQueryFromParams(params),
   );
@@ -396,8 +402,6 @@ export async function handleGetEntityHierarchy(
     const contained = await containedTypeOf(context, entityType, access);
     let project;
     if (params.has("projectId")) {
-      if (request.headers.get("X-Studio-Principal") !== access.principal.userId)
-        return jsonResponse({ error: "Project selection unavailable" }, 404);
       const [id, ...extra] = params.getAll("projectId");
       if (
         !id ||

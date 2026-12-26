@@ -88,12 +88,15 @@ function useLibraryPosition(
         : document.scrollingElement;
     if (!scroller) return;
     const focus = tabPlace(`library-focus:${entry}`, z.string().nullable());
+    const selector = "[data-row-id],[data-month-event]";
+    const identity = (row: HTMLElement): string | undefined =>
+      row.dataset["rowId"] ?? row.dataset["monthEvent"];
     const restore = (): boolean => {
       if (place.saved) scroller.scrollTop = place.saved;
       if (!focus.saved) return true;
-      const row = Array.from(
-        main.querySelectorAll<HTMLElement>("[data-row-id]"),
-      ).find((el) => el.dataset["rowId"] === focus.saved);
+      const row = Array.from(main.querySelectorAll<HTMLElement>(selector)).find(
+        (el) => identity(el) === focus.saved && el.getClientRects().length > 0,
+      );
       const target = row?.matches("a,button")
         ? row
         : row?.querySelector<HTMLElement>("[data-row-link],a,button");
@@ -111,8 +114,8 @@ function useLibraryPosition(
     const stop = (): void => pending.disconnect();
     const capture = (event: Event): void => {
       if (event.target instanceof Element) {
-        const row = event.target.closest<HTMLElement>("[data-row-id]");
-        focus.save(row?.dataset["rowId"] ?? null);
+        const row = event.target.closest<HTMLElement>(selector);
+        focus.save(row ? (identity(row) ?? null) : null);
       }
     };
     main.addEventListener("click", capture, true);

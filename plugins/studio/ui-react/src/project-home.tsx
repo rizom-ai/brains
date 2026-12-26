@@ -229,7 +229,7 @@ export default function ProjectHome({
     retry: false,
     queryFn: async ({ signal }) => {
       if (!grouping) throw new Error("No project grouping");
-      const all = await readBriefs(api, grouping.key, signal);
+      const all = await readBriefs(api, grouping.key, signal, principal);
       const briefs = all.filter(
         (b) =>
           (!id || id === b.id) &&

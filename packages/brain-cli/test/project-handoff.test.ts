@@ -48,6 +48,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       path: string,
       body?: unknown,
       method = body ? "POST" : "GET",
+      actor = users.get(cookie === admin ? "admin" : "trusted") ?? "",
     ): Promise<Response> => {
       const url = new URL("/studio/api/" + path, "https://studio.test");
       const route = routes.find(
@@ -59,8 +60,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
           method,
           headers: {
             cookie,
-            "X-Studio-Principal":
-              users.get(cookie === admin ? "admin" : "trusted") ?? "",
+            "X-Studio-Principal": actor,
             origin: url.origin,
             "content-type": "application/json",
           },
@@ -226,6 +226,20 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       total: z.number(),
       entities: z.array(z.object({ id: z.string() })),
     });
+    for (const path of [
+      "hierarchy?type=project&scope=collection",
+      `hierarchy?type=action-item&scope=collection&projectId=${project}`,
+    ]) {
+      const stale = await request(
+        member,
+        path,
+        undefined,
+        "GET",
+        users.get("admin"),
+      );
+      expect(stale.status).toBe(404);
+      expect(await stale.text()).not.toContain("Tender");
+    }
     const list = selected.parse(
       await (await scoped(member, project, "&limit=1")).json(),
     );

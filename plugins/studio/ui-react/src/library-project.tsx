@@ -74,9 +74,9 @@ export function LibraryProjectScope({
     retry: false,
     gcTime: 0,
     queryFn: ({ signal }) => {
-      if (!key || principal !== studioPrincipalId())
+      if (!key || !principal || principal !== studioPrincipalId())
         throw Error("Project unavailable");
-      return readBriefs(api, key, signal);
+      return readBriefs(api, key, signal, principal);
     },
   });
   const options = briefs.isError
