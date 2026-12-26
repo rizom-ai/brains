@@ -47,16 +47,31 @@ export async function verifyInboxHistory(page: Bun.WebView): Promise<void> {
     ),
   );
   await waitForText(page, item);
-  await waitForPage("focus returned to the Inbox message", () =>
-    evaluatePageWith(
-      page,
-      (title) => document.activeElement?.textContent.trim() === title,
-      item,
-    ),
-  );
+  const waitForMessageFocus = (): Promise<void> =>
+    waitForPage("focus returned to the Inbox message", () =>
+      evaluatePageWith(
+        page,
+        (title) =>
+          document.activeElement?.matches("[data-row-id] button") === true &&
+          document.activeElement.textContent.trim() === title,
+        item,
+      ),
+    );
+  await waitForMessageFocus();
   await evaluatePage(page, () => history.forward());
   await waitForSelector(page, detail);
   await waitForText(page, item);
+  await evaluatePageWith(
+    page,
+    (selector) => {
+      const back = document.querySelector<HTMLButtonElement>(selector);
+      if (!back) throw new Error("Missing Inbox back button");
+      back.focus();
+      back.click();
+    },
+    detail,
+  );
+  await waitForMessageFocus();
 }
 
 /**

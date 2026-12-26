@@ -136,7 +136,11 @@ export function StudioWorkspacePane(
       return;
     const id = lastMessage.current;
     lastMessage.current = null;
-    if (document.activeElement !== document.body) return;
+    // The phone header removes its Back button one render after the list
+    // returns. Move focus off it, but never interrupt a new focus choice.
+    const active = document.activeElement;
+    if (active !== document.body && !active?.matches(".studio-chrome-back"))
+      return;
     const row = Array.from(
       frame.current.querySelectorAll<HTMLElement>("[data-row-id]"),
     ).find((item) => item.dataset["rowId"] === id);
