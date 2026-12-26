@@ -783,7 +783,14 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
     doneAction,
     decideByAction,
   ],
-  lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
+  lifecycle: {
+    ...OPPORTUNITY_LIFECYCLE_INPUT,
+    libraryViews: {
+      version: 1,
+      board: true,
+      calendar: { field: "deadline", label: "Deadline" },
+    },
+  },
   // The agent reads and moves records through opportunity-agenda_list and _act.
   agent: false,
   view: ({ data }) => {

@@ -1,0 +1,241 @@
+/** @jsxImportSource react */
+import { useState, type ReactElement } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button, NativeSelect } from "@brains/app-ui-react";
+import {
+  OperatorViewRenderer,
+  OperatorSegmentedButton,
+  OperatorSegmentedGroup,
+} from "@brains/operator-view-react";
+import type { StudioCollectionQuery } from "../../src/collection-query";
+import type {
+  LibraryViewMode,
+  LibraryViewRow,
+} from "../../src/library-view-contract";
+import { ApiError } from "./api";
+import type { EntryLifecycle } from "./lifecycle-actions";
+import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
+import {
+  boardPresentation,
+  calendarPresentation,
+  columnSize,
+} from "./library-presentations";
+import { StudioStatus } from "./studio-status";
+import { useStudioApi } from "./studio-api-context";
+import { studioPrincipalId } from "./ui-utils";
+
+export type LibraryMode = "list" | LibraryViewMode;
+export function PresentationSwitch({
+  mode,
+  calendar,
+  onChange,
+}: {
+  mode: LibraryMode;
+  calendar: boolean;
+  onChange: (value: LibraryMode) => void;
+}): ReactElement {
+  return (
+    <OperatorSegmentedGroup role="group" aria-label="Library view">
+      {(["list", "board", "calendar"] as const).map((value) =>
+        value === "calendar" && !calendar ? null : (
+          <OperatorSegmentedButton
+            key={value}
+            aria-pressed={value === mode}
+            onClick={() => onChange(value)}
+          >
+            {value === "list"
+              ? "List"
+              : value === "board"
+                ? "Board"
+                : "Calendar"}
+          </OperatorSegmentedButton>
+        ),
+      )}
+    </OperatorSegmentedGroup>
+  );
+}
+interface ViewProps {
+  workspaceId: string;
+  entityType: string;
+  query: StudioCollectionQuery;
+  mode: LibraryViewMode;
+  lifecycle: EntryLifecycle;
+  phone: boolean;
+  open: (id: string, type: string) => void;
+}
+export function LibraryView(props: ViewProps): ReactElement {
+  const api = useStudioApi(),
+    principal = studioPrincipalId();
+  const { workspaceId, entityType, query, mode } = props;
+  const data = useQuery({
+    queryKey: [
+      "studio",
+      "library-view",
+      principal,
+      workspaceId,
+      entityType,
+      query,
+      mode,
+    ],
+    gcTime: 0,
+    retry: false,
+    queryFn: ({ signal }) => {
+      if (!principal || principal !== studioPrincipalId())
+        throw new Error("Account changed");
+      return api.fetchLibraryView(
+        entityType,
+        query,
+        workspaceId,
+        mode,
+        principal,
+        signal,
+      );
+    },
+  });
+  if (data.isError || !principal)
+    return (
+      <StudioStatus tone="error">
+        {data.error instanceof ApiError && data.error.status === 422
+          ? "Narrow your filters to 500 entries or fewer, or switch to List."
+          : "Could not load this view."}{" "}
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => void data.refetch()}
+        >
+          Retry
+        </Button>
+      </StudioStatus>
+    );
+  if (!data.data || data.isFetching)
+    return <StudioStatus>Loading entries…</StudioStatus>;
+  if (!data.data.length)
+    return <StudioStatus>No entries match this selection.</StudioStatus>;
+  return <Presentation {...props} rows={data.data} />;
+}
+function Presentation({
+  rows,
+  entityType,
+  lifecycle,
+  open,
+  phone,
+  mode,
+}: ViewProps & { rows: LibraryViewRow[] }): ReactElement {
+  const [offsets, setOffsets] = useState<Record<string, number>>({});
+  const [selected, setSelected] = useState<string>();
+  const controls = {
+    renderHead: false,
+    components: { ...STUDIO_OPERATOR_COMPONENTS, compactMatrix: phone },
+    onOpenEntity: (type: string, id: string): void => open(id, type),
+    onAction: async (): Promise<never> => {
+      throw new Error("Library view is read-only");
+    },
+  };
+  if (mode === "board") {
+    const block = boardPresentation(
+      entityType,
+      lifecycle.states,
+      rows,
+      offsets,
+      phone,
+    );
+    return (
+      <section aria-label="Board">
+        <h2>By status</h2>
+        <OperatorViewRenderer
+          {...controls}
+          data={{ view: { blocks: [block] } }}
+        />
+        {lifecycle.states.map(({ id, label }) => {
+          const total = rows.filter((r) => r.status === id).length;
+          const start = offsets[id] ?? 0;
+          const change = (offset: number): void =>
+            setOffsets((old) => ({ ...old, [id]: offset }));
+          return total > columnSize ? (
+            <div key={id} role="group" aria-label={label}>
+              {label} · {start + 1}–{Math.min(start + columnSize, total)} of{" "}
+              {total}{" "}
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={!start}
+                onClick={() => change(start - columnSize)}
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={start + columnSize >= total}
+                onClick={() => change(start + columnSize)}
+              >
+                Next
+              </Button>
+            </div>
+          ) : null;
+        })}
+      </section>
+    );
+  }
+  const label = lifecycle.libraryViews?.calendar?.label ?? "Date";
+  const { grid, months, undated } = calendarPresentation(
+    entityType,
+    label,
+    rows,
+    selected,
+  );
+  return (
+    <section aria-label="Calendar">
+      <h2>{label}</h2>
+      {months.length > 0 && (
+        <>
+          <label>
+            Month{" "}
+            <NativeSelect
+              aria-label="Month"
+              value={grid.month}
+              onChange={(e) => setSelected(e.currentTarget.value)}
+            >
+              {months.map((m) => (
+                <option key={m} value={m}>
+                  {new Intl.DateTimeFormat("en-GB", {
+                    month: "long",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  }).format(new Date(m + "-01T00:00:00Z"))}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          <p>
+            {grid.items.length} this month ·{" "}
+            {rows.length - undated.length - grid.items.length} in other months
+          </p>
+          <OperatorViewRenderer
+            key={grid.month}
+            {...controls}
+            data={{ view: { blocks: [grid] } }}
+          />
+        </>
+      )}
+      {undated.length > 0 && (
+        <>
+          <h3>
+            No {label.toLowerCase()} · {undated.length}
+          </h3>
+          {undated.map((r) => (
+            <div key={r.id}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => open(r.id, entityType)}
+              >
+                {r.title}
+              </Button>
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}

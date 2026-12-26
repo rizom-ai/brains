@@ -459,7 +459,10 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     takeAction,
     planAction,
   ],
-  lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
+  lifecycle: {
+    ...ACTION_ITEM_LIFECYCLE_INPUT,
+    libraryViews: { version: 1, board: true },
+  },
   // The agent reads and works the Board through action-board_list and _act.
   agent: false,
   view: ({ data }) => ({

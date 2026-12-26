@@ -105,6 +105,10 @@ Other pages in Home:
 
 ### <a name="library"></a>Library
 
+When the corresponding workspace is available to you, switch from **List** to **Board** to browse action items or opportunities by status. Both views use the same folder, search, filters and order. Open a title to read the entry. To take or move a card, use the original Board.
+
+For opportunities, **Calendar** shows deadlines, not events. Choose a month with deadlines or look below the calendar for opportunities without one. Switching views never creates an event or changes a record. If more than 500 entries match, narrow the selection or use the paged List.
+
 Library keeps the same order on desktop and phone. **Your content** starts with Notes, Refined notes and Links, followed by writing such as Posts and Newsletters. Notes stays first even before you save your first note. Opening another type never moves it up the list.
 
 **Media** holds Documents and Images. Open **Insights** for Topics, Opportunities and References, and **Collections** for series and custom groups. **Library tools** contains pages supplied by plugins. Expand **More types** for other entries. Only destinations available to your account on this brain appear. For recent work, use **Continue** on Home or open Search.

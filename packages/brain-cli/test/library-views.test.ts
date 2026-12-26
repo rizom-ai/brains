@@ -1,0 +1,205 @@
+import { expect, it } from "bun:test";
+import { z } from "@brains/utils/zod";
+import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
+import { authServiceOf } from "@brains/auth-service";
+import { createTestDirectory } from "@brains/test-utils";
+import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
+
+it("keeps the Library selection across views without granting workspace or record access", async () => {
+  const dir = await createTestDirectory();
+  const app = createFullPresetApp(
+    dir.dir,
+    fullPresetYaml + "add: [action-board, opportunity]\n",
+  );
+  try {
+    await app.migrate();
+    await app.initialize(
+      { mode: "startup-check" },
+      { migrationsCompleted: true },
+    );
+    const shell = app.getShell(),
+      auth = authServiceOf(shell.getAuthRegistry()),
+      store = shell.getEntityService();
+    async function reader(role: "admin" | "trusted"): Promise<{
+      userId: string;
+      get: (path: string, expected?: string) => Promise<Response>;
+      view: (type: string, provider: string, mode: string) => Promise<Response>;
+    }> {
+      const { userId } = await auth.createUser({ role, displayName: role });
+      const cookie =
+        (await auth.createAuthSession(userId)).cookie.split(";")[0] ?? "";
+      const get = async (
+        path: string,
+        expected = userId,
+      ): Promise<Response> => {
+        const url = new URL("/studio/api/" + path, "https://studio.test");
+        const route = shell
+          .getPluginWebRoutes()
+          .find(
+            (r) => r.fullPath === url.pathname && r.definition.method === "GET",
+          );
+        if (!route) throw Error(path);
+        return route.definition.handler(
+          new Request(url, {
+            headers: { cookie, "X-Studio-Principal": expected },
+          }),
+        );
+      };
+      const view = (
+        type: string,
+        provider: string,
+        mode: string,
+      ): Promise<Response> =>
+        get(
+          "hierarchy?" +
+            new URLSearchParams({
+              type,
+              libraryView: provider,
+              presentation: mode,
+              limit: "10",
+              scope: "collection",
+            }),
+        );
+      return { get, view, userId };
+    }
+    const admin = await reader("admin"),
+      member = await reader("trusted");
+    const create = (
+      entityType: string,
+      id: string,
+      fields: Record<string, unknown>,
+    ): ReturnType<typeof store.createEntityFromMarkdown> =>
+      store.createEntityFromMarkdown({
+        input: {
+          entityType,
+          id,
+          markdown: generateMarkdown(
+            { visibility: "shared", ...fields },
+            "# " + id + "\n\nNot part of the preview.",
+          ),
+        },
+      });
+    for (let i = 0; i < 25; i++)
+      await create("action-item", `field-${i}`, {
+        origin: "board",
+        status: i === 0 ? "blocked" : i <= 2 ? "open" : "done",
+        capturedAt: "2026-10-01T09:00:00.000Z",
+        ...(i === 2
+          ? { assignedTo: [{ id: "user:" + member.userId, name: "Member" }] }
+          : {}),
+        ...(i === 24 ? { visibility: "restricted" } : {}),
+      });
+    for (const [id, deadline] of [
+      ["call", "2026-10-08"],
+      ["other", "2026-12-04"],
+      ["undated", ""],
+    ] as const)
+      await create("opportunity", id, {
+        title: id,
+        visibility: "restricted",
+        kind: "grant",
+        applicant: "foundation",
+        status: "watch",
+        ...(deadline ? { deadline } : {}),
+      });
+    const nav = z.object({
+      workspaces: z.array(
+        z.object({
+          id: z.string(),
+          lifecycle: z
+            .object({
+              entityType: z.string().optional(),
+              libraryViews: z.unknown().optional(),
+            })
+            .optional(),
+        }),
+      ),
+    });
+    const descriptors = nav.parse(
+      await (await admin.get("types")).json(),
+    ).workspaces;
+    const board = descriptors.find(
+        (w) => w.lifecycle?.entityType === "action-item",
+      ),
+      agenda = descriptors.find(
+        (w) => w.lifecycle?.entityType === "opportunity",
+      );
+    expect(board?.lifecycle?.libraryViews).toEqual({ version: 1, board: true });
+    expect(agenda?.lifecycle?.libraryViews).toEqual({
+      version: 1,
+      board: true,
+      calendar: { field: "deadline", label: "Deadline" },
+    });
+    if (!board || !agenda) throw Error("Missing view provider");
+    expect(
+      nav
+        .parse(await (await member.get("types")).json())
+        .workspaces.some((w) => w.id === agenda.id),
+    ).toBe(false);
+    const result = z.object({
+      rows: z.array(
+        z.strictObject({
+          id: z.string(),
+          title: z.string(),
+          status: z.string(),
+          date: z.string().optional(),
+        }),
+      ),
+    });
+    async function read(
+      response: Response,
+    ): Promise<z.output<typeof result>["rows"]> {
+      expect(response.status, await response.clone().text()).toBe(200);
+      return result.parse(await response.json()).rows;
+    }
+    const items = await read(
+      await member.view("action-item", board.id, "board"),
+    );
+    expect(items.map((r) => r.id).sort()).toEqual(
+      Array.from({ length: 24 }, (_, i) => "field-" + i).sort(),
+    );
+    const ordinary = z.object({
+      entities: z.array(z.object({ id: z.string() })),
+      total: z.number(),
+    });
+    const native = ordinary.parse(
+      await (
+        await member.get(
+          "hierarchy?type=action-item&limit=100&scope=collection",
+        )
+      ).json(),
+    );
+    expect(items.map((r) => r.id)).toEqual(native.entities.map((r) => r.id));
+    expect(native.total).toBe(items.length);
+    const filtered = `hierarchy?type=action-item&libraryView=${board.id}&presentation=board&status=open`;
+    expect((await read(await member.get(filtered))).map((r) => r.id)).toEqual(
+      items.filter((r) => r.status === "open").map((r) => r.id),
+    );
+    expect((await member.get(filtered, admin.userId)).status).toBe(404);
+    expect(items.filter((r) => r.status === "open")).toHaveLength(2);
+    expect(items.find((r) => r.id === "field-0")?.status).toBe("blocked");
+    const dates = await read(
+      await admin.view("opportunity", agenda.id, "calendar"),
+    );
+    expect(dates).toEqual(
+      await read(await admin.view("opportunity", agenda.id, "board")),
+    );
+    expect(dates.map((r) => r.date ?? "none").sort()).toEqual([
+      "2026-10-08",
+      "2026-12-04",
+      "none",
+    ]);
+    expect(
+      (await member.view("opportunity", agenda.id, "calendar")).status,
+    ).toBe(404);
+    expect((await admin.view("action-item", board.id, "calendar")).status).toBe(
+      400,
+    );
+    expect((await admin.view("action-item", agenda.id, "board")).status).toBe(
+      404,
+    );
+  } finally {
+    await app.stop();
+    await dir.cleanup();
+  }
+}, 30000);

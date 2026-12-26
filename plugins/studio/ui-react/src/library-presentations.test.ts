@@ -1,0 +1,47 @@
+import { expect, it } from "bun:test";
+import {
+  boardPresentation,
+  calendarPresentation,
+} from "./library-presentations";
+const states = [
+  { id: "open", label: "To do" },
+  { id: "blocked", label: "Blocked" },
+];
+const rows = [
+  { id: "a", status: "blocked", title: "Listen", date: "2026-10-06" },
+  { id: "b", status: "open", title: "Listen", date: "2026-11-01" },
+  { id: "c", status: "open", title: "Think" },
+];
+it("keeps lifecycle order, identities and labels, not task ownership or display titles", () => {
+  const { cells } = boardPresentation("task", states, rows, {});
+  expect(cells.map((c) => c.items.map((i) => i.id))).toEqual([
+    ["b", "c"],
+    ["a"],
+  ]);
+  expect(cells[1]?.items[0]?.link).toEqual({
+    kind: "entity",
+    entityType: "task",
+    id: "a",
+  });
+});
+it("pages long columns independently", () => {
+  const many = Array.from({ length: 120 }, (_, n) => ({
+    id: String(n),
+    title: "Note",
+    status: "open",
+  }));
+  const { cells } = boardPresentation("task", states, [...many, ...rows], {
+    open: 100,
+  });
+  expect(cells[0]?.items).toHaveLength(22);
+  expect(cells[1]?.items[0]?.id).toBe("a");
+});
+it("keeps missing dates and dates outside the month separate and reachable", () => {
+  const view = calendarPresentation("call", "Deadline", rows, "2026-10");
+  expect(view.grid.items.map((i) => i.id)).toEqual(["a"]);
+  expect(view.months).toEqual(["2026-10", "2026-11"]);
+  expect(view.undated.map((r) => r.id)).toEqual(["c"]);
+  expect(
+    calendarPresentation("call", "Deadline", rows, "2026-11").grid.items[0]?.id,
+  ).toBe("b");
+});

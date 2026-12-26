@@ -672,6 +672,7 @@ export function createEditorRoutes(
           context,
           request,
           access,
+          workspaceRegistry,
           (type, entities) =>
             collectionMemberCounts(
               {

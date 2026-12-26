@@ -152,6 +152,19 @@ export class StudioWorkspaceRegistry {
         publicMessage: `Studio workspace id or alias already registered: ${duplicateRequested ?? requestedIds.find((id) => occupiedIds.has(id)) ?? parsed.id}`,
       });
     }
+    const viewType =
+      parsed.lifecycle?.libraryViews && parsed.lifecycle.entityType;
+    if (
+      viewType &&
+      Array.from(this.workspaces.values()).some(
+        ({ lifecycle }) =>
+          lifecycle?.libraryViews && lifecycle.entityType === viewType,
+      )
+    ) {
+      throw new SdkError("conflict", {
+        publicMessage: `Library views already registered for ${viewType}`,
+      });
+    }
     const sourceEntityTypes = parsed.entityTypes;
     const entityTypes =
       typeof sourceEntityTypes === "function"
