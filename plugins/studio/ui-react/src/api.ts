@@ -139,7 +139,8 @@ import { ApiError, apiErrorPayload } from "./api-errors";
 import {
   libraryViewResult,
   type LibraryViewMode,
-  type LibraryViewRow,
+  type LibraryPage,
+  libraryPageSize,
 } from "../../src/library-view-contract";
 
 /**
@@ -499,11 +500,10 @@ export class StudioApi {
     presentation: LibraryViewMode,
     expectedUserId: string,
     signal: AbortSignal,
-  ): Promise<LibraryViewRow[]> {
+  ): Promise<LibraryPage> {
     const params = this.hierarchyParams(entityType, {
       ...query,
-      offset: 0,
-      limit: 100,
+      limit: libraryPageSize,
     });
     params.set("libraryView", libraryView);
     params.set("presentation", presentation);
@@ -515,7 +515,7 @@ export class StudioApi {
         headers: { "X-Studio-Principal": expectedUserId },
       },
     );
-    return libraryViewResult.parse(data).rows;
+    return libraryViewResult.parse(data);
   }
 
   async fetchEntities(

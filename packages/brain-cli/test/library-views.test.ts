@@ -56,7 +56,7 @@ it("keeps the Library selection across views without granting workspace or recor
               type,
               libraryView: provider,
               presentation: mode,
-              limit: "10",
+              limit: "100",
               scope: "collection",
             }),
         );
@@ -218,23 +218,76 @@ it("keeps the Library selection across views without granting workspace or recor
     const load = (): Promise<Response> =>
       member.view("action-item", board.id, "board");
     try {
-      pages.mockImplementation(async (request) => ({
-        ...(await original(request)),
-        totalEntities: 501,
-      }));
-      expect((await load()).status).toBe(422);
+      const pageSchema = result.extend({
+        offset: z.number(),
+        total: z.number(),
+        next: z.number().nullable(),
+      });
+      const large = async (
+        type: string,
+        provider: string,
+        mode: string,
+        offset: number,
+      ): Promise<Response> =>
+        admin.get(
+          `hierarchy?type=${type}&libraryView=${provider}&presentation=${mode}&limit=100&offset=${offset}`,
+        );
+      pages.mockImplementation(async (request) => {
+        const page = await original({ ...request, offset: 0 });
+        const template = page.entities[0];
+        if (!template) throw Error("Missing fixture");
+        const start = request.offset ?? 0;
+        return {
+          ...page,
+          offset: start,
+          totalEntities: 501,
+          entities: Array.from(
+            { length: Math.min(request.limit ?? 100, 501 - start) },
+            (_, n) => ({
+              ...template,
+              entity: { ...template.entity, id: `record-${start + n}` },
+            }),
+          ),
+        };
+      });
+      for (const [type, provider, mode] of [
+        ["action-item", board.id, "board"],
+        ["opportunity", agenda.id, "calendar"],
+      ] as const) {
+        const ids = new Set<string>();
+        let cursor: number | null = 0;
+        while (cursor !== null) {
+          const response = await large(type, provider, mode, cursor);
+          expect(response.status).toBe(200);
+          const page: z.output<typeof pageSchema> = pageSchema.parse(
+            await response.json(),
+          );
+          expect(page.total).toBe(501);
+          expect(page.offset).toBe(cursor);
+          expect(page.next).toBe(cursor === 500 ? null : cursor + 100);
+          for (const row of page.rows) ids.add(row.id);
+          cursor = page.next;
+        }
+        expect(ids.size).toBe(501);
+      }
       pages.mockImplementation((request) =>
         original({ ...request, offset: 0 }),
       );
-      expect((await load()).status).toBe(409);
-      pages.mockImplementation(async (request) => ({
-        ...(await original({ ...request, offset: 0 })),
-        offset: request.offset ?? 0,
-      }));
+      expect((await large("action-item", board.id, "board", 100)).status).toBe(
+        409,
+      );
+      pages.mockImplementation(async (request) => {
+        const page = await original(request);
+        return {
+          ...page,
+          entities: page.entities.map((e) => page.entities[0] ?? e),
+        };
+      });
       expect((await load()).status).toBe(409);
       const registry = shell.getStudioWorkspaceRegistry();
       const provider = registry.get(board.id);
       if (!provider) throw new Error("Missing Board");
+      expect(typeof provider.libraryProvider).toBe("function");
       pages.mockImplementation(async (request) => {
         const page = await original(request);
         registry.withdraw(provider.pluginId, board.id);

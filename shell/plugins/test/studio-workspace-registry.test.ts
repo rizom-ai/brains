@@ -53,8 +53,12 @@ describe("StudioWorkspaceRegistry", () => {
       ],
       libraryViews: { version: 1, board: true } as const,
     };
+    expect(() =>
+      registry.register({ ...workspace("fixture:unbound"), lifecycle }),
+    ).toThrow("Library");
     const input = {
       ...workspace("fixture:stories"),
+      libraryProvider: async (): Promise<void> => {},
       permission: "admin" as const,
       lifecycle,
     };

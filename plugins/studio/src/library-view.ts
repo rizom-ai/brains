@@ -5,6 +5,7 @@ import { toStudioWorkspaceActor } from "./editor-access";
 import { entityDisplayTitle } from "./entity-display-title";
 import { jsonResponse } from "./editor-response";
 import {
+  libraryPageSize,
   libraryViewMode,
   libraryViewResult,
   type LibraryViewRow,
@@ -32,7 +33,7 @@ export async function readLibraryView(
   const unavailable = (): Response =>
     jsonResponse({ error: "View unavailable" }, 404);
   if (
-    !workspace ||
+    !workspace?.libraryProvider ||
     !views ||
     lifecycle.entityType !== entityType ||
     request.headers.get("X-Studio-Principal") !== access.principal.userId ||
@@ -61,68 +62,87 @@ export async function readLibraryView(
     if (!supported.has(key) || params.getAll(key).length !== 1)
       return jsonResponse({ error: "Unsupported Library selection" }, 400);
   const mode = libraryViewMode.safeParse(params.get("presentation"));
-  if (!mode.success || !views[mode.data] || query.offset !== 0)
+  if (
+    !mode.success ||
+    !views[mode.data] ||
+    query.offset % libraryPageSize !== 0 ||
+    (params.has("limit") && query.limit !== libraryPageSize)
+  )
     return jsonResponse({ error: "Invalid Library view" }, 400);
+  const offset = query.offset;
   const rows: LibraryViewRow[] = [];
-  const seen = new Set<string>();
-  // Cap the number of database round trips even for hand-written page sizes.
-  const limit = Math.max(10, query.limit);
   let total: number | undefined;
+  let started = false;
   const incomplete = (): Response =>
     jsonResponse(
       { error: "This selection changed. Refresh to try again." },
       409,
     );
-  do {
-    const page = await context.entityService.queryEntityHierarchy({
-      ...base,
-      entityType,
-      prefix: query.scope === "collection" ? null : query.prefix,
-      includeDescendants: query.scope === "collection" || Boolean(query.q),
-      offset: rows.length,
-      limit,
-    });
-    total ??= page.totalEntities;
-    if (total > 500)
-      return jsonResponse(
-        {
-          error:
-            "Narrow your filters to 500 entries or fewer to use this view.",
-        },
-        422,
-      );
-    if (
-      page.totalEntities !== total ||
-      page.offset !== rows.length ||
-      page.entities.length !== Math.min(limit, total - rows.length)
-    )
-      return incomplete();
-    for (const { entity } of page.entities) {
-      if (entity.entityType !== entityType || seen.has(entity.id))
-        return incomplete();
-      seen.add(entity.id);
-      const status = entity.metadata[lifecycle.field] ?? lifecycle.initial;
+  await workspace.libraryProvider(
+    actor,
+    async (type, reach) => {
       if (
-        !lifecycle.states.some((state) => state.id === status) ||
-        typeof status !== "string"
+        started ||
+        type !== entityType ||
+        reach.visibilityScope !== base.visibilityScope
       )
-        return incomplete();
-      const date = views.calendar
-        ? entity.metadata[views.calendar.field]
-        : undefined;
-      rows.push({
-        id: entity.id,
-        title: entityDisplayTitle(context, entity) ?? entity.id,
-        status,
-        ...(date != null && { date: String(date) }),
+        throw new Error("Invalid Library read");
+      started = true;
+      // Neither a stale provider nor a client-selected scope may add a grant.
+      const grants = new Set(
+        reach.keptTargets
+          ?.filter((t) => t.entityType === type)
+          .map((t) => JSON.stringify([t.entityId, t.sharingKey])),
+      );
+      const page = await context.entityService.queryEntityHierarchy({
+        ...base,
+        keptTargets: (base.keptTargets ?? []).filter(
+          (t) =>
+            t.entityType === type &&
+            grants.has(JSON.stringify([t.entityId, t.sharingKey])),
+        ),
+        entityType,
+        prefix: query.scope === "collection" ? null : query.prefix,
+        includeDescendants: query.scope === "collection" || Boolean(query.q),
+        offset,
+        limit: libraryPageSize,
       });
-    }
-  } while (rows.length < total);
+      if (page.offset !== offset || page.entities.length > libraryPageSize)
+        return;
+      for (const { entity } of page.entities) {
+        if (entity.entityType !== entityType) return;
+        const status = entity.metadata[lifecycle.field] ?? lifecycle.initial;
+        if (
+          !lifecycle.states.some((state) => state.id === status) ||
+          typeof status !== "string"
+        )
+          return;
+        const date = views.calendar
+          ? entity.metadata[views.calendar.field]
+          : undefined;
+        rows.push({
+          id: entity.id,
+          title: entityDisplayTitle(context, entity) ?? entity.id,
+          status,
+          ...(date != null && { date: String(date) }),
+        });
+      }
+      total = page.totalEntities;
+    },
+    request.signal,
+  );
   if (
     registry?.get(id) !== workspace ||
     !(await workspace.accessHandler(actor))
   )
     return unavailable();
-  const result = libraryViewResult.safeParse({ rows });
+  if (total === undefined) return incomplete();
+  const end = offset + rows.length;
+  const result = libraryViewResult.safeParse({
+    rows,
+    offset,
+    total,
+    next: end < total ? end : null,
+  });
   return result.success ? jsonResponse(result.data) : incomplete();
 }

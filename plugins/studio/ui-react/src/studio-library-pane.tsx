@@ -316,6 +316,7 @@ export function StudioLibraryPane(
         props.entityType &&
         !props.readError && (
           <LibraryView
+            key={JSON.stringify([provider.id, mode, props.collectionQuery])}
             workspaceId={provider.id}
             lifecycle={provider.lifecycle}
             entityType={props.entityType}

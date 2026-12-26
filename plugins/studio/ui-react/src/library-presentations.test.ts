@@ -2,6 +2,7 @@ import { expect, it } from "bun:test";
 import {
   boardPresentation,
   calendarPresentation,
+  selectionPage,
 } from "./library-presentations";
 const states = [
   { id: "open", label: "To do" },
@@ -24,20 +25,49 @@ it("keeps lifecycle order, identities and labels, not task ownership or display 
     id: "a",
   });
 });
+it("reads large columns independently, never inferring totals from a mixed page", async () => {
+  const page = await selectionPage(
+    "board",
+    states,
+    "",
+    { open: 500 },
+    async (status, offset) => ({
+      total: status === "blocked" ? 1 : status === "open" ? 501 : 502,
+      offset,
+      next: status ? null : 100,
+      rows: status ? [{ id: status, title: status, status }] : [],
+    }),
+  );
+  expect(page.totals).toEqual({ open: 501, blocked: 1 });
+  expect(page.rows.map((r) => r.id)).toEqual(["open", "blocked"]);
+  await expect(
+    selectionPage("board", states, "", {}, async () => ({
+      total: 501,
+      offset: 0,
+      next: 100,
+      rows: [],
+    })),
+  ).rejects.toThrow("changed");
+});
 it("pages long columns independently", () => {
   const many = Array.from({ length: 120 }, (_, n) => ({
     id: String(n),
     title: "Note",
     status: "open",
   }));
-  const { cells } = boardPresentation("task", states, [...many, ...rows], {
-    open: 100,
-  });
+  const { cells } = boardPresentation(
+    "task",
+    states,
+    [...many.slice(100), ...rows],
+    {
+      open: 122,
+    },
+  );
   const phone = boardPresentation(
     "task",
     states,
-    [...many, ...rows],
-    { open: 100 },
+    [...many.slice(100), ...rows],
+    { open: 122 },
     true,
   );
   expect(phone.columns).toBe(1);

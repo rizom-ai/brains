@@ -10,6 +10,8 @@ import {
   submitAction,
   type AgendaHandlers,
 } from "./agenda-actions";
+import { permissionToVisibilityScope } from "@brains/sdk/internal/service-runtime";
+import { OPPORTUNITY } from "./agenda-schemas";
 import { agendaLoaderOf } from "./agenda-load";
 import { withAgendaProjects } from "./agenda-projects";
 import {
@@ -53,6 +55,13 @@ export async function registerOpportunityAgenda(
         opportunityAgenda.bind(bindingContext, {
           // A record links to its mail, notes and documents, whatever their type.
           listEntityTypes: () => service.getEntityTypes(),
+          loadLibrary: async ({ caller, read }) => {
+            if (!caller)
+              throw new Error("The agenda requires a signed-in member");
+            await read(OPPORTUNITY, {
+              visibilityScope: permissionToVisibilityScope(caller.permission),
+            });
+          },
           load: async ({ caller, query }) =>
             withAgendaProjects(
               context,

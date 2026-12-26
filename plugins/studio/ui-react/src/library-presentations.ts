@@ -1,25 +1,71 @@
 import type { RuntimeStudioOperatorPanelBlock } from "@brains/sdk/internal/service-runtime";
-import type { LibraryViewRow } from "../../src/library-view-contract";
+import {
+  libraryPageSize,
+  type LibraryPage,
+  type LibraryViewMode,
+  type LibraryViewRow,
+} from "../../src/library-view-contract";
 type Matrix = Extract<RuntimeStudioOperatorPanelBlock, { type: "matrix" }>;
 type Month = Extract<RuntimeStudioOperatorPanelBlock, { type: "month" }>;
-export const columnSize = 100;
+export const columnSize: number = libraryPageSize;
+export interface SelectionPage extends LibraryPage {
+  totals: Record<string, number>;
+}
+/** A mixed page proves membership only when it is complete. For a larger
+ * Board ask the provider for each lifecycle bucket and its own total. */
+export async function selectionPage(
+  mode: LibraryViewMode,
+  states: readonly { id: string }[],
+  filter: string,
+  offsets: Readonly<Record<string, number>>,
+  load: (status: string, offset: number) => Promise<LibraryPage>,
+): Promise<SelectionPage> {
+  const read = async (status: string): Promise<LibraryPage> => {
+    const offset = Object.hasOwn(offsets, status) ? (offsets[status] ?? 0) : 0;
+    const page = await load(status, offset);
+    if (
+      page.offset !== offset ||
+      page.rows.some(
+        (row) =>
+          !states.some((s) => s.id === row.status) ||
+          (status && status !== row.status),
+      )
+    )
+      throw Error("Selection changed");
+    return page;
+  };
+  const first = await read(mode === "calendar" ? "" : filter);
+  if (mode === "calendar" || filter || first.next === null)
+    return { ...first, totals: filter ? { [filter]: first.total } : {} };
+  const pages = await Promise.all(
+    states.map(async ({ id }) => ({ id, page: await read(id) })),
+  );
+  const rows = pages.flatMap(({ page }) => page.rows);
+  if (
+    pages.reduce((sum, { page }) => sum + page.total, 0) !== first.total ||
+    new Set(rows.map((r) => r.id)).size !== rows.length
+  )
+    throw Error("Selection changed");
+  return {
+    ...first,
+    next: null,
+    rows,
+    totals: Object.fromEntries(pages.map(({ id, page }) => [id, page.total])),
+  };
+}
 
 /** Only navigation targets, never workspace actions or drop targets. */
 export function boardPresentation(
   entityType: string,
   states: readonly { id: string; label: string }[],
   rows: readonly LibraryViewRow[],
-  offsets: Readonly<Record<string, number>>,
+  totals: Readonly<Record<string, number>>,
   compact = false,
 ): Matrix {
   // The compact renderer's filter badges count rendered cards. Once a column
   // spans pages, stack the columns with their complete totals instead.
   const stacked =
-    compact &&
-    states.some(
-      (state) =>
-        rows.filter((row) => row.status === state.id).length > columnSize,
-    );
+    compact && Object.values(totals).some((total) => total > columnSize);
   return {
     type: "matrix",
     id: "library-status",
@@ -32,12 +78,12 @@ export function boardPresentation(
           : 4,
     cells: states.map(({ id, label }) => {
       const inState = rows.filter((r) => r.status === id);
-      const start = offsets[id] ?? 0;
+      const total = Object.hasOwn(totals, id) ? totals[id] : inState.length;
       return {
         id,
-        label: compact && !stacked ? label : `${label} · ${inState.length}`,
+        label: compact && !stacked ? label : `${label} · ${total}`,
         empty: "No entries.",
-        items: inState.slice(start, start + columnSize).map((r) => ({
+        items: inState.map((r) => ({
           id: r.id,
           title: r.title,
           link: { kind: "entity" as const, entityType, id: r.id },

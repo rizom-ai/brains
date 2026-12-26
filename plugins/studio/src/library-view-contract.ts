@@ -11,8 +11,18 @@ export interface LibraryViewRow {
   status: string;
   date?: string | undefined;
 }
-export const libraryViewResult: z.ZodType<{ rows: LibraryViewRow[] }> =
-  z.strictObject({
+export const libraryPageSize = 100;
+export interface LibraryPage {
+  rows: LibraryViewRow[];
+  total: number;
+  offset: number;
+  next: number | null;
+}
+export const libraryViewResult: z.ZodType<LibraryPage> = z
+  .strictObject({
+    total: z.number().int().nonnegative(),
+    offset: z.number().int().nonnegative(),
+    next: z.number().int().positive().nullable(),
     rows: z
       .array(
         z.strictObject({
@@ -22,5 +32,12 @@ export const libraryViewResult: z.ZodType<{ rows: LibraryViewRow[] }> =
           date: z.iso.date().optional(),
         }),
       )
-      .max(500),
-  });
+      .max(libraryPageSize),
+  })
+  .refine(
+    ({ rows, total, offset, next }) =>
+      (offset === 0 || offset < total) &&
+      rows.length === Math.min(libraryPageSize, total - offset) &&
+      next === (offset + rows.length < total ? offset + rows.length : null) &&
+      new Set(rows.map((row) => row.id)).size === rows.length,
+  );

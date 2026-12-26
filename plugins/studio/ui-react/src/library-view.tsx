@@ -8,11 +8,7 @@ import {
   OperatorSegmentedGroup,
 } from "@brains/operator-view-react";
 import type { StudioCollectionQuery } from "../../src/collection-query";
-import type {
-  LibraryViewMode,
-  LibraryViewRow,
-} from "../../src/library-view-contract";
-import { ApiError } from "./api";
+import type { LibraryViewMode } from "../../src/library-view-contract";
 import { studioKeys } from "./queries";
 import type { EntryLifecycle } from "./lifecycle-actions";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
@@ -20,6 +16,8 @@ import {
   boardPresentation,
   calendarPresentation,
   columnSize,
+  selectionPage,
+  type SelectionPage,
 } from "./library-presentations";
 import { StudioStatus } from "./studio-status";
 import { useStudioApi } from "./studio-api-context";
@@ -68,6 +66,7 @@ export function LibraryView(props: ViewProps): ReactElement {
   const api = useStudioApi(),
     principal = studioPrincipalId();
   const { workspaceId, entityType, query, mode } = props;
+  const [offsets, setOffsets] = useState<Record<string, number>>({});
   const data = useQuery({
     queryKey: [
       ...studioKeys.entities(entityType),
@@ -76,6 +75,7 @@ export function LibraryView(props: ViewProps): ReactElement {
       workspaceId,
       query,
       mode,
+      offsets,
     ],
     gcTime: 0,
     staleTime: 0,
@@ -84,26 +84,33 @@ export function LibraryView(props: ViewProps): ReactElement {
     queryFn: ({ signal }) => {
       if (!principal || principal !== studioPrincipalId())
         throw new Error("Account changed");
-      return api.fetchLibraryView(
-        entityType,
-        query,
-        workspaceId,
+      return selectionPage(
         mode,
-        principal,
-        signal,
+        props.lifecycle.states,
+        query.status,
+        offsets,
+        (status, offset) =>
+          api.fetchLibraryView(
+            entityType,
+            { ...query, status: status || query.status, offset },
+            workspaceId,
+            mode,
+            principal,
+            signal,
+          ),
       );
     },
   });
   if (data.isError || !principal)
     return (
       <StudioStatus tone="error">
-        {data.error instanceof ApiError && data.error.status === 422
-          ? "Narrow your filters to 500 entries or fewer, or switch to List."
-          : "Could not load this view."}{" "}
+        Could not load this view. Retry from the first page.{" "}
         <Button
           type="button"
           variant="ghost"
-          onClick={() => void data.refetch()}
+          onClick={() =>
+            Object.keys(offsets).length ? setOffsets({}) : void data.refetch()
+          }
         >
           Retry
         </Button>
@@ -111,19 +118,34 @@ export function LibraryView(props: ViewProps): ReactElement {
     );
   if (!data.data || data.isFetching)
     return <StudioStatus>Loading entries…</StudioStatus>;
-  if (!data.data.length)
+  if (!data.data.rows.length)
     return <StudioStatus>No entries match this selection.</StudioStatus>;
-  return <Presentation {...props} rows={data.data} />;
+  return (
+    <Presentation
+      {...props}
+      page={data.data}
+      offsets={offsets}
+      changePage={(id, offset) =>
+        setOffsets((old) => ({ ...old, [id]: offset }))
+      }
+    />
+  );
 }
 function Presentation({
-  rows,
+  page,
+  offsets,
+  changePage,
   entityType,
   lifecycle,
   open,
   phone,
   mode,
-}: ViewProps & { rows: LibraryViewRow[] }): ReactElement {
-  const [offsets, setOffsets] = useState<Record<string, number>>({});
+}: ViewProps & {
+  page: SelectionPage;
+  offsets: Record<string, number>;
+  changePage: (id: string, offset: number) => void;
+}): ReactElement {
+  const { rows, totals } = page;
   const [selected, setSelected] = useState<string>();
   const controls = {
     renderHead: false,
@@ -138,7 +160,7 @@ function Presentation({
       entityType,
       lifecycle.states,
       rows,
-      offsets,
+      totals,
       phone,
     );
     return (
@@ -153,10 +175,9 @@ function Presentation({
           data={{ view: { blocks: [block] } }}
         />
         {lifecycle.states.map(({ id, label }) => {
-          const total = rows.filter((r) => r.status === id).length;
+          const total = totals[id] ?? 0;
           const start = offsets[id] ?? 0;
-          const change = (offset: number): void =>
-            setOffsets((old) => ({ ...old, [id]: offset }));
+          const change = (offset: number): void => changePage(id, offset);
           return total > columnSize ? (
             <div key={id} role="group" aria-label={label}>
               {label} · {start + 1}–{Math.min(start + columnSize, total)} of{" "}
@@ -193,6 +214,28 @@ function Presentation({
   return (
     <section aria-label="Calendar">
       <h2>{label}</h2>
+      {page.total > columnSize && (
+        <div role="group" aria-label="Calendar entries">
+          Entries {page.offset + 1}–{page.offset + rows.length} of {page.total}{" "}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={!page.offset}
+            onClick={() => changePage("", page.offset - columnSize)}
+          >
+            Previous
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={page.next === null}
+            onClick={() => changePage("", page.next ?? 0)}
+          >
+            Next
+          </Button>
+          <p>Months and undated entries are shown for this page.</p>
+        </div>
+      )}
       {months.length > 0 && (
         <>
           <label>
