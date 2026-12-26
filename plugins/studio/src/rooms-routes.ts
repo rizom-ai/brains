@@ -1,6 +1,7 @@
 import { z } from "@brains/utils/zod";
 import { formatContentDispositionHeader } from "@brains/sdk/internal/interface-runtime";
 import {
+  type AuthPrincipal,
   roomAddContract,
   roomAddInputSchema,
   roomInvitationContract,
@@ -80,7 +81,12 @@ export function roomsRoutes({
     schema: z.ZodType<T>,
     handle: (
       input: T,
-      caller: { request: Request; userId: string; personId: string },
+      caller: {
+        request: Request;
+        userId: string;
+        personId: string;
+        principal: AuthPrincipal;
+      },
     ) => Promise<Response>,
   ): WebRouteDefinition =>
     api(
@@ -92,7 +98,12 @@ export function roomsRoutes({
         if (!input.success) return invalid();
         const { userId, personId } = access.principal;
         return input.data.expectedUserId === userId
-          ? handle(input.data, { request, userId, personId })
+          ? handle(input.data, {
+              request,
+              userId,
+              personId,
+              principal: access.principal,
+            })
           : jsonResponse({ error: "Account changed" }, 403);
       },
     );
@@ -257,19 +268,27 @@ export function roomsRoutes({
     ownPost(
       "room-plan",
       z.strictObject({ expectedUserId, plan: planAction }),
-      async ({ plan }, { userId, personId }) => {
+      async ({ plan }, { userId, principal: owner }) => {
         if (!roomPlan)
           return jsonResponse({ error: "Private settings unavailable" }, 503);
+        const conflict = (): Response =>
+          jsonResponse({ error: "Refresh to check settings" }, 409);
+        if (["monitor", "unmonitor", "report"].includes(plan.kind)) {
+          const result = await roomPlan.change(owner, [], plan);
+          return result ? jsonResponse(result) : conflict();
+        }
         const rooms = await ask().request(roomsListContract, { userId });
-        if (rooms.status !== "answered") return answer(rooms);
-        const owner = { userId, personId };
+        if (rooms.status !== "answered")
+          return plan.kind === "read"
+            ? jsonResponse(await roomPlan.view(owner, []))
+            : answer(rooms);
         const result = await roomPlan.change(owner, rooms.data.rooms, plan);
         return result
           ? jsonResponse({
               ...result,
               assignments: await roomPlan.assignments(owner, rooms.data.rooms),
             })
-          : jsonResponse({ error: "Refresh to check settings" }, 409);
+          : conflict();
       },
     ),
     ownPost(

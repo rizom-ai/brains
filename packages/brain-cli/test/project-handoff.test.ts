@@ -11,6 +11,13 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     directory.dir,
     fullPresetYaml +
       `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity]\n`,
+    (config) => ({
+      ...config,
+      shellConfig: {
+        ...config.shellConfig,
+        encryptionKey: crypto.randomUUID(),
+      },
+    }),
   );
   try {
     await app.migrate();
@@ -23,11 +30,13 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       auth = authServiceOf(shell.getAuthRegistry());
     await service.ensureGroupingsReady();
     const routes = shell.getPluginWebRoutes();
+    const users = new Map<string, string>();
     async function signIn(
       displayName: string,
       role: "admin" | "trusted",
     ): Promise<string> {
       const user = await auth.createUser({ displayName, role });
+      users.set(role, user.userId);
       return (
         (await auth.createAuthSession(user.userId)).cookie.split(";")[0] ?? ""
       );
@@ -70,6 +79,9 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       },
     });
     expect(create.status, await create.clone().text()).toBe(201);
+    const project = z
+      .object({ entityId: z.string() })
+      .parse(await create.json()).entityId;
     const board = "action-board:board";
     await service.createEntityFromMarkdown({
       input: {
@@ -296,6 +308,30 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       },
     });
     expect(planned.status, await planned.clone().text()).toBe(200);
+    const first = Date.now() + 3600000;
+    const enrollment = await request(member, "room-plan", {
+      expectedUserId: users.get("trusted"),
+      plan: { kind: "monitor", project, revision: 0, first, weekly: first },
+    });
+    expect(enrollment.status, await enrollment.clone().text()).toBe(200);
+    const monitor = z
+      .object({ monitoring: z.object({ id: z.string() }) })
+      .parse(await enrollment.json()).monitoring.id;
+    const report = { kind: "report", id: monitor };
+    const privateReport = await request(member, "room-plan", {
+      expectedUserId: users.get("trusted"),
+      plan: report,
+    });
+    expect(privateReport.status).toBe(200);
+    expect(await privateReport.text()).not.toContain("Keep these terms.");
+    expect(
+      (
+        await request(admin, "room-plan", {
+          expectedUserId: users.get("admin"),
+          plan: report,
+        })
+      ).status,
+    ).toBe(409);
     const plannedPage = page.parse(
       await (await request(member, `groups/members?${query}`)).json(),
     );
