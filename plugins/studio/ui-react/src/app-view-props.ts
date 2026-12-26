@@ -45,6 +45,12 @@ export interface OpenRecord {
   readonly title: string;
 }
 
+/** A page that can be asked about as a whole. */
+export interface OpenPage {
+  readonly page: string;
+  readonly title: string;
+}
+
 export interface StudioAppViewProps {
   groupings?: GroupingNavigation | undefined;
   groupingView?: ReactNode;
@@ -144,8 +150,11 @@ export interface StudioAskState {
   draftStore: StudioChatDraftStore;
   open: boolean;
   setOpen: (open: boolean) => void;
-  /** Told what is open on a page that is not the editor, or that nothing is. */
-  setRecord: (record: OpenRecord | null) => void;
+  /**
+   * Told what Ask is about on a page that is not the editor: what is open
+   * there, else the page itself; nothing where neither can be asked about.
+   */
+  setBeside: (beside: OpenRecord | OpenPage | null) => void;
   /** The passage selected in the body, which Ask is then about. */
   selection: AskSelection | null;
   setSelection: (selection: AskSelection | null) => void;

@@ -12,7 +12,9 @@ import {
   ACTION_ITEM_ENTITY_TYPE,
   actionItemSchema,
   actionItemStatusSchema,
+  actionItemRevision,
   actionItemTitle,
+  isActionItemRevision,
   addActionItemNote,
   createActionItem,
   inboxCardId,
@@ -108,6 +110,22 @@ function byStatus(entities: ActionItemEntity[]): ActionItemEntity[][] {
   return COLUMNS.map(({ status }) =>
     entities.filter((entity) => entity.metadata.status === status),
   );
+}
+
+/** The move that brings a card to a column; none when it is there already. */
+function moveOf(
+  { metadata: { status: from } }: ActionItemEntity,
+  to: ActionItemStatus | undefined,
+): { from: ActionItemStatus; to: ActionItemStatus } | undefined {
+  if (to === undefined || to === from) return undefined;
+  const leads = ACTION_ITEM_LIFECYCLE.steps.some(
+    (step) => step.to === to && step.from.includes(from),
+  );
+  if (!leads)
+    throw new SdkError("invalid_input", {
+      publicMessage: `A card can't go from ${statusLabel(from)} to ${statusLabel(to)}.`,
+    });
+  return { from, to };
 }
 
 export interface BoardWorkspaceDeps {
@@ -324,7 +342,7 @@ export function createBoardHandlers(
           publicMessage: "This card is no longer on the board.",
         });
       }
-      if (input.revision !== card.contentHash) {
+      if (!isActionItemRevision(card, input.revision)) {
         throw new SdkError("conflict", {
           publicMessage: "The card changed. Open it again before editing.",
         });
@@ -342,9 +360,11 @@ export function createBoardHandlers(
       const dateChanges =
         input.dueDate && input.dueDate !== card.metadata.dueDate;
       const membership = await membershipFor(card, input);
-      if (!ownerChanges && !dateChanges && !membership)
+      const move = moveOf(card, input.status);
+      if (!ownerChanges && !dateChanges && !membership && !move)
         throw new SdkError("invalid_input", {
-          publicMessage: "No change to the owner or deadline was requested.",
+          publicMessage:
+            "No change to the owner, deadline or column was requested.",
         });
       const owner = ownerChanges
         ? `${previous} → ${truncateText(assignee.name, 40)}`
@@ -354,10 +374,10 @@ export function createBoardHandlers(
         ? `${due} → ${input.dueDate}`
         : `${due} (unchanged)`;
       return {
-        summary: `${truncateText(actionItemTitle(card), 60)} — owner: ${owner}; due: ${date}${membership ? `; project: ${input.previousProject ?? "none"} → ${input.project ?? "remove"}` : ""}`,
+        summary: `${truncateText(actionItemTitle(card), 60)} — ${move ? `${statusLabel(move.from)} → ${statusLabel(move.to)}; ` : ""}owner: ${owner}; due: ${date}${membership ? `; project: ${input.previousProject ?? "none"} → ${input.project ?? "remove"}` : ""}`,
         revision: JSON.stringify([
           membership,
-          card.contentHash,
+          actionItemRevision(card),
           card.visibility,
           assignee?.name,
         ]),
@@ -368,22 +388,18 @@ export function createBoardHandlers(
       const assignee = await assigneeFor(input.assigneeId);
       if (assignee === false)
         throw new SdkError("invalid_input", { publicMessage: NOT_A_MEMBER });
-      let membership;
-      if (input.project || input.previousProject) {
-        const card = await context.entityService.getEntity(
-          {
-            entityType: ACTION_ITEM_ENTITY_TYPE,
-            id: input.id,
-            ...(await cards(caller)),
-          },
-          actionItemSchema,
-        );
-        if (card?.contentHash !== input.revision)
-          throw new SdkError("conflict", {
-            publicMessage: "The card changed. Open it again before editing.",
-          });
-        membership = await membershipFor(card, input);
-      }
+      const card = await context.entityService.getEntity(
+        {
+          entityType: ACTION_ITEM_ENTITY_TYPE,
+          id: input.id,
+          ...(await cards(caller)),
+        },
+        actionItemSchema,
+      );
+      if (!card || !isActionItemRevision(card, input.revision))
+        throw new SdkError("conflict", {
+          publicMessage: "The card changed. Open it again before editing.",
+        });
       const result = await updateActionItemPlan(
         {
           entityService: context.entityService,
@@ -392,9 +408,10 @@ export function createBoardHandlers(
         {
           id: input.id,
           revision: input.revision,
-          membership,
+          membership: await membershipFor(card, input),
           dueDate: input.dueDate,
           assignee,
+          move: moveOf(card, input.status),
         },
       );
       if (result.status !== "written")
@@ -634,15 +651,18 @@ export function createBoardHandlers(
       const view = levelView(caller);
       const at = now();
       const grouping = await definition();
+      const assignee =
+        input.assigned === "me" ? `user:${caller.actor.id}` : undefined;
       const filtered = input.project
         ? byStatus(
-            grouping
+            (grouping
               ? await projectMembers(context, {
                   grouping: grouping.key,
                   value: input.project,
                   view,
                 })
-              : [],
+              : []
+            ).filter((entity) => assignedTo(entity, assignee)),
           )
         : undefined;
       const listed = await Promise.all(
@@ -650,7 +670,7 @@ export function createBoardHandlers(
           if (input.status && status !== input.status) return [];
           const column =
             filtered?.[index] ??
-            (await boardColumn(context, status, view, undefined));
+            (await boardColumn(context, status, view, assignee));
           return column.slice(0, status === "done" ? DONE_LIMIT : COLUMN_LIMIT);
         }),
       );
@@ -666,9 +686,10 @@ export function createBoardHandlers(
         : null;
       const everyone = await members();
       return {
-        cards: listed
-          .flat()
-          .map((entity) => toCard(entity, at, grouping?.field)),
+        cards: listed.flat().map((entity) => ({
+          ...toCard(entity, at, grouping?.field),
+          revision: actionItemRevision(entity),
+        })),
         members: everyone,
         ...(everyone.some((member) => member.id === caller.actor.id)
           ? { you: caller.actor.id }
@@ -903,7 +924,8 @@ export async function registerBoardWorkspace(
               const byId = new Map(cards.map((c) => [c.id, c]));
               const card = byId.get(id);
               if (
-                card?.contentHash !== revision ||
+                !card ||
+                !isActionItemRevision(card, revision) ||
                 card.metadata.assignedTo?.length !== 1 ||
                 !assignedTo(card, `user:${caller.actor.id}`) ||
                 ["done", "dropped"].includes(card.metadata.status)

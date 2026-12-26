@@ -258,6 +258,31 @@ export interface LifecycleStepRefusal {
   readonly detail: string;
 }
 
+/** The state's own label, else its id. */
+export function lifecycleStateLabel(
+  lifecycle: EntityLifecycle,
+  state: string,
+): string {
+  return (
+    lifecycle.states.find((candidate) => candidate.id === state)?.label ?? state
+  );
+}
+
+/** What a step does to an entry in `state`, as people read it: "To do → Doing". */
+export function lifecycleStepWords(
+  lifecycle: EntityLifecycle,
+  state: string,
+  action: string,
+): string | undefined {
+  const step = lifecycleStepsFrom(lifecycle, state).find(
+    (candidate) => candidate.action === action,
+  );
+  return (
+    step &&
+    `${lifecycleStateLabel(lifecycle, state)} → ${lifecycleStateLabel(lifecycle, step.to)}`
+  );
+}
+
 /**
  * Whether the entry a step's input names may take it now: undefined when it
  * may, or when the action is no step of the lifecycle or names no entry.
@@ -295,9 +320,7 @@ export async function lifecycleStepRefusal(
   }
   const state = lifecycleStateOf(lifecycle, entry.metadata);
   if (lifecycleStepAllowed(lifecycle, state, action)) return undefined;
-  const stateLabel =
-    lifecycle.states.find((candidate) => candidate.id === state)?.label ??
-    state;
+  const stateLabel = lifecycleStateLabel(lifecycle, state);
   return {
     code: "conflict",
     publicMessage: `${step.label} isn't possible while it's ${stateLabel.toLowerCase()}`,

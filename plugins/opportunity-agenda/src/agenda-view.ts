@@ -1,6 +1,7 @@
 import {
   defineStudioWorkspace,
   lifecycleStepsFrom,
+  workspaceAskOf,
   type StudioWorkspaceDefinition,
 } from "@brains/sdk/services";
 import {
@@ -18,6 +19,7 @@ import {
   SECTION_LIMIT,
   agendaQuerySchema,
   dataSchema,
+  readInput,
   statusLabel,
   type AgendaData,
   type AgendaRow,
@@ -29,6 +31,7 @@ import { proposeProject } from "./project-proposal";
 import {
   PLAIN_ACTIONS,
   agendaEntries,
+  agendaRead,
   backAction,
   decideByAction,
   doneAction,
@@ -900,6 +903,13 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
     },
   },
   opens: { entityType: OPPORTUNITY, queryKey: "opportunity" },
+  ask: workspaceAskOf(agendaRead, (query) => {
+    const { lens, show } = query.get(agendaQuerySchema);
+    return {
+      lens: readInput.shape.lens.catch(undefined).parse(lens),
+      show: readInput.shape.show.catch(undefined).parse(show),
+    };
+  }),
   // The agent reads and moves records through opportunity-agenda_list and _act.
   agent: false,
   view: ({ data }) => {

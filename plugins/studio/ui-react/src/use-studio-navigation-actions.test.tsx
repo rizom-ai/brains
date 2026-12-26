@@ -270,6 +270,14 @@ describe("useStudioNavigationActions", () => {
     expect(history.length).toBe(2);
   });
 
+  it("follows a filter on a page opened from a link with a plain colon", async () => {
+    const { history, actions } = await renderActions({ workspaces: [inbox] });
+    history.push("/studio/workspaces/unified-inbox:inbox");
+    window.history.replaceState(null, "", history.location.pathname);
+    await act(async () => actions().changeWorkspaceQuery(inbox.id, high, high));
+    expect(history.location.href).toBe(`${inboxPath}?urgency=high`);
+  });
+
   it("stores a workspace query without a url search for a workspace it does not know", async () => {
     const harness = await renderActions();
 

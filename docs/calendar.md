@@ -26,7 +26,7 @@ An event is an [`event`](./entity-types-reference.md#event) record: a title, a s
 - An Admin changes an open event with **Edit event**, calls it off with **Cancel event** and puts it back with **Put back on**. A cancelled event stays in the calendar, marked as such. **Open in editor** opens the whole record, with who can read it. Everyone who has the event open sees a change as it is made. See [One page for you, others and the brain](./studio.md#one-page).
 - An event planned in another time zone shows its own times, and those on this calendar.
 - On a phone a day shows a dot for each event. Tap a day to see its events under the calendar, and tap an event to open it.
-- In chat, or with **Ask** beside the open event, ask the brain to plan, move, change, call off or list events. It uses `calendar_act` (`add`, `reschedule`, `reword` for the title and notes, `details` for the rest) and `calendar_list`, and works out time zone offsets itself.
+- In chat, or with **Ask** beside the month or an open event, ask the brain to plan, move, change, call off or list events. It uses `calendar_act` (`add`, `reschedule`, `reword` for the title and notes, `details` for the rest) and `calendar_list`, which reads between two moments or a whole `month`, and works out time zone offsets itself.
 - A repeating event keeps its clock time when the clocks change.
 - Members see shared events. Admins also see the calendars the brain follows.
 

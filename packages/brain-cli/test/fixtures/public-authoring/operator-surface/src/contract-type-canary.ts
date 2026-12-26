@@ -29,6 +29,7 @@ import {
   type OperatorView,
   type ActionDefinition,
   type ReadDefinition,
+  type StudioWorkspaceAsk,
   type StudioWorkspaceDefinition,
   type StudioWorkspaceView,
   type StudioWorkspaceViewBlock,
@@ -190,19 +191,6 @@ export const initialActions = lifecycleStepsFrom(
 export const workspaceLifecycle: StudioWorkspaceDefinition["lifecycle"] =
   lifecycle;
 
-export const archiveWorkspace: StudioWorkspaceDefinition =
-  defineStudioWorkspace({
-    id: "archive",
-    label: "Archive",
-    permission: "trusted",
-    query: archiveQuery,
-    data: z.object({ shelf: z.string() }),
-    actions: [archiveReading],
-    view: ({ data }) => ({
-      title: data.shelf,
-      blocks: [{ type: "text", id: "shelf", label: "Shelf", text: data.shelf }],
-    }),
-  });
 export const renderArchive = archiveView;
 
 // A Dashboard widget's digest and view, each written through its own type.
@@ -247,6 +235,24 @@ export const archiveRead: ReadDefinition<
   input: archiveReadInput,
   output: archiveReadOutput,
 });
+
+/** What the brain reads about the page, kept outside the workspace. */
+const archiveAsk: StudioWorkspaceAsk = { read: archiveRead, input: () => ({}) };
+
+export const archiveWorkspace: StudioWorkspaceDefinition =
+  defineStudioWorkspace({
+    id: "archive",
+    label: "Archive",
+    permission: "trusted",
+    query: archiveQuery,
+    data: z.object({ shelf: z.string() }),
+    actions: [archiveReading],
+    ask: archiveAsk,
+    view: ({ data }) => ({
+      title: data.shelf,
+      blocks: [{ type: "text", id: "shelf", label: "Shelf", text: data.shelf }],
+    }),
+  });
 
 // An external package can publish a shared contract without a shell change.
 export const archives: AgentCapability<

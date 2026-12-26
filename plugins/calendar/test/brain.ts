@@ -98,6 +98,8 @@ export interface CalendarBrain {
     actor?: StudioWorkspaceActor,
     query?: Record<string, string>,
   ): Promise<{ view: Record<string, unknown> }>;
+  /** What the brain reads when someone asks about the page. */
+  asked(query: Record<string, string>): unknown;
   /** Run one of the page's actions as someone. */
   pageAct(
     actionId: string,
@@ -181,6 +183,7 @@ export async function calendarBrain(
       if (!handler) throw new Error("The Calendar page takes no actions");
       return handler({ actionId, input }, actor);
     },
+    asked: (query) => workspace().ask?.reading(query),
     request: async (url, init) => {
       const { pathname } = new URL(url);
       const method = init?.method ?? "GET";

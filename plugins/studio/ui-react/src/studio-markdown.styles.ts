@@ -11,6 +11,7 @@ type MarkdownStyle =
   | "emphasis"
   | "quote"
   | "list"
+  | "chatList"
   | "item"
   | "code"
   | "codeBlock"
@@ -77,6 +78,7 @@ export const markdownStyles: Record<MarkdownStyle, stylex.StyleXStyles> =
       fontSize: 16.5,
     },
     list: { paddingLeft: 22, marginBottom: 14 },
+    chatList: { paddingInlineStart: 20 },
     item: { fontSize: 15, lineHeight: 1.72 },
     code: {
       fontFamily: "var(--console-mono)",

@@ -1,17 +1,21 @@
 import {
   STUDIO_ENTRY_CONTEXT_SOURCE,
+  STUDIO_PAGE_CONTEXT_SOURCE,
   STUDIO_PROJECT_SOURCE,
   projectEntryItem,
   parseStudioEntryContextItemId,
   studioApprovalRequested,
   studioEntryContextContract,
+  studioPageContextContract,
   type AgentResponse,
   type StudioEntryContext,
+  type StudioPageContext,
 } from "@brains/contracts";
 import {
   createChatApiPaths,
   type ChatContextHandoffRequest,
   type ChatEditing,
+  type ChatViewing,
 } from "@brains/contracts/chat";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
@@ -46,8 +50,15 @@ import {
   sharingOf,
 } from "./conversation-access";
 import { entryContextAttachment } from "./entry-context-source";
+import { pageContextAttachment } from "./page-context-source";
 
 type ContextSource = Pick<ChatContextHandoffRequest, "sourceId" | "itemId">;
+
+/** How what a question is about stands open beside it, for this turn. */
+interface OpenInStudio {
+  readonly editing?: ChatEditing | undefined;
+  readonly viewing?: ChatViewing | undefined;
+}
 
 /** What a chat request reads: the runtime, the caller's access and the open streams. */
 export interface ChatRequestDeps {
@@ -124,7 +135,7 @@ export class ChatRequestHandler {
             inboxContext,
             readingLevel,
             request.signal,
-            parsed.data.editing,
+            { editing: parsed.data.editing, viewing: parsed.data.viewing },
           )
         : undefined;
     // What the team cannot read is left out for them, and stops nobody.
@@ -275,10 +286,12 @@ export class ChatRequestHandler {
     return !(resolved instanceof Response);
   }
 
-  private isStudioEntry({ sourceId }: ContextSource): boolean {
+  /** Whether it began in Studio, where reading it again costs nothing. */
+  private isStudioContext({ sourceId }: ContextSource): boolean {
     return (
       sourceId === STUDIO_ENTRY_CONTEXT_SOURCE ||
-      sourceId === STUDIO_PROJECT_SOURCE
+      sourceId === STUDIO_PROJECT_SOURCE ||
+      sourceId === STUDIO_PAGE_CONTEXT_SOURCE
     );
   }
 
@@ -287,13 +300,13 @@ export class ChatRequestHandler {
     context: ContextSource,
     permissionLevel: UserPermissionLevel,
     signal: AbortSignal,
-    editing?: ChatEditing,
+    open: OpenInStudio = {},
   ): Promise<ChatAttachment | Response> {
     const attachment = await this.readContext(
       context,
       permissionLevel,
       signal,
-      editing,
+      open,
     );
     if (
       attachment instanceof Response ||
@@ -303,7 +316,7 @@ export class ChatRequestHandler {
       return attachment;
     // An Inbox item is private mail, and reading it again is not free.
     if (
-      this.isStudioEntry(context) &&
+      this.isStudioContext(context) &&
       (await this.isContextReadable(context, "trusted", signal))
     )
       return attachment;
@@ -314,7 +327,7 @@ export class ChatRequestHandler {
     { sourceId, itemId }: ContextSource,
     permissionLevel: UserPermissionLevel,
     signal: AbortSignal,
-    editing?: ChatEditing,
+    open: OpenInStudio = {},
   ): Promise<ChatAttachment | Response> {
     if (
       sourceId === STUDIO_ENTRY_CONTEXT_SOURCE ||
@@ -326,8 +339,16 @@ export class ChatRequestHandler {
         permissionLevel,
       );
       return entry
-        ? entryContextAttachment(entry, editing)
+        ? entryContextAttachment(entry, open.editing)
         : inboxContextUnavailable();
+    }
+    if (sourceId === STUDIO_PAGE_CONTEXT_SOURCE) {
+      const page = await this.readPageContext(
+        itemId,
+        permissionLevel,
+        open.viewing,
+      );
+      return page ? pageContextAttachment(page) : inboxContextUnavailable();
     }
     const source = this.runtime.inbox.getSource(sourceId);
     if (!source?.resolveDetail) return inboxContextUnavailable();
@@ -389,6 +410,21 @@ export class ChatRequestHandler {
     return result?.status === "answered" ? result.data : null;
   }
 
+  /**
+   * What the brain reads about the page a conversation is about; null when
+   * this permission level may not open it or Studio is not installed.
+   */
+  private async readPageContext(
+    page: string,
+    level: UserPermissionLevel,
+    viewing: ChatViewing = { query: {} },
+  ): Promise<StudioPageContext> {
+    const result = await this.runtime
+      .request(studioPageContextContract, { page, level, ...viewing })
+      .catch(() => null);
+    return result?.status === "answered" ? result.data : null;
+  }
+
   async handleContextSessionRequest(request: Request): Promise<Response> {
     const requestDenied = requireSameOriginJson(request);
     if (requestDenied) return requestDenied;
@@ -412,6 +448,8 @@ export class ChatRequestHandler {
             (await this.readEntryContext(sourceId, itemId, permissionLevel)) !==
             null
           );
+        if (sourceId === STUDIO_PAGE_CONTEXT_SOURCE)
+          return (await this.readPageContext(itemId, permissionLevel)) !== null;
         const source = this.runtime.inbox.getSource(sourceId);
         if (!source?.resolveDetail) return false;
         await source.resolveDetail(itemId, { permissionLevel }, signal);

@@ -18,6 +18,11 @@ import { StudioChatDraftStore } from "./studio-chat-drafts";
 import { untilShown } from "../../test/fixtures/settled";
 
 const FAILED = "The selection could not be attached.";
+const LANTERN = {
+  kind: "entry",
+  entityType: "note",
+  entityId: "lantern",
+} as const;
 const UPLOAD_ID = "upload-6f1d2c3b-8a4e-4d5f-9b6a-7c8d9e0f1a2b";
 
 let restoreGlobals: RestoreGlobals;
@@ -30,6 +35,8 @@ let refuses: boolean;
 /** Keeps an upload of this passage back until it is released. */
 let held: { passage: string; gate: Deferred } | undefined;
 let asked: string[];
+/** What a conversation was opened about, each time. */
+let opened: unknown[];
 /** What the conversation holds, and what a question adds to it. */
 let messages: Record<string, unknown>[];
 let answer: (() => Record<string, unknown>) | undefined;
@@ -71,8 +78,10 @@ const fetch: AppFetch = async (input, init) => {
           downloadUrl: `/api/chat/uploads/${UPLOAD_ID}?download=true`,
         });
   }
-  if (pathname === "/api/chat/context-sessions")
+  if (pathname === "/api/chat/context-sessions") {
+    opened.push(JSON.parse(String(init?.body)));
     return Response.json({ conversationId: "own" });
+  }
   if (pathname.startsWith("/api/chat/messages"))
     return Response.json({ messages });
   if (pathname === "/api/chat" && init?.method === "POST") {
@@ -106,6 +115,7 @@ beforeEach(() => {
   store = new StudioChatDraftStore();
   uploads = [];
   asked = [];
+  opened = [];
   messages = [];
   answer = undefined;
   elsewhere = undefined;
@@ -129,8 +139,7 @@ async function select(passage: string | null): Promise<void> {
             <StudioAskPanel
               chatApiPath="/api/chat"
               draftStore={store}
-              entityType="note"
-              entityId="lantern"
+              subject={LANTERN}
               title="Lantern night"
               typeLabel="note"
               draft={readOnlyDraft("The lanterns go out at eleven.")}
@@ -303,8 +312,7 @@ describe("a change this brain was asked to make", () => {
               <StudioAskPanel
                 chatApiPath="/api/chat"
                 draftStore={store}
-                entityType="note"
-                entityId="lantern"
+                subject={LANTERN}
                 title="Lantern night"
                 typeLabel="note"
                 draft={{
@@ -510,5 +518,107 @@ describe("a change this brain was asked to make", () => {
     await open(false);
     await ask("Is this right?");
     expect(JSON.parse(asked[0] ?? "")["editing"]).toBeUndefined();
+  });
+});
+
+describe("a question about a whole page", () => {
+  async function board(query: Record<string, string>): Promise<void> {
+    await act(async () =>
+      root.render(
+        <AppFetchProvider fetch={fetch}>
+          <QueryClientProvider client={queries}>
+            <StudioApiProvider api={api}>
+              <StudioAskPanel
+                chatApiPath="/api/chat"
+                draftStore={store}
+                subject={{ kind: "page", id: "action-board:board", query }}
+                title="Board"
+                typeLabel="page"
+                draft={readOnlyDraft("")}
+                selection={null}
+                onClearSelection={() => undefined}
+                fields={[]}
+                agents={[]}
+                onClose={() => undefined}
+              />
+            </StudioApiProvider>
+          </QueryClientProvider>
+        </AppFetchProvider>,
+      ),
+    );
+  }
+
+  it("goes with the filters as they are by then, in one conversation", async () => {
+    await board({});
+    await untilShown(
+      () => !document.querySelector("textarea")?.disabled,
+      "the conversation to open",
+    );
+    expect(shown()).toContain("Ask about everything on this page");
+    await board({ assigned: "me" });
+    const field = document.querySelector("textarea");
+    if (!field) throw new Error("Nowhere to write");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        windowInstance.HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(field, "What is stuck?");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="Send message"]')
+        ?.click(),
+    );
+    await untilShown(() => asked.length === 1, "the question to be sent");
+    expect(JSON.parse(asked[0] ?? "")).toMatchObject({
+      viewing: { query: { assigned: "me" } },
+    });
+    expect(opened).toEqual([
+      {
+        version: 1,
+        sourceId: "studio-page",
+        itemId: "action-board:board",
+        titleSeed: "Board",
+      },
+    ]);
+  });
+
+  it("offers no approval that was already given", async () => {
+    const approval = {
+      kind: "tool-approval",
+      id: "approval:one",
+      toolCallId: "call-one",
+      toolName: "action-board_act",
+      input: {},
+      summary: "2 items, each as listed?",
+    };
+    messages = [
+      {
+        id: "a1",
+        role: "assistant",
+        content: "Confirmation required.",
+        cards: [{ ...approval, state: "approval-requested" }],
+      },
+    ];
+    await board({});
+    await untilShown(() => shown().includes("each as listed"), "the request");
+    expect(button("Approve")).toBeDefined();
+    messages = [
+      ...messages,
+      {
+        id: "a2",
+        role: "assistant",
+        content: "Completed: 2 items acted on.",
+        cards: [{ ...approval, state: "output-available", output: {} }],
+      },
+    ];
+    await act(async () => queries.invalidateQueries());
+    await untilShown(() => shown().includes("Completed"), "the receipt");
+    expect(
+      [...document.querySelectorAll("button")].some(
+        ({ textContent }) => textContent === "Approve",
+      ),
+    ).toBe(false);
   });
 });

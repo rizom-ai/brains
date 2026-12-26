@@ -1,6 +1,7 @@
 import {
   defineStudioWorkspace,
   workspaceActionOf,
+  workspaceAskOf,
   type OperatorRegionBlock,
   type OperatorViewBlock,
 } from "@brains/sdk/services";
@@ -17,23 +18,19 @@ import {
 } from "./google/connection";
 import { openedEventSchema } from "./opened-event";
 import { calendarAdd } from "./planning";
-import { calendarSummarySchema } from "./reading";
+import {
+  calendarList,
+  calendarSummarySchema,
+  monthFrom,
+  monthSchema,
+} from "./reading";
 import {
   calendarRefresh,
   calendarSubscribe,
   calendarUnsubscribe,
 } from "./subscriptions";
 
-/** A month of a year: `2027-03`. */
-const monthSchema: z.ZodString = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
-
 const iso = (time: number): string => new Date(time).toISOString().slice(0, 10);
-
-/** The month so many months away from one. */
-function monthFrom(month: string, months: number): string {
-  const [year = 0, number = 1] = month.split("-").map(Number);
-  return iso(Date.UTC(year, number - 1 + months, 1)).slice(0, 7);
-}
 
 /**
  * The days a month's page shows: its weeks, whole, from Monday. `until` is
@@ -363,6 +360,9 @@ export const calendarWorkspace: ReturnType<
   // The agent reads calendar_list and acts through calendar_act.
   agent: false,
   opens: { entityType: EVENT_ENTITY_TYPE, queryKey: "event" },
+  ask: workspaceAskOf(calendarList, (query) => ({
+    month: query.get(calendarQuerySchema).month ?? "this",
+  })),
   query: calendarQuerySchema,
   data: calendarDataSchema,
   actions: calendarWorkspaceActions,

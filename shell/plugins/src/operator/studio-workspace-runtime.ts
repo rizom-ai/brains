@@ -8,7 +8,11 @@ import {
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "../types/studio-workspace";
-import { studioAttentionItemSchema } from "../contracts/studio-workspace-contracts";
+import {
+  studioAttentionItemSchema,
+  type StudioWorkspaceAskSurface,
+  type StudioWorkspaceReading,
+} from "../contracts/studio-workspace-contracts";
 import type {
   AnyAccountSettingsDefinition,
   ServiceAccountSettings,
@@ -41,6 +45,7 @@ import {
   getStudioWorkspaceExecutor,
   type AnyStudioWorkspaceDefinition,
   type BoundStudioWorkspace,
+  type StudioWorkspaceAsk,
 } from "./operator-definition-contract";
 import {
   safeParseRuntimeStudioOperatorView,
@@ -613,6 +618,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     ...(input.aliases ? { aliases: input.aliases } : {}),
     ...(lifecycle ? { lifecycle } : {}),
     ...(definition.opens ? { opens: definition.opens } : {}),
+    ...(definition.ask ? { ask: askSurface(definition.ask) } : {}),
     ...(definition.section ? { section: definition.section } : {}),
     ...paletteActionsOf(definition.actions),
     entityTypes: listEntityTypes
@@ -702,6 +708,33 @@ export function createDeclarativeStudioWorkspaceRegistration<
         }
       : {}),
   };
+
+  /** What the brain reads about the page, at the state it stands on. */
+  function askSurface(ask: StudioWorkspaceAsk): StudioWorkspaceAskSurface {
+    return {
+      permission: ask.read.permission,
+      reading: (rawQuery): StudioWorkspaceReading => {
+        const asked = ask.input(
+          createOperatorQueryReader(definition.query, rawQuery, identity),
+        );
+        const checked = ask.read.input.safeParse(asked);
+        if (!checked.success) {
+          throw runtimeError(
+            identity,
+            `asks "${ask.read.name}" with invalid input`,
+            validationDetail(checked.error.issues),
+            { code: "invalid_response", cause: checked.error },
+          );
+        }
+        return {
+          tool: `${input.publicServiceId}_${ask.read.name}`,
+          input: Object.fromEntries(
+            Object.entries(asked).filter(([, value]) => value !== undefined),
+          ),
+        };
+      },
+    };
+  }
 
   async function loadWorkspace(
     actor: StudioWorkspaceActor,

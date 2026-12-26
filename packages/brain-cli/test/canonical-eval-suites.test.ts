@@ -129,7 +129,7 @@ const expectedCaseCounts: Record<SuiteName, number> = {
   capabilities: 30,
   calendar: 4,
   network: 25,
-  team: 57,
+  team: 58,
   docs: 8,
 };
 const tempDirectories: string[] = [];
@@ -383,7 +383,7 @@ describe("canonical eval recipe ladder", () => {
         ),
       )
     ).flat();
-    expect(testCases.length).toBe(328);
+    expect(testCases.length).toBe(329);
     for (const testCase of testCases) {
       expect(
         testCase.tags?.filter(

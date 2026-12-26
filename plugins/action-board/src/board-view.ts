@@ -2,6 +2,7 @@ import {
   defineEntityCatalog,
   defineStudioWorkspace,
   lifecycleStepsFrom,
+  workspaceAskOf,
   type OperatorRegionBlock,
   type StudioWorkspaceDefinition,
 } from "@brains/sdk/services";
@@ -15,6 +16,7 @@ import {
   actionItemSource,
   actionItemStatusSchema,
   actionItemTitle,
+  actionItemRevision,
   actionItemWordsHash,
   formatAge,
   formatShortDate,
@@ -27,6 +29,7 @@ import {
   LINKABLE_ID_LENGTH,
   STEP_ACTIONS,
   blockAction,
+  boardRead,
   cardSchema,
   createAction,
   dropAction,
@@ -39,6 +42,7 @@ import {
   planAction,
   takeAction,
   openCardSchema,
+  readInput,
   reopenAction,
   startAction,
   statusLabel,
@@ -494,6 +498,14 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     libraryViews: { version: 1, board: true },
   },
   opens: { entityType: ACTION_ITEM_ENTITY_TYPE, queryKey: "card" },
+  ask: workspaceAskOf(boardRead, (query) => {
+    const { assigned, project } = query.get(boardQuerySchema);
+    return {
+      assigned: assigned === "me" ? assigned : undefined,
+      // As the page does, which shows every card for a project it cannot know.
+      project: readInput.shape.project.catch(undefined).parse(project?.trim()),
+    };
+  }),
   // The agent reads and works the Board through action-board_list and _act.
   agent: false,
   view: ({ data }) => ({
@@ -857,7 +869,7 @@ export function toOpenCard(entity: ActionItemEntity, field?: string): OpenCard {
   return {
     ...(field ? { projects: cardProjects(entity, field) } : {}),
     id: entity.id,
-    revision: entity.contentHash,
+    revision: actionItemRevision(entity),
     wordsRevision: actionItemWordsHash(entity),
     title: actionItemTitle(entity),
     ...(text.length > 0 && text !== actionItemTitle(entity) ? { text } : {}),

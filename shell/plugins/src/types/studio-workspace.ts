@@ -51,6 +51,8 @@ export interface StudioWorkspaceDescriptor {
   aliases?: readonly StudioWorkspaceAlias[] | undefined;
   /** The kind of entry this is the page for. */
   opens?: StudioWorkspaceOpens | undefined;
+  /** The brain reads what the page shows, so it can be asked about it. */
+  asks?: true | undefined;
   entityTypes: string[];
   /** The covered entity types' states and the steps between them. */
   lifecycle?: EntityLifecycle | undefined;

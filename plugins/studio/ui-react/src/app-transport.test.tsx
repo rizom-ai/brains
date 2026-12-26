@@ -127,6 +127,12 @@ afterEach(async () => {
   restoreGlobals();
 });
 
+const SAMPLE = {
+  kind: "entry",
+  entityType: "post",
+  entityId: "sample",
+} as const;
+
 describe("System Properties disclosure", () => {
   it("retires link choices while typing and distinguishes an outage from no matches", async () => {
     const edits: string[] = [];
@@ -410,8 +416,7 @@ describe("Studio App transport", () => {
               <StudioAskPanel
                 chatApiPath="/api/chat"
                 draftStore={draftStore}
-                entityType="post"
-                entityId="sample"
+                subject={SAMPLE}
                 title="Sample"
                 typeLabel="post"
                 draft={{
