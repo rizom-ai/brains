@@ -9,6 +9,7 @@ import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
 import { createStudioQueryClient } from "./query-client";
 import { useGroupingSuggestions } from "./use-grouping-suggestions";
+import { untilIdle } from "../../test/fixtures/settled";
 
 import type { StudioGrouping } from "../../src/grouping-definitions-contract";
 
@@ -55,14 +56,9 @@ async function render(
         </StudioApiProvider>
       </QueryClientProvider>,
     );
-    await new Promise((resolve) => setTimeout(resolve, 10));
   });
 }
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  });
-}
+const settle = (): Promise<void> => untilIdle(() => client.isFetching() > 0);
 
 test.each([401, 403])(
   "hides cached suggestions after %s and recovers with fresh scoped values",

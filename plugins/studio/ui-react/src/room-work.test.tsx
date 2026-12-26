@@ -11,6 +11,7 @@ import { StudioApi } from "./api";
 import { RoomAssignment } from "./room-assignment";
 import { DiscussionReview } from "./room-review";
 import { StudioApiProvider } from "./studio-api-context";
+import { untilShown, watchRequests } from "../../test/fixtures/settled";
 
 const ROOM: Room = {
   id: "!team:brain",
@@ -30,9 +31,10 @@ let shared: { state: string; text: string }[];
 let assignment: RoomAssignmentView;
 let refuse: boolean;
 
+const { watch, settle } = watchRequests();
 const api = new StudioApi({
   basePath: "/studio",
-  fetch: async (input, init): Promise<Response> => {
+  fetch: watch(async (input, init): Promise<Response> => {
     const path = new URL(String(input), "http://brain.test").pathname;
     const body = JSON.parse(String(init?.body));
     if (path.endsWith("/room-review")) {
@@ -58,13 +60,8 @@ const api = new StudioApi({
       return Response.json({ messageId: "$shared" });
     }
     return Response.json(assignment);
-  },
+  }),
 });
-async function settle(milliseconds = 15): Promise<void> {
-  await act(async () => {
-    await Bun.sleep(milliseconds);
-  });
-}
 const shown = (): string => document.body.textContent;
 async function press(label: string): Promise<void> {
   const button = [...document.querySelectorAll("button")].find(
@@ -157,9 +154,12 @@ describe("an update on an assignment", () => {
     expect(before).toContain("working");
     assignment = { ...assignment, state: "ready", result: "All set" };
     // The screen asks again every eight seconds.
-    await settle(8_200);
+    await untilShown(
+      () => shown().includes("The assignment is now ready"),
+      "the screen to ask again",
+      12_000,
+    );
     expect(editor()?.value).toBe(before);
-    expect(shown()).toContain("The assignment is now ready");
     await press("Start again from the result");
     expect(editor()?.value).toContain("All set");
     await press("Post update to Everyone");

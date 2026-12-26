@@ -9,6 +9,7 @@ import { StudioApi } from "./api";
 import ProjectHome from "./project-home";
 import { createStudioQueryClient } from "./query-client";
 import { StudioApiProvider } from "./studio-api-context";
+import { untilIdle } from "../../test/fixtures/settled";
 
 const row = (
   entityType: string,
@@ -97,9 +98,7 @@ async function open(): Promise<string> {
       </QueryClientProvider>,
     ),
   );
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 40));
-  });
+  await untilIdle(() => queries.isFetching() > 0);
   return document.body.textContent;
 }
 
@@ -152,6 +151,9 @@ describe("a decision on a project's page", () => {
       status: "active",
       visibility: "restricted",
     });
-    expect(await open()).not.toContain("Review as card");
+    const page = await open();
+    expect(page).toContain("Use slate");
+    expect(page).toContain("+ New card");
+    expect(page).not.toContain("Review as card");
   });
 });

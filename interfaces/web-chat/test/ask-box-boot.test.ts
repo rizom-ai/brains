@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window, type HTMLElement as HappyDOMHTMLElement } from "happy-dom";
-import { installGlobals, type RestoreGlobals } from "@brains/test-utils";
+import {
+  installGlobals,
+  waitUntil,
+  type RestoreGlobals,
+} from "@brains/test-utils";
 import {
   ASK_COVER_ATTRIBUTE,
   ASK_COVER_STYLE,
@@ -308,8 +312,10 @@ describe("shared Ask box boot", () => {
     window.history.pushState({ [ASK_SHEET_HISTORY_KEY]: { y: 300 } }, "");
     const entries = window.history.length;
     boot();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(window.history.state).toBe(null);
+    await waitUntil(
+      () => window.history.state === null,
+      "the page to leave the sheet's history entry",
+    );
     expect(window.history.length).toBe(entries);
     expect(window.scrollY).toBe(300);
   });

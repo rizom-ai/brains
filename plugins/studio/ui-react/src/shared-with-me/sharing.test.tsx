@@ -15,6 +15,7 @@ import { StudioImageDetails } from "../studio-image-details";
 import { WorkspaceRecordShare } from "../workspace-record-share";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createStudioQueryClient } from "../query-client";
+import { untilShown } from "../../../test/fixtures/settled";
 
 let windowInstance: Window;
 let root: Root;
@@ -936,8 +937,10 @@ it("offers Share on a workspace's open record and says when its readers see chan
       </QueryClientProvider>,
     ),
   );
-  await act(async () => Bun.sleep(5));
+  await untilShown(
+    () => document.body.textContent.includes("Its readers see your changes."),
+    "the record's sharing",
+  );
   expect(requested[0]).toContain("entities?type=action-item&id=renew");
   expect(buttonNamed("Share")).not.toBeNull();
-  expect(document.body.textContent).toContain("Its readers see your changes.");
 });

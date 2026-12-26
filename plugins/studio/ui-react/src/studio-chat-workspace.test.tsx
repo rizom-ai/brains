@@ -16,6 +16,7 @@ import { OPEN_STUDIO_PALETTE_EVENT } from "./palette-events";
 import type { ChatCard } from "@brains/contracts/chat";
 import { StudioChatDraftStore } from "./studio-chat-drafts";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
+import { untilShown, watchRequests } from "../../test/fixtures/settled";
 
 /** The transport the mounted workspace is given; each test may replace it. */
 let restoreGlobals: RestoreGlobals;
@@ -25,11 +26,7 @@ let root: Root;
 let queryClient: QueryClient;
 let navigations: string[];
 
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  });
-}
+const { watch, held, settle } = watchRequests();
 
 function click(element: unknown, description: string): void {
   if (
@@ -57,13 +54,11 @@ async function openHistory(): Promise<void> {
   await settle();
 }
 
-async function waitForSessions(): Promise<void> {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    if (document.querySelectorAll(".studio-chat-session").length === 2) return;
-    await settle();
-  }
-  throw new Error("Studio Chat sessions did not render");
-}
+const waitForSessions = (): Promise<void> =>
+  untilShown(
+    () => document.querySelectorAll(".studio-chat-session").length === 2,
+    "the Studio Chat sessions",
+  );
 
 beforeEach(() => {
   windowInstance = new Window({ url: "http://brain.test/chat" });
@@ -141,7 +136,7 @@ async function mountChat(
     root.render(
       createElement(
         AppFetchProvider,
-        { fetch: (input, init) => chatFetch(input, init) },
+        { fetch: watch((input, init) => chatFetch(input, init)) },
         createElement(
           QueryClientProvider,
           { client: queryClient },
@@ -395,17 +390,13 @@ describe("checking an uncited answer", () => {
 });
 
 describe("rich dialogue in Studio Chat", () => {
-  async function waitForAttachmentStatus(label: string): Promise<void> {
-    for (let attempt = 0; attempt < 200; attempt++) {
-      if (
+  const waitForAttachmentStatus = (label: string): Promise<void> =>
+    untilShown(
+      () =>
         document.querySelector('.studio-chat-card [role="status"]')
-          ?.textContent === label
-      )
-        return;
-      await settle();
-    }
-    throw new Error(`Attachment status did not become ${label}`);
-  }
+          ?.textContent === label,
+      `the attachment status to become ${label}`,
+    );
 
   const image: Extract<ChatCard, { kind: "attachment" }> = {
     kind: "attachment",
@@ -1321,13 +1312,11 @@ describe("rich dialogue in Studio Chat", () => {
     await waitForAttachmentStatus("generating");
     expect(document.querySelector(".studio-chat-card img")).toBeNull();
     expect(document.querySelector(".studio-chat-card a")).toBeNull();
-    for (
-      let i = 0;
-      i < 300 && !document.querySelector(".studio-chat-card img");
-      i++
-    )
-      await settle();
-    expect(document.querySelector(".studio-chat-card img")).not.toBeNull();
+    await untilShown(
+      () => document.querySelector(".studio-chat-card img") !== null,
+      "the generated image",
+      5000,
+    );
     expect(calls).toBe(2);
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 2200));
@@ -1666,7 +1655,7 @@ describe("native Studio Chat workspace", () => {
         );
       await mountChat(store);
       click(document.querySelector('[aria-label="Send message"]'), "Send");
-      for (let i = 0; i < 100 && approvals().length === 0; i++) await settle();
+      await untilShown(() => approvals().length > 0, "the approval");
       expect(approvals()).toHaveLength(1);
       expect(
         document.querySelector(".studio-chat-progress summary")?.textContent,
@@ -1678,13 +1667,11 @@ describe("native Studio Chat workspace", () => {
         );
         transport.controller?.close();
       });
-      for (
-        let i = 0;
-        i < 100 &&
-        document.querySelector('button[aria-label="Send message"]') === null;
-        i++
-      )
-        await settle();
+      await untilShown(
+        () =>
+          document.querySelector('button[aria-label="Send message"]') !== null,
+        "the answer to finish",
+      );
       await settle();
       expect(reads).toBeGreaterThanOrEqual(2);
       expect(
@@ -2013,14 +2000,14 @@ describe("native Studio Chat workspace", () => {
     await mountChat(store);
     expect(document.body.textContent).toContain("Retrying…");
     expect(document.body.textContent).not.toContain("Private network detail");
-    await act(async () => {
-      await Bun.sleep(1150);
-    });
+    await untilShown(
+      () =>
+        document.body.textContent.includes("Recovered history") &&
+        store.read(studioChatDraftKey("/api/chat", "conversation-1")).text ===
+          "Recovered draft",
+      "the history and the draft to be read again",
+    );
     await settle();
-    expect(
-      store.read(studioChatDraftKey("/api/chat", "conversation-1")).text,
-    ).toBe("Recovered draft");
-    expect(document.body.textContent).toContain("Recovered history");
     expect([reads, drafts, sends]).toEqual([2, 2, 0]);
   });
 
@@ -2401,9 +2388,11 @@ describe("native Studio Chat workspace", () => {
       init?: RequestInit,
     ): Promise<Response> => {
       if (String(input) === "/api/chat/uploads")
-        return new Promise<Response>((resolve) => {
-          complete = resolve;
-        });
+        return held(
+          new Promise<Response>((resolve) => {
+            complete = resolve;
+          }),
+        );
       return previous(input, init);
     };
     await mountChat(store);
@@ -2607,10 +2596,12 @@ describe("native Studio Chat workspace", () => {
       chatFetch = async (input, init): Promise<Response> => {
         if (init?.method !== "DELETE") return previous(input, init);
         deletions++;
-        return new Promise<Response>((resolve) => {
-          pending.finish = (): void =>
-            resolve(Response.json({ deleted: true }));
-        });
+        return held(
+          new Promise<Response>((resolve) => {
+            pending.finish = (): void =>
+              resolve(Response.json({ deleted: true }));
+          }),
+        );
       };
       await mountChat(store);
       await openDetails();
@@ -2686,10 +2677,12 @@ describe("native Studio Chat workspace", () => {
         init?: RequestInit,
       ): Promise<Response> => {
         if (init?.method !== "PUT") return previous(input, init);
-        return new Promise<Response>((resolve) => {
-          pending.finish = (): void =>
-            resolve(Response.json({ archived: true }));
-        });
+        return held(
+          new Promise<Response>((resolve) => {
+            pending.finish = (): void =>
+              resolve(Response.json({ archived: true }));
+          }),
+        );
       };
       await mountChat(store);
       await openDetails();
@@ -2721,20 +2714,22 @@ describe("native Studio Chat workspace", () => {
     ): Promise<Response> => {
       if (String(input) !== "/api/chat" || init?.method !== "POST")
         return previous(input, init);
-      return new Promise<Response>((resolve, reject) => {
-        pending.accept = (): void =>
-          resolve(
-            new Response(
-              'data: {"type":"text-delta","id":"reply","delta":"Accepted"}\n\n',
-              { headers: { "Content-Type": "text/event-stream" } },
-            ),
+      return held(
+        new Promise<Response>((resolve, reject) => {
+          pending.accept = (): void =>
+            resolve(
+              new Response(
+                'data: {"type":"text-delta","id":"reply","delta":"Accepted"}\n\n',
+                { headers: { "Content-Type": "text/event-stream" } },
+              ),
+            );
+          init.signal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("Stopped", "AbortError")),
+            { once: true },
           );
-        init.signal?.addEventListener(
-          "abort",
-          () => reject(new DOMException("Stopped", "AbortError")),
-          { once: true },
-        );
-      });
+        }),
+      );
     };
     await mountChat(store, null);
     click(document.querySelector('[aria-label="Send message"]'), "Send");
@@ -2810,12 +2805,7 @@ describe("native Studio Chat workspace", () => {
 
     await mountChat(store, null);
     click(document.querySelector('[aria-label="Send message"]'), "Send");
-    for (
-      let attempt = 0;
-      attempt < 20 && navigations.length === 0;
-      attempt += 1
-    )
-      await settle();
+    await untilShown(() => navigations.length > 0, "the new conversation");
     const href = navigations[0];
     if (!href) throw new Error("Missing adopted conversation route");
     const adoptedId = new URL(href, "http://brain.test").searchParams.get(
@@ -2968,7 +2958,7 @@ describe("native Studio Chat workspace", () => {
       root.render(
         createElement(
           AppFetchProvider,
-          { fetch: (input, init) => chatFetch(input, init) },
+          { fetch: watch((input, init) => chatFetch(input, init)) },
           createElement(
             QueryClientProvider,
             { client: queryClient },
@@ -3144,7 +3134,7 @@ describe("native Studio Chat workspace", () => {
       init?: RequestInit,
     ): Promise<Response> => {
       if (init?.method === "POST" && String(input).endsWith("/api/chat")) {
-        await accepted;
+        await held(accepted);
         return new Response(`data: {"type":"finish"}\n\n`, {
           status: 200,
           headers: { "content-type": "text/event-stream" },

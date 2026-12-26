@@ -32,6 +32,7 @@ import { StudioApiProvider } from "./studio-api-context";
 import { createStudioRouter } from "./studio-router";
 import { studioTypeHierarchy } from "../../src/config";
 import { readStudioStylesheet } from "../../test/ui-asset-fixture";
+import { untilIdle } from "../../test/fixtures/settled";
 
 let restoreGlobals: RestoreGlobals;
 let windowInstance: Window;
@@ -1615,7 +1616,7 @@ describe("Studio App transport", () => {
           ),
         ),
       );
-      await settle();
+      await untilIdle(() => client.isMutating() + client.isFetching() > 0);
       expect(history.location.pathname).toBe("/studio/entities/post/second");
       expect(document.querySelector("input")?.value).toBe("second");
       expect(document.querySelector('[data-studio-status="error"]')).toBeNull();
@@ -1696,10 +1697,13 @@ describe("Studio App transport", () => {
     const changes: unknown[] = [];
     const api = new StudioApi({
       basePath: "/studio",
-      fetch: (): Promise<Response> =>
-        new Promise<Response>((resolve) => {
-          pending.resolve = resolve;
-        }),
+      // Only the upload waits; a record's own image is a request too.
+      fetch: async (input): Promise<Response> =>
+        String(input).endsWith("/upload")
+          ? new Promise<Response>((resolve) => {
+              pending.resolve = resolve;
+            })
+          : Response.json({}, { status: 404 }),
     });
     const client = createStudioQueryClient();
     const render = (record: string): void =>
@@ -1732,7 +1736,7 @@ describe("Studio App transport", () => {
     await act(async () =>
       pending.resolve(Response.json({ entityId: "late-image" })),
     );
-    await settle();
+    await untilIdle(() => client.isMutating() > 0);
     expect(changes).toEqual([]);
     // The second record keeps its own image: the late upload is not shown
     // as its own.
