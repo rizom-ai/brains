@@ -688,6 +688,7 @@ export function createEditorRoutes(
               type,
               entities,
             ),
+          options.getGroupingDefinitions,
         );
       },
     ),

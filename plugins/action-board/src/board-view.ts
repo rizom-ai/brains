@@ -179,6 +179,7 @@ const dataSchema: z.ZodObject<{
 export const boardQuerySchema: z.ZodObject<{
   assigned: z.ZodOptional<z.ZodString>;
   card: z.ZodOptional<z.ZodString>;
+  projectKey: z.ZodOptional<z.ZodString>;
   project: z.ZodOptional<z.ZodString>;
   trackSource: z.ZodOptional<z.ZodString>;
   trackType: z.ZodOptional<z.ZodString>;
@@ -186,6 +187,7 @@ export const boardQuerySchema: z.ZodObject<{
 }> = z.object({
   assigned: z.string().optional(),
   card: z.string().optional(),
+  projectKey: z.string().optional(),
   project: z.string().optional(),
   trackSource: z.string().optional(),
   trackType: z.string().optional(),
@@ -495,7 +497,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   ],
   lifecycle: {
     ...ACTION_ITEM_LIFECYCLE_INPUT,
-    libraryViews: { version: 1, board: true },
+    libraryViews: { version: 1, board: true, projectBoard: true },
   },
   opens: { entityType: ACTION_ITEM_ENTITY_TYPE, queryKey: "card" },
   ask: workspaceAskOf(boardRead, (query) => {

@@ -150,7 +150,8 @@ export function useStudioData(input: StudioDataInput): StudioData {
   const activeCapabilities = activeType?.capabilities;
   const entityCollectionQuery = useMemo(
     () =>
-      activeType?.isSingleton
+      activeType?.isSingleton &&
+      !new URLSearchParams(routeSearch).has("projectId")
         ? collectionQuery("?scope=collection")
         : collectionQuery(routeSearch),
     [activeType?.isSingleton, routeSearch],
@@ -216,10 +217,15 @@ export function useStudioData(input: StudioDataInput): StudioData {
     ...entityListQueryOptions(api, collectionType ?? "", entityCollectionQuery),
     enabled: collectionType !== null,
   });
-  const entities = collectionType
-    ? (entityListQuery.data?.entities ?? null)
-    : null;
-  const entityListTotal = entityListQuery.data?.total;
+  const scopedError =
+    entityCollectionQuery.projectId !== undefined &&
+    (entityListQuery.isError ||
+      entityListQuery.data?.project?.id !== entityCollectionQuery.projectId);
+  const entities =
+    collectionType && !scopedError
+      ? (entityListQuery.data?.entities ?? null)
+      : null;
+  const entityListTotal = scopedError ? undefined : entityListQuery.data?.total;
   const entitySchemaQuery = useQuery({
     ...entitySchemaQueryOptions(
       api,

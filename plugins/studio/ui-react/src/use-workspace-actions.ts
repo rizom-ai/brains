@@ -167,7 +167,8 @@ export function useWorkspaceActions(
           workspaceId: activeWorkspaceId,
           action,
         });
-        await invalidateAfterWorkspaceAction(queryClient, activeWorkspaceId);
+        if (action.invocation?.mode !== "prepare")
+          await invalidateAfterWorkspaceAction(queryClient, activeWorkspaceId);
         return result;
       } finally {
         declarativeWorkspaceActionMutation.reset();

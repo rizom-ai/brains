@@ -39,44 +39,60 @@ import type { StudioAppModel } from "./studio-app-model";
 
 const newCardFields = new Set(["title", "text", "dueDate", "assigneeId"]);
 
-/** The Board's create form lives in the page head, outside the list renderer. */
-function NewCardAction(props: {
+/** The project and the Board use the same bound form and in-memory draft. */
+export function NewCardAction(props: {
+  grouping: string | undefined;
+  inProjectPage?: boolean;
   action: Parameters<StudioAppViewProps["performDeclarativeAction"]>[0];
   onAction: StudioAppViewProps["performDeclarativeAction"];
   opened: boolean;
 }): ReactElement {
   const notes = useNoteDrafts();
-  const { fields, saving, source } = useSyncExternalStore(
-    notes.subscribe,
-    notes.readNewCard,
-    notes.readNewCard,
-  );
-  const [requested] = useState(() => notes.cardRequested());
-  useEffect(() => {
-    notes.cardOpened();
-  }, [notes]);
   const input = props.action.input;
   const visibility = isRecord(input) ? input["expectedVisibility"] : undefined;
+  const project = isRecord(input) ? input["project"] : undefined;
+  const principal = studioPrincipalId();
+  const scope = project
+    ? JSON.stringify([principal, props.grouping, project, visibility])
+    : "";
+  const read = (): ReturnType<typeof notes.readNewCard> =>
+    notes.readNewCard(scope);
+  const { fields, saving, source, uncertain } = useSyncExternalStore(
+    notes.subscribe,
+    read,
+    read,
+  );
+  const [requested] = useState(() => !scope && notes.cardRequested());
+  useEffect(() => {
+    if (!scope) notes.cardOpened();
+  }, [notes, scope]);
   const audience = noteAudienceLabel(visibility);
   const unsafe =
     source &&
     (!audience || (source.visibility === "shared" && visibility === "public"));
   return (
     <OperatorActionButton
-      primary
-      opened={props.opened || requested}
+      key={scope}
+      primary={!props.inProjectPage}
+      opened={props.opened || (!scope && requested)}
       formHint={
-        source
-          ? unsafe
-            ? "This card would reach a wider audience than the source note. It cannot be added."
-            : `From “${source.title}” · ${audience}`
-          : undefined
+        uncertain
+          ? "Could not confirm this card. Check the Board before trying again."
+          : source
+            ? unsafe
+              ? "This card would reach a wider audience than the source note. It cannot be added."
+              : `From “${source.title}” · ${audience}`
+            : props.inProjectPage
+              ? (audience ?? undefined)
+              : undefined
       }
       action={
         saving || unsafe ? { ...props.action, disabled: true } : props.action
       }
       onAction={(action) =>
         notes.submitNewCard(async () => {
+          if (scope && (!principal || principal !== studioPrincipalId()))
+            throw new Error("Sign in again before creating a card.");
           if (!source) return props.onAction(action);
           if (unsafe || !isRecord(action.input))
             throw new Error(
@@ -90,11 +106,11 @@ function NewCardAction(props: {
               sourceNoteHash: source.hash,
             },
           });
-        })
+        }, scope)
       }
       onDiscardDraft={
         !saving && (source || Object.keys(fields).length)
-          ? (): void => notes.discardNewCard()
+          ? (): void => notes.discardNewCard(scope)
           : undefined
       }
       components={{
@@ -103,7 +119,7 @@ function NewCardAction(props: {
           newCardFields.has(field)
             ? {
                 value: fields[field] ?? "",
-                change: (value) => notes.updateNewCard(field, value),
+                change: (value) => notes.updateNewCard(field, value, scope),
               }
             : undefined,
       }}
@@ -289,6 +305,7 @@ export function StudioWorkspacePane(
                   (activeWorkspaceId === "action-board:board" &&
                   declarativeHead.primaryAction.actionId === "create" ? (
                     <NewCardAction
+                      grouping={props.projectGrouping}
                       action={declarativeHead.primaryAction}
                       opened={wanted === "create"}
                       onAction={performDeclarativeAction}

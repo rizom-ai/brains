@@ -462,6 +462,27 @@ describe("projects on the Board", () => {
     ]);
   });
 
+  it("never opens a different project’s card or reinterprets another grouping", async () => {
+    const { registration } = await brain(CARDS);
+    const page = JSON.stringify(
+      await registration.dataProvider(niels, { project: "Hub", card: "e" }),
+    );
+    expect(page).not.toContain("Print posters");
+    expect(page).toContain("Draft the hub brief");
+    await expect(
+      registration.dataProvider(niels, {
+        project: "Hub",
+        projectKey: "projects",
+      }),
+    ).rejects.toThrow("data loader failed");
+    await expect(
+      registration.dataProvider(niels, {
+        project: "Hub",
+        projectKey: "initiatives",
+      }),
+    ).rejects.toThrow();
+  });
+
   it("filters the board to a project's members", async () => {
     const { registration } = await brain(CARDS);
 
@@ -611,12 +632,13 @@ describe("projects on the Board", () => {
   it("shows no project filter when the brain defines no project grouping", async () => {
     const { registration } = await brain(CARDS.slice(5), { defined: false });
 
-    const ids = (await blocks(registration, { project: "Hub" })).map(
-      (block) => block.id,
-    );
+    await expect(
+      registration.dataProvider(niels, { project: "Hub" }),
+    ).rejects.toThrow();
+    const ids = (await blocks(registration)).map((block) => block.id);
     expect(ids).not.toContain("board-projects");
     expect(ids).not.toContain("project-rollup");
-    expect(await boardTitles(registration, { project: "Hub" })).toEqual({
+    expect(await boardTitles(registration)).toEqual({
       open: ["Water the plants"],
       doing: [],
       blocked: [],

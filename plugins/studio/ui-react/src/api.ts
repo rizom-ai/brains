@@ -485,6 +485,7 @@ export class StudioApi {
       limit: String(page.limit),
     });
     if (page.prefix) params.set("prefix", JSON.stringify(page.prefix));
+    if (page.projectId !== undefined) params.set("projectId", page.projectId);
     if (page.scope !== "folder") params.set("scope", page.scope);
     if (page.q) params.set("q", page.q);
     if (page.visibility !== "all") params.set("visibility", page.visibility);
@@ -521,11 +522,22 @@ export class StudioApi {
   async fetchEntities(
     entityType: string,
     query: StudioCollectionQuery = studioCollectionQuerySchema.parse({}),
+    actor?: { principal: string; signal: AbortSignal },
   ): Promise<EntityPage> {
     const params = this.hierarchyParams(entityType, query);
-    return this.requestJson<EntityPage>(
+    const page = await this.requestJson<EntityPage>(
       this.path(`hierarchy?${params.toString()}`),
+      actor
+        ? {
+            headers: { "X-Studio-Principal": actor.principal },
+            cache: "no-store",
+            signal: actor.signal,
+          }
+        : undefined,
     );
+    if (query.projectId !== undefined && page.project?.id !== query.projectId)
+      throw new Error("Project selection unavailable");
+    return page;
   }
 
   /**

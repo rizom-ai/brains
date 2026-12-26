@@ -340,6 +340,28 @@ describe("useWorkspaceActions", () => {
     );
   });
 
+  it("does not refresh project records for a proposal awaiting approval", async () => {
+    const queryClient = createStudioQueryClient();
+    const key = ["studio", "project-home", "alex", "projects"];
+    queryClient.setQueryData(key, []);
+    const prepared = {
+      kind: "prepared-confirmation",
+      summary: "Move one card",
+      token: "review",
+    };
+    const harness = await renderActions(prepared, {
+      activeWorkspaceId: "action-board:board",
+      queryClient,
+    });
+    expect(
+      await harness.actions().performDeclarativeAction({
+        ...refreshAction,
+        invocation: { mode: "prepare" },
+      }),
+    ).toEqual(prepared);
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
+  });
+
   it("dispatches a declarative action to the active workspace", async () => {
     const harness = await renderActions(
       { ok: true },

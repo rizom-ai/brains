@@ -26,6 +26,7 @@ export type DestinationQueryKey = readonly [
   DestinationInput | null,
 ];
 export type NavigationQueryKey = readonly ["studio", "navigation"];
+import { studioPrincipalId } from "./ui-utils";
 export type StudioWorkspaceQuery = Readonly<
   Record<string, string | number | undefined>
 >;
@@ -51,6 +52,7 @@ export type EntityListQueryKey = readonly [
   "entities",
   string,
   StudioCollectionQuery,
+  string?,
 ];
 export type EntityDetailQueryKey = readonly [
   "studio",
@@ -195,9 +197,19 @@ export async function invalidateAfterWorkspaceAction(
 ): Promise<void> {
   // The agenda and the projects also show the Board cards, those still
   // available to take among them.
+  const lifecycle = queryClient
+    .getQueryData<StudioNavigation>(studioKeys.navigation())
+    ?.workspaces.find((w) => w.id === workspaceId)?.lifecycle;
   const onBoard = workspaceId === boardId;
   const affected = onBoard ? [boardId, agendaId] : [workspaceId];
   await Promise.all([
+    ...(lifecycle?.libraryViews && lifecycle.entityType
+      ? [
+          queryClient.invalidateQueries({
+            queryKey: studioKeys.entities(lifecycle.entityType),
+          }),
+        ]
+      : []),
     ...affected.map((id) =>
       queryClient.invalidateQueries({
         queryKey: studioKeys.workspaceScope(id),
@@ -269,8 +281,28 @@ export function entityListQueryOptions(
   query: StudioCollectionQuery = studioCollectionQuerySchema.parse({}),
 ): UseQueryOptions<EntityPage, Error, EntityPage, EntityListQueryKey> {
   const normalized = studioCollectionQuerySchema.parse(query);
+  const key = studioKeys.entityPage(entityType, normalized);
+  if (normalized.projectId !== undefined) {
+    const principal = studioPrincipalId();
+    return {
+      queryKey: [
+        ...studioKeys.entities(entityType),
+        normalized,
+        principal ?? "",
+      ],
+      queryFn: ({ signal }): Promise<EntityPage> => {
+        if (!principal || principal !== studioPrincipalId())
+          throw Error("Project unavailable");
+        return api.fetchEntities(entityType, normalized, { principal, signal });
+      },
+      gcTime: 0,
+      staleTime: 0,
+      retry: false,
+      refetchOnWindowFocus: true,
+    };
+  }
   return {
-    queryKey: studioKeys.entityPage(entityType, normalized),
+    queryKey: key,
     queryFn: () => api.fetchEntities(entityType, normalized),
   };
 }

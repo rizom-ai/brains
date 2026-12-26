@@ -267,6 +267,53 @@ describe("grouping queries (real SQLite)", () => {
     });
   }
   const query = { grouping: "clients", entityTypes: ["test", "post"] };
+  test("intersects hierarchy pages with exact registered membership before counting", async () => {
+    const value = "Harbor + Fair #2";
+    await add("one", [value, "Another", value]);
+    await add("two", [value]);
+    await add("case", [value.toLowerCase()]);
+    await add("other-type", [value], "post");
+    await add("secret", [value], "test", "restricted");
+    const request = {
+      entityType: "test",
+      membership: { grouping: "clients", value },
+      limit: 1,
+      includeDescendants: true,
+    };
+    const first = await ctx.entityService.queryEntityHierarchy(request);
+    const second = await ctx.entityService.queryEntityHierarchy({
+      ...request,
+      offset: 1,
+    });
+    expect([first.totalEntities, second.totalEntities]).toEqual([2, 2]);
+    expect(
+      [...first.entities, ...second.entities]
+        .map((row) => row.entity.id)
+        .sort(),
+    ).toEqual(["one", "two"]);
+    expect(
+      (
+        await ctx.entityService.queryEntityHierarchy({
+          ...request,
+          membership: { grouping: "clients", value: "Another" },
+        })
+      ).totalEntities,
+    ).toBe(1);
+    expect(
+      (
+        await ctx.entityService.queryEntityHierarchy({
+          ...request,
+          filter: { contentContains: "absent" },
+        })
+      ).totalEntities,
+    ).toBe(0);
+    await expect(
+      ctx.entityService.queryEntityHierarchy({
+        ...request,
+        membership: { grouping: "unknown", value },
+      }),
+    ).rejects.toThrow();
+  });
   test("counts distinct identities and supports multiple memberships", async () => {
     await add("same", ["Acme", "Acme", "Beta"]);
     await add("same", ["Acme"], "post");

@@ -299,7 +299,7 @@ function Presentation({
             No {label.toLowerCase()} · {undated.length}
           </h3>
           {undated.map((r) => (
-            <div key={r.id}>
+            <div key={r.id} data-row-id={r.id}>
               <Button
                 type="button"
                 variant="ghost"

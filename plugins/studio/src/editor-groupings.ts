@@ -65,6 +65,15 @@ export function studioGroupDescriptors(
     .filter((grouping) => grouping.types.length > 0);
 }
 
+export function groupingsInitializing(): Response {
+  const response = jsonResponse(
+    { code: "groupings_initializing", error: "Collections are initializing" },
+    503,
+  );
+  response.headers.set("Retry-After", "1");
+  return response;
+}
+
 export async function handleGroupingRead(
   context: StudioContext,
   request: Request,
@@ -87,14 +96,8 @@ export async function handleGroupingRead(
     getDefinitions,
   );
   if (!descriptor) return jsonResponse({ error: "Unknown grouping" }, 404);
-  if (!(await context.entityService.ensureGroupingsReady())) {
-    const response = jsonResponse(
-      { code: "groupings_initializing", error: "Collections are initializing" },
-      503,
-    );
-    response.headers.set("Retry-After", "1");
-    return response;
-  }
+  if (!(await context.entityService.ensureGroupingsReady()))
+    return groupingsInitializing();
   const input = {
     grouping: descriptor.key,
     entityTypes: descriptor.types.filter(

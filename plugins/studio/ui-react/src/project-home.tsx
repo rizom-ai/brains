@@ -1,10 +1,8 @@
 /** @jsxImportSource react */
 import { Button, NativeSelect } from "@brains/app-ui-react";
-import { OperatorActionButton } from "@brains/operator-view-react";
-import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
+import { NewCardAction } from "./studio-workspace-pane";
 import { runDeclarativeWorkspaceAction } from "./mutations";
 import { invalidateAfterWorkspaceAction } from "./queries";
-import { noteAudienceLabel } from "./studio-home-model";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   lazy,
@@ -20,7 +18,11 @@ const Talk = lazy(async () => ({
   default: (await import("./studio-ask-beside")).StudioAskBeside,
 }));
 import { isRecord } from "@brains/utils/is-record";
-import { studioEntityPath, studioWorkspacePath } from "../../src/studio-paths";
+import {
+  studioCollectionPath,
+  studioEntityPath,
+  studioWorkspacePath,
+} from "../../src/studio-paths";
 import {
   ApiError,
   type StudioNavigation,
@@ -225,7 +227,7 @@ export default function ProjectHome({
     retry: false,
     queryFn: async ({ signal }) => {
       if (!grouping) throw new Error("No project grouping");
-      const all = await readBriefs(api, grouping.key, signal);
+      const all = await readBriefs(api, grouping.key, signal, principal);
       const briefs = all.filter(
         (b) =>
           (!id || id === b.id) &&
@@ -401,20 +403,27 @@ export default function ProjectHome({
         <p role="status">Loading projects…</p>
       ) : detail ? (
         page.data[0] ? (
-          <Project
-            key={talkKey}
-            talk={
-              chat
-                ? (): void => setTalking(showTalk ? undefined : talkKey)
-                : undefined
-            }
-            memory={navigation.workspaces.some(
-              (w) => w.id === "conversation-memory:memory",
-            )}
-            {...common}
-            {...page.data[0]}
-            detail
-          />
+          <>
+            <Project
+              key={talkKey}
+              talk={
+                chat
+                  ? (): void => setTalking(showTalk ? undefined : talkKey)
+                  : undefined
+              }
+              memory={navigation.workspaces.some(
+                (w) => w.id === "conversation-memory:memory",
+              )}
+              {...common}
+              {...page.data[0]}
+              detail
+            />
+            <ProjectKnowledge
+              navigation={navigation}
+              navigate={navigate}
+              id={page.data[0].brief.id}
+            />
+          </>
         ) : (
           <p role="status">This project is unavailable or archived.</p>
         )
@@ -465,6 +474,45 @@ type NewCard = NonNullable<
   StudioWorkspaceData["data"]["view"]["primaryAction"]
 >;
 
+function ProjectKnowledge({
+  navigation,
+  navigate,
+  id,
+}: {
+  navigation: StudioNavigation;
+  navigate: Navigate;
+  id: string;
+}): ReactElement | null {
+  const group = navigation.groupings.find(
+    (g) => g.key === navigation.projectGrouping,
+  );
+  const types = navigation.types.filter(
+    (type) =>
+      group?.types.includes(type.entityType) &&
+      navigation.workspaces.some(
+        (w) =>
+          w.lifecycle?.libraryViews &&
+          w.lifecycle.entityType === type.entityType,
+      ),
+  );
+  if (!types.length) return null;
+  return (
+    <nav aria-label="Project knowledge" className={css("", s.section)}>
+      <h2>Knowledge</h2>
+      {types.map((type) => (
+        <div key={type.entityType}>
+          <Link
+            navigate={navigate}
+            to={`${studioCollectionPath(getStudioRouterBasePath(), type.entityType)}?${new URLSearchParams({ scope: "collection", projectId: id })}`}
+          >
+            {type.label}
+          </Link>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
 /** The Board's own New card for this project, and who will read the card. */
 function useNewCard(
   project: string,
@@ -491,19 +539,22 @@ function useNewCard(
 
 /** Render the real Board form, including audience and the server-bound project. */
 function NewTask({
-  card: { action, audience },
+  card: { action },
   principal,
+  grouping,
 }: {
+  grouping: string;
   card: { action: NewCard; audience: unknown };
   principal: string | undefined;
 }): ReactElement {
   const api = useStudioApi();
   const cache = useQueryClient();
   return (
-    <OperatorActionButton
+    <NewCardAction
       action={{ ...action, label: "+ New card" }}
-      components={STUDIO_OPERATOR_COMPONENTS}
-      formHint={noteAudienceLabel(audience) ?? undefined}
+      grouping={grouping}
+      inProjectPage
+      opened={false}
       onAction={async (request) => {
         if (!principal || principal !== studioPrincipalId())
           throw new Error("Sign in again before creating a card.");
@@ -947,7 +998,13 @@ function Project({
               <h2 className={css("", s.eyebrow)}>
                 To take · {counts.take.length}
               </h2>
-              {newCard && <NewTask card={newCard} principal={principal} />}
+              {newCard && (
+                <NewTask
+                  card={newCard}
+                  principal={principal}
+                  grouping={text(brief, "grouping")}
+                />
+              )}
             </div>
             {counts.take.length ? (
               list(counts.take, true)

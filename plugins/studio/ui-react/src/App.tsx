@@ -417,9 +417,14 @@ export function App(): ReactElement {
     storedEntity,
   } = useStudioData({
     api,
-    entityType,
     // Route effects switch the active pane after render. Never send a new
-    // destination's query to the workspace we are leaving.
+    // destination's query to the Library or workspace we are leaving.
+    entityType:
+      routeTarget.kind === "home" ||
+      ((routeTarget.kind === "collection" || routeTarget.kind === "entity") &&
+        routeTarget.entityType === entityType)
+        ? entityType
+        : null,
     activeWorkspaceId:
       routeTarget.kind === "workspace" &&
       routeTarget.workspaceId === activeWorkspaceId
@@ -868,16 +873,18 @@ export function App(): ReactElement {
             }
           >
             {projects && navigationQuery.data ? (
-              <LazyProjects
-                chat={
-                  askChatPath
-                    ? { apiPath: askChatPath, draftStore: chatDraftStore }
-                    : undefined
-                }
-                navigation={navigationQuery.data}
-                search={routeSearch}
-                navigate={(href) => router.history.push(href)}
-              />
+              <NoteDraftContext.Provider value={notes}>
+                <LazyProjects
+                  chat={
+                    askChatPath
+                      ? { apiPath: askChatPath, draftStore: chatDraftStore }
+                      : undefined
+                  }
+                  navigation={navigationQuery.data}
+                  search={routeSearch}
+                  navigate={(href) => router.history.push(href)}
+                />
+              </NoteDraftContext.Provider>
             ) : publishedType ? (
               <LazyPublishedShelf
                 key={publishedType}
@@ -1101,6 +1108,10 @@ export function App(): ReactElement {
         folders={entityListQuery.data?.folders ?? []}
         collectionTrail={entityListQuery.data?.trail}
         pageTexts={entityListQuery.data?.pageTexts}
+        projectGrouping={navigationQuery.data?.projectGrouping}
+        libraryProject={
+          entityListQuery.isError ? undefined : entityListQuery.data?.project
+        }
         collectionPath={
           collectionType
             ? studioCollectionPath(studioBasePath, collectionType)

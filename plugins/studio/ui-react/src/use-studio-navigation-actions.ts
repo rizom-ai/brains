@@ -468,6 +468,17 @@ export function useStudioNavigationActions(
       canonicalUrlQuery?: StudioWorkspaceQuery,
     ): void => {
       const workspace = workspaces.find((entry) => entry.id === workspaceId);
+      // An explicit change in the provider's own project picker leaves the
+      // Library binding. Card and owner changes must keep it intact.
+      if (
+        workspace?.lifecycle?.libraryViews?.projectBoard &&
+        query["projectKey"] !== undefined &&
+        query["project"] !== new URLSearchParams(routeSearch).get("project")
+      ) {
+        query = { ...query, projectKey: undefined };
+        if (canonicalUrlQuery)
+          canonicalUrlQuery = { ...canonicalUrlQuery, projectKey: undefined };
+      }
       // Back from an entry leads to where it was opened, not to the list its
       // page happens to have.
       const { opens } = workspace ?? {};

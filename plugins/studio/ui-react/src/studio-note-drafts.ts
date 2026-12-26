@@ -13,6 +13,7 @@ type HomeSave =
 interface NewCardDraft {
   readonly fields: Readonly<Record<string, string>>;
   readonly saving: boolean;
+  readonly uncertain?: boolean;
   readonly source?: {
     id: string;
     hash: string;
@@ -32,7 +33,7 @@ export class StudioNoteDrafts {
     this.home = { text: "", visibility };
   }
   private homeSave: HomeSave | null = null;
-  private newCard = emptyCard;
+  private readonly newCards = new Map<string, NewCardDraft>();
   private cards = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
 
@@ -47,7 +48,7 @@ export class StudioNoteDrafts {
     Boolean(this.home.text) ||
     this.homeSave?.kind === "saving" ||
     this.cards.size > 0 ||
-    this.newCard !== emptyCard;
+    this.newCards.size > 0;
 
   readHome = (): HomeDraft => this.home;
   readHomeSave = (): HomeSave | null => this.homeSave;
@@ -73,15 +74,22 @@ export class StudioNoteDrafts {
     this.notify();
   }
 
-  readNewCard = (): NewCardDraft => this.newCard;
+  readNewCard = (scope = ""): NewCardDraft =>
+    this.newCards.get(scope) ?? emptyCard;
+  private setNewCard(scope: string, card: NewCardDraft): void {
+    if (!card.saving && !card.source && !Object.keys(card.fields).length)
+      this.newCards.delete(scope);
+    else this.newCards.set(scope, card);
+    this.notify();
+  }
   /** A one-use request to open the Board form. Never put note text in history. */
   openCard(source: NonNullable<NewCardDraft["source"]>, text: string): void {
-    if (this.newCard === emptyCard) {
-      this.newCard = {
+    if (this.readNewCard() === emptyCard) {
+      this.newCards.set("", {
         fields: { title: source.title.slice(0, 80), text: text.slice(0, 4000) },
         source,
         saving: false,
-      };
+      });
     }
     this.showCard = true;
     this.notify();
@@ -92,31 +100,28 @@ export class StudioNoteDrafts {
   cardOpened(): void {
     this.showCard = false;
   }
-  updateNewCard(field: string, value: string): void {
-    const fields = { ...this.newCard.fields };
+  updateNewCard(field: string, value: string, scope = ""): void {
+    const draft = this.readNewCard(scope);
+    const fields = { ...draft.fields };
     if (value) fields[field] = value;
     else delete fields[field];
-    this.newCard =
-      !this.newCard.saving &&
-      !this.newCard.source &&
-      !Object.keys(fields).length
-        ? emptyCard
-        : { ...this.newCard, fields };
-    this.notify();
+    this.setNewCard(scope, { ...draft, fields });
   }
-  discardNewCard(): void {
-    if (this.newCard.saving) return;
-    this.showCard = false;
-    this.newCard = emptyCard;
-    this.notify();
+  discardNewCard(scope = ""): void {
+    if (this.readNewCard(scope).saving) return;
+    if (!scope) this.showCard = false;
+    this.setNewCard(scope, emptyCard);
   }
-  async submitNewCard(create: () => Promise<unknown>): Promise<unknown> {
-    if (this.newCard.saving)
-      throw new Error("This card is already being added.");
-    const { fields } = this.newCard;
-    this.newCard = { ...this.newCard, saving: true };
-    this.notify();
-    let saved = false;
+  async submitNewCard(
+    create: () => Promise<unknown>,
+    scope = "",
+  ): Promise<unknown> {
+    const draft = this.readNewCard(scope);
+    if (draft.saving) throw new Error("This card is already being added.");
+    const { fields } = draft;
+    this.setNewCard(scope, { ...draft, saving: true });
+    let saved = false,
+      uncertain = true;
     try {
       const result = await create();
       // The board returns {} on success and a status on refusal.
@@ -124,15 +129,21 @@ export class StudioNoteDrafts {
         result !== null &&
         typeof result === "object" &&
         Object.keys(result).length === 0;
+      uncertain =
+        !saved && !(result && typeof result === "object" && "status" in result);
       return result;
     } finally {
-      const current = this.newCard.fields;
-      this.newCard =
-        (saved && current === fields) ||
-        (!this.newCard.source && !Object.keys(current).length)
+      const current = this.readNewCard(scope);
+      this.setNewCard(
+        scope,
+        saved && current.fields === fields
           ? emptyCard
-          : { ...this.newCard, saving: false };
-      this.notify();
+          : {
+              ...current,
+              saving: false,
+              ...(uncertain && { uncertain: true }),
+            },
+      );
     }
   }
   readCards = (): ReadonlyMap<string, string> => this.cards;

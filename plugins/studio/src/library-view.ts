@@ -49,6 +49,7 @@ export async function readLibraryView(
     "type",
     "libraryView",
     "presentation",
+    "projectId",
     "scope",
     "prefix",
     "q",
