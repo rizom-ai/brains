@@ -88,7 +88,7 @@ Check the audience before saving. On Team brains, a fresh Home tab and new Libra
 Below that are three bands:
 
 - **Needs you** lists what waits, each item with its next action, such as **Open inbox** or **Review invitations**. A Spending warning tells you if guest AI has reached a daily or monthly limit. A guest budget is optional. You don’t need one to write notes or use your own chat.
-- **Continue** brings back recent drafts and Chat conversations.
+- **Continue** brings back recent drafts and Chat conversations. If a refresh temporarily fails, Studio labels the earlier conversations and checks again. The Home tab counts each **Needs you** summary once, including the Inbox summary.
 - **Recently published** lists what went out.
 
 The brain's health is one line at the bottom, linking to History.
@@ -109,6 +109,7 @@ Library keeps the same order on desktop and phone. **Your content** starts with 
 
 **Media** holds Documents and Images. Open **Insights** for Topics, Opportunities and References, and **Collections** for series and custom groups. **Library tools** contains pages supplied by plugins. Expand **More types** for other entries. Only destinations available to your account on this brain appear. For recent work, use **Continue** on Home or open Search.
 
+- Use Back to return to your place in a list. When you reopen the same saved version of a document in this tab, Studio remembers your reading position and cursor without opening the keyboard.
 - Search within a collection by title or content. Use **Filters** on a phone to change visibility or sort order. In a flat list, the count and page controls sit together. **Compact** hides excerpts and covers where available.
 - A collection type, such as a series or a topic, lists its members when opened, and its row says how many it holds ("12 posts").
 - **Images** is a grid of the brain's images, each marked when it has no alt text. Opening one shows its title and alt text to edit and the entries that use it. Images can be uploaded there.
@@ -241,7 +242,9 @@ Choose **Live activity** to see what others share. Presence, typing and read rec
 
 Attach files with **+** or paste them, up to 24 MB each. Images show in the conversation; select any other file to download it. A message that could not be sent stays with **Try again**.
 
-Chat opens your own conversations. Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
+Chat opens your own conversations. Reloading **Conversations** in the same tab keeps its search, filters and page. Studio keeps these navigation details in tab storage for your account, not in a shared link. Signing out clears them.
+
+Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
 
 ### <a name="brain"></a>Brain
 
@@ -375,7 +378,7 @@ Under **Your account → Profile**, **How the brain helps you** keeps what you w
 
 ## The Inbox
 
-The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address. After opening an item from the list, use browser Back to return to the same filters. On phones, tap **High priority** to show urgent items across the current source selection, not just the visible page. Tap it again to remove the priority filter, or **Clear** to remove all filters. An accent line marks urgent rows alongside their written priority. The source count and warnings distinguish an empty inbox from an unavailable source.
+The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address. After opening an item from the list, use browser Back to return to the same filters. Keyboard focus returns to the message if it is still in the list. On phones, tap **High priority** to show urgent items across the current source selection, not just the visible page. Tap it again to remove the priority filter, or **Clear** to remove all filters. An accent line marks urgent rows alongside their written priority. The source count and warnings distinguish an empty inbox from an unavailable source.
 
 Sources include:
 

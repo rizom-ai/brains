@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { z } from "@brains/utils/zod";
+import { historyEntry, tabPlace } from "./tab-places";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { ChatClient, ChatSession } from "@brains/contracts/chat";
 import { studioChatWorkspacePath } from "../../src/chat-workspace";
@@ -8,6 +10,18 @@ import { useChatMarks, type ChatMarks } from "./use-chat-marks";
 
 /** How long a search box sits still before it becomes a request. */
 const SESSION_SEARCH_DEBOUNCE_MS = 250;
+
+// Only the picker, never a conversation's text or attachments. Keep search
+// terms out of URLs and bind the view to this exact visit to Chat.
+const picker = z.object({
+  open: z.boolean(),
+  view: z.object({
+    query: z.string().max(512),
+    archived: z.boolean(),
+    offset: z.number().int().min(0).max(10000),
+    focus: z.enum(["pending", "pinned", "unread", "bookmarked"]).optional(),
+  }),
+});
 
 export interface ChatSessionControls {
   marks: ChatMarks;
@@ -61,16 +75,40 @@ export interface ChatSessions {
 export function useChatSessions(input: ChatSessionsInput): ChatSessions {
   const { chatClient, queryClient, sessionId, studioBasePath, navigate } =
     input;
+  const entry = historyEntry();
+  const { saved: restored, save } = useMemo(
+    () => tabPlace(entry ? `chat:${entry}` : undefined, picker),
+    [entry],
+  );
   const [conversationsOpen, setConversationsOpen] = useState(
-    sessionId === null && !input.roomOpen,
+    restored?.open ?? (sessionId === null && !input.roomOpen),
   );
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [sessionSearch, setSessionSearch] = useState("");
-  const [sessionView, setSessionView] = useState<SessionView>({
-    query: "",
-    archived: false,
-    offset: 0,
-  });
+  const [sessionSearch, setSessionSearch] = useState(
+    restored?.view.query ?? "",
+  );
+  const [sessionView, setSessionView] = useState<SessionView>(
+    restored?.view ?? {
+      query: "",
+      archived: false,
+      offset: 0,
+    },
+  );
+
+  useEffect(() => {
+    const remember = (): void => {
+      const query = sessionSearch.trim();
+      save({
+        open: conversationsOpen,
+        view:
+          query === sessionView.query
+            ? sessionView
+            : { ...sessionView, query, offset: 0 },
+      });
+    };
+    window.addEventListener("pagehide", remember);
+    return (): void => window.removeEventListener("pagehide", remember);
+  }, [conversationsOpen, sessionSearch, sessionView, save]);
 
   useEffect(() => {
     const timer = window.setTimeout(
