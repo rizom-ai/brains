@@ -48,6 +48,7 @@ import {
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { usePublishPhoneBar } from "./phone-bar";
+import { usePhoneLayout } from "./use-phone-layout";
 import { useStudioApi } from "./studio-api-context";
 import { RoomActivity } from "./room-activity";
 import { invalidateProjectPickup } from "./queries";
@@ -86,6 +87,9 @@ export function StudioRoom(props: {
   const [peopleOf, setPeopleOf] = useState<string>();
   const isPeopleOpen = peopleOf === room.id;
   const { about } = room;
+  // On a phone this head gives way to the top bar, which has no room for them.
+  const phone = usePhoneLayout();
+  const [tools, setTools] = useState<HTMLElement | null>(null);
   const readers = useQuery({
     queryKey: ["studio", "room-readers", about?.entityType, about?.entityId],
     queryFn: () =>
@@ -147,6 +151,7 @@ export function StudioRoom(props: {
             <span className={chatClass("", roomStyles.whoMore)}>Details</span>
           </button>
         </div>
+        <div ref={setTools} className={chatClass("", roomStyles.tools)} />
       </header>
       {props.entry && (
         <div className={chatClass("studio-room-entry", roomStyles.entry)}>
@@ -176,6 +181,7 @@ export function StudioRoom(props: {
               onMakeNote={props.onMakeNote}
               onSeen={props.onSeen}
               teams={props.teams}
+              head={phone ? undefined : tools}
             />
           ) : (
             <p role="status" className={chatClass("", chatLayout.empty)}>
@@ -292,6 +298,7 @@ export function RoomTalk({
   passage,
   onDropPassage,
   note: noteAbove,
+  head,
 }: {
   room: Room;
   /** Every team a message can be of. */
@@ -303,6 +310,8 @@ export function RoomTalk({
   note?: ReactNode;
   messageId: string | undefined;
   hidden: boolean;
+  /** The place for the room's tools in its head, where it has one. */
+  head?: HTMLElement | null | undefined;
   onMakeNote: ((note: RoomNote) => void) | undefined;
   onSeen: (() => void) | undefined;
 }): ReactElement {
@@ -430,6 +439,7 @@ export function RoomTalk({
     <>
       <RoomFilters
         news={news}
+        head={head}
         room={room}
         lens={lens}
         change={changeLens}

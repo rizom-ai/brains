@@ -1028,21 +1028,6 @@ export class StudioApi {
     ).thread;
   }
 
-  /** Everything up to this message was seen, here and in other apps. */
-  async checkRoomTopic(
-    roomId: string,
-    expectedUserId: string,
-    watch: { topic: string; ids: string[] },
-    signal: AbortSignal,
-  ): Promise<string | null> {
-    const response = await this.sendJson<{ id: string | null }>(
-      this.path("room-topic"),
-      { roomId, expectedUserId, ...watch },
-      { signal },
-    );
-    return response.id && watch.ids.includes(response.id) ? response.id : null;
-  }
-
   async shareAssignment(
     roomId: string,
     expectedUserId: string,

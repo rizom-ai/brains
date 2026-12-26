@@ -12,6 +12,7 @@ import type { StudioContext } from "./studio-context";
 import type { RoomVault } from "./room-vault";
 import { roomAnalyst, type RoomAssignments } from "./room-assignments";
 import { fitting, relatedMessage } from "./room-missed";
+import { askSchema, keptAsks, type RoomAsk } from "./room-asks";
 import {
   ruleSchema,
   type PlanView,
@@ -39,14 +40,17 @@ interface Plan {
   monitor?: Monitor | undefined;
   revision: number;
   profile: string;
-  through: number;
   entries: Entry[];
+  asks: RoomAsk[];
+  done: string[];
 }
 const schema: z.ZodType<Plan> = z.object({
   monitor: monitorSchema.optional(),
   revision: z.number(),
   profile: z.string(),
-  through: z.number(),
+  // Absent in a plan of before there was a list.
+  asks: z.array(askSchema).default([]),
+  done: z.array(z.string()).default([]),
   entries: z.array(
     z.object({
       rule: ruleSchema,
@@ -58,6 +62,8 @@ const schema: z.ZodType<Plan> = z.object({
   ),
 });
 const interval = 15 * 60000;
+/** What was taken off the list, the newest first. */
+const MOST_DONE = 400;
 /** More than a room can be read back, so nothing is checked twice. */
 const MOST_SEEN = 500;
 
@@ -96,20 +102,22 @@ const isDue = (entry: Entry, now: number): boolean =>
   entry.expires <= now || (entry.rule.remaining > 0 && entry.rule.next <= now);
 
 function visible(plan: Plan, rooms: Room[]): PlanView {
-  const { profile, through, revision } = plan;
+  const { profile, revision, asks, done } = plan;
   const rules = plan.entries
     .filter(({ rule, person }) => eligible(rooms, rule.roomId, person))
     .map(({ rule }) => rule);
-  const view: PlanView = {
-    profile,
-    through,
-    revision,
-    rules,
-    observed: Date.now(),
-  };
+  const view: PlanView = { profile, revision, rules, asks, done };
   if (plan.monitor) {
-    const { id, last, failed, daily, weekly, expires } = plan.monitor;
-    view.monitoring = { id, last, failed, daily, weekly, expires };
+    const { id, last, failed, daily, weekly, expires, morning } = plan.monitor;
+    view.monitoring = {
+      id,
+      last,
+      failed,
+      daily,
+      weekly,
+      expires,
+      ready: morning?.at,
+    };
   }
   return view;
 }
@@ -129,11 +137,46 @@ export class RoomPlan {
     return {
       key,
       token,
-      plan: data ?? { revision: 0, profile: "", through: 0, entries: [] },
+      plan: data ?? {
+        revision: 0,
+        profile: "",
+        entries: [],
+        asks: [],
+        done: [],
+      },
     };
   }
   async view(owner: Owner, rooms: Room[]): Promise<PlanView> {
     return visible((await this.snapshot(owner)).plan, rooms);
+  }
+  /** The plan as it is, with what waits for them now remembered in it. */
+  private async read(owner: Owner, rooms: Room[]): Promise<PlanView> {
+    const { key, token, plan } = await this.snapshot(owner);
+    const asks = keptAsks(plan.asks, rooms);
+    const isNews = JSON.stringify(asks) !== JSON.stringify(plan.asks);
+    plan.asks = asks;
+    // Nobody changed a setting, so the revision stays. A write that lost a
+    // race is made up for by the next look.
+    if (isNews) await this.vault.replace(key, token, plan);
+    return visible(plan, rooms);
+  }
+  /** Each stands on its own, so none is refused for another made meanwhile. */
+  private async finish(
+    owner: Owner,
+    rooms: Room[],
+    action: Extract<PlanAction, { kind: "done" }>,
+    triesLeft = 3,
+  ): Promise<PlanView | null> {
+    const { key, token, plan } = await this.snapshot(owner);
+    const others = plan.done.filter((one) => one !== action.key);
+    plan.done = (action.on ? [action.key, ...others] : others).slice(
+      0,
+      MOST_DONE,
+    );
+    if (await this.vault.replace(key, token, plan)) return visible(plan, rooms);
+    return triesLeft > 1
+      ? this.finish(owner, rooms, action, triesLeft - 1)
+      : null;
   }
   async change(
     owner: Owner,
@@ -141,8 +184,9 @@ export class RoomPlan {
     action: PlanAction,
     now: number = Date.now(),
   ): Promise<PlanView | null> {
+    if (action.kind === "read") return this.read(owner, rooms);
+    if (action.kind === "done") return this.finish(owner, rooms, action);
     const { key, token, plan } = await this.snapshot(owner);
-    if (action.kind === "read") return visible(plan, rooms);
     if (action.kind === "report") {
       const m = plan.monitor;
       if (
@@ -152,7 +196,9 @@ export class RoomPlan {
       )
         return null;
       const rows = await this.source?.(owner, m.project);
-      if (!rows || (await this.snapshot(owner)).token !== token) return null;
+      // Stopped meanwhile: it is gone. Anything else may have changed freely.
+      const { plan: latest } = await this.snapshot(owner);
+      if (!rows || latest.monitor?.id !== m.id) return null;
       return {
         ...visible(plan, rooms),
         report: visibleReport(m, rows, owner.userId, now),
@@ -193,8 +239,6 @@ export class RoomPlan {
       );
     }
     if (action.kind === "profile") plan.profile = action.text;
-    if (action.kind === "visit")
-      plan.through = Math.max(plan.through, Math.min(now, action.through));
     if (action.kind === "stop")
       plan.entries = plan.entries.filter((e) => e.rule.id !== action.id);
     if (action.kind === "watch" || action.kind === "schedule") {

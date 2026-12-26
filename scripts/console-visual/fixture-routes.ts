@@ -394,6 +394,11 @@ export function createFixtureRoutes(
       ? json({ conversationId: "web-context-ask" })
       : undefined;
 
+  // As a brain without rooms answers.
+  const rooms: FixtureRoute = (_request, url) =>
+    url.pathname === "/studio/api/rooms"
+      ? Response.json({ rooms: [], people: [], teams: [], invitations: [] })
+      : undefined;
   const chatReaders: FixtureRoute = (_request, url) =>
     url.pathname === "/api/chat/sessions/sharing"
       ? json({
@@ -905,6 +910,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
     busyChatStream,
     chatUploads,
     chatContextSessions,
+    rooms,
     chatReaders,
     chatMessages,
     studioShell,

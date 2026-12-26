@@ -42,7 +42,7 @@ import { reviewInput } from "./room-review-contract";
 import { reviewDiscussion, draftSchema } from "./room-review";
 import { planAction } from "./room-plan-contract";
 import type { RoomPlan } from "./room-plan";
-import { tellMissed, relatedMessage } from "./room-missed";
+import { tellMissed } from "./room-missed";
 import { RoomAssignments, roomAnalyst } from "./room-assignments";
 import type { RoomPreferences } from "./room-preferences";
 import { preferenceSchema } from "./room-preference-contract";
@@ -282,10 +282,14 @@ export function roomsRoutes({
           return result ? jsonResponse(result) : conflict();
         }
         const rooms = await ask().request(roomsListContract, { userId });
-        if (rooms.status !== "answered")
-          return plan.kind === "read"
-            ? jsonResponse(await roomPlan.view(owner, []))
-            : answer(rooms);
+        if (rooms.status !== "answered") {
+          if (plan.kind === "read")
+            return jsonResponse(await roomPlan.view(owner, []));
+          if (plan.kind !== "done") return answer(rooms);
+          // What they put away need not be from a room.
+          const kept = await roomPlan.change(owner, [], plan);
+          return kept ? jsonResponse(kept) : conflict();
+        }
         const result = await roomPlan.change(owner, rooms.data.rooms, plan);
         return result
           ? jsonResponse({
@@ -293,31 +297,6 @@ export function roomsRoutes({
               assignments: await roomPlan.assignments(owner, rooms.data.rooms),
             })
           : conflict();
-      },
-    ),
-    ownPost(
-      "room-topic",
-      z.strictObject({
-        ...aboutRoom,
-        topic: z.string().trim().min(1).max(120),
-        ids: z.array(z.string().min(1).max(500)).min(1).max(20),
-      }),
-      async ({ roomId, topic, ids }, { request, userId }) => {
-        const source = await ask().request(roomMissedContract, {
-          userId,
-          roomId,
-        });
-        if (source.status !== "answered") return answer(source);
-        if (!source.data.hasBrain) return brainless();
-        return relatedMessage(
-          getContext(),
-          source.data,
-          { topic, ids },
-          request.signal,
-        ).then(
-          (result) => jsonResponse(result),
-          () => jsonResponse({ error: "Could not check this topic" }, 502),
-        );
       },
     ),
     ownPost(
