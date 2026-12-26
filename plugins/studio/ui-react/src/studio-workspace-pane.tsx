@@ -26,6 +26,7 @@ import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
 import type { StudioWorkspaceQuery } from "./queries";
 import { StudioPageHead } from "./studio-page-head";
+import { ProjectViews } from "./project-views";
 import { headStyles } from "./studio-page-head.styles";
 import { WorkspaceRecordShare } from "./workspace-record-share";
 import { StudioAskToggle } from "./studio-ask-toggle";
@@ -212,9 +213,13 @@ export function StudioWorkspacePane(
   // phone: the top bar leads back to the list it opened from.
   const [detail, setDetail] = useState<OperatorOpenDetail | null>(null);
   const ask = props.ask;
+  const active = props.workspaces.find(({ id }) => id === activeWorkspaceId);
+  const project = props.workspaceProject;
+  const calendar = active?.opens?.projectCalendar === true;
   const { record, page } = useAskSubject({
     detail,
-    active: props.workspaces.find(({ id }) => id === activeWorkspaceId),
+    // The global Calendar's page-level Ask cannot represent project membership.
+    active: project && calendar ? undefined : active,
     tell: ask?.setBeside,
   });
   const beside = record ?? page;
@@ -263,6 +268,22 @@ export function StudioWorkspacePane(
               Retry
             </Button>
           </StudioStatus>
+        )}
+        {project && !detail && (
+          <>
+            <strong>{project.title}</strong>
+            <ProjectViews
+              selected={calendar ? "calendar" : "board"}
+              project={project}
+              workspaces={props.workspaces}
+              chat={props.workspaces.some((w) => !!w.chatApiPath)}
+              admitted={
+                props.groupings?.items.find((g) => g.key === project.grouping)
+                  ?.types ?? []
+              }
+              select={props.selectWorkspace}
+            />
+          </>
         )}
         <StudioPageHead
           model={declarativeHead}
@@ -334,9 +355,10 @@ export function StudioWorkspacePane(
         />
         {personal && <ForYou key={studioPrincipalId()} apiPath={personal} />}
         {inbox?.summary}
-        {activeWorkspaceId === "action-board:board" && (
+        {(activeWorkspaceId === "action-board:board" ||
+          (project && calendar)) && (
           <VisuallyHidden.Root asChild>
-            <h2>Cards by status</h2>
+            <h2>{calendar ? "Project events" : "Cards by status"}</h2>
           </VisuallyHidden.Root>
         )}
         <OperatorViewRenderer

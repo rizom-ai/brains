@@ -233,6 +233,36 @@ describe("useStudioNavigationActions", () => {
     urlQuery: true,
   };
   const inboxPath = "/studio/workspaces/unified-inbox%3Ainbox";
+  it("keeps project scope in both the request and link when a Calendar tab replaces its query", async () => {
+    const calendar = {
+      ...inbox,
+      id: "events",
+      opens: {
+        entityType: "event",
+        queryKey: "event",
+        projectCalendar: true as const,
+      },
+    };
+    const path = "/studio/workspaces/events";
+    const h = await renderActions(
+      {
+        workspaces: [calendar],
+        routeSearch: "?projectScope=river&month=2026-12",
+      },
+      path,
+    );
+    window.history.replaceState(null, "", path);
+    await act(async () =>
+      h
+        .actions()
+        .changeWorkspaceQuery(calendar.id, { view: "list" }, { view: "list" }),
+    );
+    expect(h.workspaceQueries["events"]?.query).toEqual({
+      projectScope: "river",
+      view: "list",
+    });
+    expect(h.history.location.search).toContain("projectScope=river");
+  });
   const high = { urgency: "high" };
   const selected = { ...high, selected: "email:notes" };
 

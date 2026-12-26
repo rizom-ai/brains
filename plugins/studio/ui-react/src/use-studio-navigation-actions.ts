@@ -32,6 +32,7 @@ import {
 import { type StudioWorkspaceQuery } from "./queries";
 import {
   isSamePath,
+  initialWorkspaceUrlQuery,
   navigateInboxQuery,
   replaceWorkspaceUrlQuery,
   workspaceUrlHref,
@@ -468,6 +469,18 @@ export function useStudioNavigationActions(
       canonicalUrlQuery?: StudioWorkspaceQuery,
     ): void => {
       const workspace = workspaces.find((entry) => entry.id === workspaceId);
+      // A tab can replace its entire provider query. The surrounding project's
+      // identity is not a provider filter and must survive that replacement.
+      if (workspace?.opens?.projectCalendar) {
+        const scope = initialWorkspaceUrlQuery(workspace, routeSearch)[
+          "projectScope"
+        ];
+        if (scope !== undefined) {
+          query = { ...query, projectScope: scope };
+          if (canonicalUrlQuery)
+            canonicalUrlQuery = { ...canonicalUrlQuery, projectScope: scope };
+        }
+      }
       // An explicit change in the provider's own project picker leaves the
       // Library binding. Card and owner changes must keep it intact.
       if (
@@ -475,9 +488,13 @@ export function useStudioNavigationActions(
         query["projectKey"] !== undefined &&
         query["project"] !== new URLSearchParams(routeSearch).get("project")
       ) {
-        query = { ...query, projectKey: undefined };
+        query = { ...query, projectKey: undefined, projectScope: undefined };
         if (canonicalUrlQuery)
-          canonicalUrlQuery = { ...canonicalUrlQuery, projectKey: undefined };
+          canonicalUrlQuery = {
+            ...canonicalUrlQuery,
+            projectKey: undefined,
+            projectScope: undefined,
+          };
       }
       // Back from an entry leads to where it was opened, not to the list its
       // page happens to have.

@@ -9,13 +9,14 @@ import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime"
 import {
   BunSchedulerBackend,
   serviceRuntime,
+  permissionToVisibilityScope,
   withWebRoutes,
   type ScheduledJob,
   type SchedulerBackend,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { getErrorMessage } from "@brains/utils/error";
-import type { z } from "@brains/utils/zod";
+import { z } from "@brains/utils/zod";
 import { dayIn } from "./agenda";
 import {
   gridOf,
@@ -117,6 +118,7 @@ export interface CalendarState {
     asked: {
       month?: string | undefined;
       view?: CalendarData["tab"] | undefined;
+      projectScope?: string | undefined;
       event?: string | undefined;
     },
     outcome?: CalendarData["outcome"],
@@ -136,6 +138,50 @@ export async function brainCalendar(
     kind: "brain",
     entries: events.map(entryOfEvent),
   };
+}
+
+/** Project membership is resolved by Studio. Expand recurrences only after
+ * reading all matching events; unrelated feeds never enter this calendar. */
+async function projectCalendar(
+  runtime: ServiceRuntime,
+  caller: OperatorCaller | null,
+  scope: string,
+  name: string,
+): Promise<CalendarSource> {
+  if (!caller) throw new Error("Project calendar unavailable");
+  const binding = z
+    .strictObject({ grouping: z.string().min(1), value: z.string().min(1) })
+    .parse(JSON.parse(scope));
+  const entries: CalendarEntry[] = [];
+  const seen = new Set<string>();
+  let total: number | undefined;
+  do {
+    const page = await runtime.groupingReads.queryGroupingMembers({
+      ...binding,
+      visibilityScope: permissionToVisibilityScope(caller.permission),
+      entityTypes: [EVENT_ENTITY_TYPE],
+      sort: "updated-desc",
+      offset: entries.length,
+      limit: 100,
+    });
+    total ??= page.total;
+    if (
+      total !== page.total ||
+      (!page.entities.length && entries.length < total)
+    )
+      throw new Error("Project calendar changed");
+    for (const item of page.entities) {
+      if (seen.has(item.id)) throw new Error("Project calendar changed");
+      seen.add(item.id);
+      entries.push(
+        entryOfEvent({
+          ...item,
+          metadata: eventMetadataSchema.parse(item.metadata),
+        }),
+      );
+    }
+  } while (entries.length < total);
+  return { id: "brain", kind: "brain", name, entries };
 }
 
 /** Stored records as events, without those whose fields do not read. */
@@ -304,10 +350,21 @@ export function createCalendarPackage(
             outcome,
           ): Promise<CalendarData> => {
             const tab = asked.view ?? "month";
-            const admin = caller?.permission === "admin";
+            const project =
+              asked.projectScope !== undefined
+                ? await projectCalendar(
+                    runtime,
+                    caller,
+                    asked.projectScope,
+                    name(),
+                  )
+                : undefined;
+            const admin = !project && caller?.permission === "admin";
             const today = dayIn(now(), timezone);
             const open =
-              asked.event === undefined
+              asked.event === undefined ||
+              (project &&
+                !project.entries.some((entry) => entry.uid === asked.event))
                 ? undefined
                 : await openEvent(entities, asked.event, timezone);
             const thisMonth = today.slice(0, 7);
@@ -318,11 +375,10 @@ export function createCalendarPackage(
               asked.month ??
               (open?.recurrence && starts < thisMonth ? thisMonth : starts);
             const grid = gridOf(month);
-            const listing = await read(caller, entities, {
-              from: grid.from,
-              to: grid.until,
-              limit: 500,
-            });
+            const window = { from: grid.from, to: grid.until, limit: 500 };
+            const listing = project
+              ? listingOf([project], window, timezone, now())
+              : await read(caller, entities, window);
             return {
               timezone,
               today,

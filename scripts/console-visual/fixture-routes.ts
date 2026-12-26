@@ -538,7 +538,15 @@ export function createFixtureRoutes(
           overview,
           administration,
           remembering: state.remembering,
-        }),
+        }).map((w) =>
+          state.showProjects && w["id"] === "action-board:board"
+            ? {
+                ...w,
+                lifecycle: context.board.lifecycle,
+                opens: context.board.opens,
+              }
+            : w,
+        ),
         ...(state.showProjects
           ? [
               {
@@ -578,7 +586,7 @@ export function createFixtureRoutes(
     ["directory-sync:sync", (): Promise<unknown> => context.syncView()],
     [
       "action-board:board",
-      (url): Promise<unknown> => context.board(workspaceQuery(url)),
+      (url): Promise<unknown> => context.board.load(workspaceQuery(url)),
     ],
     [
       "conversation-memory:memory",

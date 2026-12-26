@@ -441,6 +441,7 @@ export class StudioApi {
   async fetchWorkspace(
     id: string,
     query: Readonly<Record<string, string | number | undefined>> = {},
+    actor?: { principal: string; signal: AbortSignal },
   ): Promise<StudioWorkspaceData> {
     const search = new URLSearchParams({ id });
     for (const [key, value] of Object.entries(query)) {
@@ -448,7 +449,16 @@ export class StudioApi {
     }
     const { workspace } = await this.requestJson<{
       workspace: StudioWorkspaceData;
-    }>(this.path(`workspace?${search.toString()}`));
+    }>(
+      this.path(`workspace?${search.toString()}`),
+      actor
+        ? {
+            headers: { "X-Studio-Principal": actor.principal },
+            cache: "no-store",
+            signal: actor.signal,
+          }
+        : undefined,
+    );
     return workspace;
   }
 

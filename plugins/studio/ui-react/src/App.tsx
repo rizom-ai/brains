@@ -1101,6 +1101,9 @@ export function App(): ReactElement {
         onRetryRead={retryRead}
         declarativeWorkspaceData={declarativeWorkspaceData}
         workspaceQuery={workspaceRequestQuery}
+        workspaceProject={
+          workspaceQuery.isError ? undefined : workspaceQuery.data?.project
+        }
         entityType={entityType}
         entities={entities}
         refineNotice={refineOutcome.notice}

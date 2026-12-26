@@ -35,6 +35,7 @@ export type WorkspaceQueryKey = readonly [
   "workspace",
   string,
   StudioWorkspaceQuery,
+  string?,
 ];
 export type AgentTargetsQueryKey = readonly [
   "studio",
@@ -157,6 +158,31 @@ export function workspaceQueryOptions(
   StudioWorkspaceData,
   WorkspaceQueryKey
 > {
+  if (query["projectScope"] !== undefined) {
+    const principal = studioPrincipalId();
+    return {
+      queryKey: ["studio", "workspace", workspaceId, query, principal ?? ""],
+      gcTime: 0,
+      retry: false,
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+      queryFn: async ({ signal }): Promise<StudioWorkspaceData> => {
+        if (!principal || principal !== studioPrincipalId())
+          throw new Error("Project view unavailable");
+        const result = await api.fetchWorkspace(workspaceId, query, {
+          principal,
+          signal,
+        });
+        if (
+          result.project?.id !== query["projectScope"] ||
+          result.id !== workspaceId ||
+          principal !== studioPrincipalId()
+        )
+          throw new Error("Project view unavailable");
+        return result;
+      },
+    };
+  }
   return {
     queryKey: studioKeys.workspace(workspaceId, query),
     queryFn: () => api.fetchWorkspace(workspaceId, query),

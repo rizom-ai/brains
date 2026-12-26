@@ -76,13 +76,35 @@ const navigation = {
     { entityType: "action-item", capabilities },
   ],
   groupings: [
-    { key: "projects", field: "projects", label: "Projects", types: [] },
+    {
+      key: "projects",
+      field: "projects",
+      label: "Projects",
+      types: ["action-item", "event"],
+    },
   ],
   projectGrouping: "projects",
-  workspaces: [{ id: "action-board:board" }],
+  workspaces: [
+    {
+      id: "action-board:board",
+      urlQuery: true,
+      lifecycle: {
+        entityType: "action-item",
+        libraryViews: { version: 1, board: true, projectBoard: true },
+      },
+    },
+    {
+      id: "third-party:dates",
+      urlQuery: true,
+      opens: { entityType: "event", queryKey: "event", projectCalendar: true },
+    },
+  ],
 };
 
-async function open(): Promise<string> {
+async function open(
+  search = "?id=harbor",
+  navigate: (href: string) => void = () => undefined,
+): Promise<string> {
   const loaded = await api.fetchNavigation();
   await act(async () =>
     root.render(
@@ -91,8 +113,8 @@ async function open(): Promise<string> {
           <ProjectHome
             chat={undefined}
             navigation={loaded}
-            search="?id=harbor"
-            navigate={() => undefined}
+            search={search}
+            navigate={navigate}
           />
         </StudioApiProvider>
       </QueryClientProvider>,
@@ -126,6 +148,33 @@ afterEach(async () => {
   await act(async () => root.unmount());
   queries.clear();
   restoreGlobals();
+});
+
+it("offers only admitted project perspectives and never opens a global page for a missing slot", async () => {
+  let target = "";
+  await open("?id=harbor", (href) => {
+    target = href;
+  });
+  const tabs = Array.from(
+    document.querySelectorAll<HTMLButtonElement>(
+      'nav[aria-label="Project views"] button',
+    ),
+  );
+  expect(tabs.map((t) => t.textContent)).toEqual([
+    "Overview",
+    "Knowledge",
+    "Board",
+    "Calendar",
+  ]);
+  tabs.at(-1)?.click();
+  expect(target).toContain("third-party%3Adates");
+  expect(target).toContain("projectScope=harbor");
+  tabs.at(-2)?.click();
+  expect(target).toContain("project=Harbor");
+  expect(target).toContain("projectKey=projects");
+  expect(await open("?id=harbor&view=conversation")).toContain(
+    "This project view is unavailable",
+  );
 });
 
 describe("a decision on a project's page", () => {

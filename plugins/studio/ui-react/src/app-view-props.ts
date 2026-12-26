@@ -71,6 +71,7 @@ export interface StudioAppViewProps {
   onRetryRead?: () => void;
   declarativeWorkspaceData: RuntimeStudioWorkspaceData | null;
   workspaceQuery: StudioWorkspaceQuery;
+  workspaceProject?: LibraryProject | undefined;
   entityType: string | null;
   entities: EntitySummary[] | null;
   folders: EntityFolder[];
