@@ -735,6 +735,14 @@ export function createFixtureRoutes(
       return json({
         entity: {
           ...entity,
+          ...(url.searchParams.get("id") === "archive-20" && {
+            id: "archive-20",
+            body: Array.from(
+              { length: 100 },
+              (_, index) =>
+                `## Section ${index + 1}\n\nA passage from the archive.`,
+            ).join("\n\n"),
+          }),
           ...(state.fromOtherBrains && {
             fromBrains: ["atlas.example"],
             canClearFromBrains: true,

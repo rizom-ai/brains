@@ -47,6 +47,13 @@ export async function verifyInboxHistory(page: Bun.WebView): Promise<void> {
     ),
   );
   await waitForText(page, item);
+  await waitForPage("focus returned to the Inbox message", () =>
+    evaluatePageWith(
+      page,
+      (title) => document.activeElement?.textContent.trim() === title,
+      item,
+    ),
+  );
   await evaluatePage(page, () => history.forward());
   await waitForSelector(page, detail);
   await waitForText(page, item);
@@ -100,6 +107,60 @@ export async function exerciseStudioNavigation({
     await clickSelector(page, '[data-studio-tab="library"]');
     await waitForSelector(page, ".studio-tab-sheet");
   }
+}
+
+/** Back returns to the same result, Forward to the same passage. */
+export async function verifyLibraryReturn(page: Bun.WebView): Promise<void> {
+  const row = 'a[data-studio-record][href$="/archive-20"]';
+  await waitForSelector(page, row);
+  const top = await evaluatePageWith(
+    page,
+    (selector) => {
+      const link = document.querySelector(selector);
+      if (!link) throw new Error("Missing archive entry");
+      link.scrollIntoView({ block: "center" });
+      return link.getBoundingClientRect().top;
+    },
+    row,
+  );
+  await clickSelector(page, row);
+  await waitForPage("long archive entry", () =>
+    evaluatePage(
+      page,
+      () => (document.querySelector(".cm-scroller")?.scrollHeight ?? 0) > 3000,
+    ),
+  );
+  await evaluatePage(page, () => {
+    document.querySelector(".cm-scroller")?.scrollTo(0, 2500);
+  });
+  await waitForPage("reading in the middle", () =>
+    evaluatePage(
+      page,
+      () => (document.querySelector(".cm-scroller")?.scrollTop ?? 0) > 2000,
+    ),
+  );
+  await evaluatePage(page, () => history.back());
+  await waitForPage("same Library position", () =>
+    evaluatePageWith(
+      page,
+      ({ selector, y }) =>
+        Math.abs(
+          (document.querySelector(selector)?.getBoundingClientRect().top ??
+            -1) - y,
+        ) < 2,
+      { selector: row, y: top },
+    ),
+  );
+  await evaluatePage(page, () => history.forward());
+  await waitForPage("reopened at the passage", () =>
+    evaluatePage(
+      page,
+      () =>
+        Math.abs(
+          (document.querySelector(".cm-scroller")?.scrollTop ?? 0) - 2500,
+        ) < 200,
+    ),
+  );
 }
 
 /** Pages, searches, filters, and walks history through the library. */

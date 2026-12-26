@@ -184,7 +184,10 @@ export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
     if (Math.max(...widths) - Math.min(...widths) > 1)
       return "tab widths differ";
     const current = bar.querySelector('[aria-current="page"]');
-    return current?.getAttribute("data-studio-tab") === "home"
+    // The three summaries already include the three Inbox items as one line.
+    if (current?.getAttribute("aria-label") !== "Home, 3 need you")
+      return "Home should announce the same count as Needs you";
+    return current.getAttribute("data-studio-tab") === "home"
       ? null
       : "Home is not the current tab on Home";
   });

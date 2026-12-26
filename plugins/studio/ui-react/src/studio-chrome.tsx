@@ -33,10 +33,12 @@ import { studioArea } from "./studio-areas";
 import { TypeSwitcher } from "./studio-type-navigation";
 import { studioDocumentTitle } from "./studio-document-title";
 import { clearDrafts } from "./draft-store";
+import { clearTabPlaces } from "./tab-places";
 import { usePhoneBar } from "./phone-bar";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 
 function clearBrowserDrafts(principalId: string): void {
+  clearTabPlaces(principalId);
   try {
     clearDrafts(window.localStorage, principalId);
   } catch {

@@ -2,7 +2,15 @@
 import * as stylex from "@stylexjs/stylex";
 import { systemFieldStyles } from "./studio-system-fields.styles";
 import { Button } from "@brains/app-ui-react";
-import type { MouseEvent, ReactElement } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  type MouseEvent,
+  type ReactElement,
+  type RefObject,
+} from "react";
+import { z } from "@brains/utils/zod";
+import { historyEntry, tabPlace } from "./tab-places";
 import { studioEntityPath } from "../../src/studio-paths";
 import { isPlainLinkClick } from "./link-click";
 import { getStudioRouterBasePath } from "./studio-router";
@@ -55,6 +63,34 @@ import type { StudioAppViewProps } from "./app-view-props";
 import type { StudioAppModel } from "./studio-app-model";
 import { PageTextsStatus } from "./section-reference";
 
+function useLibraryPosition(
+  loading: boolean,
+  collection: string,
+): RefObject<HTMLElement | null> {
+  const list = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const main = list.current;
+    const entry = historyEntry();
+    if (loading || !main || !entry) return;
+    const place = tabPlace(`library:${entry}`, z.number().nonnegative());
+    // On desktop the list scrolls independently; on phones the page scrolls.
+    const scroller =
+      main.scrollHeight > main.clientHeight &&
+      getComputedStyle(main).overflowY === "auto"
+        ? main
+        : document.scrollingElement;
+    if (!scroller) return;
+    if (place.saved) scroller.scrollTop = place.saved;
+    const remember = (): void => place.save(scroller.scrollTop);
+    window.addEventListener("pagehide", remember);
+    return (): void => {
+      window.removeEventListener("pagehide", remember);
+      remember();
+    };
+  }, [loading, collection]);
+  return list;
+}
+
 export function StudioLibraryPane(
   props: StudioAppViewProps & { model: StudioAppModel },
 ): ReactElement {
@@ -80,6 +116,10 @@ export function StudioLibraryPane(
     collectionFiltered,
     listingHead,
   } = props.model;
+  const list = useLibraryPosition(
+    entityListLoading,
+    JSON.stringify([props.collectionPath, props.collectionQuery]),
+  );
   const refine = useStudioRefine({
     activeType,
     entityType: props.entityType,
@@ -129,6 +169,7 @@ export function StudioLibraryPane(
   return (
     <main
       className={editorClass("", headStyles.inset, library.listing)}
+      ref={list}
       data-studio-library=""
       aria-busy={entityListLoading}
       onKeyDown={(event) => {

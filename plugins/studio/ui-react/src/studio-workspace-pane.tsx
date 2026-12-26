@@ -9,6 +9,7 @@ import {
 } from "@brains/operator-view-react";
 import {
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactElement,
@@ -117,6 +118,30 @@ export function StudioWorkspacePane(
     onWorkspaceQueryChange,
   } = props;
   const { declarativeHead } = props.model;
+  const frame = useRef<HTMLElement>(null);
+  const lastMessage = useRef<string | null>(null);
+  const selected = workspaceQuery["selected"];
+  useEffect(() => {
+    if (activeWorkspaceId !== "unified-inbox:inbox") {
+      lastMessage.current = null;
+      return;
+    }
+    // The detail replaces the list while loading. Wait for the rows, then
+    // return to the message on either browser Back or Studio Back.
+    if (typeof selected === "string") {
+      lastMessage.current = selected;
+      return;
+    }
+    if (!declarativeWorkspaceData || !lastMessage.current || !frame.current)
+      return;
+    const id = lastMessage.current;
+    lastMessage.current = null;
+    if (document.activeElement !== document.body) return;
+    const row = Array.from(
+      frame.current.querySelectorAll<HTMLElement>("[data-row-id]"),
+    ).find((item) => item.dataset["rowId"] === id);
+    row?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [activeWorkspaceId, selected, declarativeWorkspaceData]);
   const phone = usePhoneLayout();
   const personal =
     activeWorkspaceId === "unified-inbox:inbox"
@@ -184,6 +209,7 @@ export function StudioWorkspacePane(
     </main>
   ) : declarativeWorkspaceData && declarativeHead ? (
     <main
+      ref={frame}
       className={workspaceClassName(
         "studio-workspace-frame",
         compactBoard || compactRows,

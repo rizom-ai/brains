@@ -256,7 +256,10 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
         )}
         data-studio-body=""
       >
-        <aside className={navClass("rail", nav.rail)}>
+        <aside
+          className={navClass("rail", nav.rail)}
+          aria-label="Studio navigation"
+        >
           <TypeSwitcher
             renderMode="desktop"
             toggleHost={toggleHost}

@@ -212,14 +212,15 @@ it("starts a new entry from the starter its route names, filed under the starter
     });
 });
 
-function createTransport(): Transport {
+function createTransport(schemaGate?: Deferred): Transport {
   const entityFetches: string[] = [];
   const holds = new Map<string, Deferred>();
   const api = new StudioApi({
     basePath: "/studio",
     fetch: watch(async (input): Promise<Response> => {
       const url = new URL(String(input), "http://brain.test");
-      if (url.pathname.endsWith("/schema"))
+      if (url.pathname.endsWith("/schema")) {
+        if (schemaGate) await held(schemaGate.promise);
         return Response.json({
           entityType: "note",
           format: "frontmatter",
@@ -227,6 +228,7 @@ function createTransport(): Transport {
           hasBody: true,
           fields: [],
         });
+      }
       if (url.pathname.endsWith("/entities")) {
         const id = url.searchParams.get("id") ?? "";
         entityFetches.push(id);
@@ -344,6 +346,22 @@ describe("useEntityOpener", () => {
     expect(transport.entityFetches).toEqual(["n1"]);
     expect(openedIds(harness.dispatches)).toEqual(["n1"]);
     expect(harness.opener().loadError).toBeNull();
+  });
+
+  it("reads an entry alongside its schema but waits for both to open", async () => {
+    const schema = deferred();
+    const transport = createTransport(schema);
+    const harness = createHarness(transport, "/studio/entities/note/n1");
+    await harness.render({
+      routeTarget: { kind: "entity", entityType: "note", id: "n1" },
+    });
+    const started = [...transport.entityFetches];
+    const early = openedIds(harness.dispatches);
+    schema.resolve();
+    await settle();
+    expect(started).toEqual(["n1"]);
+    expect(early).toEqual([]);
+    expect(openedIds(harness.dispatches)).toEqual(["n1"]);
   });
 
   it("drops a superseded open when a later route wins the race", async () => {
