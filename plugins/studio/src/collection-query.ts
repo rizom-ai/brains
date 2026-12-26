@@ -2,6 +2,7 @@ import { z } from "@brains/utils/zod";
 import { STUDIO_ENTITY_PAGE_LIMIT } from "./editor-contracts";
 
 export const studioCollectionQuerySchema: z.ZodObject<{
+  place: z.ZodOptional<z.ZodString>;
   projectId: z.ZodOptional<z.ZodString>;
   prefix: z.ZodDefault<z.ZodNullable<z.ZodTuple<[z.ZodString], z.ZodString>>>;
   scope: z.ZodDefault<
@@ -28,6 +29,7 @@ export const studioCollectionQuerySchema: z.ZodObject<{
   offset: z.ZodDefault<z.ZodCoercedNumber>;
   limit: z.ZodDefault<z.ZodCoercedNumber>;
 }> = z.object({
+  place: z.string().trim().min(1).max(240).optional(),
   projectId: z.string().max(80).optional(),
   prefix: z.tuple([z.string()], z.string()).nullable().default(null),
   scope: z.enum(["folder", "collection"]).default("folder"),
@@ -64,6 +66,7 @@ export function studioCollectionQueryFromParams(
     } // Preserve invalid input for the transport schema to reject.
   }
   return {
+    ...(params.has("place") && { place: params.get("place") }),
     ...(params.has("projectId") && { projectId: params.get("projectId") }),
     prefix,
     scope: params.get("scope") ?? undefined,

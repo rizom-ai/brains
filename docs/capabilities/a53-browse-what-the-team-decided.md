@@ -10,7 +10,7 @@ theme: Shared team memory
 title: Browse what the team decided
 # Connection setup at alpha.1190 does not read or change team decisions.
 canDo: List and search the decisions, insights and action items that still hold, and ask the brain about them
-feature: "Studio Home → Memory (`conversation-memory`): project filter, sources and replacement history"
+feature: "Studio Library → Memory (`conversation-memory`): project filter, sources and replacement history"
 # Guide review: memory matches alone no longer trigger a follow-up after a save.
 packages:
   - "@brains/studio"

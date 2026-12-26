@@ -900,6 +900,8 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
       version: 1,
       board: true,
       calendar: { field: "deadline", label: "Deadline" },
+      timeline: true,
+      map: { place: "place", latitude: "latitude", longitude: "longitude" },
     },
   },
   opens: { entityType: OPPORTUNITY, queryKey: "opportunity" },

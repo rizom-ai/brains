@@ -21,6 +21,7 @@ import {
   selectionPage,
   type SelectionPage,
 } from "./library-presentations";
+import { LibraryEntries } from "./library-entries";
 import { StudioStatus } from "./studio-status";
 import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
@@ -28,29 +29,26 @@ import { studioPrincipalId } from "./ui-utils";
 export type LibraryMode = "list" | LibraryViewMode;
 export function PresentationSwitch({
   mode,
-  calendar,
+  views,
   onChange,
 }: {
   mode: LibraryMode;
-  calendar: boolean;
+  views: NonNullable<EntryLifecycle["libraryViews"]>;
   onChange: (value: LibraryMode) => void;
 }): ReactElement {
   return (
     <OperatorSegmentedGroup role="group" aria-label="Library view">
-      {(["list", "board", "calendar"] as const).map((value) =>
-        value === "calendar" && !calendar ? null : (
-          <OperatorSegmentedButton
-            key={value}
-            aria-pressed={value === mode}
-            onClick={() => onChange(value)}
-          >
-            {value === "list"
-              ? "List"
-              : value === "board"
-                ? "Board"
-                : "Calendar"}
-          </OperatorSegmentedButton>
-        ),
+      {(["list", "board", "calendar", "timeline", "map"] as const).map(
+        (value) =>
+          value !== "list" && !views[value] ? null : (
+            <OperatorSegmentedButton
+              key={value}
+              aria-pressed={value === mode}
+              onClick={() => onChange(value)}
+            >
+              {value.charAt(0).toUpperCase() + value.slice(1)}
+            </OperatorSegmentedButton>
+          ),
       )}
     </OperatorSegmentedGroup>
   );
@@ -233,11 +231,13 @@ function Presentation({
     rows,
     selected,
   );
+  const heading =
+    mode === "map" ? "Map" : mode === "timeline" ? "Timeline" : "Calendar";
   return (
-    <section aria-label="Calendar">
-      <h2>{label}</h2>
+    <section aria-label={heading}>
+      <h2>{mode === "map" ? "Locations" : label}</h2>
       {page.total > columnSize && (
-        <div role="group" aria-label="Calendar entries">
+        <div role="group" aria-label={`${heading} entries`}>
           Entries {page.offset + 1}–{page.offset + rows.length} of {page.total}{" "}
           <Button
             type="button"
@@ -255,60 +255,76 @@ function Presentation({
           >
             Next
           </Button>
-          <p>Months and undated entries are shown for this page.</p>
+          <p>
+            {mode === "calendar"
+              ? "Months and undated entries are shown for this page."
+              : `${heading} shows only entries on this page.`}
+          </p>
         </div>
       )}
-      {months.length > 0 && (
+      {mode !== "calendar" ? (
+        <LibraryEntries
+          rows={rows}
+          mode={mode}
+          label={label}
+          open={(id) => open(id, entityType)}
+        />
+      ) : (
         <>
-          <label>
-            Month{" "}
-            <NativeSelect
-              aria-label="Month"
-              value={grid.month}
-              onChange={(e) => {
-                const month = e.currentTarget.value;
-                monthPlace.save(month);
-                setSelected(month);
-              }}
-            >
-              {months.map((m) => (
-                <option key={m} value={m}>
-                  {new Intl.DateTimeFormat("en-GB", {
-                    month: "long",
-                    year: "numeric",
-                    timeZone: "UTC",
-                  }).format(new Date(m + "-01T00:00:00Z"))}
-                </option>
+          {months.length > 0 && (
+            <>
+              <label>
+                Month{" "}
+                <NativeSelect
+                  aria-label="Month"
+                  value={grid.month}
+                  onChange={(e) => {
+                    const month = e.currentTarget.value;
+                    monthPlace.save(month);
+                    setSelected(month);
+                  }}
+                >
+                  {months.map((m) => (
+                    <option key={m} value={m}>
+                      {new Intl.DateTimeFormat("en-GB", {
+                        month: "long",
+                        year: "numeric",
+                        timeZone: "UTC",
+                      }).format(new Date(m + "-01T00:00:00Z"))}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </label>
+              <p>
+                {grid.items.length} this month ·{" "}
+                {rows.length - undated.length - grid.items.length} in other
+                months
+              </p>
+              <OperatorViewRenderer
+                key={grid.month}
+                {...controls}
+                data={{ view: { blocks: [grid] } }}
+              />
+            </>
+          )}
+          {undated.length > 0 && (
+            <>
+              <h3>
+                No {label.toLowerCase()} · {undated.length}
+              </h3>
+              {undated.map((r) => (
+                <div key={r.id} data-row-id={r.id}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => open(r.id, entityType)}
+                  >
+                    {r.title}
+                  </Button>
+                </div>
               ))}
-            </NativeSelect>
-          </label>
-          <p>
-            {grid.items.length} this month ·{" "}
-            {rows.length - undated.length - grid.items.length} in other months
-          </p>
-          <OperatorViewRenderer
-            key={grid.month}
-            {...controls}
-            data={{ view: { blocks: [grid] } }}
-          />
-        </>
-      )}
-      {undated.length > 0 && (
-        <>
-          <h3>
-            No {label.toLowerCase()} · {undated.length}
-          </h3>
-          {undated.map((r) => (
-            <div key={r.id} data-row-id={r.id}>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => open(r.id, entityType)}
-              >
-                {r.title}
-              </Button>
-            </div>
-          ))}
+            </>
+          )}
         </>
       )}
     </section>

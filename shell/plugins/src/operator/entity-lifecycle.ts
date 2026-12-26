@@ -71,28 +71,49 @@ export const entityLifecycleStepSchema: EntityLifecycleStepSchema = z.object({
 });
 
 /** Read-only Library presentations of this lifecycle. Not an action or agent grant. */
+const projectionField = z.string().regex(/^[a-z][a-zA-Z0-9]{0,63}$/);
 const libraryViews: z.ZodObject<
   {
     version: z.ZodLiteral<1>;
     board: z.ZodLiteral<true>;
     /** Accepts the exact projectKey/project pair on the workspace’s own Board. */
     projectBoard: z.ZodOptional<z.ZodLiteral<true>>;
+    timeline: z.ZodOptional<z.ZodLiteral<true>>;
+    map: z.ZodOptional<
+      z.ZodObject<
+        { place: z.ZodString; latitude: z.ZodString; longitude: z.ZodString },
+        z.core.$strict
+      >
+    >;
     calendar: z.ZodOptional<
       z.ZodObject<{ field: z.ZodString; label: z.ZodString }, z.core.$strict>
     >;
   },
   z.core.$strict
-> = z.strictObject({
-  version: z.literal(1),
-  board: z.literal(true),
-  projectBoard: z.literal(true).optional(),
-  calendar: z
-    .strictObject({
-      field: z.string().regex(/^[a-z][a-zA-Z0-9]{0,63}$/),
-      label: z.string().trim().min(1).max(40),
-    })
-    .optional(),
-});
+> = z
+  .strictObject({
+    version: z.literal(1),
+    board: z.literal(true),
+    projectBoard: z.literal(true).optional(),
+    timeline: z.literal(true).optional(),
+    map: z
+      .strictObject({
+        place: projectionField,
+        latitude: projectionField,
+        longitude: projectionField,
+      })
+      .optional(),
+    calendar: z
+      .strictObject({
+        field: projectionField,
+        label: z.string().trim().min(1).max(40),
+      })
+      .optional(),
+  })
+  .refine(
+    (views) => !views.timeline || !!views.calendar,
+    "Timeline requires a declared calendar date",
+  );
 
 export type EntityLifecycleSchema = z.ZodObject<
   {
@@ -122,8 +143,12 @@ export const entityLifecycleSchema: EntityLifecycleSchema = z
     initial: stateIdSchema,
     /** In path order; asides sit off the path. */
     states: z.array(entityLifecycleStateSchema).min(2).max(12),
-    steps: z.array(entityLifecycleStepSchema).min(1).max(24),
+    steps: z.array(entityLifecycleStepSchema).max(24),
   })
+  .refine(
+    (value) => value.steps.length > 0 || Boolean(value.libraryViews),
+    "Only a Library provider may declare read-only states",
+  )
   .refine(
     (value) =>
       !value.libraryViews ||

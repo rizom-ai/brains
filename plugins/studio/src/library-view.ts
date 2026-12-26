@@ -8,7 +8,6 @@ import {
   libraryPageSize,
   libraryViewMode,
   libraryViewResult,
-  type LibraryViewRow,
 } from "./library-view-contract";
 import type { HierarchyQueryBase } from "./container-hierarchy";
 import type { StudioCollectionQuery } from "./collection-query";
@@ -50,6 +49,7 @@ export async function readLibraryView(
     "libraryView",
     "presentation",
     "projectId",
+    "place",
     "scope",
     "prefix",
     "q",
@@ -71,7 +71,8 @@ export async function readLibraryView(
   )
     return jsonResponse({ error: "Invalid Library view" }, 400);
   const offset = query.offset;
-  const rows: LibraryViewRow[] = [];
+  // Validate the provider's projected metadata together with the page below.
+  const rows: unknown[] = [];
   let total: number | undefined;
   let started = false;
   const incomplete = (): Response =>
@@ -118,6 +119,7 @@ export async function readLibraryView(
           typeof status !== "string"
         )
           return;
+        const location = mode.data === "map" ? views.map : undefined;
         const date = views.calendar
           ? entity.metadata[views.calendar.field]
           : undefined;
@@ -126,6 +128,11 @@ export async function readLibraryView(
           title: entityDisplayTitle(context, entity) ?? entity.id,
           status,
           ...(date != null && { date: String(date) }),
+          ...(location && {
+            place: entity.metadata[location.place],
+            latitude: entity.metadata[location.latitude],
+            longitude: entity.metadata[location.longitude],
+          }),
         });
       }
       total = page.totalEntities;

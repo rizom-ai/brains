@@ -289,6 +289,7 @@ export function StudioCollectionControls(props: {
   kind?: HierarchyKind;
   query: StudioCollectionQuery;
   fields: FieldDescriptor[];
+  places?: boolean;
   total: number;
   phonePage?: CollectionPage;
   collectionLabel?: string;
@@ -298,6 +299,8 @@ export function StudioCollectionControls(props: {
   onDensityChange?: (density: RowDensity) => void;
 }): ReactElement {
   const [search, setSearch] = useState(props.query.q);
+  const [place, setPlace] = useState(props.query.place ?? "");
+  useEffect(() => setPlace(props.query.place ?? ""), [props.query.place]);
   useEffect(() => setSearch(props.query.q), [props.query.q]);
   const onChange = useRef(props.onChange);
   onChange.current = props.onChange;
@@ -305,17 +308,22 @@ export function StudioCollectionControls(props: {
   committed.current = props.query;
   // Filters use the committed query, never an unsettled input value.
   useEffect(() => {
-    if (search === committed.current.q) return;
+    if (
+      search === committed.current.q &&
+      place === (committed.current.place ?? "")
+    )
+      return;
     const timer = window.setTimeout(() => {
       const parsed = studioCollectionQuerySchema.safeParse({
         ...committed.current,
         q: search,
+        place: place.trim() || undefined,
         offset: 0,
       });
       if (parsed.success) onChange.current(parsed.data);
     }, SEARCH_DEBOUNCE_MS);
     return (): void => window.clearTimeout(timer);
-  }, [search]);
+  }, [search, place]);
   const commit = (change: Record<string, unknown>): void => {
     const parsed = studioCollectionQuerySchema.safeParse({
       ...props.query,
@@ -334,7 +342,9 @@ export function StudioCollectionControls(props: {
     ),
   ];
   const filterCount =
-    (props.query.visibility === "all" ? 0 : 1) + (props.query.status ? 1 : 0);
+    (props.query.visibility === "all" ? 0 : 1) +
+    (props.query.status ? 1 : 0) +
+    (props.query.place ? 1 : 0);
   const filtered =
     Boolean(props.query.q) ||
     filterCount > 0 ||
@@ -385,6 +395,7 @@ export function StudioCollectionControls(props: {
         matchingCount={props.total}
         onClear={() => {
           setSearch("");
+          setPlace("");
           props.onChange(
             studioCollectionQuerySchema.parse({
               limit: props.query.limit,
@@ -411,6 +422,14 @@ export function StudioCollectionControls(props: {
             <option value="restricted">Restricted</option>
           </NativeSelect>
         </label>
+        {(props.places === true || props.query.place !== undefined) && (
+          <StudioSearchField
+            label="Place"
+            placeholder="Exact place"
+            value={place}
+            onChange={setPlace}
+          />
+        )}
         {statuses.length > 0 && (
           <label
             className={editorClassName(

@@ -343,7 +343,7 @@ describe("the Memory page", () => {
         id: "conversation-memory:memory",
         label: "Memory",
         permission: "trusted",
-        section: "home",
+        section: "library",
       });
     });
 

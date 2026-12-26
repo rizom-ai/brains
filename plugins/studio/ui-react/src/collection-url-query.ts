@@ -45,6 +45,7 @@ export function collectionSearch(query: StudioCollectionQuery): string {
   if (query.q) params.set("q", query.q);
   if (query.visibility !== "all") params.set("visibility", query.visibility);
   if (query.status) params.set("status", query.status);
+  if (query.place) params.set("place", query.place);
   if (query.sort !== "updated-desc") params.set("sort", query.sort);
   const search = params.toString();
   return search ? `?${search}` : "";
