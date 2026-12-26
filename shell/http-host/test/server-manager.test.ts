@@ -130,6 +130,7 @@ describe("ServerManager (in-process)", () => {
     getRoutes?: ServerManagerOptions["getRoutes"];
     getOperationalInfo?: ServerManagerOptions["getOperationalInfo"];
     getReadinessData?: () => Promise<RuntimeReadiness>;
+    isOperator?: ServerManagerOptions["isOperator"];
     edgeCacheSeconds?: number;
     logger?: ServerManagerOptions["logger"];
   }): ServerManager {
@@ -152,6 +153,7 @@ describe("ServerManager (in-process)", () => {
       ...(options?.getReadinessData && {
         getReadinessData: options.getReadinessData,
       }),
+      ...(options?.isOperator && { isOperator: options.isOperator }),
       ...(options?.edgeCacheSeconds && {
         edgeCacheSeconds: options.edgeCacheSeconds,
       }),
@@ -1343,6 +1345,153 @@ describe("ServerManager (in-process)", () => {
     expect(JSON.parse(body)).toMatchObject({
       status: "not_ready",
       checks: [{ name: "runtime-readiness", status: "unhealthy" }],
+    });
+  });
+
+  describe("health answers by who asks", () => {
+    const report: RuntimeReadiness = {
+      status: "ready",
+      operationalStatus: "operational",
+      checkedAt: "2026-07-30T12:00:00.000Z",
+      checks: [{ name: "shell:nightly-backup", status: "warning" }],
+      resources: testResourceSignals(),
+    };
+    const app = {
+      version: "0.2.0-test",
+      uptime: 10,
+      daemons: [
+        {
+          name: "webserver:webserver",
+          pluginId: "webserver",
+          status: "running",
+          health: {
+            status: "healthy" as const,
+            lastCheck: "2026-07-30T12:00:00.000Z",
+          },
+        },
+      ],
+    };
+    const visitor = { Host: "brain.example.test" };
+
+    async function start(
+      options: Parameters<typeof setup>[0] = {},
+    ): Promise<string> {
+      const m = setup({
+        getReadinessData: async () => report,
+        getOperationalInfo: async () => app,
+        ...options,
+      });
+      await m.start();
+      return m.getStatus().productionUrl ?? "";
+    }
+
+    it("tells a visitor only whether the brain is ready", async () => {
+      const url = await start();
+      const live = await fetch(`${url}/health/live`, { headers: visitor });
+      const ready = await fetch(`${url}/health/ready`, { headers: visitor });
+
+      expect(await live.json()).toEqual({
+        status: "alive",
+        checkedAt: expect.any(String),
+      });
+      expect(ready.status).toBe(200);
+      expect(await ready.json()).toEqual({ status: "ready" });
+    });
+
+    it("tells a visitor of operation what the deploy checks read, no more", async () => {
+      const url = await start();
+      const operate = await fetch(`${url}/health/operate`, {
+        headers: visitor,
+      });
+
+      expect(operate.status).toBe(200);
+      // verify-user reads the statuses, the check names and the daemons; the
+      // stress monitor reads the version.
+      expect(await operate.json()).toEqual({
+        status: "ready",
+        operationalStatus: "operational",
+        checks: [{ name: "shell:nightly-backup", status: "warning" }],
+        app: {
+          version: "0.2.0-test",
+          daemons: [
+            {
+              name: "webserver:webserver",
+              status: "running",
+              health: { status: "healthy" },
+            },
+          ],
+        },
+      });
+    });
+
+    it("keeps the status codes a proxy and a monitor go by", async () => {
+      const url = await start({
+        getReadinessData: async () => ({
+          ...report,
+          status: "not_ready",
+          operationalStatus: "degraded",
+        }),
+      });
+      const statusOf = async (path: string): Promise<number> =>
+        (await fetch(`${url}${path}`, { headers: visitor })).status;
+
+      expect(await statusOf("/health/live")).toBe(200);
+      expect(await statusOf("/health/ready")).toBe(503);
+      expect(await statusOf("/health/operate")).toBe(503);
+    });
+
+    it("gives the figures to a request made on the brain's own machine", async () => {
+      const url = await start();
+      const ready = await fetch(`${url}/health/ready`);
+      const operate = await fetch(`${url}/health/operate`);
+
+      expect(await ready.json()).toEqual(report);
+      expect(await operate.json()).toEqual({ ...report, app });
+    });
+
+    it("takes a proxy on the same machine for the visitor it passes on", async () => {
+      const url = await start();
+      const answer = await fetch(`${url}/health/ready`, {
+        headers: { "X-Forwarded-For": "198.51.100.7" },
+      });
+
+      expect(await answer.json()).toEqual({ status: "ready" });
+    });
+
+    it("gives the figures to an admin, and to no other account", async () => {
+      const url = await start({
+        isOperator: async (request) =>
+          request.headers.get("cookie") === "session=admin",
+      });
+      const as = async (session: string): Promise<unknown> =>
+        (
+          await fetch(`${url}/health/ready`, {
+            headers: { ...visitor, Cookie: `session=${session}` },
+          })
+        ).json();
+
+      expect(await as("admin")).toEqual(report);
+      expect(await as("trusted")).toEqual({ status: "ready" });
+    });
+
+    it("reads no account for a probe, and answers one it cannot read as a visitor", async () => {
+      let reads = 0;
+      const url = await start({
+        isOperator: async () => {
+          reads += 1;
+          throw new Error("auth database offline");
+        },
+      });
+      const probe = await fetch(`${url}/health/ready`, { headers: visitor });
+      expect(probe.status).toBe(200);
+      expect(reads).toBe(0);
+
+      const answer = await fetch(`${url}/health/ready`, {
+        headers: { ...visitor, Cookie: "session=x" },
+      });
+      expect(answer.status).toBe(200);
+      expect(await answer.json()).toEqual({ status: "ready" });
+      expect(reads).toBe(1);
     });
   });
 

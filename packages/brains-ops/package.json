@@ -26,6 +26,7 @@
     "@brains/build-tools": "workspace:*",
     "@brains/contracts": "workspace:*",
     "@brains/deploy-support": "workspace:*",
+    "@brains/http-host": "workspace:*",
     "@brains/job-queue": "workspace:*",
     "@brains/profile": "workspace:*",
     "@brains/site-composition": "workspace:*",

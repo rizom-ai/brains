@@ -602,6 +602,41 @@ describe("DashboardPlugin", () => {
       );
     });
 
+    it("shows the brain's version and uptime to an admin only", async () => {
+      await harness.installPlugin(
+        authServicePlugin({
+          storageDir: await createTempDir("dashboard-runtime-auth-"),
+        }),
+      );
+      const auth = authServiceOf(harness.getMockShell().getAuthRegistry());
+      const pageFor = async (
+        role?: "admin" | "trusted",
+      ): Promise<string | undefined> => {
+        const person = role
+          ? await auth.createUser({ displayName: role, role, status: "active" })
+          : undefined;
+        const session = person
+          ? await auth.createAuthSession(person.userId)
+          : undefined;
+        const response = await plugin.getWebRoutes()[0]?.handler(
+          new Request("http://brain/dashboard?view=public", {
+            headers: session ? { Cookie: session.cookie } : {},
+          }),
+        );
+        return response?.text();
+      };
+      const { version } = await harness.getMockShell().getAppInfo();
+
+      const adminPage = await pageFor("admin");
+      expect(adminPage).toContain(`v${version}`);
+      expect(adminPage).toContain("Uptime");
+      for (const page of [await pageFor(), await pageFor("trusted")]) {
+        expect(page).toContain("System status");
+        expect(page).not.toContain(`v${version}`);
+        expect(page).not.toContain("Uptime");
+      }
+    });
+
     it("redirects every active person from the public Dashboard into Studio", async () => {
       const authPlugin = authServicePlugin({
         storageDir: await createTempDir("dashboard-public-session-auth-"),

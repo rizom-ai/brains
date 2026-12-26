@@ -14,6 +14,7 @@ import type {
   KeptForMember,
   ReceivedRecord,
   RuntimeAppInfo,
+  RuntimeReadiness,
 } from "@brains/plugins";
 import type {
   AgentCapabilityRegistry,
@@ -66,6 +67,7 @@ export interface SystemServices {
   getIdentity: () => BrainCharacter;
   getProfile: () => AnchorProfile;
   getAppInfo: () => Promise<RuntimeAppInfo>;
+  getReadiness: () => Promise<RuntimeReadiness>;
   /** Every limit the brain runs under, the shell's and each plugin's */
   getCapacity: () => Promise<CapacityReport>;
 

@@ -14,7 +14,7 @@ import type {
   IMessageBus,
   InteractionInfoInput,
   Plugin,
-  PublicHealthInfo,
+  OperatorHealthInfo,
   RuntimeReadiness,
 } from "@brains/plugins";
 import type { RegisteredStaticSiteOutput } from "@brains/plugins/internal/http-host";
@@ -150,7 +150,7 @@ export interface HttpHostDaemonOptions {
   getRoutes: () => readonly RegisteredHttpRoute[];
   /** The plugins registered by the time the host starts. */
   getPlugins: () => Iterable<Plugin>;
-  getOperationalInfo: () => Promise<PublicHealthInfo>;
+  getOperationalInfo: () => Promise<OperatorHealthInfo>;
   getReadinessData: () => Promise<RuntimeReadiness>;
 }
 
@@ -164,6 +164,20 @@ function siteUrls(domain: string | undefined): {
         previewUrl: `https://${derivePreviewDomain(domain)}`,
       }
     : { siteUrl: undefined, previewUrl: undefined };
+}
+
+/** An admin's session, or the access token of an admin's MCP connection. */
+async function isAdminRequest(
+  auth: AuthBackend | undefined,
+  request: Request,
+): Promise<boolean> {
+  const session = await auth?.resolveSession(request);
+  if (session) return session.permissionLevel === "admin";
+  const grant = await auth?.resolveBearerGrant(request);
+  return (
+    grant?.principal.permissionLevel === "admin" &&
+    grant.token.scope.includes("mcp")
+  );
 }
 
 /**
@@ -198,6 +212,8 @@ export function createHttpHostDaemon(options: HttpHostDaemonOptions): Daemon {
           request,
         ): Promise<Response | null | undefined> =>
           options.auth()?.authorizePreview(request),
+        isOperator: async (request): Promise<boolean> =>
+          isAdminRequest(options.auth(), request),
         getOperationalInfo: options.getOperationalInfo,
         getReadinessData: options.getReadinessData,
         getRoutes: options.getRoutes,

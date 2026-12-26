@@ -29,7 +29,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: mockTools,
     });
 
@@ -37,7 +36,8 @@ describe("buildAgentCard", () => {
     expect(card.description).toBe(
       "Rover is Jan Hein's Knowledge manager. Its purpose is: Organize and surface knowledge.",
     );
-    expect(card.version).toBe("1.0.0");
+    // The agent's own version, which no build changes.
+    expect(card.version).toBe("1");
     expect(card.protocolVersion).toBe("0.2.2");
   });
 
@@ -45,7 +45,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: mockTools,
     });
 
@@ -59,7 +58,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       domain: "yeehaa.io",
       tools: [],
     });
@@ -71,7 +69,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -82,7 +79,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       baseUrl: "http://localhost:8080",
       tools: [],
     });
@@ -94,7 +90,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       organization: "rizom.ai",
       tools: [],
     });
@@ -106,7 +101,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -117,7 +111,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -129,7 +122,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -140,7 +132,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
       authEnabled: true,
     });
@@ -155,7 +146,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: [],
     });
 
@@ -167,7 +157,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: mockTools,
       skills: [
         {
@@ -205,7 +194,6 @@ describe("buildAgentCard", () => {
     const card = buildAgentCard({
       character: mockCharacter,
       profile: mockProfile,
-      version: "1.0.0",
       tools: mockTools,
       skills: [],
     });
