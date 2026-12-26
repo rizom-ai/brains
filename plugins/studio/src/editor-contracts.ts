@@ -9,6 +9,7 @@ import type { EntityTypeClassification } from "@brains/sdk/entities";
 import type { StudioEntityDisplayMap, StudioTypeHierarchy } from "./config";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import type { ChangeFeed } from "./change-feed";
 import type { StudioContext } from "./studio-context";
 import type { StudioHome } from "./home-contract";
 import type { RoomPlan } from "./room-plan";
@@ -90,6 +91,8 @@ export interface EditorRouteOptions {
   /** Base route the editor is served from, e.g. "/studio". */
   routePath: string;
   getContext: () => StudioContext;
+  /** What changed in the brain, for the pages that are open. */
+  changes?: ChangeFeed | undefined;
   push?: (request: Request, principal: AuthPrincipal) => Promise<Response>;
   sharedChat?: SharedChatHandler | undefined;
   assignments?: RoomAssignments | undefined;

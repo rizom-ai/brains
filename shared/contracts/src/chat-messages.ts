@@ -108,15 +108,27 @@ export const chatMessageSchema: z.ZodObject<{
 export type ChatMessage = z.output<typeof chatMessageSchema>;
 export type ChatMessageRole = ChatMessage["role"];
 
+/**
+ * The entry a question is about is open in an editor, which takes what the
+ * answer changes. `unsaved` is what the person wrote there and has not saved.
+ */
+export const chatEditingSchema: Strict<{
+  unsaved: z.ZodOptional<z.ZodString>;
+}> = z.strictObject({ unsaved: z.string().max(1_000_000).optional() });
+
+export type ChatEditing = z.output<typeof chatEditingSchema>;
+
 export const chatMessageRequestSchema: Strict<{
   id: z.ZodOptional<z.ZodString>;
   messages: z.ZodArray<typeof chatMessageSchema>;
   trigger: z.ZodOptional<z.ZodString>;
+  editing: z.ZodOptional<typeof chatEditingSchema>;
 }> = z
   .object({
     id: chatIdSchema.optional(),
     messages: z.array(chatMessageSchema).min(1).max(200),
     trigger: z.string().trim().min(1).max(64).optional(),
+    editing: chatEditingSchema.optional(),
   })
   .strict();
 

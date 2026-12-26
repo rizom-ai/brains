@@ -1,0 +1,129 @@
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, type Dispatch } from "react";
+import type { EntryNews } from "../../src/change-contract";
+import type { EntityDetail, StudioApi, StudioWorkspaceInfo } from "./api";
+import { createEditorDocument } from "./editor-document";
+import {
+  hasUnsavedEditorChanges,
+  type EditorWorkflowAction,
+  type EditorWorkflowState,
+} from "./editor-workflow";
+import { studioKeys } from "./queries";
+
+type Page = Pick<StudioWorkspaceInfo, "id" | "entityTypes">;
+
+/** Between two answers, so a burst of changes is read again once. */
+const PAUSE_MS = 250;
+/** After an answer that failed. */
+const RETRY_MS = 5000;
+
+/** Reads again what a change may have made old, on whatever page shows it. */
+export async function readAgain(
+  client: QueryClient,
+  { changes, missed }: Pick<EntryNews, "changes" | "missed">,
+  pages: readonly Page[],
+): Promise<void> {
+  if (missed) return client.invalidateQueries({ queryKey: studioKeys.all() });
+  if (changes.length === 0) return;
+  const types = new Set(changes.map(({ entityType }) => entityType));
+  await Promise.all([
+    ...changes.map(({ entityType, entityId }) =>
+      client.invalidateQueries({
+        queryKey: studioKeys.entity(entityType, entityId),
+      }),
+    ),
+    ...[...types].map((type) =>
+      client.invalidateQueries({ queryKey: studioKeys.entities(type) }),
+    ),
+    // A page says which kinds of entry it shows; none of them is named here.
+    ...pages
+      .filter((page) => page.entityTypes.some((type) => types.has(type)))
+      .map(({ id }) =>
+        client.invalidateQueries({ queryKey: studioKeys.workspaceScope(id) }),
+      ),
+    client.invalidateQueries({ queryKey: studioKeys.navigation() }),
+  ]);
+}
+
+/**
+ * Keeps what is on screen as the brain has it, whoever changed it: this
+ * person, someone else, or the brain itself. It rests while the tab is hidden
+ * and catches up when it is looked at again.
+ */
+export function useLiveStudio(
+  api: Pick<StudioApi, "waitForChanges">,
+  pages: readonly Page[],
+): void {
+  const client = useQueryClient();
+  const shown = useRef(pages);
+  shown.current = pages;
+  useEffect(() => {
+    let seen: string | undefined;
+    let round: AbortController | undefined;
+    let next: ReturnType<typeof setTimeout> | undefined;
+    const start = (): void => {
+      const { signal } = (round = new AbortController());
+      const again = (ms: number): void => {
+        if (!signal.aborted) next = setTimeout(start, ms);
+      };
+      api.waitForChanges(seen, signal).then(
+        (news) => {
+          if (signal.aborted) return;
+          seen = news.seen;
+          void readAgain(client, news, shown.current);
+          again(PAUSE_MS);
+        },
+        () => again(RETRY_MS),
+      );
+    };
+    const stop = (): void => {
+      round?.abort();
+      clearTimeout(next);
+    };
+    const look = (): void => {
+      stop();
+      if (document.visibilityState === "visible") start();
+    };
+    look();
+    document.addEventListener("visibilitychange", look);
+    return (): void => {
+      stop();
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [api, client]);
+}
+
+/** Whether the editor may show `stored` in place of what it opened. */
+export function takesNewer(
+  editor: EditorWorkflowState,
+  stored: EntityDetail | undefined,
+): stored is EntityDetail {
+  return (
+    stored !== undefined &&
+    editor.mode.kind === "edit" &&
+    editor.mode.entity.id === stored.id &&
+    editor.mode.entity.entityType === stored.entityType &&
+    editor.mode.entity.contentHash !== stored.contentHash &&
+    // Unsaved words are never replaced; saving them shows what changed.
+    (editor.save.kind === "idle" || editor.save.kind === "saved") &&
+    !hasUnsavedEditorChanges(editor)
+  );
+}
+
+/** Shows the open entry as it is now, once someone or something else changed it. */
+export function useLiveEntry(
+  editor: EditorWorkflowState,
+  stored: EntityDetail | undefined,
+  dispatch: Dispatch<EditorWorkflowAction>,
+): void {
+  const shown = useRef(editor);
+  shown.current = editor;
+  useEffect(() => {
+    if (!takesNewer(shown.current, stored)) return;
+    dispatch({
+      type: "documentOpened",
+      document: createEditorDocument(stored),
+      ifUnchanged: shown.current,
+    });
+  }, [stored, dispatch]);
+}

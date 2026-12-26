@@ -10,6 +10,7 @@ import {
   type CalendarSource,
 } from "./agenda";
 import { DAY_MS, utcDay } from "./model";
+import { openedEventSchema } from "./opened-event";
 
 const DEFAULT_DAYS = 30;
 const MAX_DAYS = 400;
@@ -24,6 +25,7 @@ const moment: z.ZodUnion<readonly [z.ZodISODate, z.ZodISODateTime]> = z.union([
 type ListInputSchema = z.ZodObject<{
   from: z.ZodOptional<typeof moment>;
   to: z.ZodOptional<typeof moment>;
+  event: z.ZodOptional<z.ZodString>;
   limit: z.ZodOptional<z.ZodNumber>;
 }>;
 export const listInput: ListInputSchema = z.object({
@@ -36,6 +38,13 @@ export const listInput: ListInputSchema = z.object({
     .optional()
     .describe(
       "Where the window ends, exclusive: a day or an instant. Thirty days after from when left out.",
+    ),
+  event: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "An event record's id, to read that event alone: open has its whole notes and the version a change needs.",
     ),
   limit: z.number().int().min(1).max(500).optional(),
 });
@@ -67,6 +76,7 @@ type ListOutputSchema = z.ZodObject<{
   events: z.ZodArray<typeof agendaItemSchema>;
   more: z.ZodBoolean;
   calendars: z.ZodArray<CalendarSummarySchema>;
+  open: z.ZodOptional<typeof openedEventSchema>;
 }>;
 export const listOutput: ListOutputSchema = z.object({
   timezone: z.string().describe("The zone days and clock times are given in"),
@@ -75,6 +85,7 @@ export const listOutput: ListOutputSchema = z.object({
   events: z.array(agendaItemSchema),
   more: z.boolean().describe("Whether the window holds more than was listed"),
   calendars: z.array(calendarSummarySchema),
+  open: openedEventSchema.optional().describe("The event asked for, whole"),
 });
 export type CalendarListing = z.output<typeof listOutput>;
 
@@ -134,7 +145,9 @@ export function listingOf(
   now: Date,
 ): CalendarListing {
   const { from, to } = windowOf(input, timezone, now);
-  const events = agendaOf(sources, { from, to, timezone });
+  const events = agendaOf(sources, { from, to, timezone }).filter(
+    ({ event }) => input.event === undefined || event === input.event,
+  );
   const limit = input.limit ?? DEFAULT_LIMIT;
   return {
     timezone,

@@ -20,6 +20,10 @@ import {
   createActionItem,
   moveActionItem,
   reviseActionItem,
+  rewordActionItem,
+  actionItemParts,
+  actionItemTitle,
+  actionItemWordsHash,
   trackInboxItem,
   updateActionItemPlan,
   withdrawActionItem,
@@ -1086,5 +1090,96 @@ describe("a card whose title is longer than a heading", () => {
       ),
     ).toEqual({ status: "revised" });
     expect(await body(service, found.id)).toContain(long);
+  });
+});
+
+describe("rewording a stored card", () => {
+  const deps = (
+    service: EntityService,
+  ): Parameters<typeof rewordActionItem>[0] => ({
+    entityService: service,
+    now: at,
+    visibilityScope: "restricted",
+  });
+
+  it("changes the title and the text, and nothing else", async () => {
+    const service = await brain();
+    await addActionItemNote(deps(service), { id: ID, text: "Deposit paid." });
+    const before = await stored(service);
+
+    expect(
+      await rewordActionItem(deps(service), {
+        id: ID,
+        wordsRevision: actionItemWordsHash(before),
+        title: "Book the hall",
+        text: "For forty people.\n\nOn a Monday.",
+      }),
+    ).toEqual({ status: "reworded" });
+
+    const after = await stored(service);
+    expect(actionItemTitle(after)).toBe("Book the hall");
+    expect(actionItemParts(after.content)).toEqual({
+      text: "For forty people.\n\nOn a Monday.",
+      notes: "- 2026-10-15 · A team member — Deposit paid.",
+    });
+    expect(after.metadata.status).toBe(before.metadata.status);
+    expect(isBoardOwned(after)).toBe(true);
+  });
+
+  it("holds when only the card moved or was noted meanwhile", async () => {
+    const service = await brain();
+    const wordsRevision = actionItemWordsHash(await stored(service));
+    await moveActionItem(deps(service), { id: ID, from: "open", to: "doing" });
+    await addActionItemNote(deps(service), { id: ID, text: "Started." });
+
+    expect(
+      await rewordActionItem(deps(service), {
+        id: ID,
+        wordsRevision,
+        text: "New words.",
+      }),
+    ).toEqual({ status: "reworded" });
+    const after = await stored(service);
+    expect(after.metadata.status).toBe("doing");
+    expect(actionItemParts(after.content).notes).toContain("Started.");
+  });
+
+  it("never writes over words someone else changed", async () => {
+    const service = await brain();
+    const wordsRevision = actionItemWordsHash(await stored(service));
+    await rewordActionItem(deps(service), {
+      id: ID,
+      wordsRevision,
+      text: "Theirs.",
+    });
+
+    expect(
+      await rewordActionItem(deps(service), {
+        id: ID,
+        wordsRevision,
+        text: "Mine.",
+      }),
+    ).toEqual({ status: "conflict" });
+    expect(actionItemParts((await stored(service)).content).text).toBe(
+      "Theirs.",
+    );
+  });
+
+  it("can clear the text", async () => {
+    const service = await brain();
+    const first = await stored(service);
+    await rewordActionItem(deps(service), {
+      id: ID,
+      wordsRevision: actionItemWordsHash(first),
+      text: "Words.",
+    });
+    await rewordActionItem(deps(service), {
+      id: ID,
+      wordsRevision: actionItemWordsHash(await stored(service)),
+      text: "",
+    });
+    const after = await stored(service);
+    expect(actionItemParts(after.content).text).toBe("");
+    expect(actionItemTitle(after)).toBe(actionItemTitle(first));
   });
 });

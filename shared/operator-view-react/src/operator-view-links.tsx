@@ -53,7 +53,7 @@ export function OperatorLink(props: {
       <OperatorTextLink
         onClick={() => changeQuery(target.query)}
         emphasis={props.emphasis}
-        stretch={props.stretch}
+        stretch={props.stretch ?? props.emphasis === "title"}
       >
         {props.children}
       </OperatorTextLink>

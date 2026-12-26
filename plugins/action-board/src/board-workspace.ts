@@ -17,6 +17,7 @@ import {
   createActionItem,
   inboxCardId,
   moveActionItem,
+  rewordActionItem,
   trackInboxItem,
   updateActionItemPlan,
   type ActionItemEntity,
@@ -35,6 +36,7 @@ import {
   createAction,
   dropAction,
   noteAction,
+  rewordAction,
   projectAction,
   planAction,
   takeAction,
@@ -46,6 +48,7 @@ import {
   type noteInput,
   type readInput,
   type readOutput,
+  type rewordInput,
   type trackInput,
   type updateInput,
 } from "./board-actions";
@@ -143,6 +146,11 @@ export interface BoardHandlers {
   note(
     caller: OperatorCaller | null,
     input: z.output<typeof noteInput>,
+  ): Promise<MoveOutcome>;
+  /** Changes a card's title or text, unless someone else did meanwhile. */
+  reword(
+    caller: OperatorCaller | null,
+    input: z.output<typeof rewordInput>,
   ): Promise<MoveOutcome>;
   prepareTrack(
     caller: OperatorCaller | null,
@@ -604,6 +612,23 @@ export function createBoardHandlers(
                 : "This card changed while you wrote; add the note again.",
           };
     },
+    async reword(caller, input): Promise<MoveOutcome> {
+      if (!caller) throw new Error("Editing requires a signed-in member");
+      const { status } = await rewordActionItem(
+        { entityService: context.entityService, ...(await cards(caller)), now },
+        input,
+      );
+      if (status === "not-found")
+        throw new SdkError("not_found", {
+          publicMessage: "This card is no longer on the board.",
+        });
+      if (status === "conflict")
+        throw new SdkError("conflict", {
+          publicMessage:
+            "Someone else changed this text since you opened it, so it was not saved. Keep a copy of yours, then press Cancel to see theirs.",
+        });
+      return {};
+    },
     async read(caller, input): Promise<z.input<typeof readOutput>> {
       if (!caller) throw new Error("The board requires a signed-in member");
       const view = levelView(caller);
@@ -801,7 +826,9 @@ export async function registerBoardWorkspace(
                       readOnly: readOnly(opened),
                     },
                   }
-                : {}),
+                : selected
+                  ? { gone: selected }
+                  : {}),
               canTake: canUpdate,
               ...(track ? { track } : {}),
               ...(grouping
@@ -1010,6 +1037,9 @@ export async function registerBoardWorkspace(
             }),
             noteAction.bind(bindingContext, ({ caller, input }) =>
               handlers.note(caller, input),
+            ),
+            rewordAction.bind(bindingContext, ({ caller, input }) =>
+              handlers.reword(caller, input),
             ),
           ],
         }),

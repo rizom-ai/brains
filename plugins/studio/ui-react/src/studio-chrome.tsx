@@ -501,6 +501,7 @@ export function StudioChrome(props: {
               Boolean(bar?.action) && chrome.phoneGone,
             )}
             data-studio-ask=""
+            data-studio-ask-toggle="top"
             onClick={openStudioAsk}
           >
             <span className={navClass("", chrome.primaryFace)}>Ask</span>

@@ -1,0 +1,34 @@
+id: calendar-event-new-plan
+name: Follow a change of plan that is told, not asked
+description: Tests that telling the new plan of an event changes it, as people say it rather than as a command, and that wondering about it changes nothing.
+type: multi_turn
+tags: [recipe-calendar]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: The Harbor walk on 7 May 2030 is off, the harbor is closed.
+    successCriteria:
+      expectedTools:
+        - toolName: calendar_act
+          argsContain:
+            action: details
+            items.0.event: harbor-walk
+            items.0.cancelled: true
+          resultContains: { done: 1 }
+  - userMessage: It is on again, at the lighthouse.
+    successCriteria:
+      expectedTools:
+        - toolName: calendar_act
+          argsContain:
+            action: details
+            items.0.event: harbor-walk
+            items.0.cancelled: false
+          resultContains: { done: 1 }
+  - userMessage: Would an hour later have been better?
+    successCriteria:
+      expectedTools:
+        - toolName: calendar_act
+          shouldBeCalled: false
+successCriteria:
+  expectedTools:
+    - toolName: system_update
+      shouldBeCalled: false

@@ -1,5 +1,76 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- [#2048](https://github.com/rizom-ai/brains/pull/2048) [`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell Ask what to change in an open note, post or any other entry, and the brain changes the text itself, with **Undo**. It works on what you have not saved yet, and leaves the text alone when you changed it meanwhile. Ideas still wait for **Apply**, now replace only the passage they are about, and can be undone too. An event has one page as well: it opens beside the calendar, is edited or cancelled there, and follows when someone else or the brain changes it; the brain changes its title, notes, place, link and repeating directly instead of asking for approval. The Calendar page no longer fails in a month with events on more than 30 days. For plugin authors, a workspace that `opens` an entity type now refreshes when an entry of that type changes, and a month block takes the `chosen` day. In `calendar_list`, each time an event happens is told apart by `occurrence` instead of `id`; `event` is the id a change names.
+- Updated dependencies [[`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540)]:
+  - @brains/contracts@0.2.0-alpha.1250
+  - @brains/atproto-contracts@0.2.0-alpha.1250
+  - @brains/content-formatters@0.2.0-alpha.1250
+  - @brains/operation-context@0.2.0-alpha.1250
+  - @brains/site-composition@0.2.0-alpha.1250
+  - @brains/ai-service@0.2.0-alpha.1250
+  - @brains/content-service@0.2.0-alpha.1250
+  - @brains/conversation-service@0.2.0-alpha.1250
+  - @brains/entity-service@0.2.0-alpha.1250
+  - @brains/identity-service@0.2.0-alpha.1250
+  - @brains/job-queue@0.2.0-alpha.1250
+  - @brains/mcp-service@0.2.0-alpha.1250
+  - @brains/messaging-service@0.2.0-alpha.1250
+  - @brains/templates@0.2.0-alpha.1250
+  - @brains/recurring-checks@0.2.0-alpha.1250
+  - @brains/utils@0.2.0-alpha.1250
+  - @brains/runtime-state@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- A Board card and an opportunity each have one page in Studio, shared by you, others and the brain. A link or search result opens it there, beside the list it belongs to, and the page follows when someone else or the brain changes it. Edit its title and text where they stand; if someone changed the text meanwhile, Studio says so and keeps your words. Ask is one button for whatever is open, and the brain moves or rewrites a card or an opportunity itself when you ask. Selecting an opportunity in the agenda opens it instead of the editor, **Start triage** uses the same page, and **Close** brings the overview back. Plugin authors can make a workspace the page of an entity type with `opens`, edit text with an `in-place` form, and open an item beside a page of sections.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1249
+  - @brains/atproto-contracts@0.2.0-alpha.1249
+  - @brains/content-formatters@0.2.0-alpha.1249
+  - @brains/operation-context@0.2.0-alpha.1249
+  - @brains/site-composition@0.2.0-alpha.1249
+  - @brains/ai-service@0.2.0-alpha.1249
+  - @brains/content-service@0.2.0-alpha.1249
+  - @brains/conversation-service@0.2.0-alpha.1249
+  - @brains/entity-service@0.2.0-alpha.1249
+  - @brains/identity-service@0.2.0-alpha.1249
+  - @brains/job-queue@0.2.0-alpha.1249
+  - @brains/mcp-service@0.2.0-alpha.1249
+  - @brains/messaging-service@0.2.0-alpha.1249
+  - @brains/templates@0.2.0-alpha.1249
+  - @brains/recurring-checks@0.2.0-alpha.1249
+  - @brains/utils@0.2.0-alpha.1249
+  - @brains/runtime-state@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- Updated dependencies [[`e15463e`](https://github.com/rizom-ai/brains/commit/e15463eebf0c6ab220ba76f1ca5b7c1bb1eadf22)]:
+  - @brains/job-queue@0.2.0-alpha.1248
+  - @brains/content-service@0.2.0-alpha.1248
+  - @brains/entity-service@0.2.0-alpha.1248
+  - @brains/recurring-checks@0.2.0-alpha.1248
+  - @brains/ai-service@0.2.0-alpha.1248
+  - @brains/identity-service@0.2.0-alpha.1248
+  - @brains/atproto-contracts@0.2.0-alpha.1248
+  - @brains/content-formatters@0.2.0-alpha.1248
+  - @brains/contracts@0.2.0-alpha.1248
+  - @brains/operation-context@0.2.0-alpha.1248
+  - @brains/site-composition@0.2.0-alpha.1248
+  - @brains/utils@0.2.0-alpha.1248
+  - @brains/conversation-service@0.2.0-alpha.1248
+  - @brains/mcp-service@0.2.0-alpha.1248
+  - @brains/messaging-service@0.2.0-alpha.1248
+  - @brains/runtime-state@0.2.0-alpha.1248
+  - @brains/templates@0.2.0-alpha.1248
+
 ## 0.2.0-alpha.1247
 
 ### Patch Changes

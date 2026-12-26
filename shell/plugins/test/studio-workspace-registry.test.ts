@@ -94,6 +94,18 @@ describe("StudioWorkspaceRegistry", () => {
     expect(registry.workspaceUrlOf("fixture:tasks")).toBeUndefined();
   });
 
+  it("knows which kinds of entry have a page of their own", () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.register(workspace("fixture:tasks"));
+    expect(registry.hasPageFor("task")).toBe(false);
+    registry.register({
+      ...workspace("fixture:board"),
+      opens: { entityType: "task", queryKey: "task" },
+    });
+    expect(registry.hasPageFor("task")).toBe(true);
+    expect(registry.hasPageFor("note")).toBe(false);
+  });
+
   it("serves workspaces at the mounted host's URLs until it unmounts", () => {
     const registry = new StudioWorkspaceRegistry();
     registry.register(workspace("fixture:tasks"));

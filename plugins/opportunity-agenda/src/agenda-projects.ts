@@ -6,7 +6,10 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { OperatorCaller } from "@brains/sdk/services";
 import type { AgendaContext } from "./agenda-context";
-import type { AgendaData, AgendaRow } from "./agenda-schemas";
+import type { AgendaData, AgendaRow, Focus } from "./agenda-schemas";
+
+/** A record as the page shows it: in a row, or open. */
+type Shown = Pick<AgendaRow | Focus, "id" | "status" | "projects" | "canStart">;
 
 /** An inconsistent page is not a zero count. */
 export async function availableCards(
@@ -71,13 +74,16 @@ export async function withAgendaProjects(
     string,
     NonNullable<AgendaRow["projects"]>[number] | null
   >();
-  const rows = [
+  const { open, triage } = data;
+  const rows: Shown[] = [
     ...data.actNow.rows,
     ...data.next.rows,
     ...data.decide.rows,
     ...data.waiting.rows,
+    ...(open?.state === "record" ? [open.record] : []),
+    ...(triage?.state === "record" ? [triage.record] : []),
   ];
-  const byId = new Map<string, AgendaRow[]>();
+  const byId = new Map<string, Shown[]>();
   for (const row of rows) byId.set(row.id, [...(byId.get(row.id) ?? []), row]);
   for (const [id, items] of byId) {
     const source = await context.entityService.getEntity({

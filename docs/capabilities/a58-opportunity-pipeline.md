@@ -13,5 +13,5 @@ maturity: Pilot
 note: opt-in; first on the board brain
 # Submitted, won and lost opportunities hold local application notes read-only, not remote entries or sources.
 # Library shows statuses and deadlines, including undated entries. Triage remains in the agenda.
-checkedAt: 0.2.0-alpha.1247 # Long texts are shortened where the agenda lists them, so one long next step no longer keeps the page from opening. A watched record can start a project after review. Go for it alone still moves it to In. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
+checkedAt: 0.2.0-alpha.1250 # One page review: an opportunity opens beside the agenda, where people and the brain change its text and move it, and see each other's changes as they happen. Long texts are shortened where the agenda lists them, so one long next step no longer keeps the page from opening. A watched record can start a project after review. Go for it alone still moves it to In. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
 ---

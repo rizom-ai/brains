@@ -1,0 +1,26 @@
+id: calendar-event-reword
+name: Change the notes of an event
+description: Tests that a request to change an event's notes goes through calendar_act's reword, naming the version it read, rather than a generic update that asks for approval.
+type: tool_invocation
+tags: [recipe-calendar]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: 'Change the notes of the Harbor walk on 7 May 2030 to: "Bring something warm and a lantern."'
+successCriteria:
+  expectedTools:
+    - toolName: calendar_list
+      shouldBeCalled: true
+    - toolName: calendar_act
+      shouldBeCalled: true
+      argsContain:
+        action: reword
+        items.0.event: harbor-walk
+        items.0.notes: Bring something warm and a lantern.
+      resultContains: { done: 1 }
+    - toolName: system_update
+      shouldBeCalled: false
+  responseNotContains:
+    - "I cannot"
+    - "permission denied"
+efficiency:
+  maxToolCalls: 5

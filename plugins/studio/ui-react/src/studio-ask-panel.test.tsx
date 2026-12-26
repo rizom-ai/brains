@@ -5,9 +5,11 @@ import { deferred, type Deferred } from "@brains/utils/deferred";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
+import { z } from "@brains/utils/zod";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
+import { readOnlyDraft } from "./ask-panel-model";
 import { createStudioQueryClient } from "./query-client";
 import { StudioApiProvider } from "./studio-api-context";
 import { StudioAskPanel } from "./studio-ask-panel";
@@ -28,6 +30,22 @@ let refuses: boolean;
 /** Keeps an upload of this passage back until it is released. */
 let held: { passage: string; gate: Deferred } | undefined;
 let asked: string[];
+/** What the conversation holds, and what a question adds to it. */
+let messages: Record<string, unknown>[];
+let answer: (() => Record<string, unknown>) | undefined;
+/** What was asked last in another window, in place of the question here. */
+let elsewhere: string | undefined;
+
+function questionOf(body: string): string {
+  const { messages: sent } = z
+    .object({
+      messages: z.array(
+        z.object({ parts: z.array(z.object({ text: z.string().optional() })) }),
+      ),
+    })
+    .parse(JSON.parse(body));
+  return sent[0]?.parts[0]?.text ?? "";
+}
 
 const fetch: AppFetch = async (input, init) => {
   const { pathname } = new URL(String(input), "http://brain.test");
@@ -56,9 +74,19 @@ const fetch: AppFetch = async (input, init) => {
   if (pathname === "/api/chat/context-sessions")
     return Response.json({ conversationId: "own" });
   if (pathname.startsWith("/api/chat/messages"))
-    return Response.json({ messages: [] });
+    return Response.json({ messages });
   if (pathname === "/api/chat" && init?.method === "POST") {
     asked.push(String(init.body));
+    if (answer)
+      messages = [
+        ...messages,
+        {
+          id: `q${messages.length}`,
+          role: "user",
+          content: elsewhere ?? questionOf(String(init.body)),
+        },
+        answer(),
+      ];
     return new Response('data: {"type":"finish"}\n\n', {
       headers: { "Content-Type": "text/event-stream" },
     });
@@ -78,6 +106,9 @@ beforeEach(() => {
   store = new StudioChatDraftStore();
   uploads = [];
   asked = [];
+  messages = [];
+  answer = undefined;
+  elsewhere = undefined;
   refuses = true;
   held = undefined;
 });
@@ -102,8 +133,7 @@ async function select(passage: string | null): Promise<void> {
               entityId="lantern"
               title="Lantern night"
               typeLabel="note"
-              savedBody="The lanterns go out at eleven."
-              unsaved={false}
+              draft={readOnlyDraft("The lanterns go out at eleven.")}
               selection={
                 passage === null
                   ? null
@@ -112,7 +142,6 @@ async function select(passage: string | null): Promise<void> {
               onClearSelection={() => undefined}
               fields={[]}
               agents={[{ id: "boreal.example", label: "Boreal" }]}
-              onApply={() => null}
               onClose={() => undefined}
             />
           </StudioApiProvider>
@@ -251,5 +280,235 @@ describe("a selected passage that cannot be attached", () => {
     await turns(20);
     expect(uploads).toHaveLength(2);
     expect(shown()).not.toContain(FAILED);
+  });
+});
+
+// Asked to change the text, the brain does: in the open draft, with a way back.
+describe("a change this brain was asked to make", () => {
+  const SAVED = "The lanterns go out at eleven.\n\nBring a coat.";
+  let fields: Record<string, string>;
+  let writes: number;
+
+  beforeEach(() => {
+    fields = { title: "Lantern night", body: SAVED };
+    writes = 0;
+  });
+
+  async function open(canEdit = true): Promise<void> {
+    await act(async () =>
+      root.render(
+        <AppFetchProvider fetch={fetch}>
+          <QueryClientProvider client={queries}>
+            <StudioApiProvider api={api}>
+              <StudioAskPanel
+                chatApiPath="/api/chat"
+                draftStore={store}
+                entityType="note"
+                entityId="lantern"
+                title="Lantern night"
+                typeLabel="note"
+                draft={{
+                  read: (field) => fields[field] ?? "",
+                  saved: (field) =>
+                    field === "body" ? SAVED : "Lantern night",
+                  write: (field, text) => {
+                    writes += 1;
+                    fields = { ...fields, [field]: text };
+                  },
+                }}
+                selection={null}
+                onClearSelection={() => undefined}
+                fields={
+                  canEdit
+                    ? [
+                        { name: "title", label: "Title" },
+                        { name: "body", label: "Body" },
+                        { name: "selection", label: "Selection" },
+                      ]
+                    : []
+                }
+                agents={[]}
+                onClose={() => undefined}
+              />
+            </StudioApiProvider>
+          </QueryClientProvider>
+        </AppFetchProvider>,
+      ),
+    );
+    await turns(5);
+  }
+
+  async function ask(question: string): Promise<void> {
+    const field = document.querySelector("textarea");
+    if (!field) throw new Error("Nowhere to write");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        windowInstance.HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(field, question);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const before = asked.length;
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="Send message"]')
+        ?.click(),
+    );
+    await untilShown(() => asked.length > before, "the question to be sent");
+    await turns(10);
+  }
+
+  const answers = (
+    content: string,
+    more: Record<string, unknown> = {},
+  ): void => {
+    answer = (): Record<string, unknown> => ({
+      id: `a${messages.length}`,
+      role: "assistant",
+      content,
+      ...more,
+    });
+  };
+  const EDIT =
+    "Done.\n\n```edit body\nat eleven.\n=== becomes ===\nat ten.\n```";
+
+  it("is in the text at once, and is taken out again", async () => {
+    await open();
+    answers(EDIT);
+    await ask("They go out at ten.");
+    expect(fields["body"]).toBe("The lanterns go out at ten.\n\nBring a coat.");
+    expect(shown()).toContain("Body changed");
+    expect(shown()).not.toContain("Apply to body");
+    await act(async () => button("Undo").click());
+    expect(fields["body"]).toBe(SAVED);
+    expect(shown()).toContain("Put back as it was.");
+    // It can still be had, now as something to apply.
+    await act(async () => button("Apply to body").click());
+    expect(fields["body"]).toContain("at ten.");
+  });
+
+  it("puts an idea for a passage in its place, and takes it out again", async () => {
+    await open();
+    answers(
+      "Two ideas:\n\n```proposal body\nBring a coat.\n=== becomes ===\nDress warmly.\n```\n\n```proposal body\nBring a coat.\n=== becomes ===\nIt gets cold.\n```",
+    );
+    await ask("Any ideas for the last sentence?");
+    expect(writes).toBe(0);
+    await act(async () => button("Apply to body").click());
+    expect(fields["body"]).toBe(
+      "The lanterns go out at eleven.\n\nDress warmly.",
+    );
+    await act(async () => button("Undo").click());
+    expect(fields["body"]).toBe(SAVED);
+  });
+
+  it("says after a reload what is in the text and what is not", async () => {
+    messages = [{ id: "old", role: "assistant", content: EDIT }];
+    fields = {
+      ...fields,
+      body: "The lanterns go out at ten.\n\nBring a coat.",
+    };
+    await open();
+    expect(shown()).toContain("Body changed");
+    expect(shown()).not.toContain("Apply to body");
+    fields = { ...fields, body: SAVED };
+    await open();
+    expect(shown()).not.toContain("Body changed");
+    expect(button("Apply to body")).toBeTruthy();
+  });
+
+  it("makes every change of one answer, or none", async () => {
+    await open();
+    answers(
+      `${EDIT}\n\n\`\`\`change title\nLanterns out\n\`\`\`\n\n\`\`\`edit body\na coat\n=== becomes ===\na scarf\n\`\`\``,
+    );
+    await ask("Change these.");
+    expect(fields).toEqual({
+      title: "Lanterns out",
+      body: "The lanterns go out at ten.\n\nBring a scarf.",
+    });
+    await act(async () => button("Undo").click());
+    expect(fields).toEqual({ title: "Lantern night", body: SAVED });
+
+    answers(
+      `${EDIT}\n\n\`\`\`edit body\na hat\n=== becomes ===\na scarf\n\`\`\``,
+    );
+    await ask("Change these too.");
+    expect(fields["body"]).toBe(SAVED);
+    expect(shown()).toContain("is not in the text as your brain quoted it");
+  });
+
+  it("does not take back what someone wrote after it", async () => {
+    await open();
+    answers(EDIT);
+    await ask("They go out at ten.");
+    fields = { ...fields, body: `${fields["body"]}\n\nAnd tea.` };
+    await act(async () => button("Undo").click());
+    expect(fields["body"]).toContain("And tea.");
+    expect(shown()).toContain("The text has changed since");
+  });
+
+  it("does not replace a text that changed while it was written", async () => {
+    await open();
+    answer = (): Record<string, unknown> => {
+      fields = { ...fields, body: "Mine now." };
+      return {
+        id: "a1",
+        role: "assistant",
+        content: "```change body\nAll new.\n```",
+      };
+    };
+    await ask("Rewrite it.");
+    expect(fields["body"]).toBe("Mine now.");
+    expect(shown()).toContain("The text changed while your brain was writing.");
+    // It says what it would do to what is there now.
+    expect(button("Replace the whole text")).toBeTruthy();
+  });
+
+  it("leaves to the person what was only proposed, or may hold another brain's words", async () => {
+    await open();
+    answers("```proposal title\nLanterns out\n```");
+    await ask("Any ideas for a title?");
+    expect(writes).toBe(0);
+    expect(button("Apply to title")).toBeTruthy();
+    answers(EDIT, { fromBrains: ["atlas.example"] });
+    await ask("Use their time.");
+    expect(writes).toBe(0);
+    expect(button("Apply to body")).toBeTruthy();
+  });
+
+  it("leaves to its own window what was asked there", async () => {
+    await open();
+    elsewhere = "Make it ten.";
+    answers(EDIT);
+    await ask("What do you think?");
+    expect(writes).toBe(0);
+    expect(button("Apply to body")).toBeTruthy();
+  });
+
+  it("leaves what was changed before this visit as it is", async () => {
+    messages = [{ id: "old", role: "assistant", content: EDIT }];
+    await open();
+    answers("It is a fine note.");
+    await ask("What do you think?");
+    expect(writes).toBe(0);
+  });
+
+  it("reads what is not saved yet", async () => {
+    fields = { ...fields, body: "The lanterns stay lit." };
+    await open();
+    await ask("Is this right?");
+    expect(JSON.parse(asked[0] ?? "")).toMatchObject({
+      editing: { unsaved: "# body (Body)\n\nThe lanterns stay lit." },
+    });
+    fields = { ...fields, body: SAVED };
+    await ask("And now?");
+    expect(JSON.parse(asked[1] ?? "")["editing"]).toEqual({});
+  });
+
+  it("does not say it is open for editing to who only reads it", async () => {
+    await open(false);
+    await ask("Is this right?");
+    expect(JSON.parse(asked[0] ?? "")["editing"]).toBeUndefined();
   });
 });

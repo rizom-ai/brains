@@ -169,6 +169,7 @@ export interface RuntimeOperatorMonthBlock {
   readonly label: string;
   readonly month: string;
   readonly today?: string | undefined;
+  readonly chosen?: string | undefined;
   readonly items: readonly RuntimeOperatorMonthItem[];
 }
 
@@ -494,7 +495,7 @@ export interface RuntimeWorkspaceActionFormField {
 }
 
 export interface RuntimeWorkspaceActionForm {
-  readonly presentation?: "inline" | "disclosure" | undefined;
+  readonly presentation?: "inline" | "disclosure" | "in-place" | undefined;
   readonly submitLabel?: string | undefined;
   readonly fields: readonly RuntimeWorkspaceActionFormField[];
 }
@@ -632,7 +633,8 @@ export interface RuntimeStudioOperatorDetailBlock {
   readonly master:
     | RuntimeStudioOperatorListBlock
     | RuntimeStudioOperatorTableBlock
-    | RuntimeOperatorMatrixBlock<RuntimeStudioOperatorListItem>;
+    | RuntimeOperatorMatrixBlock<RuntimeStudioOperatorListItem>
+    | RuntimeStudioOperatorColumnsBlock;
   readonly open?:
     | {
         readonly forId: string;

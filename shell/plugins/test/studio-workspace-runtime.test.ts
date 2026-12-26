@@ -121,6 +121,29 @@ it("accepts a timeline of dated events within a forward window", () => {
   ).toBe(false);
 });
 
+it("accepts a heading and a list for every day of a month", () => {
+  const days = (count: number): boolean =>
+    safeParseRuntimeStudioOperatorView(
+      {
+        blocks: [
+          {
+            type: "columns",
+            id: "days",
+            primary: Array.from({ length: count }, (_, index) => ({
+              type: "text",
+              id: `day-${index}`,
+              text: "x",
+            })),
+            aside: [],
+          },
+        ],
+      },
+      { actions: [], permission: "trusted" },
+    ).success;
+  expect(days(31)).toBe(true);
+  expect(days(51)).toBe(false);
+});
+
 it("accepts a month of events placed on their days", () => {
   const month = (block: Record<string, unknown>): unknown => ({
     blocks: [
@@ -195,6 +218,8 @@ it("accepts a month of events placed on their days", () => {
     ),
   ).toBe(false);
   expect(parse(month({ today: undefined }))).toBe(true);
+  expect(parse(month({ chosen: "2027-03-12" }))).toBe(true);
+  expect(parse(month({ chosen: "the twelfth" }))).toBe(false);
   expect(parse(month({ month: "2027-13" }))).toBe(false);
   expect(parse(month({ month: "March" }))).toBe(false);
   expect(
@@ -1795,6 +1820,51 @@ describe("operator detail composition", () => {
         ],
       },
     });
+  });
+
+  it("opens an item beside a page of sections, but not beside another container", () => {
+    const opened = {
+      forId: "mail-1",
+      title: "Collaboration request",
+      blocks: [],
+    };
+    const section = {
+      type: "card" as const,
+      id: "now",
+      label: "Act now",
+      blocks: [masterList],
+    };
+    expect(
+      safeParseRuntimeStudioOperatorView(
+        detailView(opened, {
+          type: "columns",
+          id: "sections",
+          primary: [section],
+          aside: [{ type: "text", id: "facts", text: "Standing facts" }],
+        }),
+        { actions: [], permission: "trusted" },
+      ),
+    ).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          {
+            master: {
+              type: "columns",
+              primary: [{ id: "now", blocks: [{ id: "inbox-items" }] }],
+              aside: [{ id: "facts" }],
+            },
+            open: { forId: "mail-1" },
+          },
+        ],
+      },
+    });
+    expect(
+      safeParseRuntimeStudioOperatorView(detailView(opened, section), {
+        actions: [],
+        permission: "trusted",
+      }).success,
+    ).toBe(false);
   });
 
   it("normalizes an author detail link into a host detail target", () => {

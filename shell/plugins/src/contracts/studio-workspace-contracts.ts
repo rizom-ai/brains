@@ -123,6 +123,19 @@ export const STUDIO_SECTIONS = [
 
 export type StudioSection = (typeof STUDIO_SECTIONS)[number];
 
+type StudioWorkspaceOpensSchema = z.ZodObject<
+  { entityType: z.ZodString; queryKey: z.ZodString },
+  z.core.$strict
+>;
+
+const studioWorkspaceOpensSchema: StudioWorkspaceOpensSchema = z.strictObject({
+  entityType: z.string().trim().min(1).max(100),
+  queryKey: z.string().trim().min(1).max(60),
+});
+
+/** The kind of entry a workspace is the page for, and the query field that names one. */
+export type StudioWorkspaceOpens = z.output<typeof studioWorkspaceOpensSchema>;
+
 /** One retired workspace id and the stable query state of its replacement. */
 export type StudioWorkspaceAlias = z.output<typeof studioWorkspaceAliasSchema>;
 
@@ -270,6 +283,7 @@ type StudioWorkspaceRegistrationSchema = z.ZodObject<{
     >
   >;
   lifecycle: z.ZodOptional<EntityLifecycleSchema>;
+  opens: z.ZodOptional<StudioWorkspaceOpensSchema>;
   section: z.ZodOptional<z.ZodEnum<{ [K in StudioSection]: K }>>;
   accessHandler: z.ZodCustom<
     StudioWorkspaceAccessHandler,
@@ -328,6 +342,7 @@ export const studioWorkspaceRegistrationSchema: StudioWorkspaceRegistrationSchem
       ])
       .default([]),
     lifecycle: entityLifecycleSchema.optional(),
+    opens: studioWorkspaceOpensSchema.optional(),
     section: z.enum(STUDIO_SECTIONS).optional(),
     accessHandler: z.custom<StudioWorkspaceAccessHandler>(
       (value) => typeof value === "function",

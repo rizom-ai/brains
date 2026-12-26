@@ -26,6 +26,7 @@ import type {
   OperatorSchema,
 } from "./operator-context-contract";
 import type { StudioWorkspaceView } from "./operator-view-contract";
+import type { StudioWorkspaceOpens } from "../contracts/studio-workspace-contracts";
 import type {
   DashboardDigest,
   DashboardOperatorView,
@@ -199,6 +200,12 @@ export interface StudioWorkspaceDefinition<
    * state does not allow. Each step's action takes `{ entityType, entityId }`.
    */
   readonly lifecycle?: EntityLifecycleInput | undefined;
+  /**
+   * The kind of entry this workspace is the page for, and the query field that
+   * names the open one. Studio then opens such an entry here wherever it is
+   * opened from, so it has one page; its text is still edited in the editor.
+   */
+  readonly opens?: StudioWorkspaceOpens | undefined;
   /**
    * The Studio section the workspace belongs to; Brain when none is named.
    * Studio fixes the sections, so a plugin places its page in one of them.

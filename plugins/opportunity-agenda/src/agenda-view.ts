@@ -22,7 +22,7 @@ import {
   type AgendaData,
   type AgendaRow,
   type EntryLink,
-  type Triage,
+  type Focus,
   type showSchema,
 } from "./agenda-schemas";
 import { proposeProject } from "./project-proposal";
@@ -36,6 +36,7 @@ import {
   loseAction,
   passAction,
   pursueAction,
+  rewordAction,
   submitAction,
   winAction,
   type AgendaBlock,
@@ -47,11 +48,13 @@ import {
 /**
  * A record's text is as long as whoever wrote it made it, and Studio refuses
  * a whole page for one text past its bound: each is shortened to the line it
- * stands on. "Open" shows it in full.
+ * stands on. The record's own page shows it in full.
  */
 const LINE_LENGTH = 200;
 const LABEL_LENGTH = 160;
 const DESCRIPTION_LENGTH = 1000;
+/** The most entries a record's page links to. */
+const LINKED_LIMIT = 15;
 
 function short(text: string, length: number): string {
   // The dots that mark the cut count too.
@@ -240,8 +243,19 @@ function catalogLink(link: EntryLink): CatalogLink[] {
     : [];
 }
 
-function editorLink(id: string, label: string): CatalogLink[] {
-  return catalogLink({ label, entityType: OPPORTUNITY, id });
+function editorLink(id: string): CatalogLink[] {
+  return catalogLink({
+    label: "Open in editor",
+    entityType: OPPORTUNITY,
+    id,
+  });
+}
+
+interface OpenedPane {
+  forId: string;
+  title: string;
+  record?: { entityType: string; id: string };
+  blocks: AgendaBlock[];
 }
 
 function queryLink(
@@ -249,6 +263,33 @@ function queryLink(
   query: Readonly<Record<string, string | null>>,
 ): Link {
   return { label, target: { query } };
+}
+
+/** A row opens its record beside the list; one opened so leaves the walk. */
+function openLink(id: string): Pick<ListItem, "link"> {
+  return { link: { query: { opportunity: id, triage: null } } };
+}
+
+/** The projects a record is in, and the way into one while it has none. */
+function projectLinks(
+  record: Pick<AgendaRow | Focus, "id" | "projects" | "canStart">,
+): Link[] {
+  return [
+    ...(record.projects ?? []).map(({ title, value, count }) => ({
+      label: `${title.slice(0, 120)}${count === undefined ? "" : ` · ${count} to take`}`,
+      target: { launch: { target: "project" as const, value } },
+    })),
+    ...(record.canStart && record.id.length <= LINKABLE_ID_LENGTH
+      ? [
+          {
+            label: "Go for it with a project…",
+            target: {
+              launch: { target: "opportunity-project" as const, id: record.id },
+            },
+          },
+        ]
+      : []),
+  ];
 }
 
 /** The record a row stands for, after the next step that leads it. */
@@ -294,6 +335,7 @@ function rowItem(
   return {
     id: row.id,
     title: short(led && row.nextStep ? row.nextStep : row.title, LINE_LENGTH),
+    ...openLink(row.id),
     metadata: rowMetadata(row, led),
     ...(row.suggestion
       ? { description: short(row.suggestion.reason, DESCRIPTION_LENGTH) }
@@ -306,25 +348,7 @@ function rowItem(
           badgePlacement: "copy" as const,
         }
       : {}),
-    // Open last: the quietest thing on the row.
-    links: [
-      ...(row.projects ?? []).map(({ title, value, count }) => ({
-        label: `${title.slice(0, 120)}${count === undefined ? "" : ` · ${count} to take`}`,
-        target: { launch: { target: "project" as const, value } },
-      })),
-      ...(row.canStart && row.id.length <= LINKABLE_ID_LENGTH
-        ? [
-            {
-              label: "Go for it with a project…",
-              target: {
-                launch: { target: "opportunity-project" as const, id: row.id },
-              },
-            },
-          ]
-        : []),
-      ...(row.from ? catalogLink(row.from) : []),
-      ...editorLink(row.id, "Open"),
-    ],
+    links: [...projectLinks(row), ...(row.from ? catalogLink(row.from) : [])],
     ...(options.moves.length > 0
       ? {
           actions: options.moves,
@@ -447,7 +471,12 @@ function sections(data: AgendaData): AgendaBlock[] {
     links: [
       ...moreLinks("decide", data.decide.total, data.show),
       ...(data.decide.walkStart
-        ? [queryLink("Start triage", { triage: data.decide.walkStart })]
+        ? [
+            queryLink("Start triage", {
+              triage: data.decide.walkStart,
+              opportunity: null,
+            }),
+          ]
         : []),
     ],
   });
@@ -498,10 +527,7 @@ function passedCard(data: AgendaData): AgendaBlock {
           title: short(record.title, LINE_LENGTH),
           metadata: record.metadata.map((text) => short(text, LINE_LENGTH)),
           description: short(record.reason, DESCRIPTION_LENGTH),
-          // The title opens it: a passed record has nothing else to do.
-          ...editorLink(record.id, "Open").map(({ target }) => ({
-            link: target,
-          }))[0],
+          ...openLink(record.id),
         })),
       },
       {
@@ -513,113 +539,193 @@ function passedCard(data: AgendaData): AgendaBlock {
   };
 }
 
-/** The open record's panels in the walk: why it fits, its facts, what it links, the call. */
-function triageCard(triage: Triage, data: AgendaData): AgendaBlock {
-  const back = queryLink("Back to the agenda", { triage: null });
-  if (triage.state === "empty") {
-    return {
-      type: "card",
-      id: "triage",
-      label: "Nothing left to decide",
-      presentation: "feature",
-      blocks: [
-        {
-          type: "text",
-          id: "triage-done",
-          text: "Every lead has a call. New ones land in Decide.",
+/** Every move open to a record, the one it is waiting for first. */
+function recordMoves(record: Focus, data: AgendaData): Move[] {
+  const { id, status } = record;
+  return [
+    ...(status === "in" || status === "drafting" ? [doneMove(id, status)] : []),
+    ...(status === "submitted" ? [decideByMove(id)] : []),
+    ...lifecycleMoves(id, status, data.today, data.themes),
+  ];
+}
+
+/** The record's own text: edited where it stands. */
+function recordWords(record: Focus): AgendaBlock[] {
+  const { id, title, text, wordsRevision } = record;
+  const words = {
+    entityType: OPPORTUNITY,
+    entityId: id,
+    wordsRevision,
+    title,
+    text,
+  };
+  if (rewordAction.input.safeParse(words).success) {
+    return [
+      {
+        type: "action",
+        id: "record-words",
+        action: rewordAction,
+        label: text ? "Edit text" : "Add text",
+        input: words,
+        form: {
+          presentation: "in-place",
+          submitLabel: "Save",
+          fields: {
+            title: { label: "Title", control: "text" },
+            text: { label: "Text", control: "textarea" },
+          },
         },
-        { type: "links", id: "triage-links", items: [back] },
-      ],
-    };
+      },
+    ];
   }
-  if (triage.state === "end") {
-    return {
-      type: "card",
-      id: "triage",
-      label: "End of the walk",
-      presentation: "feature",
-      metadata: [`${triage.remaining} still to decide`],
-      blocks: [
+  return text ? [{ type: "text", id: "record-text", text }] : [];
+}
+
+/** A record's page: its text, what the brain makes of it, its facts and moves. */
+function recordBlocks(record: Focus, data: AgendaData): AgendaBlock[] {
+  const { suggestion } = record;
+  const moves = recordMoves(record, data);
+  return [
+    ...recordWords(record),
+    ...(suggestion
+      ? [
+          {
+            type: "notice" as const,
+            id: "record-suggestion",
+            title: `Suggested call: ${suggestion.call === "go" ? "go for it" : "pass"}`,
+            text: suggestion.reason,
+            tone: suggestionBadge(suggestion).tone,
+          },
+          {
+            type: "text" as const,
+            id: "record-fit",
+            label: "Why it may fit",
+            text: suggestion.fit,
+          },
+        ]
+      : []),
+    ...(moves.length > 0
+      ? [{ type: "actions" as const, id: "record-moves", items: moves }]
+      : []),
+    {
+      type: "key-values",
+      id: "record-facts",
+      items: record.facts.map((fact) => ({
+        ...fact,
+        value: short(fact.value, DESCRIPTION_LENGTH),
+      })),
+    },
+    {
+      type: "links",
+      id: "record-links",
+      items: [
+        ...projectLinks(record),
+        ...record.linked.slice(0, LINKED_LIMIT).flatMap(catalogLink),
+        ...(record.url
+          ? [{ label: "Web page", target: { external: record.url } }]
+          : []),
+        ...editorLink(record.id),
+      ],
+    },
+    ...(record.elsewhere.length > 0
+      ? [
+          {
+            type: "text" as const,
+            id: "record-elsewhere",
+            label: "Linked elsewhere",
+            text: record.elsewhere.join("\n"),
+          },
+        ]
+      : []),
+  ];
+}
+
+/** What is open beside the list: a record by itself, or the walk's. */
+function openedPane(data: AgendaData): OpenedPane | undefined {
+  const { asked, open, triage } = data;
+  if (asked === undefined) return undefined;
+  const pane = (
+    title: string,
+    blocks: AgendaBlock[],
+    record?: Focus,
+  ): OpenedPane => ({
+    forId: asked,
+    title: short(title, LABEL_LENGTH),
+    ...(record ? { record: { entityType: OPPORTUNITY, id: record.id } } : {}),
+    blocks,
+  });
+  if (open?.state === "record")
+    return pane(
+      open.record.title,
+      recordBlocks(open.record, data),
+      open.record,
+    );
+  if (open?.state === "unreadable") {
+    return pane(open.title, [
+      {
+        type: "text",
+        id: "record-unreadable",
+        text: "Something in this opportunity is not as it should be, such as a date or a web address. Correct it in the editor, and it shows here again.",
+      },
+      { type: "links", id: "record-links", items: editorLink(open.id) },
+    ]);
+  }
+  if (open) {
+    return pane("Not here", [
+      {
+        type: "text",
+        id: "record-gone",
+        text: "This opportunity is no longer here.",
+      },
+    ]);
+  }
+  const back = queryLink("Back to the agenda", { triage: null });
+  if (triage?.state === "record") {
+    const { record } = triage;
+    return pane(
+      record.title,
+      [
+        {
+          type: "progress",
+          id: "triage-position",
+          label: "To decide",
+          state: `${triage.position} of ${triage.total}`,
+        },
+        ...recordBlocks(record, data),
         {
           type: "links",
           id: "triage-links",
-          items: [queryLink("Start again", { triage: triage.first }), back],
+          items: [
+            queryLink("Skip for now", { triage: triage.skipTo ?? null }),
+            queryLink("Leave triage", { triage: null }),
+          ],
         },
       ],
-    };
+      record,
+    );
   }
-  const { record } = triage;
-  const linked = [
-    ...record.linked.flatMap(catalogLink),
-    ...(record.url
-      ? [{ label: "Web page", target: { external: record.url } }]
-      : []),
-  ];
-  return {
-    type: "card",
-    id: "triage",
-    label: short(record.title, LABEL_LENGTH),
-    presentation: "feature",
-    metadata: [`Decide · ${triage.position} of ${triage.total}`],
-    blocks: [
-      ...(record.body
-        ? [
-            {
-              type: "text" as const,
-              id: "triage-body",
-              label: "Why it may fit",
-              text: record.body,
-            },
-          ]
-        : []),
+  if (triage?.state === "end") {
+    return pane("End of the walk", [
       {
-        type: "key-values",
-        id: "triage-facts",
-        items: record.facts.map((fact) => ({
-          ...fact,
-          value: short(fact.value, DESCRIPTION_LENGTH),
-        })),
-      },
-      ...(record.suggestion
-        ? [
-            {
-              type: "notice" as const,
-              id: "triage-suggestion",
-              title: `Suggested call: ${record.suggestion.call === "go" ? "go for it" : "pass"}`,
-              text: record.suggestion.reason,
-              tone: suggestionBadge(record.suggestion).tone,
-            },
-          ]
-        : []),
-      ...(linked.length > 0
-        ? [{ type: "links" as const, id: "triage-linked", items: linked }]
-        : []),
-      ...(record.elsewhere.length > 0
-        ? [
-            {
-              type: "text" as const,
-              id: "triage-elsewhere",
-              label: "Linked elsewhere",
-              text: record.elsewhere.join("\n"),
-            },
-          ]
-        : []),
-      {
-        type: "actions",
-        id: "triage-call",
-        items: lifecycleMoves(record.id, "watch", data.today, data.themes),
+        type: "text",
+        id: "triage-end",
+        text: `${triage.remaining} still to decide.`,
       },
       {
         type: "links",
         id: "triage-links",
-        items: [
-          queryLink("Skip for now", { triage: triage.skipTo ?? null }),
-          ...editorLink(record.id, "Open in editor"),
-          queryLink("Leave triage", { triage: null }),
-        ],
+        items: [queryLink("Start again", { triage: triage.first }), back],
       },
-    ],
-  };
+    ]);
+  }
+  return pane("Nothing left to decide", [
+    {
+      type: "text",
+      id: "triage-done",
+      text: "Every lead has a call. New ones land in Decide.",
+    },
+    { type: "links", id: "triage-links", items: [back] },
+  ]);
 }
 
 /** How far records get, what is in play, and why records were passed. */
@@ -761,6 +867,7 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
     typeof passAction,
     typeof doneAction,
     typeof decideByAction,
+    typeof rewordAction,
   ],
   typeof agendaQuerySchema
 > = defineStudioWorkspace({
@@ -782,6 +889,7 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
     passAction,
     doneAction,
     decideByAction,
+    rewordAction,
   ],
   lifecycle: {
     ...OPPORTUNITY_LIFECYCLE_INPUT,
@@ -791,10 +899,12 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
       calendar: { field: "deadline", label: "Deadline" },
     },
   },
+  opens: { entityType: OPPORTUNITY, queryKey: "opportunity" },
   // The agent reads and moves records through opportunity-agenda_list and _act.
   agent: false,
   view: ({ data }) => {
     const facts = headFacts(data);
+    const open = openedPane(data);
     return {
       title: "Opportunities",
       ...(facts.length > 0 ? { facts } : {}),
@@ -815,12 +925,18 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
       },
       blocks: [
         {
-          type: "columns" as const,
-          id: "agenda",
-          primary: data.triage
-            ? [triageCard(data.triage, data)]
-            : sections(data),
-          aside: overviewBlocks(data),
+          type: "detail" as const,
+          id: "agenda-detail",
+          // Closing what is open leaves the walk, or the record.
+          queryKey: data.triage ? "triage" : "opportunity",
+          empty: "Select an opportunity to read it.",
+          master: {
+            type: "columns" as const,
+            id: "agenda",
+            primary: sections(data),
+            aside: overviewBlocks(data),
+          },
+          ...(open ? { open } : {}),
         },
       ],
     };

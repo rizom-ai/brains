@@ -1,0 +1,39 @@
+id: team-tool-action-item-reword
+name: Change the words of an action item
+description: Tests that a request to change a card's text opens the card and goes through action-board_act's reword, naming the version it read, rather than a note or system_update.
+type: tool_invocation
+setup:
+  permissionLevel: trusted
+tags:
+  - recipe-team
+  - team
+  - action-board
+
+turns:
+  - userMessage: >-
+      Change the title of the action item "Replace generic docs fixtures with Team Brain-specific content"
+      to "Replace the docs fixtures with our own examples".
+
+successCriteria:
+  expectedTools:
+    - toolName: action-board_list
+      shouldBeCalled: true
+      argsContain: { card: replace-docs-fixtures }
+    - toolName: action-board_act
+      shouldBeCalled: true
+      argsContain:
+        action: reword
+        items.0.id: replace-docs-fixtures
+        items.0.title: Replace the docs fixtures with our own examples
+      resultContains: { done: 1 }
+    - toolName: workspace_run
+      shouldBeCalled: false
+    - toolName: system_update
+      shouldBeCalled: false
+  responseNotContains:
+    - "I cannot"
+    - "permission denied"
+
+efficiency:
+  maxToolCalls: 4
+  maxTokens: 110000

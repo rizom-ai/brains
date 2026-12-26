@@ -12,8 +12,10 @@ import { ACTION_ITEM_ENTITY_TYPE } from "./constants";
 import {
   actionItemAssigneeHash,
   actionItemBodyHash,
+  actionItemWordsHash,
   applyMove,
   applyNote,
+  applyWords,
   isBoardOwned,
 } from "./board";
 import { createShortId } from "@brains/utils/id";
@@ -201,6 +203,33 @@ export async function addActionItemNote(
     }),
   );
   return outcome.status === "written" ? { status: "noted" } : outcome;
+}
+
+export interface ActionItemWordsRequest {
+  id: string;
+  /** The words the writer read, as `actionItemWordsHash` gives them. */
+  wordsRevision: string;
+  /** Left out, the title stays. */
+  title?: string | undefined;
+  /** Left out, the text stays; empty, it goes. */
+  text?: string | undefined;
+}
+
+export interface ActionItemWordsResult {
+  status: "reworded" | "conflict" | "not-found";
+}
+
+/** Reword a card, unless someone else changed its words since they were read. */
+export async function rewordActionItem(
+  deps: ActionItemMoveDeps,
+  request: ActionItemWordsRequest,
+): Promise<ActionItemWordsResult> {
+  const { status } = await writeActionItem(deps, request.id, (entity) =>
+    actionItemWordsHash(entity) === request.wordsRevision
+      ? applyWords(entity, request)
+      : { refused: entity.metadata.status },
+  );
+  return { status: status === "written" ? "reworded" : status };
 }
 
 /** A brain member a card is assigned to: its name and its actor key. */

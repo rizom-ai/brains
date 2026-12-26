@@ -92,6 +92,8 @@ import type { BodyMode } from "./body-editor";
 import { getStudioRouterBasePath } from "./studio-router";
 import { type FieldAssistState } from "./entity-fields";
 import type { AskSelection } from "./ask-panel-model";
+import type { OpenRecord } from "./app-view-props";
+import { useLiveEntry, useLiveStudio } from "./use-live-studio";
 import type { CommentPassage } from "@brains/contracts";
 import { useStudioComments } from "./use-entry-comments";
 import { StudioPalette } from "./studio-palette";
@@ -113,7 +115,10 @@ import { collectionSearch } from "./collection-url-query";
 
 import { useStudioData, type WorkspaceQueryState } from "./use-studio-data";
 
-import { useStudioNavigationActions } from "./use-studio-navigation-actions";
+import {
+  IN_EDITOR,
+  useStudioNavigationActions,
+} from "./use-studio-navigation-actions";
 
 import { useEntityOpener } from "./use-entity-opener";
 
@@ -408,6 +413,7 @@ export function App(): ReactElement {
     declarativeWorkspaceActionMutation,
     deleting,
     declarativeWorkspaceData,
+    storedEntity,
   } = useStudioData({
     api,
     entityType,
@@ -416,6 +422,8 @@ export function App(): ReactElement {
     workspaceQueries,
     editor,
   });
+  useLiveStudio(api, workspaces);
+  useLiveEntry(editor, storedEntity, dispatchEditor);
   // Home asks Chat through the brain's chat workspace, when it has one.
   const chatWorkspace = workspaces.find(
     (workspace) => workspace.rendererName === STUDIO_CHAT_WORKSPACE_RENDERER,
@@ -427,6 +435,9 @@ export function App(): ReactElement {
     editor.mode.kind === "edit"
       ? `${editor.mode.entity.entityType}:${editor.mode.entity.id}`
       : null;
+  // What is open on any other page, such as a card on the Board.
+  const [openRecord, setOpenRecord] = useState<OpenRecord | null>(null);
+  const somethingOpen = openEntryKey !== null || openRecord !== null;
   useEffect(() => {
     setAskSelection(null);
   }, [openEntryKey]);
@@ -483,6 +494,24 @@ export function App(): ReactElement {
       `${studioWorkspacePath(studioBasePath, STUDIO_ACCOUNT_WORKSPACE_ID)}?${search.toString()}`,
     );
   }, [placedOnAccount, routeSearch, router, studioBasePath]);
+  // An entry with a page of its own opens there, wherever it is opened from:
+  // the Library, a search, a link in a note or an answer.
+  const ownPage =
+    routeTarget.kind === "entity" &&
+    !routeSearch.includes(IN_EDITOR) &&
+    askRoomId === null
+      ? workspaces.find(
+          ({ opens }) => opens?.entityType === routeTarget.entityType,
+        )
+      : undefined;
+  const ownPagePath =
+    ownPage?.opens && routeTarget.kind === "entity"
+      ? `${studioWorkspacePath(studioBasePath, ownPage.id)}?${new URLSearchParams({ [ownPage.opens.queryKey]: routeTarget.id })}`
+      : null;
+  useEffect(() => {
+    if (ownPagePath !== null)
+      router.history.replace(ownPagePath, router.history.location.state);
+  }, [ownPagePath, router]);
   // What is opened is remembered in this browser, for the palette's Recent.
   const notedEntry = useRef<string | null>(null);
   useEffect(() => {
@@ -502,7 +531,7 @@ export function App(): ReactElement {
   }, [editor.mode, types, studioBasePath]);
   const askChatPath = chatWorkspace?.chatApiPath;
   useEffect(() => {
-    if (!askChatPath || openEntryKey === null) return;
+    if (!askChatPath || !somethingOpen) return;
     const toggle = (event: KeyboardEvent): void => {
       if (
         event.key.toLowerCase() !== "j" ||
@@ -516,13 +545,14 @@ export function App(): ReactElement {
     };
     window.addEventListener("keydown", toggle);
     return (): void => window.removeEventListener("keydown", toggle);
-  }, [askChatPath, openEntryKey]);
+  }, [askChatPath, somethingOpen]);
   // The bar's Ask: about the open entry where it can be asked about,
   // otherwise a new conversation with the brain.
   const askableEntry =
-    editor.mode.kind === "edit" &&
-    types?.find((type) => type.entityType === entityType)?.capabilities
-      .canRead === true;
+    openRecord !== null ||
+    (editor.mode.kind === "edit" &&
+      types?.find((type) => type.entityType === entityType)?.capabilities
+        .canRead === true);
   useEffect(() => {
     setStudioCanAsk(askChatPath !== undefined);
   }, [askChatPath]);
@@ -1096,6 +1126,7 @@ export function App(): ReactElement {
                 draftStore: chatDraftStore,
                 open: askOpen,
                 setOpen: setAskOpen,
+                setRecord: setOpenRecord,
                 selection: askSelection,
                 setSelection: setAskSelection,
                 ...(askRoomId && { roomId: askRoomId }),

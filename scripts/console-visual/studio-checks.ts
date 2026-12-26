@@ -259,9 +259,7 @@ export async function verifyDirectStudioNavigation(
     leaf: document.querySelector(".studio-leaf-rail") !== null,
     mainWidth: Math.round(
       document
-        .querySelector(
-          "[data-studio-body] > :not(aside), .studio-chat-workspace",
-        )
+        .querySelector("[data-studio-body] main, .studio-chat-workspace")
         ?.getBoundingClientRect().width ?? 0,
     ),
     viewportWidth: document.documentElement.clientWidth,
