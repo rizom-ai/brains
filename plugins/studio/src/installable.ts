@@ -16,14 +16,15 @@ const manifestPath = (base: string): string => `${base}/app.webmanifest`;
 const iconUrl = (base: string, path: string): string =>
   `${base}/icons${path}?v=${version}`;
 
-export function studioAppHead(base: string): string {
+export function studioAppHead(base: string, nonce: string): string {
   const head = consoleAppHead({
     manifest: manifestPath(base),
     icon: iconUrl(base, DEFAULT_FAVICON_PATH),
     touchIcon: iconUrl(base, TOUCH_ICON_PATH),
     backgrounds,
+    nonce,
   });
-  return head + studioWorkerRegistration(base);
+  return head + studioWorkerRegistration(base, nonce);
 }
 
 // The lantern is independent of the brain and mount. Draw each size only on

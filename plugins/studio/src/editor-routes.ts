@@ -22,7 +22,7 @@ import {
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { parseEntryAddress } from "@brains/utils/entry-address";
-import { renderEditorShellHtml } from "./editor-shell";
+import { renderEditorShellHtml, studioShellPolicy } from "./editor-shell";
 import { studioAppRoutes } from "./installable";
 import { normalizeStudioBasePath } from "./studio-paths";
 import {
@@ -220,8 +220,10 @@ export function createEditorRoutes(
     const noPublic = levels.flatMap(({ type, level }) =>
       level === "public" ? [] : [type],
     );
+    const nonce = crypto.randomUUID();
     return new Response(
       renderEditorShellHtml({
+        nonce,
         assetPath: `${assetPrefix}/${manifest.entrypoints.script}`,
         stylesheetPath: `${assetPrefix}/${manifest.entrypoints.stylesheet}`,
         basePath: shellPath,
@@ -251,7 +253,7 @@ export function createEditorRoutes(
           "Cache-Control": "no-store",
           // No other site may frame Studio and overlay a click on it.
           "X-Frame-Options": "DENY",
-          "Content-Security-Policy": "frame-ancestors 'none'",
+          "Content-Security-Policy": studioShellPolicy(nonce),
         },
       },
     );

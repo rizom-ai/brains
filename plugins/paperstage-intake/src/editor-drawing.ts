@@ -42,6 +42,7 @@ export const DRAW_FIELDS: string = `  // Drawing a piece: described, drawn in th
     "invalid-email": "That doesn't look like an email address.",
     "rate-limited": "Too many links asked for here. Try again in an hour.",
     unavailable: "No link can be sent from here right now.",
+    insecure: "Drawing takes your email, and this page is open over plain http, where a sign-in could be read. Open it over https; if this is your brain, set its domain in brain.yaml first.",
     failed: "That didn't go through. Try again.",
   };`;
 
@@ -125,7 +126,7 @@ export const DRAWING_LOGIC: string = `  const DRAFT = "paperstage-draft";
       .then(({ ok, answer }) => {
         if (accessCodeSend) accessCodeSend.disabled = false;
         if (ok) return verified();
-        if (accessSay) accessSay.textContent = CODE_SAYS[answer.error] ?? ACCESS_SAYS.failed;
+        if (accessSay) accessSay.textContent = CODE_SAYS[answer.error] ?? ACCESS_SAYS[answer.error] ?? ACCESS_SAYS.failed;
       })
       .catch(() => {
         if (accessCodeSend) accessCodeSend.disabled = false;

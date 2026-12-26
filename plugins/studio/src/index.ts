@@ -5,7 +5,7 @@ export {
   studioPluginConfigSchema,
   type StudioPluginConfigInput,
 } from "./plugin";
-export { renderEditorShellHtml } from "./editor-shell";
+export { renderEditorShellHtml, studioShellPolicy } from "./editor-shell";
 export { studioTypeHierarchy, zodFieldToStudioWidget } from "./config";
 export {
   STUDIO_OVERVIEW_WORKSPACE_ID,

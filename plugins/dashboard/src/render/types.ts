@@ -81,6 +81,8 @@ export interface PublishedWork {
 }
 
 export interface DashboardRenderInput {
+  /** Marks the page's inline scripts as its own, for its Content-Security-Policy. */
+  nonce?: string;
   title: string;
   baseUrl: string | undefined;
   widgets: Record<string, RenderableWidgetData>;
