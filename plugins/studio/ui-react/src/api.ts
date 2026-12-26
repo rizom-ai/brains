@@ -83,6 +83,7 @@ import {
   roomAssignmentView,
   type AssignmentUpdate,
   type RoomAssignmentAction,
+  type AssignmentOrigin,
   type RoomAssignmentView,
 } from "../../src/room-assignment-contract";
 import {
@@ -1059,12 +1060,14 @@ export class StudioApi {
     roomId: string,
     expectedUserId: string,
     assignment: RoomAssignmentAction,
+    origin?: AssignmentOrigin,
   ): Promise<RoomAssignmentView> {
     return roomAssignmentView.parse(
       await this.sendJson<unknown>(this.path("room-assignment"), {
         roomId,
         expectedUserId,
         assignment,
+        origin,
       }),
     );
   }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { createTempDirSync } from "@brains/test-utils";
 import { runProcess } from "@brains/utils/run-process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -82,26 +83,32 @@ const files = (directory: string): string[] =>
     )
     .sort();
 
-test("puts every file where the deploy mounts it, and nothing else", async () => {
-  // A volume prepared before: the directories exist, brain.yaml is a link.
-  mkdirSync(join(server, "brain-state"), { mode: 0o755 });
-  symlinkSync(join(root, "nowhere/brain.yaml"), join(server, "brain.yaml"));
-  await place();
-  expect(files(server)).toEqual([
-    "brain-data/.git/HEAD",
-    "brain-data/a note.md",
-    "brain-runtime/auth/auth.db",
-    "brain-state/backups/restored.sha256",
-    "brain-state/brain.db",
-    "brain-state/runtime-state.db",
-  ]);
-  expect(readFileSync(join(server, "brain-runtime/auth/auth.db"), "utf8")).toBe(
-    "passkeys",
-  );
-  // Git refuses a checkout without its empty directories.
-  expect(existsSync(join(server, "brain-data/.git/refs/tags"))).toBe(true);
-  expect(statSync(join(server, "brain-state")).mode & 0o777).toBe(0o755);
-});
+test.each([0o755, 0o750])(
+  "places only the mounted files and preserves the directory mode (%i)",
+  async (mode) => {
+    // A volume prepared before: the directories exist, brain.yaml is a link.
+    const state = join(server, "brain-state");
+    mkdirSync(state);
+    // mkdir applies the runner's umask; set the mode the restore must preserve.
+    chmodSync(state, mode);
+    symlinkSync(join(root, "nowhere/brain.yaml"), join(server, "brain.yaml"));
+    await place();
+    expect(files(server)).toEqual([
+      "brain-data/.git/HEAD",
+      "brain-data/a note.md",
+      "brain-runtime/auth/auth.db",
+      "brain-state/backups/restored.sha256",
+      "brain-state/brain.db",
+      "brain-state/runtime-state.db",
+    ]);
+    expect(
+      readFileSync(join(server, "brain-runtime/auth/auth.db"), "utf8"),
+    ).toBe("passkeys");
+    // Git refuses a checkout without its empty directories.
+    expect(existsSync(join(server, "brain-data/.git/refs/tags"))).toBe(true);
+    expect(statSync(state).mode & 0o777).toBe(mode);
+  },
+);
 
 describe("the predeploy backup on a restored server", () => {
   const predeploy = (): ReturnType<typeof runProcess> =>
