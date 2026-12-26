@@ -91,6 +91,9 @@ const ASKED_BRAIN: FakePeer = {
   skills: [{ id: ANSWERED_WORD, description: "", tags: [] }],
 };
 
+/** The body of each request this brain sent another one. */
+const sentToPeers: string[] = [];
+
 /** The tools the model calls in the next turn, in place of its reads. */
 let scripted: [string, Record<string, unknown>][] | undefined;
 
@@ -224,6 +227,10 @@ beforeAll(async () => {
     issuer: `https://${PEER}`,
   });
   const peerJwks = await peer.getJwks();
+  const peerFetch = createFakePeerFetch(
+    [ASKED_BRAIN],
+    async (): Promise<Response> => Response.json(peerJwks),
+  );
   const brain = (services?: ShellDependencies): App =>
     createFullPresetApp(
       directory,
@@ -249,10 +256,11 @@ beforeAll(async () => {
           plugin.id === "a2a"
             ? instantiatePluginPackageDefinition(
                 createA2AInterface({
-                  fetch: createFakePeerFetch(
-                    [ASKED_BRAIN],
-                    async (): Promise<Response> => Response.json(peerJwks),
-                  ),
+                  fetch: async (input, init) => {
+                    if (typeof init?.body === "string")
+                      sentToPeers.push(init.body);
+                    return peerFetch(input, init);
+                  },
                   resolveHostname: async () => ["93.184.216.34"],
                 }),
                 {},
@@ -832,7 +840,7 @@ it("says of the brain itself nothing another brain shared", async () => {
   );
 }, 60_000);
 
-it("holds a seminar as before until its owner decides, and redoes a marked one", async () => {
+it("leaves a seminar unmarked by the answers given for it, and redoes a marked one", async () => {
   const jobs = shell.getJobQueueService();
   const entityService = shell.getEntityService();
   const options = {
@@ -841,6 +849,7 @@ it("holds a seminar as before until its owner decides, and redoes a marked one",
     metadata: { operationType: "data_processing" as const },
   };
   const question = "Who plans permaculture gardens?";
+  sentToPeers.length = 0;
   const held = await jobs.enqueue({
     type: "seminar:hold",
     data: { question, language: "English" },
@@ -856,6 +865,11 @@ it("holds a seminar as before until its owner decides, and redoes a marked one",
   if (!seminar) throw new Error("No seminar was held");
   expect(JSON.stringify(seminar)).toContain(ANSWERED_WORD);
   expect(seminar.fromBrains).toBeUndefined();
+  // That rests on the peer being told what its answer is for.
+  const asked = sentToPeers.filter((body) => body.includes(question));
+  expect(asked.length).toBeGreaterThan(0);
+  for (const body of asked)
+    expect(body).toContain("your answer may appear in public");
 
   // A second participant, so that its chair has something to close.
   const [head = "", turns = ""] = seminar.content.split("### Turn 1");
