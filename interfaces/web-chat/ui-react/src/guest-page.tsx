@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import "@brains/utils/zod-without-eval";
 import { createRoot } from "react-dom/client";
 import { ASK_DRAFT_KEY } from "@brains/contracts/chat";
 import { takeAskDraft } from "../../src/ask-draft";

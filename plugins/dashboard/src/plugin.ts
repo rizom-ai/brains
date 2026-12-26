@@ -14,6 +14,7 @@ import {
 } from "@brains/sdk/services";
 import { consoleJumpDestinationsContract } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
+import { publicPagePolicy } from "@brains/utils/page-policy";
 import { z } from "@brains/utils/zod";
 import { DashboardWidgetRegistry } from "./widget-registry";
 import type { RegisteredWidget } from "./widget-registry";
@@ -281,7 +282,9 @@ function dashboardRoutes(
         const returnTo =
           studioPath ?? `${requestUrl.pathname}${requestUrl.search}`;
         const encodedReturnTo = encodeURIComponent(returnTo);
+        const nonce = crypto.randomUUID();
         const input: DashboardRenderInput = {
+          nonce,
           title,
           baseUrl,
           ...portrait,
@@ -306,7 +309,7 @@ function dashboardRoutes(
             "Content-Type": "text/html; charset=utf-8",
             // No other site may frame the page and overlay a click on it.
             "X-Frame-Options": "DENY",
-            "Content-Security-Policy": "frame-ancestors 'none'",
+            "Content-Security-Policy": publicPagePolicy(nonce),
           },
         });
       },

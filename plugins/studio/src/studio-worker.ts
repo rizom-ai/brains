@@ -4,9 +4,9 @@ import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime"
 
 // Never compete with the public site's root worker, including a Studio
 // mounted at / itself. The scope must include the bare mount, not just /…/.
-export function studioWorkerRegistration(base: string): string {
+export function studioWorkerRegistration(base: string, nonce: string): string {
   if (!base) return "";
-  return `<script data-scope="${Bun.escapeHTML(base)}">
+  return `<script nonce="${Bun.escapeHTML(nonce)}" data-scope="${Bun.escapeHTML(base)}">
     if ("serviceWorker" in navigator) {
       const scope = document.currentScript.dataset.scope;
       navigator.serviceWorker.register(scope + "/sw.js", {scope}).catch(function (error) {

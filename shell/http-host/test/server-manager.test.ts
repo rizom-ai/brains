@@ -1369,7 +1369,10 @@ describe("ServerManager (in-process)", () => {
 
   it("uses site-owned presentation only after explicit handler admission", async () => {
     let response: Response = new SitePageResponse("standalone", {
-      headers: { "Cache-Control": "no-store" },
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "script-src 'nonce-standalone'",
+      },
     });
     const m = setup({
       preview: true,
@@ -1396,6 +1399,9 @@ describe("ServerManager (in-process)", () => {
     const result = await get();
     expect(await result.text()).toBe("preview site chrome");
     expect(result.headers.get("Cache-Control")).toBe("no-store");
+    // The standalone page's policy names its own scripts; the site's page may
+    // hold whatever its owner put there.
+    expect(result.headers.get("Content-Security-Policy")).toBeNull();
     response = new Response("Authenticated UI");
     expect(await (await get()).text()).toBe("Authenticated UI");
     response = new SitePageResponse("Denied", { status: 403 });

@@ -19,6 +19,7 @@ import {
   siteBuildRequestContract,
   type AskBoxAvailability,
 } from "@brains/contracts";
+import { publicPagePolicy } from "@brains/utils/page-policy";
 import { createWebChatPlugin, type WebChatPlugin } from "./web-chat-plugin";
 import { FakeGuestSpend } from "./guest-spend-fake";
 import { testGuestPolicy } from "./fixtures/guest-policy";
@@ -376,7 +377,14 @@ describe("managed guest chat using deployment conventions", () => {
         const guest = await f.send("/ask", undefined, {}, origin);
         expect(guest).toBeInstanceOf(SitePageResponse);
         expect(guest.status).toBe(200);
-        expect(await guest.text()).toContain("/ask/assets/ask.js");
+        const policy = guest.headers.get("Content-Security-Policy") ?? "";
+        const nonce = /'nonce-([\w-]{36})'/.exec(policy)?.[1];
+        expect(policy).toBe(publicPagePolicy(nonce ?? ""));
+        const html = await guest.text();
+        expect(html).toContain("/ask/assets/ask.js");
+        expect(html.match(/<script(?![^>]*\ssrc=)[^>]*>/g)).toEqual([
+          `<script nonce="${nonce}">`,
+        ]);
       }
       const elsewhere = await f.send(
         "/ask",
