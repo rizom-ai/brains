@@ -433,6 +433,13 @@ For a factual answer, give each requested detail separately. Quote only words th
 - “Draft a message to club.example about parking.” → “Where can I park?”
 For wording alone, write the message directly in chat, no tools. A recipient in a quote or a draft isn't permission to contact them. Only send if explicitly requested. Answer in the user's language.`;
 
+/** The check before a turn's last step, for any model. */
+export const lastStepReminder: SystemMessage = {
+  role: "system",
+  content:
+    "This is the last step of this turn and no tools are left. Answer the person now from what you have already read. If something they asked for was not done or could not be checked, say so plainly.",
+};
+
 const ownReminders = new Set<ModelMessage>([
   suppliedTextReminder,
   publicSiteReminder,

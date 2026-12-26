@@ -50,6 +50,7 @@ import {
   firstStepReminder,
   followUpReminder,
   isOwnReminder,
+  lastStepReminder,
   searchGuidance,
 } from "./local-answer-reminders";
 import { createMessageBusEmitter } from "./tool-events";
@@ -344,11 +345,21 @@ export function createBrainAgentFactory(
           !lookup.toolChoice
             ? { ...lookup, model: answerModel }
             : lookup;
-        if (capabilities.provider !== "local") return answer;
+        // Out of steps, a turn that is still looking things up would end
+        // without a word. Guests' last step is closed by guestLookupStep.
+        const closing =
+          runtimeContext["guest"] !== true && steps.length >= stepLimit - 1;
+        if (capabilities.provider !== "local" && !closing) return answer;
 
         // The SDK carries overridden messages forward. Remove our own prior
         // reminder before another step, without rewriting conversation history.
         const history = messages.filter((m) => !isOwnReminder(m));
+        if (closing)
+          return {
+            ...answer,
+            activeTools: [],
+            messages: [...history, lastStepReminder],
+          };
         const reminder = followUpReminder(history, last.toolResults, context);
         if (reminder) return { ...answer, messages: [...history, reminder] };
         return history.length === messages.length
@@ -479,6 +490,7 @@ export function createBrainAgentFactory(
             ...settings.runtimeContext,
             incomingPeer: callOptions.interfaceType === "a2a",
             networkOnly: toolOptions.strictTools && network && !direct,
+            guest,
             guestSearch,
             guestSourceRequested,
             guestPageId,
