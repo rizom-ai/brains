@@ -22,7 +22,13 @@ interface Call {
 const jsonBody = z.record(z.string(), z.unknown());
 
 /** A homeserver that keeps rooms by alias and records each call. */
-function fakeHomeserver(options: { joinStatus?: number } = {}): {
+function fakeHomeserver(
+  options: {
+    joinStatus?: number;
+    /** The devices with encryption keys, by user, as they are now. */
+    devices?: Record<string, string[]>;
+  } = {},
+): {
   fetch: (
     input: string | URL | Request,
     init?: RequestInit,
@@ -31,6 +37,7 @@ function fakeHomeserver(options: { joinStatus?: number } = {}): {
 } {
   const calls: Call[] = [];
   const aliases = new Map<string, string>();
+  const encryption = new Map<string, unknown>();
   const fetch = async (
     input: string | URL | Request,
     init?: RequestInit,
@@ -52,6 +59,22 @@ function fakeHomeserver(options: { joinStatus?: number } = {}): {
         ? Response.json({ room_id: roomId })
         : Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
     }
+    if (path === "/keys/query") {
+      return Response.json({
+        device_keys: Object.fromEntries(
+          Object.entries(options.devices ?? {}).map(([user, ids]) => [
+            user,
+            Object.fromEntries(ids.map((id) => [id, { device_id: id }])),
+          ]),
+        ),
+      });
+    }
+    if (path.endsWith("/state/m.room.encryption/")) {
+      if (method === "PUT") encryption.set(path, body);
+      return encryption.has(path)
+        ? Response.json(encryption.get(path))
+        : Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
+    }
     if (path.startsWith("/join/") && options.joinStatus) {
       return Response.json(
         { errcode: "M_FORBIDDEN" },
@@ -69,8 +92,17 @@ function fakeHomeserver(options: { joinStatus?: number } = {}): {
   return { fetch, calls };
 }
 
-function peerRooms(server: ReturnType<typeof fakeHomeserver>): PeerRooms {
+function peerRooms(
+  server: ReturnType<typeof fakeHomeserver>,
+  chatDeviceId?: string,
+  warnings: string[] = [],
+): PeerRooms {
   return new PeerRooms({
+    chatDeviceId: (): string | undefined => chatDeviceId,
+    logger: {
+      info: (): void => undefined,
+      warn: (message): void => void warnings.push(message),
+    },
     homeserverUrl: "http://homeserver.internal:8008",
     serverName: SERVER,
     botUserId: `@_brain:${SERVER}`,
@@ -190,6 +222,100 @@ describe("rooms for trusted peers", () => {
     const server = fakeHomeserver();
 
     await peerRooms(server).revoked(PEER);
+
+    expect(server.calls).toEqual([
+      { method: "GET", path: `/directory/room/${ALIAS}`, body: undefined },
+    ]);
+  });
+});
+
+describe("encryption in the room for a trusted peer", () => {
+  const US = `@_brain:${SERVER}`;
+  const THEM = `@_brain:${PEER}`;
+  const ENCRYPT = {
+    method: "PUT",
+    path: `/rooms/!peer1:${SERVER}/state/m.room.encryption/`,
+    body: { algorithm: "m.megolm.v1.aes-sha2" },
+  };
+  const turnedOn = (server: ReturnType<typeof fakeHomeserver>): Call[] =>
+    server.calls.filter(
+      ({ method, path }) =>
+        method === "PUT" && path.endsWith("/m.room.encryption/"),
+    );
+
+  it("is on from the start when both brains' bots can read it", async () => {
+    const server = fakeHomeserver({
+      devices: { [US]: ["brain-chat-1"], [THEM]: ["brain-chat-9"] },
+    });
+
+    await peerRooms(server, "brain-chat-1").trusted(PEER);
+
+    expect(turnedOn(server)).toEqual([ENCRYPT]);
+  });
+
+  it("is turned on once in a room made before, and stays on", async () => {
+    const devices: Record<string, string[]> = {};
+    const server = fakeHomeserver({ devices });
+    await peerRooms(server).trusted(PEER);
+    expect(turnedOn(server)).toEqual([]);
+
+    Object.assign(devices, {
+      [US]: ["brain-chat-1"],
+      [THEM]: ["brain-chat-9"],
+    });
+    const updated = peerRooms(server, "brain-chat-1");
+    await updated.encrypt(PEER);
+    await updated.encrypt(PEER);
+    // Another start finds it on already.
+    await peerRooms(server, "brain-chat-2").encrypt(PEER);
+
+    expect(turnedOn(server)).toEqual([ENCRYPT]);
+  });
+
+  it.each([
+    ["the peer's bot holds no keys", { [US]: ["brain-chat-1"] }],
+    [
+      "only another app of the peer's bot does",
+      { [US]: ["brain-chat-1"], [THEM]: ["ELEMENT"] },
+    ],
+  ])("waits, and says so once, while %s", async (_case, devices) => {
+    const now: Record<string, string[]> = { ...devices };
+    const server = fakeHomeserver({ devices: now });
+    const warnings: string[] = [];
+    const rooms = peerRooms(server, "brain-chat-1", warnings);
+
+    await rooms.trusted(PEER);
+    await rooms.encrypt(PEER);
+
+    expect(turnedOn(server)).toEqual([]);
+    expect(warnings).toHaveLength(1);
+
+    Object.assign(now, { [US]: ["brain-chat-1"], [THEM]: ["brain-chat-9"] });
+    await rooms.encrypt(PEER);
+    expect(turnedOn(server)).toEqual([ENCRYPT]);
+  });
+
+  it("waits for this start's own chat to come up, which is no news", async () => {
+    const now = { [US]: ["brain-chat-0"], [THEM]: ["brain-chat-9"] };
+    const server = fakeHomeserver({ devices: now });
+    const warnings: string[] = [];
+    const rooms = peerRooms(server, "brain-chat-1", warnings);
+
+    await rooms.trusted(PEER);
+    expect(turnedOn(server)).toEqual([]);
+
+    now[US] = ["brain-chat-0", "brain-chat-1"];
+    await rooms.encrypt(PEER);
+    expect(turnedOn(server)).toEqual([ENCRYPT]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("makes no room of its own accord", async () => {
+    const server = fakeHomeserver({
+      devices: { [US]: ["brain-chat-1"], [THEM]: ["brain-chat-9"] },
+    });
+
+    await peerRooms(server, "brain-chat-1").encrypt(PEER);
 
     expect(server.calls).toEqual([
       { method: "GET", path: `/directory/room/${ALIAS}`, body: undefined },

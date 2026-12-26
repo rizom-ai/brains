@@ -423,9 +423,11 @@ People sign in to the homeserver with their brain account, through the brain's [
 
 Someone who already has a Matrix id elsewhere is invited by that address. The invitation arrives as a DM over federation, and completing setup records the id as theirs, so no second account is created.
 
-For each peer brain trusted at `trusted`, the plugin keeps a room aliased by the peer's domain, open over federation only to this server and the peer's, and invites the peer's bot. Revoking the trust removes the peer's bot and closes the room to its server, keeping the history. The brain makes this room without encryption.
+For each peer brain trusted at `trusted`, the plugin keeps a room aliased by the peer's domain, open over federation only to this server and the peer's, and invites the peer's bot. Revoking the trust removes the peer's bot and closes the room to its server, keeping the history.
 
-The other rooms are made encrypted: the Everyone room, a group's room, the rooms and direct messages people open in Studio, and each person's chat with the brain. In an encrypted room the homeserver stores no readable messages, but the brain can still read them, as described next.
+That room is encrypted once both brains' bots hold keys, so once both brains have `BRAIN_ENCRYPTION_KEY` set. A bot without keys could no longer read or answer there, so until then the room stays unencrypted and works as before, and the log names the peer it waits for. The brain looks again every minute. A room made by an earlier version is turned over the same way: what was said before stays as it was, readable to the homeserver, and what follows is encrypted. Matrix cannot turn encryption off again, so a brain that loses its key afterwards can no longer take part in the room. Each brain does this for the room it keeps, so update both.
+
+The other rooms are encrypted from the start: the Everyone room, a group's room, the rooms and direct messages people open in Studio, and each person's chat with the brain. In an encrypted room the homeserver stores no readable messages, but the brain can still read them, as described next.
 
 **Know who can read and reach what.** Tell the people who use the homeserver both of these:
 
