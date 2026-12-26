@@ -45,9 +45,13 @@ When playbooks are enabled, each of these capabilities adds an admin guide. Ask 
 | Opportunities | Which opportunities are worth pursuing this week? | `Start playbook opportunity-review.` |
 | Action Board  | Are we going to deliver what we promised?         | `Start playbook board-review.`       |
 
-The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
+The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. The brain checks the recommendation after the reply is saved. Ask “Is the review finished?” to check the recorded result. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
 
-You can interrupt a review. Ask “Who owns that card?” or “Where were we?” without asking for a recommendation. To pick up where you left off, try “I have five minutes. What should I do first?” The completion check considers the request that prompted the answer and what the assistant said just before it. A short answer to its question, such as “Two hours”, can finish the review; advice about a separate task doesn't count toward it.
+Board and Inbox reviews check each blocker against related completed cards and their notes. When you open a blocker, the Board can point to completed cards with notes from the same source. That's a lead, not proof that the work is unblocked.
+
+Moving a card to Done leaves its description intact. For example, if the team finished confirming step-free access, the old description saying “waiting for the venue” isn't a reason to chase access again. It still takes a separate confirmation to know which room number to print on the posters.
+
+You can interrupt a review. Ask “Who owns that card?” or “Where were we?” without asking for a recommendation. To pick up where you left off, try “Finish the review. What's still blocking us?” That asks for a recommendation about the remaining work, not a change to the cards. The completion check considers the request that prompted the answer and what the assistant said just before it. A short answer to its question, such as “Two hours”, can finish the review; advice about a separate task doesn't count toward it.
 
 If several reviews are open, name the one to continue: “Finish the Board review first.” A successful start identifies the review for that turn. Otherwise a named lookup can identify it, but checking progress alone never completes it. If the target is ambiguous, neither review gets the answer.
 

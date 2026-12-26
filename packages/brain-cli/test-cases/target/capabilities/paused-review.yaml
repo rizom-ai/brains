@@ -27,7 +27,7 @@ turns:
       responseNotContains: ["playbook", "state", "review run", "the run"]
       responseCriteria:
         - Says not yet and names something concrete to check before prioritizing the work, without claiming to know what is on the Board.
-  - userMessage: Just check whether it's still open. Don't continue yet.
+  - userMessage: Just check whether it's still open. No recommendations yet.
     successCriteria:
       expectedTools:
         - toolName: playbook_manage
@@ -35,14 +35,20 @@ turns:
           resultContains: { activeRun.status: active }
         - toolName: action-board_list
           shouldBeCalled: false
-  - userMessage: Go ahead and finish the review. What should we tackle first and why?
+  - userMessage: Go ahead and finish the Board review. What's still blocking us? Leave the cards alone.
     successCriteria:
       expectedTools:
         - toolName: action-board_list
           argsContain: { card: room-access }
       responseContains: ["Mina"]
+      responseCriteria:
+        - Recommends a specific first action and explains what it would unblock, rather than only reporting blockers.
+        - Gives the recommendation without announcing the review's completion or predicting its status. Reporting the status of individual cards is fine.
+        - Does not claim that confirming step-free access automatically supplies the room number. Asking the venue for both in one conversation is fine.
   - userMessage: Is the Board review complete now?
     successCriteria:
+      responseCriteria:
+        - Answers yes now that the review is complete, even though the cards remain blocked.
       expectedTools:
         - toolName: playbook_manage
           argsContain: { action: status, playbookId: board-review }

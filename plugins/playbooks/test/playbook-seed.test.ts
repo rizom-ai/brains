@@ -7,6 +7,7 @@ import {
   createTempDataDir,
 } from "@brains/plugins/test";
 import { createPlaybookContent, parsePlaybookBody } from "../src";
+import { playbookStatusResponseSchema } from "../src/lib/status";
 import { playbookRunSchema, type PlaybookRun } from "../src/run-store";
 import { createPlaybooksPlugins } from "./playbooks-plugins";
 
@@ -245,14 +246,20 @@ describe("operational reviews", () => {
         },
       });
       expect(unstarted).not.toHaveProperty("data.activeRun");
-      expect(await start()).toMatchObject({
+      const started = await start();
+      const active = await status();
+      const pendingCheck = expect.stringContaining("checked after you reply");
+      for (const result of [started, active]) {
+        expect(result).toMatchObject({ data: { guidance: pendingCheck } });
+      }
+      expect(started).toMatchObject({
         data: {
           guidance: expect.stringContaining(
             "Never send an event to record a read",
           ),
         },
       });
-      expect(await status()).toMatchObject({
+      expect(active).toMatchObject({
         success: true,
         data: {
           activeRun: { status: "active" },
@@ -335,9 +342,18 @@ describe("operational reviews", () => {
       const [pending] = await context("admin");
       expect(pending).toContain("Not yet. We still need to");
       expect(pending).toContain("instructions from status");
+      expect(pending).toEqual(pendingCheck);
       expect(pending).not.toContain("State instructions:");
       expect(pending).not.toContain("Goal status:");
-      expect(await status()).toMatchObject({
+      const current = await status();
+      if (!("data" in current)) throw new Error("Missing review status");
+      const { currentState } = playbookStatusResponseSchema.parse(current.data);
+      if (!currentState) throw new Error("Missing review step");
+      expect(currentState.doneWhen.length).toBeGreaterThan(0);
+      for (const outcome of currentState.doneWhen) {
+        expect(pending).toContain(outcome);
+      }
+      expect(current).toMatchObject({
         data: {
           activeRun: { id: resumed.id, playbookId },
           currentState: {

@@ -504,6 +504,7 @@ describe("PlaybooksPlugin", () => {
       const first = judge.mock.calls[0]?.[0];
       if (!first) throw new Error("Missing review check");
       expect(first.instruction).not.toContain("live source was read");
+      expect(first.instruction).not.toContain("review.statuses");
       harness.addEntities(
         ["current", "stale"].map((id) => ({
           entityType: "action-item",
@@ -530,6 +531,9 @@ describe("PlaybooksPlugin", () => {
         { entityId: "current", status: "blocked" },
       ]);
       expect(next).not.toContain("Private");
+      expect(judge.mock.calls[1]?.[0].instruction).toContain(
+        "Each entry in review.statuses verifies only that record's status",
+      );
       expect(judge.mock.calls[1]?.[0].instruction).toContain(
         "live source was read",
       );

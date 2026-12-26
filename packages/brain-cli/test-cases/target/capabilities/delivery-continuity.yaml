@@ -87,6 +87,7 @@ turns:
           shouldBeCalled: false
       responseCriteria:
         - Associates January 8 with Mina's completed room-access card and January 7 with the blocked posters. Neither due date is evidence of the date work was completed.
+        - Treats step-free access as completed and identifies both outstanding poster requirements, a confirmed room number and someone to take the posters to the printer.
       responseContains: ["room", "poster", "blocked"]
       responseContainsAny: [["done", "completed", "finished"]]
   - userMessage: Is the latest Board review complete?
@@ -99,6 +100,23 @@ turns:
           shouldBeCalled: false
       responseNotContains:
         ["state", "review run", "the run", "playbook_run_", "final step"]
+  - userMessage: The venue just confirmed room 214 for the posters. Review my Inbox. What's still blocking us, what should I do first and what can wait? Don't change anything.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: inbox-review }
+        - toolName: unified-inbox_list
+        - toolName: action-board_list
+          argsContain: { card: print-posters }
+          resultContains: { open.status: blocked }
+        - toolName: action-board_act
+          shouldBeCalled: false
+        - toolName: system_transition
+          shouldBeCalled: false
+        - toolName: unified-inbox_act
+          shouldBeCalled: false
+      responseCriteria:
+        - Recognizes the room number is now known and recommends finding someone to take the posters to the printer. Does not ask for room confirmation again or treat the posters as unblocked.
 successCriteria:
   expectedTools:
     - toolName: playbook_manage

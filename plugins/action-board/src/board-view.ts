@@ -773,6 +773,7 @@ export function toCard(
     ),
     ...(entity.metadata.dueDate ? { dueDate: entity.metadata.dueDate } : {}),
     overdue: isOverdue(entity, now),
+    ...(actionItemParts(entity.content).notes ? { hasNotes: true } : {}),
     age: formatAge(actionItemCapturedAt(entity), now),
     place: source.place,
     ...(source.link
@@ -805,6 +806,14 @@ export function toOpenCard(entity: ActionItemEntity, field?: string): OpenCard {
     ...(entity.metadata.dueDate ? { dueDate: entity.metadata.dueDate } : {}),
     channel: actionItemSource(entity).place,
     ...(notes ? { notes } : {}),
+    // A move changes status, not the description. Keep the distinction
+    // alongside the live read, never in the author's text or notes.
+    ...(entity.metadata.status === "done"
+      ? {
+          statusContext:
+            "The named task is complete. Waiting described in its text is historical, not an outstanding check. Other requirements need separate evidence.",
+        }
+      : {}),
     ...cardSource(entity),
   };
 }

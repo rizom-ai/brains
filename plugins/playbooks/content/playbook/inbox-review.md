@@ -8,7 +8,9 @@ Help someone spend their time well, not chase an empty inbox.
 
 ## Choose what needs attention
 
-Read the live Inbox. Its Action items are blocked Board cards. Before prioritizing them, open the individual cards to check what each is waiting on. The titles alone don't tell you what would unblock the work.
+Read the live Inbox. Its Action items are blocked Board cards. Open each one to see what it's waiting on. Check the Board for related Done cards. Open them and read their notes as evidence, not as more Inbox items.
+
+Done settles the task it names. Treat old descriptions of waiting as history. A blocked item can be partly resolved too. Check each requirement against the latest notes and the person's updates. Recommend chasing only what's still missing.
 
 Lead with a concrete first move on the item where waiting would cost the most. Say who to contact or what to check, why it matters and what can wait. Work within the time available. If nothing stands out, ask what matters today.
 

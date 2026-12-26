@@ -28,6 +28,10 @@ export function stateForAgent(state: PlaybookState): PlaybookState {
   };
 }
 
+/** Only the saved reply can establish the outcome, never the preceding read. */
+export const reviewDeliveryGuidance =
+  "When delivering a review, lead with one specific first move and what it enables, or explain why there's no choice left. Don't announce the review's status in that answer: completion is checked after you reply.";
+
 /** An open run whose guide was edited can only be closed or started over. */
 export const changedGuideGuidance =
   "This guide changed after the run began, so the run can't continue or finish. Say that the guide changed when they ask about it or want to continue, and offer to start again. If they want to go on, call start for the same guide: it replaces this run.";
@@ -149,10 +153,13 @@ export function renderAgentContextItem(input: {
     ...(writeApproval ? { writeApproval } : {}),
     title: review ? playbookTitle : `${playbookTitle} — state: ${state.title}`,
     content: review
-      ? `An unfinished ${playbookTitle} is in the background. Follow the latest request only.
-Answer separate advice questions directly, even when they ask what comes first. If they set something aside, just acknowledge the exclusion. Neither needs tools, a status check or an edit. Don't repeat an earlier request to start, count or list. For a factual lookup use the verified ID or find the item in an unfiltered list. Don't guess a project or status: a blocked card isn't in the To do column.
-For questions about review progress check status only. Recap where you left off and what's undecided, without step titles or new research. For a simple completion question adapt “${review}” to actual progress and the person's language.
-When asked to finish or resume a review, get that review's instructions from status with its playbookId (currentState already has the procedure; don't fetch the playbook). Always refresh its live list this turn before recommending, even if you remember the answer. Respect exclusions. Deliver the answer in chat without an event. Exit only on explicit request.`
+      ? `${playbookTitle} is unfinished. Follow the latest request.
+Answer separate advice questions directly, without review tools, lookups or mentioning this review. A scope change alone needs just acknowledgment. Respect exclusions. Exit only on explicit request.
+For a factual lookup, open the relevant record by verified ID or find it in an unfiltered list. Look for notes on the records being discussed. Don't guess project or status.
+For progress or a recap (“Where were we?”), check status only. Say where you left off and what's undecided, without step titles, new research or recommendations. Stop there. For a simple completion question adapt “${review}” to actual progress and the person's language.
+Only when asked to resume or deliver a review, get that review's instructions from status with its playbookId and refresh its live list. A request to finish lifts an earlier pause on that review. Deliver the result in chat without an event. No edits doesn't mean no advice.
+${reviewDeliveryGuidance} For ${playbookTitle}:
+${doneWhen}`
       : `Current playbook: ${playbookTitle}
 Purpose: ${body.purpose}
 Run ID: ${run.id}

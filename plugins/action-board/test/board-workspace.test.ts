@@ -49,6 +49,7 @@ const niels: StudioWorkspaceActor = {
 
 interface Card {
   id: string;
+  title?: string;
   text: string;
   status: ActionItemStatus;
   conversationId?: string;
@@ -118,7 +119,7 @@ async function brain(cards: Card[]): Promise<ServicePluginContext> {
         // Synced files keep a blank line between frontmatter and heading.
         content: adapter
           .composeContent(
-            `Action item: ${card.text}`,
+            `Action item: ${card.title ?? card.text}`,
             card.notes
               ? `${card.text}\n\n## Notes\n\n${card.notes}`
               : card.text,
@@ -1321,6 +1322,88 @@ describe("the agent's Board tools", () => {
       data: { cards: [{ projects: ["Harbor", "Fair"] }] },
     });
   });
+
+  it("distinguishes the completed task from its old description only while Done", async () => {
+    const text = "Still waiting for the venue to confirm step-free access.";
+    const context = await brain([
+      { id: "room", title: "Confirm access", text, status: "blocked" },
+    ]);
+    const { list, act } = await boardTools(context);
+    const items = [{ entityType: "action-item", entityId: "room" }];
+    expect(await openRoom(list)).not.toHaveProperty("statusContext");
+    await act.handler({ action: "finish", items }, alexInMatrix);
+    const done = await openRoom(list);
+    expect(done).toMatchObject({
+      status: "done",
+      statusContext: expect.stringContaining("historical"),
+      text,
+    });
+    expect(done.notes).toBeUndefined();
+    await act.handler({ action: "reopen", items }, alexInMatrix);
+    const reopened = await openRoom(list);
+    expect(reopened).toMatchObject({ status: "open", text });
+    expect(reopened).not.toHaveProperty("statusContext");
+  });
+
+  it("flags notes in the list but returns their contents only on the card they belong to", async () => {
+    const context = await brain([
+      { id: "posters", text: "Need a room number", status: "blocked" },
+      {
+        id: "room",
+        text: "Confirm access",
+        status: "done",
+        notes: "- Mina — Use room 214 on the posters.",
+      },
+    ]);
+    const { list } = await boardTools(context);
+    const summary = await list.handler({}, alexInMatrix);
+    expect(summary).toMatchObject({
+      data: {
+        cards: [
+          { id: "posters" },
+          { id: "room", status: "done", hasNotes: true },
+        ],
+      },
+    });
+    expect(summary).not.toHaveProperty("data.cards.0.hasNotes");
+    expect(JSON.stringify(summary)).not.toContain("214");
+    const blocker = await list.handler({ card: "posters" }, alexInMatrix);
+    expect(JSON.stringify(blocker)).not.toContain("214");
+    expect((await openRoom(list)).notes).toContain("Use room 214");
+  });
+
+  it("points a blocked detail read only to visible Done cards with notes from its source", async () => {
+    const done = {
+      status: "done" as const,
+      text: "Confirm access",
+      notes: "- Mina — Use room 214.",
+      dueDate: "2027-01-08",
+    };
+    const context = await brain([
+      { id: "posters", text: "Need a room number", status: "blocked" },
+      { ...done, id: "room" },
+      { ...done, id: "another", conversationId: "conv-2" },
+      { ...done, id: "private", visibility: "restricted" },
+      { ...done, id: "pending", status: "doing" },
+      { ...done, id: "empty", notes: "" },
+    ]);
+    const { list } = await boardTools(context);
+    const result = await list.handler({ card: "posters" }, alexInMatrix);
+    expect(result).toHaveProperty("data.sameSourceDoneCardsWithNotes", [
+      { id: "room", title: "Confirm access" },
+    ]);
+    for (const input of [
+      {},
+      { card: "pending" },
+      { card: "missing" },
+      { card: "posters", status: "done" },
+    ]) {
+      expect(await list.handler(input, alexInMatrix)).not.toHaveProperty(
+        "data.sameSourceDoneCardsWithNotes",
+      );
+    }
+  });
+
   it("reads the cards, the members, and which member the caller is", async () => {
     const context = await brain([
       { id: "c1", text: "Book the venue", status: "open" },
