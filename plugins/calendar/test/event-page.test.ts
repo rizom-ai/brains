@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { z } from "@brains/utils/zod";
 import {
   calendarBrain,
@@ -381,6 +381,109 @@ describe("an event's page", () => {
       const moved = (await read())["wordsRevision"];
       await act("reschedule", { event: KICKOFF, date: "2027-03-12" });
       expect((await read())["wordsRevision"]).toBe(moved);
+    });
+
+    it("does not mistake putting a cancelled event back on for removing skipped days", async () => {
+      await act("details", { event: KICKOFF, cancelled: true });
+      const before = await read(KICKOFF);
+      const wrong = await act("details", {
+        event: KICKOFF,
+        cancelled: false,
+        excludedDates: [],
+        removeExclusionsRevision: before["revision"],
+      });
+      expect(wrong.data).toMatchObject({ done: 0, failed: 1 });
+      expect(await read(KICKOFF)).toEqual(before);
+      await act("details", { event: KICKOFF, cancelled: false });
+      expect((await read(KICKOFF))["cancelled"]).toBe(false);
+    });
+
+    it("does not put a skipped day back by accident or from a stale event", async () => {
+      const first = "2027-03-15";
+      const second = "2027-03-22";
+      await act("details", { event: STANDUP, excludedDates: [first] });
+      const before = await read(STANDUP);
+      expect(before["excludedDates"]).toEqual([first]);
+      for (const excludedDates of [[second], []]) {
+        const result = await act("details", {
+          event: STANDUP,
+          excludedDates,
+          location: "New room",
+        });
+        expect(result.data).toMatchObject({ done: 0, failed: 1 });
+        expect(await read(STANDUP)).toEqual(before);
+      }
+      await act("details", { event: STANDUP, excludedDates: [first, second] });
+      const current = await read(STANDUP);
+      expect(current["excludedDates"]).toEqual([first, second]);
+      const incomplete = await act("details", {
+        event: STANDUP,
+        removeExclusionsRevision: current["revision"],
+      });
+      expect(incomplete.data).toMatchObject({ done: 0, failed: 1 });
+      const stale = await act("details", {
+        event: STANDUP,
+        excludedDates: [],
+        removeExclusionsRevision: before["revision"],
+      });
+      expect(stale.data).toMatchObject({ done: 0, failed: 1 });
+      expect(await read(STANDUP)).toEqual(current);
+      await act("details", {
+        event: STANDUP,
+        excludedDates: [second],
+        removeExclusionsRevision: current["revision"],
+      });
+      const oneLeft = await read(STANDUP);
+      expect(oneLeft["excludedDates"]).toEqual([second]);
+      await act("details", {
+        event: STANDUP,
+        excludedDates: [],
+        removeExclusionsRevision: oneLeft["revision"],
+      });
+      expect(await read(STANDUP)).not.toHaveProperty("excludedDates");
+    });
+
+    it("does not retry an old skip list over a concurrent restoration", async () => {
+      const first = "2027-03-15";
+      await act("details", { event: STANDUP, excludedDates: [first] });
+      const before = await read(STANDUP);
+      const service = brain.harness.getEntityService();
+      const update = service.updateEntity.bind(service);
+      let restoration: Answer | undefined;
+      // Commit the restoration between the addition's read and write.
+      spyOn(service, "updateEntity").mockImplementationOnce(async (input) => {
+        restoration = await act("details", {
+          event: STANDUP,
+          excludedDates: [],
+          removeExclusionsRevision: before["revision"],
+        });
+        return update(input);
+      });
+      const skip = await act("details", {
+        event: STANDUP,
+        excludedDates: [first, "2027-03-22"],
+        location: "New room",
+      });
+      expect(restoration?.data).toMatchObject({ done: 1, failed: 0 });
+      expect(skip.data).toMatchObject({ done: 0, failed: 1 });
+      const after = await read(STANDUP);
+      expect(after).not.toHaveProperty("excludedDates");
+      expect(after["location"]).toBe(before["location"]);
+    });
+
+    it("does not let concurrent skips overwrite one another", async () => {
+      const results = await Promise.all(
+        ["2027-03-15", "2027-03-22"].map((day) =>
+          act("details", { event: STANDUP, excludedDates: [day] }),
+        ),
+      );
+      const done = results.map(
+        ({ data }) => z.object({ done: z.number() }).parse(data).done,
+      );
+      expect([...done].sort()).toEqual([0, 1]);
+      expect((await read(STANDUP))["excludedDates"]).toEqual([
+        done[0] ? "2027-03-15" : "2027-03-22",
+      ]);
     });
 
     it("sets one detail and leaves the rest", async () => {

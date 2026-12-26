@@ -10,5 +10,5 @@ bundles: [add-on]
 docs: [docs/calendar]
 maturity: Pilot
 note: opt-in; the Google Calendar connection is tested against a stand-in for Google and has not yet run against a Google account
-checkedAt: 0.2.0-alpha.1248 # Entry changes review: an event opens beside the month, is edited or cancelled there, and follows changes by others and the brain; the feed, followed calendars and the Google connection are unchanged.
+checkedAt: 0.2.0-alpha.1250 # Skipping a day keeps previously skipped occurrences off the calendar. Restoring one requires the current event revision. Entry changes review: an event opens beside the month, is edited or cancelled there, and follows changes by others and the brain; the feed, followed calendars and the Google connection are unchanged.
 ---
