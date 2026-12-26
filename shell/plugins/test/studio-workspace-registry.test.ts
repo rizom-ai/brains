@@ -110,6 +110,46 @@ describe("StudioWorkspaceRegistry", () => {
     expect(registry.hasPageFor("note")).toBe(false);
   });
 
+  it("tells what the brain reads for a page, to who may open and read it", async () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.register({
+      ...workspace("fixture:tasks"),
+      permission: "trusted",
+      ask: {
+        permission: "admin",
+        reading: (query) => ({ tool: "fixture_list", input: { query } }),
+      },
+    });
+    registry.register(workspace("fixture:notes"));
+
+    expect(registry.readingOf("fixture:tasks", "admin", { mine: "1" })).toEqual(
+      {
+        label: "fixture:tasks",
+        tool: "fixture_list",
+        input: { query: { mine: "1" } },
+      },
+    );
+    expect(registry.readingOf("fixture:tasks", "trusted", {})).toBeUndefined();
+    expect(registry.readingOf("fixture:notes", "admin", {})).toBeUndefined();
+    expect(registry.readingOf("fixture:none", "admin", {})).toBeUndefined();
+
+    const asks = async (
+      userPermissionLevel: "trusted" | "admin",
+    ): Promise<unknown[]> =>
+      (
+        await registry.listDescriptors({
+          interfaceType: "studio",
+          visibilityScope: "restricted",
+          userId: "u1",
+          actor: { kind: "user", userId: "u1" },
+          isAnchor: false,
+          userPermissionLevel,
+        })
+      ).map(({ asks: can }) => can);
+    expect(await asks("admin")).toEqual([undefined, true]);
+    expect(await asks("trusted")).toEqual([undefined, undefined]);
+  });
+
   it("serves workspaces at the mounted host's URLs until it unmounts", () => {
     const registry = new StudioWorkspaceRegistry();
     registry.register(workspace("fixture:tasks"));

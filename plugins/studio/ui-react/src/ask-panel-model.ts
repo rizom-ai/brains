@@ -1,5 +1,10 @@
 import type { A2APeerAnswer } from "@brains/contracts";
 import type { ChatHistoryMessage } from "@brains/contracts/chat";
+import {
+  STUDIO_ENTRY_CONTEXT_SOURCE,
+  studioEntryContextItemId,
+} from "@brains/contracts/studio-entry-context";
+import { STUDIO_PAGE_CONTEXT_SOURCE } from "@brains/contracts/studio-page-context";
 import type { Proposal, ProposalField } from "./chat-proposals";
 
 /** A passage selected in the body when the question was asked. */
@@ -8,6 +13,9 @@ export interface AskSelection {
   to: number;
   text: string;
 }
+
+/** The longest filter a question carries, as Chat accepts. */
+const MAX_FILTER_LENGTH = 500;
 
 /** The most a connected brain is sent, as the ask-agent route accepts. */
 const MAX_PEER_PASSAGE = 8_000;
@@ -137,6 +145,44 @@ export function askPlaceholder(input: {
 }): string {
   const about = input.selected ? "the selection" : `this ${input.typeLabel}`;
   return input.who ? `Ask ${input.who} about ${about}…` : `Ask about ${about}…`;
+}
+
+/** What Ask is about: one entry, or a whole page as its filters have it. */
+export type AskSubject =
+  | {
+      readonly kind: "entry";
+      readonly entityType: string;
+      readonly entityId: string;
+    }
+  | {
+      readonly kind: "page";
+      readonly id: string;
+      readonly query: Readonly<Record<string, string>>;
+    };
+
+/** A page's filters as a question carries them: what is no filter stays out. */
+export function pageQuery(
+  query: Readonly<Record<string, string | number | undefined>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(query).flatMap(([key, value]) => {
+      const text = value === undefined ? "" : String(value);
+      return text && text.length <= MAX_FILTER_LENGTH ? [[key, text]] : [];
+    }),
+  );
+}
+
+/** Where the conversation about something is kept: one for each. */
+export function askContext(subject: AskSubject): {
+  sourceId: string;
+  itemId: string;
+} {
+  return subject.kind === "page"
+    ? { sourceId: STUDIO_PAGE_CONTEXT_SOURCE, itemId: subject.id }
+    : {
+        sourceId: STUDIO_ENTRY_CONTEXT_SOURCE,
+        itemId: studioEntryContextItemId(subject.entityType, subject.entityId),
+      };
 }
 
 /** The open draft, as Ask reads it and writes in it. */

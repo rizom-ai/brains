@@ -5,6 +5,8 @@ import {
   projectEntryItem,
   parseStudioEntryContextItemId,
 } from "@brains/contracts/studio-entry-context";
+import { STUDIO_PAGE_CONTEXT_SOURCE } from "@brains/contracts/studio-page-context";
+import { studioEntityPath, studioWorkspacePath } from "../../src/studio-paths";
 
 type Conversation = Pick<
   ChatSession,
@@ -91,6 +93,26 @@ export function conversationEntry(
       : handoff.itemId,
   );
   return entry ? { ...entry, title: handoff.titleSeed } : null;
+}
+
+/** What a conversation is about, an entry or a page, and where Studio shows it. */
+export function conversationSubject(
+  session: Conversation,
+  studioBasePath: string,
+): { title: string; href: string } | null {
+  const entry = conversationEntry(session);
+  if (entry)
+    return {
+      title: entry.title,
+      href: studioEntityPath(studioBasePath, entry.entityType, entry.entityId),
+    };
+  const handoff = session.contextHandoff;
+  return handoff?.sourceId === STUDIO_PAGE_CONTEXT_SOURCE
+    ? {
+        title: handoff.titleSeed,
+        href: studioWorkspacePath(studioBasePath, handoff.itemId),
+      }
+    : null;
 }
 
 /** Under a conversation's title: who shares it, its entry, or when it was. */

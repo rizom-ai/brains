@@ -375,6 +375,7 @@ Definitions and schema vocabulary:
 - `defineRead`
 - `defineAction`
 - `workspaceActionOf`
+- `workspaceAskOf`
 - `defineRoute`
 - `defineServicePlugin`
 - `defineSharedState`
@@ -402,6 +403,7 @@ Types:
 - `AccountSettingsFieldDefinition`
 - `AccountSettingsSecret`
 - `AccountSettingsValue`
+- `StudioWorkspaceAsk`
 - `StudioWorkspaceDefinition`
 - `StudioWorkspaceView`
 - `StudioWorkspaceViewBlock`
@@ -513,6 +515,8 @@ An action is what the brain's agent does to a package's work, one item at a time
 A call runs in two steps. First every item is parsed and, where the action has `prepare`, prepared from current state: an item that fails either refuses the whole batch, naming the item, and nothing runs. The caller is then asked once for the batch, each item described by its prepared `summary`; one item of an action that neither confirms nor is `destructive` runs at once, unasked, as its Studio button does. The confirmed call is bound to the caller, the action, the items in order and each prepared `revision`; it is honored once, within five minutes, and forgotten when the package shuts down. A replay by another caller, with items changed, added, dropped or reordered, or after its permission is gone runs nothing. Each item is then prepared again and runs only if its revision is unchanged, otherwise it is skipped as changed; an item that fails does not stop the rest, and the answer counts the items done, skipped and failed with each one's result.
 
 `execute` acts as its caller, as a workspace action's does, with the parsed `input` and `confirmed`, which says a confirmation the runtime checked covers the run. A Studio page offers the same action with `workspaceActionOf(action, { label, catalog, palette })`, which keeps its name, input, output, permission and confirmation; a `conditional` prepared confirmation lets the page run it without one, with `confirmed` false. An action only Studio runs, such as one that launches the browser or returns a credential, stays a `defineWorkspaceAction`.
+
+`ask: workspaceAskOf(read, (query) => input)` lets people ask the brain about the whole page. `read` is one of the plugin's own reads; the function turns the page's filters into its input. The brain runs that read as the person asking, so it returns no more than they may see, and Studio offers the question only to someone who may open the page and run the read.
 
 An action that is a step of an entity lifecycle names it, `lifecycle`, in the shape a workspace declares; the lifecycle must have a step the action takes. Its input names the entry as `{ entityType, entityId }`, and an item whose entry's state does not allow the step refuses the batch before anything runs, or is skipped once the batch is confirmed. Studio refuses the step by the same check.
 

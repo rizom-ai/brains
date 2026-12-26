@@ -1038,6 +1038,22 @@ describe("the Board workspace", () => {
     expect(stored?.metadata.status).toBe("doing");
   });
 
+  it("has the brain read what the page shows, at its filters", async () => {
+    const { ask } = await registered(await brain([]));
+    expect(ask?.permission).toBe("trusted");
+    expect(ask?.reading({})).toEqual({ tool: "action-board_list", input: {} });
+    expect(
+      ask?.reading({ assigned: "me", project: "Harbor", trackId: "mail-1" }),
+    ).toEqual({
+      tool: "action-board_list",
+      input: { assigned: "me", project: "Harbor" },
+    });
+    // What the page does not know as a filter, it does not filter on.
+    expect(
+      ask?.reading({ assigned: "u-sam", project: "x".repeat(200) }).input,
+    ).toEqual({});
+  });
+
   it("declares the action item's lifecycle, which the card moves follow", async () => {
     const registration = await registered(await brain([]));
     expect(registration.lifecycle?.entityType).toBe("action-item");
@@ -1236,6 +1252,144 @@ describe("the agent's Board tools", () => {
       },
     ]);
   }
+
+  it("lists only the caller's own cards when asked for those", async () => {
+    const context = await brain([]);
+    const { list, act } = await boardTools(context);
+    const ask = await act.handler(
+      {
+        action: "create",
+        items: [
+          { title: "Mine", assigneeId: "u-alex" },
+          { title: "Sam's", assigneeId: "u-sam" },
+          { title: "Nobody's" },
+        ],
+      },
+      alexInMatrix,
+    );
+    if (!("needsConfirmation" in ask)) throw new Error("Expected one review");
+    await act.handler(ask.args, alexInMatrix);
+    const titles = async (
+      input: Record<string, unknown>,
+      caller = alexInMatrix,
+    ): Promise<string[]> =>
+      z
+        .object({
+          data: z.object({ cards: z.array(z.object({ title: z.string() })) }),
+        })
+        .parse(await list.handler(input, caller))
+        .data.cards.map(({ title }) => title)
+        .sort();
+
+    expect(await titles({})).toEqual(["Mine", "Nobody's", "Sam's"]);
+    expect(await titles({ assigned: "me" })).toEqual(["Mine"]);
+    // Someone who is no member has no cards, and is not given everyone's.
+    expect(
+      await titles(
+        { assigned: "me" },
+        { ...alexInMatrix, actor: { kind: "user", userId: "u-niels" } },
+      ),
+    ).toEqual([]);
+  });
+
+  it("moves and dates several cards on one approval that says so", async () => {
+    const context = await brain([
+      { id: "c1", text: "Pick the route", status: "open" },
+      { id: "c2", text: "Print the maps", status: "blocked" },
+    ]);
+    const { list, act } = await boardTools(context);
+    // What the list says of a card is enough to change it.
+    const { cards } = z
+      .object({
+        data: z.object({
+          cards: z.array(z.object({ id: z.string(), revision: z.string() })),
+        }),
+      })
+      .parse(await list.handler({}, alexInMatrix)).data;
+    const items = cards.map(({ id, revision }) => ({
+      id,
+      revision,
+      dueDate: "2027-01-12",
+      status: "doing",
+    }));
+    const ask = await act.handler({ action: "update", items }, alexInMatrix);
+    if (!("needsConfirmation" in ask)) throw new Error("Expected one review");
+    expect(ask.preview).toBe(
+      [
+        "1. Pick the route — To do → Doing; owner: unassigned (unchanged); due: none → 2027-01-12",
+        "2. Print the maps — Blocked → Doing; owner: unassigned (unchanged); due: none → 2027-01-12",
+      ].join("\n"),
+    );
+    expect(await act.handler(ask.args, alexInMatrix)).toMatchObject({
+      success: true,
+      data: { done: 2 },
+    });
+    expect(await list.handler({}, alexInMatrix)).toMatchObject({
+      data: {
+        cards: [
+          { status: "doing", dueDate: "2027-01-12" },
+          { status: "doing", dueDate: "2027-01-12" },
+        ],
+      },
+    });
+  });
+
+  it("still dates a card that was moved between proposal and approval", async () => {
+    const context = await brain([
+      { id: "c1", text: "Pick the route", status: "open" },
+    ]);
+    const { list, act } = await boardTools(context);
+    const [card] = z
+      .object({
+        data: z.object({ cards: z.array(z.object({ revision: z.string() })) }),
+      })
+      .parse(await list.handler({}, alexInMatrix)).data.cards;
+    const ask = await act.handler(
+      {
+        action: "update",
+        items: [{ id: "c1", revision: card?.revision, dueDate: "2027-01-12" }],
+      },
+      alexInMatrix,
+    );
+    if (!("needsConfirmation" in ask)) throw new Error("Expected a review");
+    await act.handler(
+      {
+        action: "start",
+        items: [{ entityType: "action-item", entityId: "c1" }],
+      },
+      alexInMatrix,
+    );
+    expect(await act.handler(ask.args, alexInMatrix)).toMatchObject({
+      data: { done: 1 },
+    });
+    expect(await list.handler({}, alexInMatrix)).toMatchObject({
+      data: { cards: [{ status: "doing", dueDate: "2027-01-12" }] },
+    });
+  });
+
+  it("refuses a column no step leads to, and one the card is already in", async () => {
+    const context = await brain([
+      { id: "c1", text: "Print the maps", status: "blocked" },
+    ]);
+    const { list, act } = await boardTools(context);
+    const { open } = z
+      .object({ data: z.object({ open: openCardSchema }) })
+      .parse(await list.handler({ card: "c1" }, alexInMatrix)).data;
+    const moveTo = async (status: string): Promise<string> =>
+      JSON.stringify(
+        await act.handler(
+          {
+            action: "update",
+            items: [{ id: "c1", revision: open.revision, status }],
+          },
+          alexInMatrix,
+        ),
+      );
+    expect(await moveTo("open")).toContain(
+      "A card can't go from Blocked to To do.",
+    );
+    expect(await moveTo("blocked")).toContain("No change to the owner");
+  });
 
   it("confirms a project card before creating it, then changes only the requested membership", async () => {
     const context = await brain([]);

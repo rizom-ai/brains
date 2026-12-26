@@ -501,6 +501,12 @@ blocks for authenticated Studio operations. Studio-only capabilities include:
   `queryKey`, for everyone who may open the workspace. The page changes the
   entry through its actions, which the agent should have too, and links to the
   editor for the rest. The page is read again when an entry changes;
+- `ask: workspaceAskOf(read, (query) => input)`, which lets people ask the brain
+  about the whole page: `read` is one of the plugin's own reads that the page's
+  readers may run, and the function turns the page's filters into its input.
+  The brain runs that read as the person asking, each time they ask, and
+  changes things through the plugin's actions; Studio never sends it what the
+  page shows;
 - a form `presentation`: `inline`, `disclosure` behind its button, or
   `in-place`, which shows the text in its `textarea` fields and turns
   it into the form where it stands. An input whose name ends in `revision` is

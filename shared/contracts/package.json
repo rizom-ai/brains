@@ -1,7 +1,7 @@
 {
   "name": "@brains/contracts",
   "license": "Apache-2.0",
-  "version": "0.2.0-alpha.1252",
+  "version": "0.2.0-alpha.1253",
   "dependencies": {
     "@brains/assets": "workspace:*",
     "@brains/utils": "workspace:*"
@@ -41,6 +41,10 @@
     "./studio-entry-context": {
       "types": "./src/studio-entry-context.ts",
       "default": "./src/studio-entry-context.ts"
+    },
+    "./studio-page-context": {
+      "types": "./src/studio-page-context.ts",
+      "default": "./src/studio-page-context.ts"
     }
   },
   "main": "./src/index.ts",

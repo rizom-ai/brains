@@ -1,5 +1,14 @@
 # @brains/opportunity
 
+## 0.2.0-alpha.1253
+
+### Patch Changes
+
+- Updated dependencies [[`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277)]:
+  - @brains/sdk@0.2.0-alpha.1253
+  - @brains/opportunity-pipeline@0.2.0-alpha.1253
+  - @brains/utils@0.2.0-alpha.1253
+
 ## 0.2.0-alpha.1252
 
 ### Patch Changes

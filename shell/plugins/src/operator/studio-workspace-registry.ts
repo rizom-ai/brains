@@ -6,6 +6,8 @@ import {
   type StudioAttentionItem,
   type StudioWorkspaceActor,
   type StudioWorkspaceAgentSurface,
+  type StudioWorkspaceAskSurface,
+  type StudioWorkspaceReading,
   type StudioWorkspaceRegistration,
 } from "../contracts/studio-workspace-contracts";
 import type { UserPermissionLevel } from "@brains/templates";
@@ -14,7 +16,7 @@ import type { StudioSection } from "../contracts/studio-workspace-contracts";
 
 export interface StoredStudioWorkspace extends Omit<
   StudioWorkspaceDescriptor,
-  "entityTypes" | "section"
+  "entityTypes" | "section" | "asks"
 > {
   /** The section the registration named; descriptors default it to Brain. */
   section?: StudioWorkspaceDescriptor["section"];
@@ -29,6 +31,8 @@ export interface StoredStudioWorkspace extends Omit<
   badgeProvider?: StudioWorkspaceRegistration["badgeProvider"];
   attentionProvider?: StudioWorkspaceRegistration["attentionProvider"];
   paletteActions?: StudioWorkspaceRegistration["paletteActions"];
+  /** What the brain reads for a question about the page. */
+  ask?: StudioWorkspaceAskSurface;
   /** What the brain's agent reads and runs here; none when it may not. */
   agent?: StudioWorkspaceAgentSurface;
 }
@@ -194,6 +198,7 @@ export class StudioWorkspaceRegistry {
       entityTypes,
       ...(parsed.lifecycle ? { lifecycle: parsed.lifecycle } : {}),
       ...(parsed.opens ? { opens: parsed.opens } : {}),
+      ...(parsed.ask ? { ask: parsed.ask } : {}),
       ...(parsed.section ? { section: parsed.section } : {}),
       ...(parsed.paletteActions
         ? { paletteActions: parsed.paletteActions }
@@ -277,6 +282,26 @@ export class StudioWorkspaceRegistry {
     return [...this.workspaces.values()].some(
       ({ opens }) => opens?.entityType === entityType,
     );
+  }
+
+  /**
+   * What the brain reads for a question about a page as it stands: none where
+   * the page offers nothing to read, or this level may not open or read it.
+   * It names the read alone; what the asker gets of it, the read decides.
+   */
+  readingOf(
+    id: string,
+    level: UserPermissionLevel,
+    query: unknown,
+  ): (StudioWorkspaceReading & { label: string }) | undefined {
+    const workspace = this.workspaces.get(id);
+    if (!workspace?.ask) return undefined;
+    const floors = [workspace.permission, workspace.ask.permission];
+    return floors.every(
+      (floor) => permissionRank[level] >= permissionRank[floor],
+    )
+      ? { label: workspace.label, ...workspace.ask.reading(query) }
+      : undefined;
   }
 
   get(id: string): StoredStudioWorkspace | undefined {
@@ -443,6 +468,9 @@ export class StudioWorkspaceRegistry {
                 : workspace.entityTypes,
             ...(workspace.lifecycle ? { lifecycle: workspace.lifecycle } : {}),
             ...(workspace.opens ? { opens: workspace.opens } : {}),
+            ...(workspace.ask && meetsFloor(actor, workspace.ask.permission)
+              ? { asks: true as const }
+              : {}),
             // A workspace that names no section belongs to Brain.
             section: workspace.section ?? "brain",
             ...(badge !== undefined ? { badge } : {}),

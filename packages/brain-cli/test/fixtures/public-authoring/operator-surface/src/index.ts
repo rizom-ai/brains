@@ -13,6 +13,7 @@ import {
   defineWorkspaceAction,
   protocol,
   workspaceActionOf,
+  workspaceAskOf,
   z,
   type DashboardOperatorViewBlock,
   type OperatorViewBlock,
@@ -139,6 +140,30 @@ const readingWorkspaceData = z.object({
 type ReadingWorkspaceAction =
   typeof refreshDigest | typeof addReadingItem | typeof connectProvider;
 
+// The agent's own way into the package's work: the runtime offers it as the
+// tool `reading-operator_list` at the read's permission, parses its input and
+// output once, and runs it as the caller, ending it with the caller's request.
+const savedReadings = defineRead({
+  name: "list",
+  description:
+    "List the reader's saved bookmarks with their ids and tags, optionally by tag.",
+  permission: "trusted",
+  input: z.object({
+    tag: z.string().min(1).optional(),
+    limit: z.number().int().min(1).max(50).default(20),
+  }),
+  output: z.object({
+    bookmarks: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        tags: z.array(z.string()),
+      }),
+    ),
+    total: z.number().int().min(0),
+  }),
+});
+
 const readingWorkspace = defineStudioWorkspace({
   id: "reading-library",
   label: "Reading library",
@@ -149,6 +174,10 @@ const readingWorkspace = defineStudioWorkspace({
   query: readingWorkspaceQuery,
   data: readingWorkspaceData,
   actions: [refreshDigest, addReadingItem, connectProvider],
+  // Asked about the page, the brain runs that read at the tag chosen on it.
+  ask: workspaceAskOf(savedReadings, (query) => ({
+    tag: query.get(readingWorkspaceQuery).tag,
+  })),
 
   view({ data }) {
     const tagQuery = {
@@ -341,30 +370,6 @@ const readingWidget = defineDashboardWidget({
       ],
     };
   },
-});
-
-// The agent's own way into the package's work: the runtime offers it as the
-// tool `reading-operator_list` at the read's permission, parses its input and
-// output once, and runs it as the caller, ending it with the caller's request.
-const savedReadings = defineRead({
-  name: "list",
-  description:
-    "List the reader's saved bookmarks with their ids and tags, optionally by tag.",
-  permission: "trusted",
-  input: z.object({
-    tag: z.string().min(1).optional(),
-    limit: z.number().int().min(1).max(50).default(20),
-  }),
-  output: z.object({
-    bookmarks: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        tags: z.array(z.string()),
-      }),
-    ),
-    total: z.number().int().min(0),
-  }),
 });
 
 // One aggregate, available to the agent only through system_analytics.

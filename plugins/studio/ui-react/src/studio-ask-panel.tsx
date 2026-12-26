@@ -13,10 +13,6 @@ import {
   type ChatMessagesResponse,
   type ChatUploadResponse,
 } from "@brains/contracts/chat";
-import {
-  STUDIO_ENTRY_CONTEXT_SOURCE,
-  studioEntryContextItemId,
-} from "@brains/contracts/studio-entry-context";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
@@ -33,6 +29,7 @@ import type { ChatTurnProposals } from "./answer-text";
 import {
   ASK_STARTERS,
   answerChanges,
+  askContext,
   askPlaceholder,
   asksRewrite,
   fieldOf,
@@ -44,6 +41,7 @@ import {
   type AnswerChanges,
   type AskDraft,
   type AskSelection,
+  type AskSubject,
 } from "./ask-panel-model";
 import {
   splitProposals,
@@ -56,6 +54,7 @@ import { usePanelFocus } from "./use-panel-focus";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { resolvedApprovalRequests } from "./chat-workspace-model";
 import { ChatTurn } from "./studio-chat-thread";
 import { useStudioApi } from "./studio-api-context";
 import { studioChatKeys } from "./studio-chat-contracts";
@@ -87,8 +86,8 @@ interface PeerTurn {
 export interface StudioAskPanelProps {
   chatApiPath: string;
   draftStore: StudioChatDraftStore;
-  entityType: string;
-  entityId: string;
+  /** What it is about: an entry, or a page with everything it shows. */
+  subject: AskSubject;
   title: string;
   typeLabel: string;
   /** The open draft, which an answer's changes go into. */
@@ -110,8 +109,9 @@ export interface StudioAskPanelProps {
 }
 
 /**
- * Ask, docked beside the editor. Asking this brain is the entry's own Chat
- * conversation, which full-page Chat shows too; a connected brain is asked
+ * Ask, docked beside the editor or a page. Asking this brain is the entry's or
+ * the page's own Chat conversation, which full-page Chat shows too; a connected
+ * brain is asked
  * directly, as the rewrite bar did. What the person asks this brain to change
  * goes into the open draft at once, with a way back; what it only proposes,
  * and anything of another brain, waits for them. Neither goes straight into
@@ -164,15 +164,16 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
   const askedSelectionRef = useRef<AskSelection | null>(null);
   const who = props.agents.find((agent) => agent.id === whoId) ?? null;
 
-  // The conversation about this entry: one per person and entry, kept.
+  // The conversation about this: one per person and entry or page, kept.
+  const { sourceId, itemId } = askContext(props.subject);
   useEffect(() => {
     let current = true;
     setOpening("opening");
     chatClient
       .openContextSession({
         version: 1,
-        sourceId: STUDIO_ENTRY_CONTEXT_SOURCE,
-        itemId: studioEntryContextItemId(props.entityType, props.entityId),
+        sourceId,
+        itemId,
         titleSeed: (props.title.trim() || props.typeLabel).slice(0, 160),
       })
       .then(({ conversationId }) => {
@@ -198,7 +199,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
       current = false;
     };
     // The title seeds a new conversation only; renaming must not reopen it.
-  }, [chatClient, props.entityType, props.entityId, attempt]);
+  }, [chatClient, sourceId, itemId, attempt]);
 
   // A chat can be shared from Chat, so this is asked and not assumed.
   const { readers } = useChatReaders({ chatClient, sessionId });
@@ -243,6 +244,9 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     navigateToSession: (conversationId) => {
       if (conversationId) setSessionId(conversationId);
     },
+    ...(props.subject.kind === "page" && {
+      viewing: { query: props.subject.query },
+    }),
   });
   const { visibleMessages, historyFailed, retryHistory } = useChatThread({
     chatClient,
@@ -325,6 +329,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
 
   // Repeat a question with its original recipient and passage. A retry must
   // not send the current selection, a newly saved body or the next draft.
+  const { subject } = props;
   const askPeer = useCallback(
     (
       {
@@ -335,6 +340,8 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
       }: Pick<PeerTurn, "agent" | "question" | "selection" | "passage">,
       retryId?: string,
     ): void => {
+      // A connected brain is sent a passage, and a page has none.
+      if (subject.kind !== "entry") return;
       setNotice(null);
       const turn: PeerTurn = {
         id: crypto.randomUUID(),
@@ -352,8 +359,8 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
       );
       api
         .requestAgentAnswer({
-          entityType: props.entityType,
-          id: props.entityId,
+          entityType: subject.entityType,
+          id: subject.entityId,
           agent: agent.id,
           instruction: question,
           selection: passage,
@@ -376,7 +383,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           );
         });
     },
-    [api, props.entityId, props.entityType],
+    [api, subject],
   );
 
   const storedMessages = (): readonly ChatHistoryMessage[] =>
@@ -530,6 +537,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     },
   });
 
+  const resolvedApprovals = resolvedApprovalRequests(visibleMessages);
   // Chat's turns and the connected brains' answers, in the order they came.
   const turns = [
     ...visibleMessages.map((message) => ({
@@ -544,6 +552,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           speaker="Your brain"
           onAction={runSuggestedAction}
           onApproval={respondToApproval}
+          resolvedApprovals={resolvedApprovals}
           proposals={proposalsFor(
             askedSelectionRef.current,
             message.fromBrains ?? [],
@@ -672,9 +681,11 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           <p {...stylex.props(s.notice)}>
             {props.selection
               ? "Ask about the selected passage, or have it rewritten."
-              : props.fields.length > 0
-                ? `Ask about this ${props.typeLabel}, or say what to change in it. Select a passage to ask about it alone.`
-                : `Ask about this ${props.typeLabel}, or say what should happen with it.`}
+              : subject.kind === "page"
+                ? "Ask about everything on this page, or say what to change on it."
+                : props.fields.length > 0
+                  ? `Ask about this ${props.typeLabel}, or say what to change in it. Select a passage to ask about it alone.`
+                  : `Ask about this ${props.typeLabel}, or say what should happen with it.`}
           </p>
         ) : (
           turns.map((turn) => turn.node)

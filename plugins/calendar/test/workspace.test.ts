@@ -199,6 +199,17 @@ describe("the Calendar page", () => {
     expect(on("2027-03-29").map((item) => item["time"])).toEqual(["09:30"]);
   });
 
+  it("has the brain read the month it shows", () => {
+    expect(brain.asked({ month: "2027-04", view: "list" })).toEqual({
+      tool: "calendar_list",
+      input: { month: "2027-04" },
+    });
+    expect(brain.asked({})).toEqual({
+      tool: "calendar_list",
+      input: { month: "this" },
+    });
+  });
+
   it("opens an event that has no page of its own in the list", async () => {
     brain = await calendarBrain({
       fetchCalendar: async () =>

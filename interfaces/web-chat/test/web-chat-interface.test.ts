@@ -3,6 +3,7 @@ import {
   agentActionContract,
   createExternalActorId,
   studioEntryContextContract,
+  studioPageContextContract,
   studioApprovalRequested,
 } from "@brains/contracts";
 import { coerceConversationMetadata } from "@brains/plugins";
@@ -660,6 +661,102 @@ describe("WebChatPlugin", () => {
 
   it("refuses a turn about an entry the asker cannot read", async () => {
     const { response, agent } = await entryTurn(null);
+
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+
+  // Chat beside a page of Studio is told what to read, at the page's filters.
+  async function pageTurn(
+    page: unknown,
+    viewing?: { query: Record<string, string> },
+  ): Promise<{
+    response: Response;
+    agent: ReturnType<typeof createSpyAgentService>;
+    asked: unknown[];
+  }> {
+    const agent = createSpyAgentService();
+    harness.setAgentService(agent);
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("page-context", "web-chat", {
+            metadata: JSON.stringify({
+              contextHandoff: {
+                version: 1,
+                sourceId: "studio-page",
+                itemId: "action-board:board",
+                titleSeed: "Board",
+              },
+            }),
+          }),
+        ],
+        messagesByConversation: { "page-context": [] },
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const asked: unknown[] = [];
+    harness.subscribe(studioPageContextContract.name, async (message) => {
+      asked.push(message.payload);
+      return { success: true, data: page };
+    });
+    await harness.finalizeRegistration();
+    const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+      new Request("http://brain/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: "page-context",
+          ...(viewing && { viewing }),
+          messages: [
+            {
+              role: "user",
+              parts: [{ type: "text", text: "What is stuck here?" }],
+            },
+          ],
+        }),
+      }),
+    );
+    return { response, agent, asked };
+  }
+
+  it("tells a turn about a page what to read, at the filters it stands on", async () => {
+    const { response, agent, asked } = await pageTurn(
+      {
+        label: "Board",
+        tool: "action-board_list",
+        input: { assigned: "me" },
+      },
+      { query: { assigned: "me" } },
+    );
+
+    expect(response.status).toBe(200);
+    expect(asked[0]).toEqual({
+      page: "action-board:board",
+      query: { assigned: "me" },
+      level: "admin",
+    });
+    const [attachment] = agent.chatCalls[0]?.context?.attachments ?? [];
+    expect(attachment).toMatchObject({
+      filename: "open-page.md",
+      content: expect.stringContaining(
+        'action-board_list, input {"assigned":"me"}',
+      ),
+    });
+  });
+
+  it("is about the whole page when it is asked from Chat itself", async () => {
+    const { asked } = await pageTurn({
+      label: "Board",
+      tool: "action-board_list",
+      input: {},
+    });
+    expect(asked[0]).toMatchObject({ query: {} });
+  });
+
+  it("refuses a turn about a page the asker may not open", async () => {
+    const { response, agent } = await pageTurn(null);
 
     expect(response.status).toBe(409);
     expect(agent.chatCalls).toHaveLength(0);

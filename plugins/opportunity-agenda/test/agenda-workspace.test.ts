@@ -369,6 +369,18 @@ async function opened(
   return made;
 }
 
+it("has the brain read what the page shows, at its lens and section", async () => {
+  const { registration } = await opened();
+  expect(registration.ask?.permission).toBe("admin");
+  expect(
+    registration.ask?.reading({ lens: "grants", show: "decide", triage: "x" }),
+  ).toEqual({
+    tool: "opportunity-agenda_list",
+    input: { lens: "grants", show: "decide" },
+  });
+  expect(registration.ask?.reading({ lens: "nonsense" }).input).toEqual({});
+});
+
 it("proposes a project without changing the watch record, and refuses a stale proposal after ordinary Go for it", async () => {
   const { registration, service } = await opened();
   const before = await service.getEntity({

@@ -10,6 +10,7 @@ import {
   type ChatMessage,
   type ChatEditing,
   type ChatUploadResponse,
+  type ChatViewing,
 } from "@brains/contracts/chat";
 import {
   approvalResponseMessage,
@@ -50,6 +51,8 @@ export interface ChatStreamInput {
   uploading: boolean;
   uploadAttemptCount: number;
   navigateToSession: (conversationId?: string, preserveWork?: boolean) => void;
+  /** The page the conversation is about, as it stands: every question is about that. */
+  viewing?: ChatViewing | undefined;
 }
 
 export interface ChatStream {
@@ -112,7 +115,10 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     uploading,
     uploadAttemptCount,
     navigateToSession,
+    viewing,
   } = input;
+  const viewingRef = useRef(viewing);
+  viewingRef.current = viewing;
   const [pendingMessages, setPendingMessages] = useState<ChatHistoryMessage[]>(
     [],
   );
@@ -201,6 +207,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
             messages,
             trigger: "submit-message",
             ...(editing && { editing }),
+            ...(viewingRef.current && { viewing: viewingRef.current }),
           },
           { signal: controller.signal },
         );

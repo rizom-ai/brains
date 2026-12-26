@@ -9,7 +9,6 @@ import {
 } from "@brains/operator-view-react";
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -31,7 +30,8 @@ import { headStyles } from "./studio-page-head.styles";
 import { WorkspaceRecordShare } from "./workspace-record-share";
 import { StudioAskToggle } from "./studio-ask-toggle";
 import { askStyles } from "./studio-ask-panel.styles";
-import { AskBesideRecord } from "./studio-open-record";
+import { AskBesidePage, AskBesideRecord } from "./studio-open-record";
+import { useAskSubject } from "./use-ask-subject";
 import * as stylex from "@stylexjs/stylex";
 
 import type { StudioAppViewProps } from "./app-view-props";
@@ -196,21 +196,12 @@ export function StudioWorkspacePane(
   // phone: the top bar leads back to the list it opened from.
   const [detail, setDetail] = useState<OperatorOpenDetail | null>(null);
   const ask = props.ask;
-  const title = detail?.title;
-  const recordType = detail?.record?.entityType;
-  const recordId = detail?.record?.id;
-  const record = useMemo(
-    () =>
-      recordType !== undefined && recordId !== undefined
-        ? { entityType: recordType, id: recordId, title: title ?? recordId }
-        : null,
-    [recordType, recordId, title],
-  );
-  const setRecord = ask?.setRecord;
-  useEffect(() => {
-    setRecord?.(record);
-    return (): void => setRecord?.(null);
-  }, [setRecord, record]);
+  const { record, page } = useAskSubject({
+    detail,
+    active: props.workspaces.find(({ id }) => id === activeWorkspaceId),
+    tell: ask?.setBeside,
+  });
+  const beside = record ?? page;
   // Reached from ⌘K to fill in an action: its form opens, once.
   const [wanted] = useState(() =>
     typeof window === "undefined"
@@ -239,7 +230,7 @@ export function StudioWorkspacePane(
     <div
       {...stylex.props(
         askStyles.row,
-        !(ask?.open && record) && askStyles.closed,
+        !(ask?.open && beside) && askStyles.closed,
       )}
     >
       <main
@@ -288,9 +279,12 @@ export function StudioWorkspacePane(
               }
             : {})}
           {...((declarativeHead.primaryAction !== undefined ||
+            (ask !== undefined && page !== null) ||
             (detail?.record !== undefined && activeWorkspaceId !== null)) && {
             action: (
               <div {...stylex.props(headStyles.actions)}>
+                {/* The top bar has Ask; on a phone the page's action has its place. */}
+                {ask && page && <StudioAskToggle ask={ask} placement="bar" />}
                 {declarativeHead.primaryAction &&
                   (activeWorkspaceId === "action-board:board" &&
                   declarativeHead.primaryAction.actionId === "create" ? (
@@ -373,6 +367,9 @@ export function StudioWorkspacePane(
       </main>
       {ask?.open && record && (
         <AskBesideRecord ask={ask} record={record} types={props.types} />
+      )}
+      {ask?.open && page && !record && (
+        <AskBesidePage ask={ask} open={page} query={workspaceQuery} />
       )}
     </div>
   ) : null;
