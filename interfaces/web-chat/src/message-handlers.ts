@@ -73,10 +73,12 @@ export async function handleMessagesRequest(
         ? { playbook: progress.data }
         : {}),
       messages: messages.map((message) => {
+        // What the brain read along with a question, such as the open entry,
+        // has no source: nobody attached it, so nobody is shown it.
         const attachments = getStoredMessageAttachments(
           message.metadata,
           message.timestamp,
-        );
+        ).filter(({ source }) => source !== undefined);
         const cards = getStoredMessageCards(message.metadata);
         // Only host-recorded names, outcomes and public error codes. Never
         // expose retrieval facts, tool inputs, or results as activity history.

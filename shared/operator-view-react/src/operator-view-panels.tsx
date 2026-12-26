@@ -475,7 +475,9 @@ function ColumnsBlock(
       density={components.density}
       joined={components.density === "comfortable"}
       primary={region(block.primary)}
-      aside={alone ? undefined : region(block.aside)}
+      aside={
+        alone || block.aside.length === 0 ? undefined : region(block.aside)
+      }
     />
   );
 }

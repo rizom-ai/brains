@@ -43,6 +43,7 @@ import {
   type Progress,
 } from "./project-home-model";
 import { home as s } from "./project-home.styles";
+import { readOnlyDraft } from "./ask-panel-model";
 import { useStudioApi } from "./studio-api-context";
 import { editorClassName as css } from "./studio-editor.styles";
 import { getStudioRouterBasePath } from "./studio-router";
@@ -321,13 +322,11 @@ export default function ProjectHome({
               entityId={current.id}
               title={entityTitle(current)}
               typeLabel="project"
-              savedBody={text(current, "goal")}
-              unsaved={false}
+              draft={readOnlyDraft(text(current, "goal"))}
               selection={null}
               onClearSelection={() => undefined}
               fields={[]}
               agents={[]}
-              onApply={() => "Open the brief to edit it."}
               onClose={() => setTalking(undefined)}
               onOpenInChat={(room) => navigate(studioRoomPath(room))}
             />

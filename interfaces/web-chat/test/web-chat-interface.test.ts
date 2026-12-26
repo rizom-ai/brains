@@ -5381,6 +5381,55 @@ describe("WebChatPlugin", () => {
     expect(response?.status).toBe(403);
   });
 
+  it("shows what a person attached to a question, not what the brain read along with it", async () => {
+    const passage = {
+      kind: "text",
+      filename: "selection.md",
+      mediaType: "text/markdown",
+      sizeBytes: 12,
+      source: {
+        kind: "upload",
+        id: "upload-6f1d2c3b-8a4e-4d5f-9b6a-7c8d9e0f1a2b",
+      },
+    };
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [makeConversation("web-session", "web-chat")],
+        messagesByConversation: {
+          "web-session": [
+            makeMessage(
+              "message-1",
+              "web-session",
+              "user",
+              "Shorten this.",
+              JSON.stringify({
+                attachments: [
+                  {
+                    kind: "text",
+                    filename: "open-entry.md",
+                    mediaType: "text/markdown",
+                    sizeBytes: 900,
+                  },
+                  passage,
+                ],
+              }),
+            ),
+          ],
+        },
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const response = await getRoute(
+      plugin,
+      "/api/chat/messages",
+      "GET",
+    )?.handler(new Request("http://brain/api/chat/messages?id=web-session"));
+    expect(await response?.json()).toMatchObject({
+      messages: [{ attachments: [{ filename: "selection.md" }] }],
+    });
+  });
+
   it("loads stored generated attachment, source citation, and action cards for an Admin", async () => {
     const actionsCard = {
       kind: "actions",

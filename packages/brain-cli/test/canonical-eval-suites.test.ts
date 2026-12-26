@@ -86,6 +86,7 @@ const suiteNames = [
   "paperstage-reports",
   "providers",
   "capabilities",
+  "calendar",
   "network",
   "team",
   "docs",
@@ -111,6 +112,8 @@ const expectedMembers: Record<SuiteName, string> = {
     "a2a admin agents analytics ask-content atproto auth-service blog chat comment conflict content-pipeline conversation-memory dashboard decks directory-sync document email faq form image link mcp newsletter note notifications onboarding pamphlet playbooks portfolio profile prompt public-spend references refined-note series site-builder site-content site-info social-media stock-photo studio style-guide topics translation unified-inbox video web-chat webdav",
   capabilities:
     "a2a action-board admin agents analytics ask-content atproto auth-service blog chat comment conflict content-pipeline conversation-memory dashboard decks directory-sync document email faq form image link linkedin-import linkedin-publishing mcp newsletter note notifications onboarding opportunity pamphlet playbooks portfolio profile prompt public-spend references refined-note series site-builder site-content site-info social-media stock-photo studio style-guide topics translation unified-inbox video web-chat webdav",
+  calendar:
+    "a2a admin agents ask-content auth-service calendar chat comment conflict conversation-memory dashboard directory-sync document email faq image link mcp note notifications profile prompt public-spend refined-note studio style-guide topics unified-inbox web-chat webdav",
   network:
     "a2a admin agents analytics ask-content atproto atproto-registry auth-service blog chat comment conflict content-pipeline conversation-memory dashboard decks directory-sync document email faq form image link mcp newsletter note notifications onboarding pamphlet playbooks portfolio profile prompt public-spend references refined-note series site-builder site-content site-info social-media stock-photo studio style-guide topics translation unified-inbox video web-chat webdav",
   docs: "a2a admin agents analytics ask-content auth-service blog chat comment conflict conversation-memory dashboard decks directory-sync docs email faq form guides link mcp note notifications pamphlet profile prompt public-spend refined-note site-builder site-content site-info studio style-guide topics translation unified-inbox web-chat webdav",
@@ -124,6 +127,7 @@ const expectedCaseCounts: Record<SuiteName, number> = {
   "paperstage-reports": 3,
   providers: 2,
   capabilities: 30,
+  calendar: 3,
   network: 25,
   team: 57,
   docs: 8,
@@ -379,7 +383,7 @@ describe("canonical eval recipe ladder", () => {
         ),
       )
     ).flat();
-    expect(testCases.length).toBe(324);
+    expect(testCases.length).toBe(327);
     for (const testCase of testCases) {
       expect(
         testCase.tags?.filter(

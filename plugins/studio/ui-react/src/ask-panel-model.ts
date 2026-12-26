@@ -1,6 +1,6 @@
 import type { A2APeerAnswer } from "@brains/contracts";
 import type { ChatHistoryMessage } from "@brains/contracts/chat";
-import type { ProposalField } from "./chat-proposals";
+import type { Proposal, ProposalField } from "./chat-proposals";
 
 /** A passage selected in the body when the question was asked. */
 export interface AskSelection {
@@ -137,4 +137,135 @@ export function askPlaceholder(input: {
 }): string {
   const about = input.selected ? "the selection" : `this ${input.typeLabel}`;
   return input.who ? `Ask ${input.who} about ${about}…` : `Ask about ${about}…`;
+}
+
+/** The open draft, as Ask reads it and writes in it. */
+export interface AskDraft {
+  /** A field's text as it stands in the editor. */
+  read: (field: string) => string;
+  /** The same field as it is saved, which is what this brain reads. */
+  saved: (field: string) => string;
+  /** Puts text in a field; `fromBrains` are those whose content it may hold. */
+  write: (field: string, text: string, fromBrains: readonly string[]) => void;
+}
+
+/** What Ask is beside when nothing there is edited: read, never written. */
+export function readOnlyDraft(body: string): AskDraft {
+  const read = (field: string): string => (field === "body" ? body : "");
+  return { read, saved: read, write: (): void => {} };
+}
+
+/** The longest text the brain is shown whole, so may write whole again. */
+const WHOLE_TEXT = 50_000;
+
+/** The field an answer's text ends up in: a selection is part of the body. */
+export function fieldOf({ field }: Proposal): string {
+  return field === "selection" ? "body" : field;
+}
+
+/** A field's text with what an answer wrote put in it, or why it cannot be. */
+export function withAnswerText(
+  current: string,
+  proposal: Proposal,
+  selection: AskSelection | null,
+): { text: string } | { refused: string } {
+  if (proposal.field === "selection") {
+    const text = selection
+      ? replaceSelection(current, selection, proposal.text)
+      : null;
+    return text === null
+      ? {
+          refused:
+            "The selected passage has changed. Select it again and ask once more.",
+        }
+      : { text };
+  }
+  const { from } = proposal;
+  if (from !== undefined) {
+    const text = replaceSelection(
+      current,
+      { from: 0, to: 0, text: from },
+      proposal.text,
+    );
+    return !from || text === null
+      ? {
+          refused:
+            "The passage to change is not in the text as your brain quoted it. Select it, then ask again.",
+        }
+      : { text };
+  }
+  if (current.length > WHOLE_TEXT)
+    return {
+      refused:
+        "This text is too long to replace whole. Select a passage, then ask again.",
+    };
+  return { text: proposal.text };
+}
+
+/** Whether what an answer wrote stands in the field already. */
+export function isInText(current: string, { text, from }: Proposal): boolean {
+  if (from === undefined) return current === text;
+  const replaced = !current.includes(from) || text.includes(from);
+  return replaced && current.includes(text);
+}
+
+/** What an answer changed: each field as it was, and as it is now. */
+export type AnswerChanges = ReadonlyMap<
+  string,
+  { before: string; after: string }
+>;
+
+/**
+ * What an answer's changes make of the draft: every one, or none and why. A
+ * whole field is only replaced when it still is what the brain was asked
+ * about, so nothing written meanwhile is lost; a passage may be replaced
+ * wherever it still stands. What was only proposed is left to the person.
+ */
+export function answerChanges(
+  proposals: readonly Proposal[],
+  options: {
+    read: (field: string) => string;
+    /** The field as it was when the question was asked. */
+    asked: (field: string) => string;
+    selection: AskSelection | null;
+  },
+): AnswerChanges | { refused: string } {
+  return proposals
+    .filter(({ kind }) => kind !== "proposal")
+    .reduce((made: AnswerChanges | { refused: string }, proposal) => {
+      if ("refused" in made) return made;
+      const field = fieldOf(proposal);
+      const before = made.get(field)?.before ?? options.read(field);
+      if (
+        proposal.kind === "change" &&
+        proposal.field !== "selection" &&
+        before !== options.asked(field)
+      )
+        return {
+          refused:
+            "The text changed while your brain was writing. Read its version, then apply it if you still want it.",
+        };
+      const next = withAnswerText(
+        made.get(field)?.after ?? before,
+        proposal,
+        options.selection,
+      );
+      return "refused" in next
+        ? next
+        : new Map([...made, [field, { before, after: next.text }]]);
+    }, new Map());
+}
+
+/** What is written but not saved, for the brain to read in place of the saved text. */
+export function unsavedText(
+  draft: Pick<AskDraft, "read" | "saved">,
+  fields: readonly ProposalField[],
+): string {
+  return fields
+    .filter(
+      ({ name }) =>
+        name !== "selection" && draft.read(name) !== draft.saved(name),
+    )
+    .map(({ name, label }) => `# ${name} (${label})\n\n${draft.read(name)}`)
+    .join("\n\n");
 }

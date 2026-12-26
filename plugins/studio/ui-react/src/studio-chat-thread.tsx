@@ -1,5 +1,4 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
 import { ChatAnswer } from "./studio-chat-document";
 import { StudioChatAttachment } from "./studio-chat-attachment";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -22,10 +21,12 @@ import { StudioMarkdown, useStudioLinkNavigation } from "./studio-markdown";
 import { getStudioRouterBasePath } from "./studio-router";
 import { isPlainLinkClick } from "./link-click";
 import {
-  splitProposals,
-  type Proposal,
-  type ProposalField,
-} from "./chat-proposals";
+  ChangedText,
+  ProposedText,
+  type ChatTurnProposals,
+} from "./answer-text";
+import { fieldOf, isInText } from "./ask-panel-model";
+import { splitProposals, type Proposal } from "./chat-proposals";
 import { linkCitedTitles, sourceHref } from "./chat-mentions";
 import { parseEntryAddress } from "@brains/utils/entry-address";
 import { openOtherBrainEntry, studioCopyHref } from "./entry-link-open";
@@ -74,13 +75,6 @@ export function ChatEmptyState(props: {
   );
 }
 
-/** What a turn beside an open entry does with the text an answer proposes. */
-export interface ChatTurnProposals {
-  fields: readonly ProposalField[];
-  onApply: (proposal: Proposal) => void;
-  onTryAnother: (proposal: Proposal) => void;
-}
-
 export function ChatTurn(props: {
   disabled: boolean;
   message: ChatHistoryMessage;
@@ -97,8 +91,8 @@ export function ChatTurn(props: {
   /** On the Chat page, your brain's answers read in the manuscript face. */
   reading?: "manuscript" | undefined;
   /**
-   * Beside an open entry, text an answer proposes for one of its fields is a
-   * card that applies it to the draft, instead of a code block.
+   * Beside an open entry, text an answer holds for one of its fields is a
+   * card instead of a code block: what it changed, or what it proposes.
    */
   proposals?: ChatTurnProposals | undefined;
   resolvedApprovals?: ReadonlySet<ChatCard>;
@@ -123,6 +117,16 @@ export function ChatTurn(props: {
     props.proposals && props.message.role === "assistant"
       ? splitProposals(props.message.content, props.proposals.fields)
       : { prose: props.message.content, proposals: [] };
+  // A change that is in the text says so; one that is not can still be applied.
+  const { proposals } = props;
+  const undo = proposals?.onUndo;
+  const isChanged = (proposal: Proposal): boolean =>
+    proposal.kind !== "proposal" &&
+    (undo !== undefined ||
+      (proposals !== undefined &&
+        isInText(proposals.read(fieldOf(proposal)), proposal)));
+  const changes = split.proposals.filter(isChanged);
+  const proposed = split.proposals.filter((one) => !isChanged(one));
   const turn = (
     <article
       className={chatClass(
@@ -173,43 +177,22 @@ export function ChatTurn(props: {
         )}
       >
         {activity && <ChatActivity events={activity} live={false} />}
-        {split.proposals.map((proposal) => (
-          <section
-            key={proposal.field}
-            className={chatClass("studio-chat-proposal", chatLayout.card)}
-            aria-label={`Proposed ${proposal.label.toLowerCase()}`}
-            data-studio-chat-proposal={proposal.field}
-          >
-            <p className={chatClass("", chatLayout.kicker)}>{proposal.label}</p>
-            <blockquote className={chatClass("", chatLayout.cardText)}>
-              {proposal.text}
-            </blockquote>
-            <div
-              className={chatClass("studio-chat-actions", chatLayout.actions)}
-            >
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={props.disabled}
-                onClick={() => props.proposals?.onApply(proposal)}
-              >
-                {proposal.field === "selection"
-                  ? "Replace selection"
-                  : `Apply to ${proposal.label.toLowerCase()}`}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={props.disabled}
-                onClick={() => props.proposals?.onTryAnother(proposal)}
-              >
-                Try another
-              </Button>
-            </div>
-          </section>
-        ))}
+        {changes.length > 0 && (
+          <ChangedText
+            changes={changes}
+            disabled={props.disabled}
+            onUndo={undo}
+          />
+        )}
+        {proposals &&
+          proposed.map((proposal, index) => (
+            <ProposedText
+              key={index}
+              proposal={proposal}
+              disabled={props.disabled}
+              proposals={proposals}
+            />
+          ))}
         {split.prose ? (
           props.message.role === "assistant" ? (
             <StudioMarkdown

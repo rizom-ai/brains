@@ -46,6 +46,14 @@ import {
   type GoogleConnection,
 } from "./google/connection";
 import type { CalendarEntry } from "./model";
+import { openEvent } from "./opened-event";
+import {
+  calendarDetails,
+  calendarReword,
+  changeDetails,
+  editEvent,
+  rewordEvent,
+} from "./event-changes";
 import { publicEvents } from "./public-events";
 import packageJson from "../package.json";
 import {
@@ -63,6 +71,7 @@ import {
   addEvent,
   calendarAdd,
   calendarReschedule,
+  noEvent,
   rescheduleEvent,
 } from "./planning";
 import {
@@ -108,6 +117,7 @@ export interface CalendarState {
     asked: {
       month?: string | undefined;
       view?: CalendarData["tab"] | undefined;
+      event?: string | undefined;
     },
     outcome?: CalendarData["outcome"],
   ): Promise<CalendarData>;
@@ -296,7 +306,17 @@ export function createCalendarPackage(
             const tab = asked.view ?? "month";
             const admin = caller?.permission === "admin";
             const today = dayIn(now(), timezone);
-            const month = asked.month ?? today.slice(0, 7);
+            const open =
+              asked.event === undefined
+                ? undefined
+                : await openEvent(entities, asked.event, timezone);
+            const thisMonth = today.slice(0, 7);
+            const starts = open?.date.slice(0, 7) ?? thisMonth;
+            // An event opened by itself shows where it is; one that has been
+            // repeating since before is in this month too.
+            const month =
+              asked.month ??
+              (open?.recurrence && starts < thisMonth ? thisMonth : starts);
             const grid = gridOf(month);
             const listing = await read(caller, entities, {
               from: grid.from,
@@ -316,6 +336,8 @@ export function createCalendarPackage(
               links: admin ? (await feed.read()).links : [],
               ...(admin ? { google: await google.status() } : {}),
               ...(admin && outcome ? { outcome } : {}),
+              ...(asked.event === undefined ? {} : { asked: asked.event }),
+              ...(open ? { open } : {}),
             };
           },
           feed,
@@ -336,12 +358,14 @@ export function createCalendarPackage(
           refresh,
           resetLinks,
           disconnectGoogle,
+          edit,
+          details,
         ] = calendarWorkspaceActions;
         return [
           calendarWorkspace.bind(context, {
             load: ({ caller, entities, query }) => {
-              const { month, view, google } = query.get(calendarQuerySchema);
-              return state.page(caller, entities, { month, view }, google);
+              const { google, ...asked } = query.get(calendarQuerySchema);
+              return state.page(caller, entities, asked, google);
             },
             actions: [
               add.bind(context, ({ entities, input, config }) =>
@@ -356,6 +380,12 @@ export function createCalendarPackage(
               refresh.bind(context, () => state.refresh()),
               resetLinks.bind(context, () => state.feed.reset()),
               disconnectGoogle.bind(context, () => state.google.disconnect()),
+              edit.bind(context, ({ entities, input, config }) =>
+                editEvent(entities, input, config.timezone),
+              ),
+              details.bind(context, ({ entities, input }) =>
+                changeDetails(entities, input),
+              ),
             ],
           }),
         ];
@@ -363,8 +393,18 @@ export function createCalendarPackage(
       operations: (context) => {
         const { state } = context;
         return [
-          calendarList.bind(context, ({ caller, entities, input }) =>
-            state.read(caller, entities, input),
+          calendarList.bind(
+            context,
+            async ({ caller, entities, input, config }) => {
+              const listing = await state.read(caller, entities, input);
+              if (input.event === undefined) return listing;
+              const open = await openEvent(
+                entities,
+                input.event,
+                config.timezone,
+              );
+              return { ...listing, open: open ?? noEvent(input.event) };
+            },
           ),
           calendarLinks.bind(context, () => state.feed.read()),
           calendarResetLinks.bind(context, () => state.feed.reset()),
@@ -390,6 +430,12 @@ export function createCalendarPackage(
           ),
           calendarReschedule.bind(context, ({ entities, input, config }) =>
             rescheduleEvent(entities, input, config.timezone),
+          ),
+          calendarReword.bind(context, ({ entities, input }) =>
+            rewordEvent(entities, input),
+          ),
+          calendarDetails.bind(context, ({ entities, input }) =>
+            changeDetails(entities, input),
           ),
         ];
       },

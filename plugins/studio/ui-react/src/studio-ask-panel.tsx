@@ -10,6 +10,7 @@ import type { A2APeerAnswer } from "@brains/contracts";
 import {
   createChatClient,
   type ChatHistoryMessage,
+  type ChatMessagesResponse,
   type ChatUploadResponse,
 } from "@brains/contracts/chat";
 import {
@@ -28,24 +29,36 @@ import {
   type ReactNode,
 } from "react";
 import type { AgentTarget } from "./api";
+import type { ChatTurnProposals } from "./answer-text";
 import {
   ASK_STARTERS,
+  answerChanges,
   askPlaceholder,
   asksRewrite,
+  fieldOf,
   peerAnswerCards,
   peerAnswerError,
   peerPassage,
+  unsavedText,
+  withAnswerText,
+  type AnswerChanges,
+  type AskDraft,
   type AskSelection,
 } from "./ask-panel-model";
-import type { Proposal, ProposalField } from "./chat-proposals";
+import {
+  splitProposals,
+  type Proposal,
+  type ProposalField,
+} from "./chat-proposals";
 import { askStyles as s } from "./studio-ask-panel.styles";
 import { Composer } from "./studio-chat-composer";
 import { usePanelFocus } from "./use-panel-focus";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
-import { ChatTurn, type ChatTurnProposals } from "./studio-chat-thread";
+import { ChatTurn } from "./studio-chat-thread";
 import { useStudioApi } from "./studio-api-context";
+import { studioChatKeys } from "./studio-chat-contracts";
 import { errorMessage } from "./ui-utils";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatReaders } from "./use-chat-readers";
@@ -78,27 +91,15 @@ export interface StudioAskPanelProps {
   entityId: string;
   title: string;
   typeLabel: string;
-  /** The saved body, which this brain and a connected one both read. */
-  savedBody: string;
-  /** The draft differs from the saved entry, which is what Ask reads. */
-  unsaved: boolean;
+  /** The open draft, which an answer's changes go into. */
+  draft: AskDraft;
   /** The passage selected in the body, which the panel is then about. */
   selection: AskSelection | null;
   onClearSelection: () => void;
-  /** The fields an answer may propose text for. */
+  /** The fields an answer may write text for; none for who cannot edit it. */
   fields: readonly ProposalField[];
   /** Brains this one is connected to, which can be asked directly. */
   agents: readonly AgentTarget[];
-  /**
-   * Put a proposal in the open draft; the selection is the one it was asked
-   * about, and `fromBrains` those whose shared content the answer may hold.
-   * Answers why it could not, or null when it did.
-   */
-  onApply: (
-    proposal: Proposal,
-    selection: AskSelection | null,
-    fromBrains: readonly string[],
-  ) => string | null;
   onClose: () => void;
   /** Kept, but not shown: a conversation with others is in its place. */
   hidden?: boolean | undefined;
@@ -111,8 +112,10 @@ export interface StudioAskPanelProps {
 /**
  * Ask, docked beside the editor. Asking this brain is the entry's own Chat
  * conversation, which full-page Chat shows too; a connected brain is asked
- * directly, as the rewrite bar did. A proposal goes into the draft, never
- * straight into the stored entry.
+ * directly, as the rewrite bar did. What the person asks this brain to change
+ * goes into the open draft at once, with a way back; what it only proposes,
+ * and anything of another brain, waits for them. Neither goes straight into
+ * the stored entry.
  */
 export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
   const panelRef = useRef<HTMLElement>(null);
@@ -139,6 +142,18 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
   // The selection being uploaded; sending waits until it is attached.
   const [uploadingText, setUploadingText] = useState<string | null>(null);
   const uploading = uploadingText !== null;
+  // What each answer changed in the draft, until it is taken out again.
+  const [changes, setChanges] = useState<ReadonlyMap<string, AnswerChanges>>(
+    () => new Map(),
+  );
+  // What the person last applied, while the notice about it is shown.
+  const [applied, setApplied] = useState<{
+    notice: string;
+    made: AnswerChanges;
+  } | null>(null);
+  // An answer comes in later: it goes into the draft as it is by then.
+  const latest = useRef(props);
+  latest.current = props;
   // The selection that could not be attached: only the reader tries it again.
   const [failedText, setFailedText] = useState<string | null>(null);
   const mountedRef = useRef(false);
@@ -364,17 +379,77 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     [api, props.entityId, props.entityType],
   );
 
+  const storedMessages = (): readonly ChatHistoryMessage[] =>
+    queryClient.getQueryData<ChatMessagesResponse>(
+      studioChatKeys.messages(sessionId ?? ""),
+    )?.messages ?? [];
+
+  /** Asks this brain, and puts what it was asked to change in the draft. */
+  const ask = async (
+    question: string,
+    selection = props.selection,
+  ): Promise<void> => {
+    const { draft: open, fields } = props;
+    askedSelectionRef.current = selection;
+    const before = new Set(storedMessages().map(({ id }) => id));
+    const asked = new Map(fields.map(({ name }) => [name, open.read(name)]));
+    const unsaved = unsavedText(open, fields);
+    await submitPrompt(
+      question,
+      // Only who can edit it has a text for the answer to change.
+      fields.length > 0 ? { ...(unsaved && { unsaved }) } : undefined,
+    );
+    const answer = storedMessages().at(-1);
+    // Only the answer to this question, and never another brain's words.
+    if (
+      !mountedRef.current ||
+      answer?.role !== "assistant" ||
+      before.has(answer.id) ||
+      answer.fromBrains?.length
+    )
+      return;
+    const { draft: now } = latest.current;
+    const made = answerChanges(
+      splitProposals(answer.content, fields).proposals,
+      {
+        read: now.read,
+        asked: (field) => asked.get(field) ?? "",
+        selection,
+      },
+    );
+    if ("refused" in made) {
+      setNotice(made.refused);
+      return;
+    }
+    if (made.size === 0) return;
+    made.forEach(({ after }, field) => now.write(field, after, []));
+    setChanges((current) => new Map([...current, [answer.id, made]]));
+  };
+
+  /** Takes changes out of the text again, unless it went on since. */
+  const undo = (made: AnswerChanges): void => {
+    const { draft: now } = latest.current;
+    if ([...made].some(([field, { after }]) => now.read(field) !== after)) {
+      setNotice("The text has changed since, so it stays as it is.");
+      return;
+    }
+    made.forEach(({ before }, field) => now.write(field, before, []));
+    setChanges(
+      (current) => new Map([...current].filter(([, one]) => one !== made)),
+    );
+    setNotice("Put back as it was.");
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const question = draft.trim();
     if (!question) return;
     setNotice(null);
     if (!who) {
-      askedSelectionRef.current = props.selection;
-      void submitPrompt(question);
+      void ask(question);
       return;
     }
-    const passage = peerPassage(props.savedBody, props.selection);
+    const passage = peerPassage(props.draft.saved("body"), props.selection);
     if (passage === null) {
       setNotice(
         `Select a passage of 8,000 characters or fewer to ask ${who.label}.`,
@@ -396,27 +471,46 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     selection: AskSelection | null,
     fromBrains: readonly string[],
   ): void => {
-    const refusal = props.onApply(proposal, selection, fromBrains);
+    const field = fieldOf(proposal);
+    const before = props.draft.read(field);
+    const next = withAnswerText(before, proposal, selection);
+    if ("refused" in next) {
+      setNotice(next.refused);
+      return;
+    }
+    props.draft.write(field, next.text, fromBrains);
     // Ask confirms the edit. Only the editor knows whether it needs a save.
-    setNotice(
-      refusal ??
-        (proposal.field === "selection"
-          ? "Replaced the selected text in the draft."
-          : `Updated the draft’s ${proposal.label.toLowerCase()}.`),
-    );
+    const done =
+      proposal.field === "selection"
+        ? "Replaced the selected text in the draft."
+        : `Updated the draft’s ${proposal.label.toLowerCase()}.`;
+    setNotice(done);
+    setApplied({
+      notice: done,
+      made: new Map([[field, { before, after: next.text }]]),
+    });
+  };
+
+  const undoOf = (
+    answerId: string | undefined,
+  ): Pick<ChatTurnProposals, "onUndo"> => {
+    const made = answerId === undefined ? undefined : changes.get(answerId);
+    return made ? { onUndo: (): void => undo(made) } : {};
   };
 
   const proposalsFor = (
     selection: AskSelection | null,
     fromBrains: readonly string[],
-    peer?: PeerTurn,
+    from: { peer?: PeerTurn; answerId?: string },
   ): ChatTurnProposals => ({
     fields: props.fields,
+    read: props.draft.read,
+    ...undoOf(from.answerId),
     onApply: (proposal: Proposal): void =>
       apply(proposal, selection, fromBrains),
     onTryAnother: (proposal: Proposal): void => {
-      if (peer) {
-        askPeer(peer);
+      if (from.peer) {
+        askPeer(from.peer);
         return;
       }
       if (draft.trim()) {
@@ -426,7 +520,10 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
         return;
       }
       setNotice(null);
-      void submitPrompt(`Try another ${proposal.label.toLowerCase()}.`);
+      void ask(
+        `Try another ${proposal.label.toLowerCase()}.`,
+        askedSelectionRef.current,
+      );
     },
   });
 
@@ -447,6 +544,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           proposals={proposalsFor(
             askedSelectionRef.current,
             message.fromBrains ?? [],
+            { answerId: message.id },
           )}
         />
       ),
@@ -459,7 +557,9 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           key={turn.id}
           turn={turn}
           client={chatClient}
-          proposals={proposalsFor(turn.selection, [turn.agent.id], turn)}
+          proposals={proposalsFor(turn.selection, [turn.agent.id], {
+            peer: turn,
+          })}
           onRetry={() => askPeer(turn, turn.id)}
         />
       ),
@@ -570,17 +670,19 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
             {props.selection
               ? "Ask about the selected passage, or have it rewritten."
               : props.fields.length > 0
-                ? `Ask about this ${props.typeLabel}. Select a passage to ask about it alone.`
+                ? `Ask about this ${props.typeLabel}, or say what to change in it. Select a passage to ask about it alone.`
                 : `Ask about this ${props.typeLabel}, or say what should happen with it.`}
           </p>
         ) : (
           turns.map((turn) => turn.node)
         )}
-        {props.unsaved && turns.length > 0 && (
-          <p {...stylex.props(s.notice)}>
-            Ask reads the saved version of this {props.typeLabel}.
-          </p>
-        )}
+        {who &&
+          turns.length > 0 &&
+          props.draft.read("body") !== props.draft.saved("body") && (
+            <p {...stylex.props(s.notice)}>
+              {who.label} reads the saved version of this {props.typeLabel}.
+            </p>
+          )}
         {selectionFailed && (
           <p {...stylex.props(s.notice)} role="status">
             The selection could not be attached.{" "}
@@ -597,6 +699,19 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
         {(error ?? notice) && (
           <p {...stylex.props(s.notice)} role="status">
             {error ?? notice}
+            {!error && applied?.notice === notice && (
+              <>
+                {" "}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => undo(applied.made)}
+                >
+                  Undo
+                </Button>
+              </>
+            )}
           </p>
         )}
       </div>

@@ -163,6 +163,8 @@ const monthBlockSchema = z
     month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
     /** The day to mark as today, where the view's reader is. */
     today: z.iso.date().optional(),
+    /** The day a narrow month lists the events of, until its reader picks one. */
+    chosen: z.iso.date().optional(),
     items: z
       .array(
         z
@@ -836,7 +838,8 @@ const studioColumnsBlockSchema = z
     id: identifierSchema,
     primary: z
       .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
-      .max(20),
+      // As many as a month's six weeks have days, each a section of its own.
+      .max(50),
     aside: z
       .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
       .max(12),

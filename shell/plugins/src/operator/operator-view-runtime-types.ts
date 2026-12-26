@@ -169,6 +169,7 @@ export interface RuntimeOperatorMonthBlock {
   readonly label: string;
   readonly month: string;
   readonly today?: string | undefined;
+  readonly chosen?: string | undefined;
   readonly items: readonly RuntimeOperatorMonthItem[];
 }
 
