@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- [#2055](https://github.com/rizom-ai/brains/pull/2055) [`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask in Chat about a filtered Library selection. Use its private views, ask to see the same entries on a calendar and reopen them in Library. Studio rechecks access on each turn. Selection references are account-bound, encrypted and short-lived; they cannot be shared as a team conversation.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+
 ## 0.2.0-alpha.1256
 
 ### Patch Changes
