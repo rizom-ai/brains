@@ -65,7 +65,7 @@ import { useChatDelete } from "./use-chat-delete";
 import { useChatHandoff } from "./use-chat-handoff";
 import { useChatQuestion } from "./use-chat-question";
 import { useChatReaders } from "./use-chat-readers";
-import { studioCreatePath } from "../../src/studio-paths";
+import { studioCreatePath, studioEntityPath } from "../../src/studio-paths";
 import { createStudioCreatePrefillState } from "../../src/create-prefill-contract";
 import { useChatThread } from "./use-chat-thread";
 import { useChatViewport } from "./use-chat-viewport";
@@ -107,6 +107,7 @@ export interface StudioChatWorkspaceProps {
   canSearchEntries?: boolean;
   /** Whether they may connect rooms to other chat apps. */
   isAdmin?: boolean;
+  noteAudiences?: string[];
   draftStore?: StudioChatDraftStore | undefined;
   onNavigationStateChange?:
     ((state: StudioChatNavigationState) => void) | undefined;
@@ -263,6 +264,10 @@ export function StudioChatWorkspace(
   };
   const canMakeNotes = props.types.some(
     (type) => type.entityType === "note" && type.capabilities.canCreate,
+  );
+  const post = props.types.find(
+    (type) =>
+      type.entityType === "post" && type.capabilities.canCreate && type.hasBody,
   );
   const openRoom = rooms.find(({ id }) => id === props.roomId);
   const everybody = rooms.flatMap(({ people }) => people);
@@ -891,6 +896,21 @@ export function StudioChatWorkspace(
                               <MessageActions
                                 message={message}
                                 previous={visibleMessages[index - 1]}
+                                writing={{
+                                  note: canMakeNotes
+                                    ? props.noteAudiences
+                                    : undefined,
+                                  post: post?.noteDraftAudiences,
+                                  open: (type, id) =>
+                                    props.navigate(
+                                      studioEntityPath(
+                                        props.studioBasePath,
+                                        type,
+                                        id,
+                                      ),
+                                      { preserveWork: true },
+                                    ),
+                                }}
                                 disabled={stageBlocked}
                                 onDraft={stagePrompt}
                                 bookmarked={bookmarks.includes(message.id)}

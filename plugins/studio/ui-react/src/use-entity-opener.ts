@@ -202,6 +202,10 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
             body: next.body,
             ...(loadedSchema.isSingleton && { singleton: true }),
             ...(prefill && { prefilled: true }),
+            // Never turn a private email subject into the saved note URL.
+            ...(prefill?.source.href.startsWith("entity://") && {
+              inboxId: `inbox-${crypto.randomUUID()}`,
+            }),
             ...(!prefill &&
               !loadedSchema.isSingleton && {
                 prefix: nestsType

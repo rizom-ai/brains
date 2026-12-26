@@ -8,6 +8,7 @@ import { applyClimateChoice } from "./studio-climate";
 import { setStudioCanAsk } from "./studio-ask-availability";
 import { readPreferredBodyMode } from "./studio-body-view";
 import { parseDriveConnect } from "./account/drive-connect";
+import { noteAudiences } from "./studio-home-model";
 import { useDraftRecovery } from "./use-draft-recovery";
 import type { StudioWorkspaceInfo } from "./api";
 import type { StudioChatWorkspaceProps } from "./studio-chat-workspace";
@@ -417,7 +418,13 @@ export function App(): ReactElement {
   } = useStudioData({
     api,
     entityType,
-    activeWorkspaceId,
+    // Route effects switch the active pane after render. Never send a new
+    // destination's query to the workspace we are leaving.
+    activeWorkspaceId:
+      routeTarget.kind === "workspace" &&
+      routeTarget.workspaceId === activeWorkspaceId
+        ? activeWorkspaceId
+        : null,
     routeSearch,
     workspaceQueries,
     editor,
@@ -931,6 +938,9 @@ export function App(): ReactElement {
           libraryNavigation={libraryNavigation}
           apiPath={activeWorkspace.chatApiPath}
           canSearchEntries={principalRole() !== "public"}
+          noteAudiences={noteAudiences(principalRole(), noPublic("note")).map(
+            ({ value }) => value,
+          )}
           isAdmin={principalRole() === "admin"}
           draftStore={chatDraftStore}
           onNavigationStateChange={setChatNavigation}
@@ -1040,6 +1050,7 @@ export function App(): ReactElement {
           activeWorkspaceId === STUDIO_OVERVIEW_WORKSPACE_ID ? (
             <StudioHomeView
               role={principalRole()}
+              types={types}
               noPublicNotes={noPublic("note")}
               chatApiPath={chatWorkspace?.chatApiPath}
               onNavigate={(href) => router.history.push(href)}

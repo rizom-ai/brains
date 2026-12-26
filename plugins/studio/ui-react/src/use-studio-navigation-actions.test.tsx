@@ -15,6 +15,7 @@ import type {
 } from "./api";
 import type { StudioWorkspaceQuery } from "./queries";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
+import { consumeStudioCreatePrefill } from "./create-prefill";
 import type { WorkspaceQueryState } from "./use-studio-data";
 import {
   useStudioNavigationActions,
@@ -317,6 +318,27 @@ describe("useStudioNavigationActions", () => {
     );
   });
 
+  it("starts Inbox notes as Restricted without putting content in the URL", async () => {
+    const harness = await renderActions();
+    await act(async () =>
+      harness.actions().openWorkspaceLaunch({
+        target: "inbox-capture-note",
+        entityType: "mail-item",
+        entityId: "mail-1",
+        title: "Private subject",
+        summary: "Private summary",
+      }),
+    );
+    expect(harness.history.location.search).toBe("?mode=create");
+    const state = harness.history.location.state;
+    expect(JSON.stringify(state)).not.toContain("Private");
+    expect(consumeStudioCreatePrefill(state, "note", () => {})).toMatchObject({
+      visibility: "restricted",
+      body: "Private summary",
+    });
+    expect(consumeStudioCreatePrefill(state, "note", () => {})).toBeUndefined();
+  });
+
   it("opens the Board to track an Inbox item as a card", async () => {
     const harness = await renderActions();
 
@@ -340,8 +362,6 @@ describe("useStudioNavigationActions", () => {
       trackSource: "mail-items",
       trackType: "mail-item",
       trackId: "mail-1",
-      trackTitle: "Time-sensitive request",
-      trackSummary: "A routing summary.",
     });
   });
 

@@ -1,5 +1,6 @@
 ---
 id: A26
+# Studio review: unfinished work uses the existing signed-in identity. No sign-in or account changes.
 # Reviewed at alpha.1240: background work requires an active owner and encryption.
 # Reviewed at alpha.1222: Cleanup is a separate Admin workspace with no account or access actions.
 # Reviewed at alpha.1218: signed-in permissions still govern record creation.

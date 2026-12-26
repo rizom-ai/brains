@@ -1,5 +1,6 @@
 ---
 id: A43
+# Studio review: copying one reply creates a separate entry, without refining or replacing any notes.
 # Reviewed at alpha.1240: project reports do not change source notes.
 # Reviewed at alpha.1218: a review record does not refine or remove source notes.
 # Reviewed at alpha.1214: no note changes from team review.
