@@ -410,7 +410,7 @@ const studioService = defineServicePlugin(
       workspaceRegistry.register(createStudioHomeWorkspace(homeSources));
       workspaceRegistry.register(createStudioHistoryWorkspace(homeSources));
       workspaceRegistry.register(createStudioCapacityWorkspace(context));
-      workspaceRegistry.register(createStudioCleanupWorkspace(context));
+      workspaceRegistry.register(createStudioCleanupWorkspace());
       registerStudioOverviewActivity(
         context,
         runtime.listen,

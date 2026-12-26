@@ -60,6 +60,7 @@
 + studio|handler|DELETE|/studio/api/entities|exact|true
 + studio|handler|GET|/chat|exact|true
 + studio|handler|GET|/studio/api/agents|exact|true
++ studio|handler|GET|/studio/api/cleanup|exact|true
 + studio|handler|GET|/studio/api/collection-members|exact|true
 + studio|handler|GET|/studio/api/comment-news|exact|true
 + studio|handler|GET|/studio/api/comments|exact|true
@@ -108,6 +109,7 @@
 + studio|handler|GET|/studio|exact|true
 + studio|handler|POST|/studio/api/ask-agent|exact|true
 + studio|handler|POST|/studio/api/assist|exact|true
++ studio|handler|POST|/studio/api/cleanup|exact|true
 + studio|handler|POST|/studio/api/clear-from-brains|exact|true
 + studio|handler|POST|/studio/api/comments|exact|true
 + studio|handler|POST|/studio/api/conflicts|exact|true

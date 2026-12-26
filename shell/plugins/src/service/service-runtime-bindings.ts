@@ -79,6 +79,7 @@ export function bindServiceSlot<TContext extends object>(
     ...owner,
     ...brainFactsOf(context),
     ...identityBindingOf(context, hooks),
+    reviewArtifact: (request) => context.reviewArtifact(request),
     entitySharing: () => {
       if (owner.pluginId !== "studio")
         throw new Error("Only Studio hosts record sharing");

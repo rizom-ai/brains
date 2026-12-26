@@ -177,11 +177,16 @@ export interface DeleteEntityRequest {
         expectedContentHash?: string | undefined;
         /** Only remove this unchanged, expired generation failure. */
         expiredStub?: string;
+        /** Explicit manual removal of this verified empty failure, without waiting for expiry. */
+        reviewedStub?: string;
         /** Retire a single unused record only while both reviewed revisions still exist. */
         retireIfUnused?: {
           expectedRevision: string;
           replacementId: string;
           replacementRevision: string;
+          /** A review also names the two creation dates it showed. */
+          created?: number;
+          replacementCreated?: number;
         };
       })
     | undefined;
