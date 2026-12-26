@@ -453,10 +453,14 @@ The runtime's HTTP host separates dependency-free liveness (`/health/live`) from
 web routing readiness (`/health/ready`) and full operational health
 (`/health/operate`). Routing readiness covers web-critical database access.
 Operational health additionally covers durable worker sessions, stale attempt
-leases, daemon health, and projection circuit state; both reports include
-bounded process, queue, and causal-work resource signals. Operational health
-also carries app version, uptime, and daemon state; it answers without a
-session, so entity counts and totals stay on authenticated surfaces. Generated
+leases, daemon health, and projection circuit state. A caller without a session
+gets statuses only: readiness, and on `/health/operate` each check and daemon by
+name and status plus the app version, which deploy verification reads. An admin,
+and a request made on the brain's own machine, also gets uptime and bounded
+process, queue, and causal-work resource signals. Entity counts and totals stay
+on authenticated surfaces. `system_status` tells a public caller only whether the
+brain is ready and which public pages it has, and the public Agent Card's
+`version` is the agent's own, not the software's. Generated
 containers probe liveness, while generated host deployment artifacts install a
 restart-budgeted systemd
 watchdog that preserves container diagnostics before restarting a persistently

@@ -17,6 +17,7 @@ import {
   createAttachmentsNamespace,
   readGrantedRecords,
   type RuntimeAppInfo,
+  type RuntimeReadiness,
 } from "@brains/plugins";
 import type { ShellServices } from "./types/shell-types";
 import {
@@ -37,6 +38,7 @@ export interface ShellSystemCapabilityOptions {
     context?: QueryContext,
   ) => Promise<DefaultQueryResponse>;
   getAppInfo: () => Promise<RuntimeAppInfo>;
+  getReadiness: () => Promise<RuntimeReadiness>;
   getCapacity: () => Promise<CapacityReport>;
   /** An entry's page on the brain's site, when it has one. */
   pageUrlOf: (entry: BaseEntity) => string | undefined;
@@ -51,6 +53,7 @@ export function registerShellSystemCapabilities(
     analytics,
     query,
     getAppInfo,
+    getReadiness,
     getCapacity,
     pageUrlOf,
   } = options;
@@ -92,6 +95,7 @@ export function registerShellSystemCapabilities(
       getIdentity: () => services.identityService.getCharacter(),
       getProfile: () => services.profileService.getProfile(),
       getAppInfo,
+      getReadiness,
       getCapacity,
       searchBudget: searchBudgetFor(services.aiService.getConfig().model),
       analytics,

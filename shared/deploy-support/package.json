@@ -1,7 +1,7 @@
 {
   "name": "@brains/deploy-support",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1242",
+  "version": "0.2.0-alpha.1243",
   "dependencies": {
     "@brains/utils": "workspace:*"
   },
@@ -35,6 +35,10 @@
     "./origin-ca": {
       "types": "./src/origin-ca.ts",
       "default": "./src/origin-ca.ts"
+    },
+    "./predeploy-readiness": {
+      "types": "./src/deploy-scripts/predeploy-backup-remote-steps.ts",
+      "default": "./src/deploy-scripts/predeploy-backup-remote-steps.ts"
     },
     "./push-target": {
       "types": "./src/push-target.ts",

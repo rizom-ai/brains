@@ -80,6 +80,17 @@ const ENTITY_COUNT_PROGRAM = [
   "process.stdout.write(JSON.stringify(rows));",
 ].join(" ");
 
+/**
+ * Prints what `/health/operate` answers inside the runtime container, status
+ * and body: only there does it carry the queue without a session. Runs
+ * single-quoted like the count above.
+ */
+const QUEUE_HEALTH_PROGRAM = [
+  'const response = await fetch("http://127.0.0.1:8080/health/operate", { signal: AbortSignal.timeout(20000) });',
+  "if (!response.ok) process.exit(1);",
+  "process.stdout.write(await response.text());",
+].join(" ");
+
 interface StressQueueSnapshot {
   pending: number;
   processing: number;
@@ -564,7 +575,8 @@ export class SystemDirectorySyncStressDriver implements DirectorySyncStressDrive
   }
 
   /**
-   * A queue reading, or undefined when the endpoint is momentarily unreachable.
+   * A queue reading from inside the runtime container, or undefined when the
+   * endpoint is momentarily unreachable.
    *
    * Callers poll this, so a request that fails or answers non-2xx is a normal
    * "not yet" and returns undefined. A body we cannot parse is different: the
@@ -572,33 +584,18 @@ export class SystemDirectorySyncStressDriver implements DirectorySyncStressDrive
    * otherwise present as a queue that never drains until the poll times out.
    */
   async #readQueueSnapshot(): Promise<StressQueueSnapshot | undefined> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
-    let body: unknown;
-    try {
-      const response = await this.#options.fetchImpl(
-        `https://${this.#options.user.domain}/health/operate`,
-        { method: "GET", signal: controller.signal },
-      );
-      if (!response.ok) return undefined;
-      body = await response.json();
-    } catch {
-      // Transport failure while polling: the caller retries. Only an
-      // unparseable body raises, which the doc comment above explains.
-      return undefined;
-    } finally {
-      clearTimeout(timeout);
+    const container = this.#container;
+    if (!container) {
+      throw new Error("Directory-sync stress container is not prepared");
     }
+    const result = await this.#ssh(
+      ["docker", "exec", container, "bun", "-e", `'${QUEUE_HEALTH_PROGRAM}'`],
+      false,
+    );
+    if (result.exitCode !== 0) return undefined;
 
-    const parsed = stressQueueHealthPayloadSchema.safeParse(body);
-    if (!parsed.success) {
-      throw new Error(
-        `Unexpected /health/operate payload from ${this.#options.user.domain}`,
-        { cause: parsed.error },
-      );
-    }
-
-    const completedImports = parsed.data.resources.queue.byType
+    const queue = this.#parseQueue(result.stdout);
+    const completedImports = queue.byType
       .filter(
         (entry) =>
           entry.type === "directory-sync:directory-import" &&
@@ -606,10 +603,24 @@ export class SystemDirectorySyncStressDriver implements DirectorySyncStressDrive
       )
       .reduce((total, entry) => total + entry.count, 0);
     return {
-      pending: parsed.data.resources.queue.totals.pending,
-      processing: parsed.data.resources.queue.totals.processing,
+      pending: queue.totals.pending,
+      processing: queue.totals.processing,
       completedImports,
     };
+  }
+
+  #parseQueue(
+    body: string,
+  ): z.output<typeof stressQueueHealthPayloadSchema>["resources"]["queue"] {
+    try {
+      return stressQueueHealthPayloadSchema.parse(JSON.parse(body)).resources
+        .queue;
+    } catch (error) {
+      throw new Error(
+        `Unexpected /health/operate payload from ${this.#options.user.domain}`,
+        { cause: error },
+      );
+    }
   }
 
   async #waitForQueueDrain(
