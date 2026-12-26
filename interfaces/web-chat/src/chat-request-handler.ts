@@ -11,6 +11,7 @@ import {
 import {
   createChatApiPaths,
   type ChatContextHandoffRequest,
+  type ChatEditing,
 } from "@brains/contracts/chat";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
@@ -123,6 +124,7 @@ export class ChatRequestHandler {
             inboxContext,
             readingLevel,
             request.signal,
+            parsed.data.editing,
           )
         : undefined;
     // What the team cannot read is left out for them, and stops nobody.
@@ -285,8 +287,14 @@ export class ChatRequestHandler {
     context: ContextSource,
     permissionLevel: UserPermissionLevel,
     signal: AbortSignal,
+    editing?: ChatEditing,
   ): Promise<ChatAttachment | Response> {
-    const attachment = await this.readContext(context, permissionLevel, signal);
+    const attachment = await this.readContext(
+      context,
+      permissionLevel,
+      signal,
+      editing,
+    );
     if (
       attachment instanceof Response ||
       attachment.kind !== "text" ||
@@ -306,6 +314,7 @@ export class ChatRequestHandler {
     { sourceId, itemId }: ContextSource,
     permissionLevel: UserPermissionLevel,
     signal: AbortSignal,
+    editing?: ChatEditing,
   ): Promise<ChatAttachment | Response> {
     if (
       sourceId === STUDIO_ENTRY_CONTEXT_SOURCE ||
@@ -316,7 +325,9 @@ export class ChatRequestHandler {
         itemId,
         permissionLevel,
       );
-      return entry ? entryContextAttachment(entry) : inboxContextUnavailable();
+      return entry
+        ? entryContextAttachment(entry, editing)
+        : inboxContextUnavailable();
     }
     const source = this.runtime.inbox.getSource(sourceId);
     if (!source?.resolveDetail) return inboxContextUnavailable();

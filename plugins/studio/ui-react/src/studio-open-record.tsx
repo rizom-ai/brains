@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, type ReactElement } from "react";
 import type { OpenRecord, StudioAskState } from "./app-view-props";
 import type { EntityTypeInfo } from "./api";
+import { readOnlyDraft } from "./ask-panel-model";
 import { entityDetailQueryOptions } from "./queries";
 import { useStudioApi } from "./studio-api-context";
 
@@ -34,13 +35,11 @@ export function AskBesideRecord(props: {
         entityId={record.id}
         title={record.title}
         typeLabel={(type?.singularLabel ?? record.entityType).toLowerCase()}
-        savedBody={entry.data?.body ?? ""}
-        unsaved={false}
+        draft={readOnlyDraft(entry.data?.body ?? "")}
         selection={null}
         onClearSelection={() => undefined}
         fields={[]}
         agents={[]}
-        onApply={() => "Open it in the editor to put this in."}
         onClose={() => ask.setOpen(false)}
         onOpenInChat={ask.openInChat}
         onMakeNote={ask.makeNote}

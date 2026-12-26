@@ -1,19 +1,21 @@
 import {
   defineStudioWorkspace,
   workspaceActionOf,
-  type ActionDefinition,
   type OperatorRegionBlock,
-  type WorkspaceActionDefinition,
+  type OperatorViewBlock,
 } from "@brains/sdk/services";
 import { z } from "@brains/utils/zod";
 import { agendaItemSchema, dayIn, type AgendaItem } from "./agenda";
-import { eventEntity } from "./entity/event-entity";
+import { EVENT_ENTITY_TYPE } from "./entity/schema";
+import { calendarEdit } from "./event-changes";
+import { detailsAction, eventPane, REPEATS, type OnPage } from "./event-pane";
 import { calendarResetLinks, linksOutput } from "./feed";
 import { DAY_MS } from "./model";
 import {
   calendarGoogleDisconnect,
   googleStatusSchema,
 } from "./google/connection";
+import { openedEventSchema } from "./opened-event";
 import { calendarAdd } from "./planning";
 import { calendarSummarySchema } from "./reading";
 import {
@@ -67,6 +69,7 @@ const tabSchema: TabSchema = z.enum(["month", "list", "setup"]);
 type CalendarQuerySchema = z.ZodObject<{
   month: z.ZodOptional<z.ZodString>;
   view: z.ZodOptional<TabSchema>;
+  event: z.ZodOptional<z.ZodString>;
   google: z.ZodOptional<OutcomeSchema>;
 }>;
 export const calendarQuerySchema: CalendarQuerySchema = z.object({
@@ -74,6 +77,8 @@ export const calendarQuerySchema: CalendarQuerySchema = z.object({
   month: monthSchema.optional(),
   /** The part of the page shown; the month when left out. */
   view: tabSchema.optional(),
+  /** The event open beside it, one the brain keeps. */
+  event: z.string().min(1).max(300).optional(),
   /** How connecting Google Calendar went, on the way back from Google. */
   google: outcomeSchema.optional(),
 });
@@ -102,6 +107,8 @@ type CalendarDataSchema = z.ZodObject<{
   links: typeof linksOutput.shape.links;
   google: z.ZodOptional<typeof googleStatusSchema>;
   outcome: z.ZodOptional<OutcomeSchema>;
+  asked: z.ZodOptional<z.ZodString>;
+  open: z.ZodOptional<typeof openedEventSchema>;
 }>;
 /** What the Calendar page is drawn from. */
 export const calendarDataSchema: CalendarDataSchema = z.object({
@@ -118,14 +125,11 @@ export const calendarDataSchema: CalendarDataSchema = z.object({
   /** The Google Calendar connection, for those who run the calendar. */
   google: googleStatusSchema.optional(),
   outcome: outcomeSchema.optional(),
+  /** The event asked for, and what it holds when it is here for the reader. */
+  asked: z.string().optional(),
+  open: openedEventSchema.optional(),
 });
 export type CalendarData = z.output<CalendarDataSchema>;
-
-/** An action as the page offers it. */
-type OnPage<TAction> =
-  TAction extends ActionDefinition<infer TName, infer TInput, infer TOutput>
-    ? WorkspaceActionDefinition<TName, TInput, TOutput>
-    : never;
 
 const addEvent: OnPage<typeof calendarAdd> = workspaceActionOf(calendarAdd, {
   label: "Add event",
@@ -161,7 +165,26 @@ export const calendarWorkspaceActions: readonly [
   typeof refresh,
   typeof resetLinks,
   typeof disconnectGoogle,
-] = [addEvent, subscribe, unsubscribe, refresh, resetLinks, disconnectGoogle];
+  typeof calendarEdit,
+  typeof detailsAction,
+] = [
+  addEvent,
+  subscribe,
+  unsubscribe,
+  refresh,
+  resetLinks,
+  disconnectGoogle,
+  calendarEdit,
+  detailsAction,
+];
+
+type CalendarBlock = OperatorRegionBlock<
+  (typeof calendarWorkspaceActions)[number]
+>;
+type CalendarDetail = Extract<
+  OperatorViewBlock<(typeof calendarWorkspaceActions)[number]>,
+  { type: "detail" }
+>;
 
 const dayName = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
@@ -226,16 +249,16 @@ function monthLink(
 
 /** What choosing an event opens. */
 type EventLink =
-  | { entity: typeof eventEntity; id: string }
+  | { query: { event: string; month: string } }
   | { external: string }
   | { query: { view: "list" } };
 
 /**
- * The brain's own event opens its record and a followed one its page; one
- * with neither opens the list, which has its details.
+ * The brain's own event opens beside the month shown and a followed one its
+ * page; one with neither opens the list, which has its details.
  */
-function linkOf(event: AgendaItem): EventLink {
-  if (event.event) return { entity: eventEntity, id: event.event };
+function linkOf(event: AgendaItem, month: string): EventLink {
+  if (event.event) return { query: { event: event.event, month } };
   if (event.url?.startsWith("https://")) return { external: event.url };
   return { query: { view: "list" } };
 }
@@ -250,7 +273,10 @@ interface GridItem {
 }
 
 /** An event on each day it covers: its time on the day it starts. */
-function onItsDays(event: AgendaItem, timezone: string): GridItem[] {
+function onItsDays(
+  event: AgendaItem,
+  { timezone, month }: Pick<CalendarData, "timezone" | "month">,
+): GridItem[] {
   // The last instant it covers: its end is where it is over.
   const last = new Date(Date.parse(event.end) - 1);
   const until = event.allDay ? iso(last.getTime()) : dayIn(last, timezone);
@@ -262,12 +288,12 @@ function onItsDays(event: AgendaItem, timezone: string): GridItem[] {
   return Array.from({ length: days + 1 }, (_, index) => {
     const day = iso(Date.parse(event.day) + index * DAY_MS);
     return {
-      id: `${event.id}@${day}`,
+      id: `${event.occurrence}@${day}`,
       day,
       title: event.title,
       ...(index === 0 && time ? { time } : {}),
       ...(event.cancelled ? { tone: "warn" as const } : {}),
-      link: linkOf(event),
+      link: linkOf(event, month),
     };
   });
 }
@@ -278,13 +304,6 @@ const KIND_LABELS = {
   google: "Google Calendar",
 } as const;
 
-const REPEATS = [
-  { value: "FREQ=DAILY", label: "Every day" },
-  { value: "FREQ=WEEKLY", label: "Every week" },
-  { value: "FREQ=MONTHLY", label: "Every month" },
-  { value: "FREQ=YEARLY", label: "Every year" },
-];
-
 const moment = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "long",
@@ -293,6 +312,31 @@ const moment = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
   timeZoneName: "short",
 });
+
+/** The days as the page shows them, with the event asked for open beside them. */
+function beside(
+  tab: "month" | "list",
+  data: CalendarData,
+  primary: readonly CalendarBlock[],
+): CalendarDetail {
+  const { asked, open, admin, timezone } = data;
+  return {
+    type: "detail",
+    id: `${tab}-detail`,
+    queryKey: "event",
+    empty: "Choose an event to read it.",
+    master: { type: "columns", id: `${tab}-days`, primary, aside: [] },
+    ...(asked === undefined
+      ? {}
+      : {
+          open: eventPane(asked, open, {
+            prefix: `${tab}-event`,
+            admin,
+            timezone,
+          }),
+        }),
+  };
+}
 
 /**
  * The Calendar page: a month as a calendar, from the brain's own events and
@@ -318,6 +362,7 @@ export const calendarWorkspace: ReturnType<
   section: "home",
   // The agent reads calendar_list and acts through calendar_act.
   agent: false,
+  opens: { entityType: EVENT_ENTITY_TYPE, queryKey: "event" },
   query: calendarQuerySchema,
   data: calendarDataSchema,
   actions: calendarWorkspaceActions,
@@ -327,10 +372,12 @@ export const calendarWorkspace: ReturnType<
     const title = monthLabel(data.month, true);
     const grid = gridOf(data.month);
     const thisMonth = data.today.slice(0, 7);
+    // Where the open event is in the days shown.
+    const chosen = data.events.find(
+      ({ event }) => event !== undefined && event === data.asked,
+    )?.day;
     // What those who run the calendar set up: shown to them alone.
-    const setup: readonly OperatorRegionBlock<
-      (typeof calendarWorkspaceActions)[number]
-    >[] = !data.admin
+    const setup: readonly CalendarBlock[] = !data.admin
       ? []
       : [
           {
@@ -577,91 +624,101 @@ export const calendarWorkspace: ReturnType<
               id: "month",
               label: "Month",
               blocks: [
-                {
-                  type: "links",
-                  id: "months",
-                  items: [
-                    monthLink(monthFrom(data.month, -1), data.month),
-                    ...(data.month === thisMonth
-                      ? []
-                      : [
-                          {
-                            label: "This month",
-                            target: { query: { month: null } },
-                          },
-                        ]),
-                    monthLink(monthFrom(data.month, 1), data.month),
-                  ],
-                },
-                {
-                  type: "month",
-                  id: "month",
-                  label: title,
-                  month: data.month,
-                  today: data.today,
-                  items: data.events
-                    .flatMap((event) => onItsDays(event, data.timezone))
-                    .filter(({ day }) => day >= grid.from && day < grid.until)
-                    .slice(0, 500),
-                },
+                beside("month", data, [
+                  {
+                    type: "links",
+                    id: "months",
+                    items: [
+                      monthLink(monthFrom(data.month, -1), data.month),
+                      ...(data.month === thisMonth
+                        ? []
+                        : [
+                            {
+                              label: "This month",
+                              target: { query: { month: null } },
+                            },
+                          ]),
+                      monthLink(monthFrom(data.month, 1), data.month),
+                    ],
+                  },
+                  {
+                    type: "month",
+                    id: "month",
+                    label: title,
+                    month: data.month,
+                    today: data.today,
+                    ...(chosen ? { chosen } : {}),
+                    items: data.events
+                      .flatMap((event) => onItsDays(event, data))
+                      .filter(({ day }) => day >= grid.from && day < grid.until)
+                      .slice(0, 500),
+                  },
+                ]),
               ],
             },
             {
               id: "list",
               label: "List",
               count: data.events.length,
-              blocks:
-                days.length === 0
-                  ? [
-                      {
-                        type: "notice",
-                        tone: "neutral",
-                        text: `Nothing is planned in ${title}.`,
-                      },
-                    ]
-                  : days.map(([day, events]) => ({
-                      type: "card",
-                      id: `day-${day}`,
-                      label: dayLabel(day, data.today),
-                      blocks: [
+              blocks: [
+                beside(
+                  "list",
+                  data,
+                  days.length === 0
+                    ? [
                         {
-                          type: "list",
-                          id: `events-${day}`,
-                          empty: "Nothing planned.",
-                          items: events.map((event) => ({
-                            id: event.id,
-                            title: event.title,
-                            ...(event.notes
-                              ? {
-                                  description: event.notes.split("\n")[0] ?? "",
-                                }
-                              : {}),
-                            metadata: [
-                              event.time ?? "All day",
-                              lastDay(event),
-                              event.location,
-                              event.kind === "brain"
-                                ? undefined
-                                : event.calendar,
-                              event.repeats ? "Repeats" : undefined,
-                            ].flatMap((value) => (value ? [value] : [])),
-                            ...(event.cancelled
-                              ? {
-                                  badges: [
-                                    {
-                                      label: "Cancelled",
-                                      tone: "warn" as const,
-                                    },
-                                  ],
-                                }
-                              : {}),
-                            ...(event.event || event.url?.startsWith("https://")
-                              ? { link: linkOf(event) }
-                              : {}),
-                          })),
+                          type: "notice",
+                          tone: "neutral",
+                          text: `Nothing is planned in ${title}.`,
                         },
-                      ],
-                    })),
+                      ]
+                    : days.map(([day, events]) => ({
+                        type: "card",
+                        id: `day-${day}`,
+                        label: dayLabel(day, data.today),
+                        blocks: [
+                          {
+                            type: "list",
+                            id: `events-${day}`,
+                            empty: "Nothing planned.",
+                            items: events.map((event) => ({
+                              id: event.occurrence,
+                              title: event.title,
+                              ...(event.notes
+                                ? {
+                                    description:
+                                      event.notes.split("\n")[0] ?? "",
+                                  }
+                                : {}),
+                              metadata: [
+                                event.time ?? "All day",
+                                lastDay(event),
+                                event.location,
+                                event.kind === "brain"
+                                  ? undefined
+                                  : event.calendar,
+                                event.repeats ? "Repeats" : undefined,
+                              ].flatMap((value) => (value ? [value] : [])),
+                              ...(event.cancelled
+                                ? {
+                                    badges: [
+                                      {
+                                        label: "Cancelled",
+                                        tone: "warn" as const,
+                                      },
+                                    ],
+                                  }
+                                : {}),
+                              ...(event.event ||
+                              event.url?.startsWith("https://")
+                                ? { link: linkOf(event, data.month) }
+                                : {}),
+                            })),
+                          },
+                        ],
+                      })),
+                ),
+              ],
             },
             ...(data.admin
               ? [{ id: "setup", label: "Setup", blocks: setup }]

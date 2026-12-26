@@ -9,6 +9,7 @@ interface Block {
   month?: string | undefined;
   today?: string | undefined;
   blocks?: Block[] | undefined;
+  master?: { primary: Block[] } | undefined;
   items?: Record<string, unknown>[] | undefined;
   defaultTab?: string | undefined;
   tabs?: { id: string; label: string; blocks: Block[] }[] | undefined;
@@ -22,6 +23,7 @@ const blockSchema: z.ZodType<Block> = z.lazy(() =>
     month: z.string().optional(),
     today: z.string().optional(),
     blocks: z.array(blockSchema).optional(),
+    master: z.object({ primary: z.array(blockSchema) }).optional(),
     items: z.array(z.record(z.string(), z.unknown())).optional(),
     defaultTab: z.string().optional(),
     tabs: z
@@ -67,8 +69,11 @@ describe("the Calendar page", () => {
       .array(blockSchema)
       .parse(view["blocks"])
       .find(({ type }) => type === "tabs");
+    // The days stand in a block that opens an event beside them.
     const tab = (id: string): Block[] =>
-      tabs?.tabs?.find((candidate) => candidate.id === id)?.blocks ?? [];
+      (
+        tabs?.tabs?.find((candidate) => candidate.id === id)?.blocks ?? []
+      ).flatMap((block) => block.master?.primary ?? [block]);
     return {
       view,
       tabs,
@@ -126,9 +131,8 @@ describe("the Calendar page", () => {
         metadata: ["All day"],
         badges: [{ label: "Cancelled", tone: "warn" }],
         link: {
-          kind: "entity",
-          entityType: "event",
-          id: "team-day-2027-03-10",
+          kind: "query",
+          query: { event: "team-day-2027-03-10", month: "2027-03" },
         },
       },
     ]);
@@ -161,7 +165,10 @@ describe("the Calendar page", () => {
         day: "2027-03-11",
         title: "Kickoff",
         time: "10:00",
-        link: { kind: "entity", entityType: "event", id: "kickoff-2027-03-11" },
+        link: {
+          kind: "query",
+          query: { event: "kickoff-2027-03-11", month: "2027-03" },
+        },
       },
     ]);
     // A followed calendar's event opens its page there.

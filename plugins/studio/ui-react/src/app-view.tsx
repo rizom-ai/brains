@@ -3,12 +3,7 @@ import type { SelectWorkspace } from "./use-studio-navigation-actions";
 import { tabBarStyles } from "./studio-tab-bar.styles";
 import * as stylex from "@stylexjs/stylex";
 import { askStyles } from "./studio-ask-panel.styles";
-import {
-  askFields,
-  replaceSelection,
-  type AskSelection,
-} from "./ask-panel-model";
-import type { Proposal } from "./chat-proposals";
+import { askFields, type AskDraft } from "./ask-panel-model";
 import { Button, ConfirmDialog } from "@brains/app-ui-react";
 import {
   lazy,
@@ -373,35 +368,20 @@ function askPanelFor(
   const { mode, body } = editor;
   if (!ask?.open || mode.kind !== "edit" || !model.canAsk) return null;
   const descriptors = model.entitySchema.fields;
-  const apply = (
-    proposal: Proposal,
-    selection: AskSelection | null,
-    fromBrains: readonly string[],
-  ): string | null => {
-    const applied = (): null => {
+  const { entity } = mode;
+  const words = (value: unknown): string =>
+    typeof value === "string" ? value : "";
+  const draft: AskDraft = {
+    read: (field) => (field === "body" ? body : words(editor.draft[field])),
+    saved: (field) =>
+      field === "body" ? entity.body : words(entity.frontmatter[field]),
+    write: (field, text, fromBrains) => {
+      const descriptor = descriptors.find(({ name }) => name === field);
+      if (field === "body") dispatchEditor({ type: "bodyChanged", body: text });
+      else if (descriptor)
+        dispatchEditor({ type: "fieldChanged", descriptor, raw: text });
       dispatchEditor({ type: "answerApplied", brains: fromBrains });
-      return null;
-    };
-    if (proposal.field === "selection") {
-      const replaced = selection
-        ? replaceSelection(body, selection, proposal.text)
-        : null;
-      if (replaced === null)
-        return "The selected passage has changed. Select it again and ask once more.";
-      dispatchEditor({ type: "bodyChanged", body: replaced });
-      return applied();
-    }
-    if (proposal.field === "body") {
-      dispatchEditor({ type: "bodyChanged", body: proposal.text });
-      return applied();
-    }
-    const descriptor = descriptors.find(
-      (field) => field.name === proposal.field,
-    );
-    if (!descriptor)
-      return `This entry has no ${proposal.label.toLowerCase()}.`;
-    dispatchEditor({ type: "fieldChanged", descriptor, raw: proposal.text });
-    return applied();
+    },
   };
   return (
     <Suspense fallback={null}>
@@ -416,13 +396,11 @@ function askPanelFor(
         entityId={mode.entity.id}
         title={model.editorHead.title}
         typeLabel={model.entryLabel.toLowerCase()}
-        savedBody={mode.entity.body}
-        unsaved={props.hasUnsavedChanges}
+        draft={draft}
         selection={ask.selection}
         onClearSelection={() => ask.setSelection(null)}
         fields={model.canAssist ? askFields(descriptors) : []}
         agents={props.agentTargets}
-        onApply={apply}
         onClose={() => ask.setOpen(false)}
       />
     </Suspense>

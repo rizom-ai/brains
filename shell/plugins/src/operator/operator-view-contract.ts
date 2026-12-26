@@ -368,6 +368,8 @@ export interface OperatorMonthBlock {
   readonly month: string;
   /** The day to mark as today, where the view's reader is. */
   readonly today?: string | undefined;
+  /** The day a narrow month lists the events of, until its reader picks one. */
+  readonly chosen?: string | undefined;
   readonly items: readonly OperatorMonthItem[];
 }
 

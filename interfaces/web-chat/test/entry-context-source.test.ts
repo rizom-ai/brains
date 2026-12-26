@@ -15,7 +15,7 @@ describe("the open entry as a turn's context", () => {
     ],
   };
 
-  test("frames the entry as material, and says how to propose a field", () => {
+  test("frames the entry as material, and has text for it proposed", () => {
     const attachment = entryContextAttachment(entry);
     expect(attachment.kind).toBe("text");
     expect(attachment.content).toContain(
@@ -28,18 +28,42 @@ describe("the open entry as a turn's context", () => {
     expect(attachment.content).toContain(
       "Fields: excerpt (Excerpt), body (Body).",
     );
-    expect(attachment.content).toContain(
-      'arrives as an uploaded file named selection.md; propose its replacement in a block whose info string is "proposal selection".',
-    );
+    // Nobody has it open to put text in, so nothing may be called changed.
+    expect(attachment.content).toContain("do not say it is changed");
+    expect(attachment.content).not.toContain("change <field>");
     expect(attachment.content).toContain(
       "--- BEGIN ENTRY ---\n\n---\ntitle: The Commons\n---\nA commons starts here.\n\n--- END ENTRY ---",
     );
   });
 
+  test("has an entry open in the editor changed there", () => {
+    const { content } = entryContextAttachment(entry, {});
+    expect(content).toContain('info string is "edit <field>"');
+    expect(content).toContain('info string is "change <field>"');
+    expect(content).toContain('info string is "proposal <field>"');
+    expect(content).toContain("an uploaded file named selection.md");
+    expect(content).toContain("Fields: excerpt (Excerpt), body (Body).");
+    expect(content).not.toContain("BEGIN UNSAVED TEXT");
+  });
+
+  test("reads what is written there and not saved yet", () => {
+    const { content } = entryContextAttachment(entry, {
+      unsaved: "# body (Body)\n\nA commons starts with people.",
+    });
+    expect(content).toContain(
+      "--- BEGIN UNSAVED TEXT ---\n\n# body (Body)\n\nA commons starts with people.\n\n--- END UNSAVED TEXT ---",
+    );
+  });
+
   test("has an entry with a page of its own changed, not proposed", () => {
-    const { content } = entryContextAttachment({ ...entry, fields: [] });
-    expect(content).toContain("reword for its title or text");
-    expect(content).not.toContain("proposal");
+    for (const editing of [undefined, {}]) {
+      const { content } = entryContextAttachment(
+        { ...entry, fields: [] },
+        editing,
+      );
+      expect(content).toContain("reword for its title or text");
+      expect(content).not.toContain("proposal");
+    }
   });
 
   test("keeps a long entry within bounds", () => {

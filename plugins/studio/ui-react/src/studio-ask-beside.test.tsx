@@ -135,16 +135,16 @@ async function show(
               entityId={ABOUT.entityId}
               title="Lantern night"
               typeLabel="note"
-              savedBody="The lanterns go out at eleven."
-              unsaved={false}
+              draft={{
+                read: () => "The lanterns go out at eleven.",
+                saved: () => "The lanterns go out at eleven.",
+                write: (_field, text, fromBrains) =>
+                  void applied.push({ text, fromBrains }),
+              }}
               selection={more.selection ?? null}
               onClearSelection={() => void (dropped += 1)}
               fields={[{ name: "body", label: "Body" }, ...SELECTED]}
               agents={[{ id: "boreal.example", label: "Boreal" }]}
-              onApply={({ text }, _selection, fromBrains) => {
-                applied.push({ text, fromBrains });
-                return null;
-              }}
               onClose={() => undefined}
               onOpenInChat={(id) => void inChat.push(id)}
               roomId={more.roomId}
@@ -183,7 +183,7 @@ describe("an answer put into the draft", () => {
       },
     ];
     await show();
-    await press("Apply to body");
+    await press("Replace the whole text");
     expect(applied).toEqual([
       { text: "Their rota.", fromBrains: ["atlas.example"] },
     ]);
@@ -214,8 +214,12 @@ describe("an answer put into the draft", () => {
     );
     await settle();
     await press("Replace selection");
+    expect(text()).toContain("Replaced the selected text in the draft.");
     expect(applied).toEqual([
-      { text: "The lanterns stay lit.", fromBrains: ["boreal.example"] },
+      {
+        text: "The lanterns stay lit. go out at eleven.",
+        fromBrains: ["boreal.example"],
+      },
     ]);
   });
 });
