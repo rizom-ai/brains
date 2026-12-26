@@ -1,5 +1,15 @@
 # @brains/chat
 
+## 0.2.0-alpha.1239
+
+### Patch Changes
+
+- [#2023](https://github.com/rizom-ai/brains/pull/2023) [`a738997`](https://github.com/rizom-ai/brains/commit/a7389973637c732a5ce68120952868d0c245675a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When several people write to the brain in one Discord, Slack or Matrix thread while it is busy there, each of them now gets an answer, in the order they wrote and each with their own permissions. Until now only the last person was answered. Their messages keep the ⏳ until it is their turn. Several messages in a row from one person are still answered together.
+- Updated dependencies [[`cbd4d5a`](https://github.com/rizom-ai/brains/commit/cbd4d5a0952fe53e34b12e1fac46843106495f4f)]:
+  - @brains/utils@0.2.0-alpha.1239
+  - @brains/sdk@0.2.0-alpha.1239
+  - @brains/contracts@0.2.0-alpha.1239
+
 ## 0.2.0-alpha.1238
 
 ### Patch Changes
