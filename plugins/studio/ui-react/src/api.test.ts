@@ -314,5 +314,10 @@ describe("audience review", () => {
     expect(audienceField("ack-1", "loaded")).toEqual({ audience: "ack-1" });
     expect(audienceField(undefined, "loaded")).toEqual({ audience: "loaded" });
     expect(audienceField(undefined, undefined)).toEqual({});
+    // Agreed that it leaves the site, beside the audience it was opened with.
+    expect(audienceField("kept-here", "loaded")).toEqual({
+      audience: "loaded",
+      keepHere: true,
+    });
   });
 });

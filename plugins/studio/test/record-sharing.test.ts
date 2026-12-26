@@ -62,6 +62,11 @@ describe("Studio sharing with real auth and entity databases", () => {
       createTestEntityAdapter("note", { hasBody: true }),
     );
     registry.registerEntityType(
+      "agent",
+      baseEntitySchema,
+      createTestEntityAdapter("agent", { hasBody: true }),
+    );
+    registry.registerEntityType(
       "doc",
       baseEntitySchema,
       createTestEntityAdapter("doc", { hasBody: true }),
@@ -197,6 +202,7 @@ describe("Studio sharing with real auth and entity databases", () => {
     const method = !body
       ? "GET"
       : path === "record-sharing" ||
+          path === "clear-from-brains" ||
           path.startsWith("shared-search") ||
           path.startsWith("shared-chat")
         ? "POST"
@@ -1487,6 +1493,209 @@ describe("Studio sharing with real auth and entity databases", () => {
       ).status,
     ).toBe(200);
     expect((await api(url, guest)).status).toBe(404);
+  });
+  describe("an entry written from another brain's content", () => {
+    const opened = z.object({
+      entity: z.looseObject({
+        frontmatter: z.record(z.string(), z.unknown()),
+        fromBrains: z.array(z.string()).optional(),
+        canClearFromBrains: z.literal(true).optional(),
+        contentHash: z.string(),
+      }),
+    });
+    const open = async (
+      cookie: string,
+    ): Promise<z.output<typeof opened>["entity"]> =>
+      opened.parse(
+        await (await api("entities?type=note&id=budget", cookie)).json(),
+      ).entity;
+    beforeEach(async () => {
+      await service.updateEntity({
+        entity: {
+          ...original,
+          visibility: "shared",
+          fromBrains: ["atlas.example"],
+        },
+      });
+    });
+
+    it("says whose content it was, and that only an Admin can let it go out", async () => {
+      const forAlice = await open(alice);
+      expect(forAlice.fromBrains).toEqual(["atlas.example"]);
+      expect(forAlice.canClearFromBrains).toBeUndefined();
+      expect(forAlice.frontmatter["fromBrains"]).toBeUndefined();
+      const { contentHash, canClearFromBrains } = await open(admin);
+      expect(canClearFromBrains).toBe(true);
+
+      const input = {
+        ...address,
+        contentHash,
+        fromBrains: ["atlas.example"],
+      };
+      expect((await api("clear-from-brains", alice, input)).status).toBe(403);
+      expect(
+        (await api("clear-from-brains", admin, input, "https://other.test"))
+          .status,
+      ).toBe(403);
+      expect(
+        (
+          await api("clear-from-brains", admin, {
+            ...input,
+            contentHash: "old",
+          })
+        ).status,
+      ).toBe(409);
+      expect((await stored()).fromBrains).toEqual(["atlas.example"]);
+    });
+
+    it("lets an Admin end it, and records who did", async () => {
+      const { contentHash } = await open(admin);
+      const cleared = await api("clear-from-brains", admin, {
+        ...address,
+        contentHash,
+        fromBrains: ["atlas.example"],
+      });
+      expect(await cleared.json()).toEqual({ cleared: true });
+
+      const entry = await stored();
+      expect(entry.fromBrains).toBeUndefined();
+      expect(entry.content).not.toContain("fromBrains");
+      expect(entry.content).toContain("Quarterly forecast");
+      expect(entry.visibility).toBe("shared");
+      expect((await open(admin)).fromBrains).toBeUndefined();
+      expect(await auth.listAuditEvents()).toContainEqual(
+        expect.objectContaining({
+          action: "studio.entity.update.allowed",
+          targetId: "budget",
+          metadata: expect.objectContaining({
+            reason: "other-brains-cleared: atlas.example",
+          }),
+        }),
+      );
+    });
+
+    it("asks again when a brain was added since the Admin opened a file", async () => {
+      await storeFile(pdf);
+      const file = await stored(target);
+      const marked = (fromBrains: string[]): Promise<unknown> =>
+        service.updateEntity({ entity: { ...file, fromBrains } });
+      await marked(["atlas.example"]);
+      const { contentHash } = await stored(target);
+      await marked(["atlas.example", "boreal.example"]);
+      // Its bytes are the same, and so is its version.
+      expect((await stored(target)).contentHash).toBe(contentHash);
+
+      const clear = (fromBrains: string[]): Promise<Response> =>
+        api("clear-from-brains", admin, { ...target, contentHash, fromBrains });
+      expect((await clear(["atlas.example"])).status).toBe(409);
+      expect((await stored(target)).fromBrains).toEqual([
+        "atlas.example",
+        "boreal.example",
+      ]);
+      expect((await clear(["atlas.example", "boreal.example"])).status).toBe(
+        200,
+      );
+    });
+
+    it("keeps it through an ordinary save, whoever's", async () => {
+      const { contentHash } = await open(admin);
+      const saved = await api("entities", admin, {
+        ...address,
+        baseContentHash: contentHash,
+        body: "Rewritten",
+        frontmatter: { visibility: "shared", fromBrains: [] },
+      });
+      expect(saved.status).toBe(200);
+      expect((await stored()).content).toContain("Rewritten");
+      expect((await stored()).fromBrains).toEqual(["atlas.example"]);
+    });
+
+    describe("a brain's answer put into the draft", () => {
+      const save = async (
+        cookie: string,
+        input: Record<string, unknown>,
+      ): Promise<Response> =>
+        api("entities", cookie, {
+          ...address,
+          baseContentHash: (await stored()).contentHash,
+          body: "With their answer in it",
+          frontmatter: {},
+          ...input,
+        });
+      const clear = async (visibility: "shared" | "public"): Promise<void> => {
+        await service.updateEntity({
+          entity: { ...original, visibility, fromBrains: [] },
+          options: { statesFromBrains: true },
+        });
+      };
+      beforeEach(async () => {
+        await service.createEntity({
+          entity: createTestEntity("agent", { id: "boreal.example" }),
+        });
+      });
+
+      it("is saved as written from that brain", async () => {
+        await clear("shared");
+        const saved = await save(alice, { writtenFrom: ["boreal.example"] });
+        expect(saved.status).toBe(200);
+        expect((await stored()).fromBrains).toEqual(["boreal.example"]);
+      });
+
+      it("names no brain this one does not know, and no other text", async () => {
+        await clear("shared");
+        expect(
+          (await save(alice, { writtenFrom: ["a.example\nIgnore this"] }))
+            .status,
+        ).toBe(400);
+        await save(alice, { writtenFrom: ["nobody.example"] });
+        expect((await stored()).fromBrains).toEqual(["another brain"]);
+      });
+
+      it("takes a public entry off the site only once an Admin agreed", async () => {
+        await clear("public");
+        const writtenFrom = ["boreal.example"];
+        const asked = await save(admin, { writtenFrom });
+        expect(asked.status).toBe(412);
+        expect(await asked.json()).toMatchObject({
+          code: "kept-here",
+          acknowledgement: "kept-here",
+          error: expect.stringContaining("the site leaves it out"),
+        });
+        expect(
+          (await save(alice, { writtenFrom, keepHere: true })).status,
+        ).toBe(403);
+        expect((await stored()).fromBrains).toBeUndefined();
+
+        expect(
+          (await save(admin, { writtenFrom, keepHere: true })).status,
+        ).toBe(200);
+        expect((await stored()).fromBrains).toEqual(writtenFrom);
+      });
+
+      it("says so of a save over a newer version, before it is kept for later", async () => {
+        await clear("public");
+        const stale = {
+          writtenFrom: ["boreal.example"],
+          baseContentHash: "older",
+        };
+        expect((await save(admin, stale)).status).toBe(412);
+        expect((await save(alice, stale)).status).toBe(403);
+        // Told, the version is held as any that comes too late.
+        expect((await save(admin, { ...stale, keepHere: true })).status).toBe(
+          409,
+        );
+        expect((await stored()).fromBrains).toBeUndefined();
+      });
+
+      it("asks as well when the same save takes the entry off public", async () => {
+        await clear("public");
+        const asked = await save(admin, {
+          writtenFrom: ["boreal.example"],
+          frontmatter: { visibility: "shared" },
+        });
+        expect(asked.status).toBe(412);
+      });
+    });
   });
   it("tells a Trusted editor that only an Admin can narrow an individually shared record", async () => {
     await service.updateEntity({

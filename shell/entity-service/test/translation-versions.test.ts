@@ -5,6 +5,7 @@ import { createClient } from "@libsql/client";
 import { MOCK_DIMENSIONS } from "./helpers/mock-services";
 import { postAdapter, postSchema } from "./helpers/test-schemas";
 import { BaseEntityAdapter } from "../src/adapters/base-entity-adapter";
+import { withKeptHereConsent } from "../src/kept-here-consent";
 import { baseEntitySchema, type BaseEntity } from "../src/types";
 import {
   setupEntityService,
@@ -103,6 +104,45 @@ describe("an entry's language versions", () => {
       id,
       visibilityScope: "restricted",
     });
+
+  test("follow a change in the brains their entry was written from", async () => {
+    await create("page", "home");
+    await create("translation", "page:home:zh-TW");
+    await ctx.entityService.createEntity({
+      entity: {
+        id: "page:home:nl",
+        entityType: "translation",
+        content: "---\ntitle: Thuis\n---\n",
+        metadata: {},
+        visibility: "public",
+        fromBrains: ["own.example"],
+      },
+    });
+    const write = async (fromBrains: string[]): Promise<void> => {
+      const page = await read("page", "home");
+      if (!page) throw new Error("Missing page");
+      await ctx.entityService.updateEntity({
+        entity: { ...page, fromBrains },
+        options: withKeptHereConsent(page, fromBrains, {
+          statesFromBrains: true,
+        }),
+      });
+    };
+    const versions = (): Promise<Array<string[] | undefined>> =>
+      Promise.all(
+        ["page:home:zh-TW", "page:home:nl"].map(
+          async (id) => (await read("translation", id))?.fromBrains,
+        ),
+      );
+
+    await write(["third.example"]);
+    expect(await versions()).toEqual([
+      ["third.example"],
+      ["own.example", "third.example"],
+    ]);
+    await write([]);
+    expect(await versions()).toEqual([undefined, ["own.example"]]);
+  });
 
   test("are deleted with their entry, and only its own", async () => {
     await create("page", "home");

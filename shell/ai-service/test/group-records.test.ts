@@ -4,11 +4,10 @@ import type {
   Message,
 } from "@brains/conversation-service";
 import {
-  SHARED_COPY_ENTITY_TYPE,
   agentTurnFailedMessage,
   approvedActionFailedMessage,
 } from "@brains/contracts";
-import { noteRowRead } from "@brains/entity-service/test";
+import { notePeerContent } from "@brains/operation-context";
 import {
   MCPService,
   type ToolContext,
@@ -30,7 +29,7 @@ const team = { permissionLevel: "trusted", directMessages: true } as const;
 const COPIED = "Their budget is 40.";
 
 function readCopyAndFail(): never {
-  noteRowRead({ entityType: SHARED_COPY_ENTITY_TYPE });
+  notePeerContent(["third.example"]);
   throw new Error(`Could not parse: ${COPIED}`);
 }
 
@@ -285,7 +284,10 @@ describe("a turn that reads a group's own records", () => {
       role: "assistant",
       content: "Their budget is 40.",
       timestamp: "2026-12-01T00:00:00.000Z",
-      metadata: JSON.stringify({ fromSharedCopy: true, readSharedCopy: true }),
+      metadata: JSON.stringify({
+        fromSharedCopy: ["third.example"],
+        readSharedCopy: ["third.example"],
+      }),
     });
     next = "propose";
     const { pendingConfirmations } = await ask(speaker("alice"), "Edit it");
@@ -294,7 +296,11 @@ describe("a turn that reads a group's own records", () => {
     await service.confirmPendingAction("room", false, id, speaker("alice"));
 
     // The question is the asker's own words; the request and its end are not.
-    expect(copied().slice(3)).toEqual([undefined, true, true]);
+    expect(copied().slice(3)).toEqual([
+      undefined,
+      ["third.example"],
+      ["third.example"],
+    ]);
   });
 
   const copyMarksOf = (message: Message | undefined): unknown => {
@@ -333,7 +339,10 @@ describe("a turn that reads a group's own records", () => {
     expect(failed.failureCause).toContain(COPIED);
     expect(history.at(-1)?.content).toBe(failed.text);
     expect(JSON.stringify(history)).not.toContain(COPIED);
-    expect(copyMarksOf(history.at(-1))).toEqual([true, true]);
+    expect(copyMarksOf(history.at(-1))).toEqual([
+      ["third.example"],
+      ["third.example"],
+    ]);
   });
 
   it("no longer passes it on once the answer itself is out of the history", async () => {
@@ -343,7 +352,10 @@ describe("a turn that reads a group's own records", () => {
       role: "assistant",
       content: "Their budget is 40.",
       timestamp: "2026-12-01T00:00:00.000Z",
-      metadata: JSON.stringify({ fromSharedCopy: true, readSharedCopy: true }),
+      metadata: JSON.stringify({
+        fromSharedCopy: ["third.example"],
+        readSharedCopy: ["third.example"],
+      }),
     });
     // Two messages a turn, and a turn is given the last fifty.
     await Array.from({ length: 30 }).reduce<Promise<void>>(async (before) => {

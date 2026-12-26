@@ -90,11 +90,13 @@ export interface StudioAskPanelProps {
   agents: readonly AgentTarget[];
   /**
    * Put a proposal in the open draft; the selection is the one it was asked
-   * about. Answers why it could not, or null when it did.
+   * about, and `fromBrains` those whose shared content the answer may hold.
+   * Answers why it could not, or null when it did.
    */
   onApply: (
     proposal: Proposal,
     selection: AskSelection | null,
+    fromBrains: readonly string[],
   ) => string | null;
   onClose: () => void;
   /** Kept, but not shown: a conversation with others is in its place. */
@@ -368,8 +370,12 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     setDraft("");
   };
 
-  const apply = (proposal: Proposal, selection: AskSelection | null): void => {
-    const refusal = props.onApply(proposal, selection);
+  const apply = (
+    proposal: Proposal,
+    selection: AskSelection | null,
+    fromBrains: readonly string[],
+  ): void => {
+    const refusal = props.onApply(proposal, selection, fromBrains);
     // Ask confirms the edit. Only the editor knows whether it needs a save.
     setNotice(
       refusal ??
@@ -381,10 +387,12 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
 
   const proposalsFor = (
     selection: AskSelection | null,
+    fromBrains: readonly string[],
     peer?: PeerTurn,
   ): ChatTurnProposals => ({
     fields: props.fields,
-    onApply: (proposal: Proposal): void => apply(proposal, selection),
+    onApply: (proposal: Proposal): void =>
+      apply(proposal, selection, fromBrains),
     onTryAnother: (proposal: Proposal): void => {
       if (peer) {
         askPeer(peer);
@@ -415,7 +423,10 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           speaker="Your brain"
           onAction={runSuggestedAction}
           onApproval={respondToApproval}
-          proposals={proposalsFor(askedSelectionRef.current)}
+          proposals={proposalsFor(
+            askedSelectionRef.current,
+            message.fromBrains ?? [],
+          )}
         />
       ),
     })),
@@ -427,7 +438,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           key={turn.id}
           turn={turn}
           client={chatClient}
-          proposals={proposalsFor(turn.selection, turn)}
+          proposals={proposalsFor(turn.selection, [turn.agent.id], turn)}
           onRetry={() => askPeer(turn, turn.id)}
         />
       ),

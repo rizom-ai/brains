@@ -133,9 +133,13 @@ async function writeMetadata(
   stored: StoredReference,
   metadata: ReferenceMetadata,
 ): Promise<void> {
+  // From its author's record alone, never from the references beside it.
   await context.entityService.updateEntity({
     entity: { ...stored.entity, metadata },
-    options: { expectedContentHash: stored.entity.contentHash },
+    options: {
+      expectedContentHash: stored.entity.contentHash,
+      carriesNoReadContent: true,
+    },
   });
 }
 

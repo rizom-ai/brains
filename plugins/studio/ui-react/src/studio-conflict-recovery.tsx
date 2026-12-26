@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from "@brains/app-ui-react";
 import { getErrorMessage } from "@brains/utils/error";
-import type { EntityDetail } from "./api";
+import { audienceAcknowledgement, type EntityDetail } from "./api";
 import { useStudioApi } from "./studio-api-context";
 import { StudioStatus } from "./studio-status";
 
@@ -43,26 +43,37 @@ export function StudioConflictRecovery(props: {
   const [copied, setCopied] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [confirmMine, setConfirmMine] = useState(false);
+  /** What saving the kept version does to a public entry, asked before it. */
+  const [keptHere, setKeptHere] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
   const { conflictId } = props;
   /** Settle the kept version, then reopen on what is stored. */
-  const resolve = async (action: "apply" | "keep-current"): Promise<void> => {
+  const resolve = async (
+    action: "apply" | "keep-current",
+    keepHere = false,
+  ): Promise<void> => {
     if (conflictId === undefined) return;
     setResolving(true);
     setError(null);
     try {
-      await api.resolveConflict(conflictId, action);
+      await api.resolveConflict(conflictId, action, keepHere);
       const stored = await api.fetchEntity(
         props.entity.entityType,
         props.entity.id,
       );
       setConfirm(false);
       setConfirmMine(false);
+      setKeptHere(null);
       setOpen(false);
       props.onUseLatest(stored);
     } catch (cause) {
       setConfirm(false);
       setConfirmMine(false);
+      setKeptHere(null);
+      if (audienceAcknowledgement(cause) !== undefined) {
+        setKeptHere(getErrorMessage(cause));
+        return;
+      }
       setError(
         getErrorMessage(cause, "The conflict could not be resolved") ||
           "The conflict could not be resolved",
@@ -289,6 +300,19 @@ export function StudioConflictRecovery(props: {
             This replaces the latest saved version with the version you tried to
             save. The latest version's changes are overwritten.
           </p>
+        </ConfirmDialog>
+      )}
+      {keptHere !== null && (
+        <ConfirmDialog
+          title="Take this entry off the site?"
+          titleId="apply-kept-here"
+          mark="↑"
+          cancelLabel="Not now"
+          confirmLabel="Save anyway"
+          onCancel={() => setKeptHere(null)}
+          onConfirm={() => void resolve("apply", true)}
+        >
+          <p>{keptHere}</p>
         </ConfirmDialog>
       )}
     </>

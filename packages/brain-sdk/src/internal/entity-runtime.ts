@@ -77,6 +77,7 @@ export {
 export {
   baseEntitySchema,
   canWriteVisibility,
+  extractFromBrainsFromMarkdown,
   extractGroupsFromMarkdown,
   isVisibleWithinScope,
   decodeEntityIdPath,
@@ -133,6 +134,8 @@ export {
   canWriteGroups,
   entityGroupsSchema,
   groupsAtVisibility,
+  readFromBrains,
+  sameBrains,
   sameGroups,
 } from "@brains/contracts";
 // Whether a write hands in a body or the whole document.

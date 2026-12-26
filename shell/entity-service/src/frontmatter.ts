@@ -9,6 +9,7 @@ import { objectKeys } from "@brains/utils/object-keys";
 import { isPlainRecord } from "@brains/utils/predicates";
 import {
   entityGroupsSchema,
+  readFromBrains,
   type BaseEntity,
   type ContentVisibility,
   type EntityContentForm,
@@ -44,8 +45,8 @@ export interface FrontmatterValidationSchema<T> {
 
 /**
  * The fields the entity service owns on every entity, never a type's own
- * metadata. Of these only `visibility` and `groups` are written into stored
- * frontmatter.
+ * metadata. Of these only `visibility`, `groups` and `fromBrains` are
+ * written into stored frontmatter.
  */
 export const ENTITY_SYSTEM_FIELDS: readonly (keyof BaseEntity)[] = [
   "id",
@@ -56,6 +57,7 @@ export const ENTITY_SYSTEM_FIELDS: readonly (keyof BaseEntity)[] = [
   "updated",
   "visibility",
   "groups",
+  "fromBrains",
 ];
 
 /**
@@ -244,7 +246,7 @@ export function generateFrontmatter(metadata: Record<string, unknown>): string {
 /**
  * Inverse of `applyVisibilityToMarkdown` and `applyGroupsToMarkdown` for the
  * adapter parse path: the export pipeline injects the system-owned
- * `visibility` and `groups` keys into a non-public file's frontmatter, so
+ * `visibility`, `groups` and `fromBrains` keys into a file's frontmatter, so
  * they must be removed again before a domain frontmatter schema validates — a strict adapter schema must accept its own
  * exported file on re-import. Module-internal: consumed by
  * `BaseEntityAdapter.parseFrontMatter`, not part of the package API.
@@ -253,7 +255,12 @@ export function stripSystemFrontmatter(data: unknown): unknown {
   if (!isPlainRecord(data)) {
     return data;
   }
-  const { visibility: _visibility, groups: _groups, ...rest } = data;
+  const {
+    visibility: _visibility,
+    groups: _groups,
+    fromBrains: _fromBrains,
+    ...rest
+  } = data;
   return rest;
 }
 
@@ -305,6 +312,16 @@ export function extractGroupsFromMarkdown(
   return groupsFrontmatterSchema.parse(parsed.data ?? {}).groups;
 }
 
+/**
+ * Read the brains a markdown file says it was written from; none when it has
+ * no such key. A file is all there is to say of it, so a writer that takes
+ * one as the entry's whole state clears what the file no longer names.
+ */
+export function extractFromBrainsFromMarkdown(markdown: string): string[] {
+  const { data } = readMarkdownFrontmatter(markdown);
+  return readFromBrains(isPlainRecord(data) ? data["fromBrains"] : undefined);
+}
+
 function hasFrontmatterKey(markdown: string, key: string): boolean {
   const header = markdown.match(/^---\r?\n[\s\S]*?\r?\n---/)?.[0];
   return header?.split(/\r?\n/u).some((line) => line.startsWith(key)) ?? false;
@@ -334,6 +351,18 @@ export function applyGroupsToMarkdown(
     markdown,
     "groups",
     groups.length > 0 ? [...groups] : undefined,
+  );
+}
+
+/** Write the brains an entry was written from; the key goes when there are none. */
+export function applyFromBrainsToMarkdown(
+  markdown: string,
+  brains: readonly string[],
+): string {
+  return withSystemKey(
+    markdown,
+    "fromBrains",
+    brains.length > 0 ? [...brains] : undefined,
   );
 }
 

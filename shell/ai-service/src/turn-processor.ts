@@ -42,7 +42,7 @@ import {
   type ConversationMessageActor,
   type Message,
 } from "@brains/conversation-service";
-import { trackSharedCopyReads } from "@brains/entity-service";
+import { trackPeerContent } from "@brains/operation-context";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
   AgentConfig,
@@ -226,7 +226,11 @@ export class TurnProcessor {
       return this.answerAttachmentsOnly(turn);
 
     const run = (): Promise<AgentResponse> =>
-      trackSharedCopyReads(() => this.processAdmittedTurn(turn, signal));
+      trackPeerContent(
+        () => this.processAdmittedTurn(turn, signal),
+        [],
+        "approval",
+      );
     const meter = this.deps.embeddingUsage;
     if (!turn.guest || !meter) return run();
     // One scope includes preflight misses/failures, preparation and answer sources.
@@ -1016,8 +1020,10 @@ export class TurnProcessor {
     input: ExecuteActionInput,
     signal?: AbortSignal,
   ): Promise<AgentTurnResponse> {
-    return trackSharedCopyReads(() =>
-      this.confirmedActions.executeConfirmedAction(input, signal),
+    return trackPeerContent(
+      () => this.confirmedActions.executeConfirmedAction(input, signal),
+      [],
+      "approval",
     );
   }
 }

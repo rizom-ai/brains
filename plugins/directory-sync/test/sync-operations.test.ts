@@ -3,7 +3,12 @@ import {
   createMockServicePluginContext,
   createMockShell,
 } from "@brains/plugins/test";
-import type { OperatorCaller, ServicePluginContext } from "@brains/plugins";
+import {
+  peerContentRead,
+  trackPeerContent,
+  type OperatorCaller,
+  type ServicePluginContext,
+} from "@brains/plugins";
 import { DirectorySyncOperationStatusService } from "../src/lib/directory-sync-operation-status";
 import {
   readHistory,
@@ -260,6 +265,19 @@ describe("the history read", () => {
       content: "# Old content",
     });
     expect(show).toHaveBeenCalledWith("abc123", "post/hello.md");
+  });
+
+  it("counts an earlier version as read when another brain's content is in it", async () => {
+    const show = mock(
+      async () =>
+        "---\ntitle: Old\nfromBrains:\n  - third.example\n---\nTheirs\n",
+    );
+    const deps = depsWith({ gitSync: createMockGitSync({ show }) });
+    const read = await trackPeerContent(async () => {
+      await readHistory(deps, { entityType: "post", id: "old", sha: "abc" });
+      return peerContentRead();
+    });
+    expect(read).toEqual(["third.example"]);
   });
 
   it("is refused without git", async () => {

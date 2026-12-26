@@ -74,6 +74,20 @@ type EntitiesTable = SQLiteTableWithColumns<{
       false,
       { $type: string[] }
     >;
+    fromBrains: SqliteJsonColumn<
+      "entities",
+      "from_brains",
+      string[],
+      false,
+      { $type: string[] }
+    >;
+    quotedBrains: SqliteJsonColumn<
+      "entities",
+      "quoted_brains",
+      string[],
+      false,
+      { $type: string[] }
+    >;
     metadata: EntityJsonColumn<
       "metadata",
       Record<string, unknown>,
@@ -119,6 +133,12 @@ export const entities: EntitiesTable = sqliteTable(
 
     // Names of the people groups a record is kept for. NULL when none.
     groups: text("groups", { mode: "json" }).$type<string[]>(),
+
+    // Brains whose shared content it was written from. NULL when none.
+    fromBrains: text("from_brains", { mode: "json" }).$type<string[]>(),
+    // Those of them it names only for the entry it quotes, and gives up when
+    // that entry does. Never leaves the store. NULL when none.
+    quotedBrains: text("quoted_brains", { mode: "json" }).$type<string[]>(),
 
     // Metadata from frontmatter (includes title, tags, and entity-specific fields)
     metadata: text("metadata", { mode: "json" })

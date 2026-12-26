@@ -1,3 +1,4 @@
+import { keptHereReason } from "@brains/contracts";
 import {
   internalFullScope,
   type EntityChangePayload,
@@ -111,6 +112,11 @@ export class ProjectedRecords {
     if (entity.visibility !== "public") {
       throw new Error(
         `Cannot publish non-public ${options.entityType}: ${identifier}`,
+      );
+    }
+    if (entity.fromBrains?.length) {
+      throw new Error(
+        `Cannot publish ${options.entityType} ${identifier}: ${keptHereReason(entity.fromBrains)}`,
       );
     }
     if (!isProjectionPublishable(projection, entity)) {

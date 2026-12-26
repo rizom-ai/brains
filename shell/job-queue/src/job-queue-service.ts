@@ -22,6 +22,7 @@ import type {
   JobValidator,
 } from "./types";
 import { JOB_STATUS } from "./schemas";
+import { peerContentRead } from "@brains/operation-context";
 import { applySqlitePragmas } from "@brains/db";
 import { createJobQueueDatabase } from "./db";
 import type { Client } from "@libsql/client";
@@ -271,6 +272,7 @@ export class JobQueueService implements IJobQueueService {
     };
     const { provenance: _providedProvenance, ...providedMetadata } =
       metadataInput;
+    const fromBrains = peerContentRead();
 
     const jobData: AtomicJobData = {
       id,
@@ -288,6 +290,7 @@ export class JobQueueService implements IJobQueueService {
         }),
         rootJobId,
         provenance,
+        ...(fromBrains.length > 0 && { fromBrains }),
       },
       createdAt: now,
       scheduledFor: options?.delayMs ? now + options.delayMs : now,

@@ -257,6 +257,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             frontmatter,
             baseContentHash: mode.entity.contentHash,
             ...audienceField(ack, mode.entity.audience),
+            ...(editor.writtenFrom && { writtenFrom: editor.writtenFrom }),
             ...bodyPayload,
             ...versionsToSave,
           };

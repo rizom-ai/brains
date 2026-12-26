@@ -7,7 +7,10 @@ import {
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
 import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
-import { hasPermission } from "@brains/sdk/internal/service-runtime";
+import {
+  hasPermission,
+  trackPeerContent,
+} from "@brains/sdk/internal/service-runtime";
 import { sdkErrorHttpStatus, toSdkError } from "@brains/contracts";
 import type { studioAssetManifestSchema } from "./ui-assets";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
@@ -722,11 +725,14 @@ export function createEditorRoutes(
         maxBodyBytes: ENTRY_MAX_BODY_BYTES,
       },
       async (request, access): Promise<Response> => {
-        return handleSaveVersion(
-          getContext(),
-          request,
-          access,
-          options.recordAuditEvent,
+        // It says what the entry read here says, so it stays where that does.
+        return trackPeerContent(() =>
+          handleSaveVersion(
+            getContext(),
+            request,
+            access,
+            options.recordAuditEvent,
+          ),
         );
       },
     ),
@@ -748,13 +754,16 @@ export function createEditorRoutes(
         maxBodyBytes: ENTRY_MAX_BODY_BYTES,
       },
       async (request, access): Promise<Response> => {
-        return handleCreateEntity(
-          getContext(),
-          request,
-          access,
-          options.recordAuditEvent,
-          workspaceRegistry,
-          options.getGroupingDefinitions,
+        // An entry made from another one read here stays where that does.
+        return trackPeerContent(() =>
+          handleCreateEntity(
+            getContext(),
+            request,
+            access,
+            options.recordAuditEvent,
+            workspaceRegistry,
+            options.getGroupingDefinitions,
+          ),
         );
       },
     ),

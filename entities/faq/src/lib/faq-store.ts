@@ -1,5 +1,6 @@
 import {
   findNearestEntity,
+  outsidePeerContent,
   type ContentVisibility,
   type ServiceAI,
   type ServiceEntityReads,
@@ -84,33 +85,36 @@ export function findSameFaq(
     signal?: AbortSignal | undefined;
   },
 ): Promise<FaqEntity | undefined> {
-  return findNearestEntity(
-    {
-      searchWithDistances: deps.searchWithDistances,
-      // As stored: a FAQ is searched and checked as the document it is
-      // embedded as.
-      getEntity: async (getRequest) => {
-        const entity = await deps.entityService.getEntity({
-          ...getRequest,
-          source: true,
-        });
-        return entity ? faqSchema.parse(entity) : null;
+  // The FAQs it is compared with put nothing in what is written.
+  return outsidePeerContent(() =>
+    findNearestEntity(
+      {
+        searchWithDistances: deps.searchWithDistances,
+        // As stored: a FAQ is searched and checked as the document it is
+        // embedded as.
+        getEntity: async (getRequest) => {
+          const entity = await deps.entityService.getEntity({
+            ...getRequest,
+            source: true,
+          });
+          return entity ? faqSchema.parse(entity) : null;
+        },
       },
-    },
-    {
-      query: request.content,
-      entityType: "faq",
-      maxDistance: deps.sameQuestionDistance,
-      visibility: request.visibility,
-      ...(request.excludeIds ? { excludeIds: request.excludeIds } : {}),
-      confirm: (candidate) =>
-        isSameQuestion(
-          deps.ai,
-          request.content,
-          candidate.content,
-          request.signal,
-        ),
-    },
+      {
+        query: request.content,
+        entityType: "faq",
+        maxDistance: deps.sameQuestionDistance,
+        visibility: request.visibility,
+        ...(request.excludeIds ? { excludeIds: request.excludeIds } : {}),
+        confirm: (candidate) =>
+          isSameQuestion(
+            deps.ai,
+            request.content,
+            candidate.content,
+            request.signal,
+          ),
+      },
+    ),
   );
 }
 
@@ -133,7 +137,11 @@ export async function mergeIntoFaq(
   const visibility = faq.visibility;
   const result = await deps.entityService.updateEntity({
     entity: prepareFaqMerge(faq, "document", merge),
-    options: { expectedContentHash: faq.contentHash },
+    options: {
+      expectedContentHash: faq.contentHash,
+      // With no other answer to keep, it only counts.
+      ...(!merge.alternatives?.length && { carriesNoReadContent: true }),
+    },
   });
   if (result.skipReason !== "content-conflict") return true;
   if (attemptsLeft <= 1) {

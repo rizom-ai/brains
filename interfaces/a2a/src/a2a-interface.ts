@@ -24,6 +24,7 @@ import {
   issuerFromRequest,
   listSharedCardSkills,
   permissionToVisibilityScope,
+  readAsPeerBrain,
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
 import {
@@ -448,23 +449,21 @@ function createApp(
           );
         }
       }
-      const shared =
+      // Asked by another brain, so read as one: nothing a third shared.
+      const shared = await readAsPeerBrain(async () =>
         asked?.op === "search"
-          ? await searchEntries(
+          ? searchEntries(
               runtime.entityReads,
               caller.permissionLevel,
               asked,
               (entry) => runtime.pageUrlOf(entry),
             )
           : asked?.op === "list"
-            ? await listSharedEntities(
-                runtime.entityReads,
-                caller.permissionLevel,
-              )
+            ? listSharedEntities(runtime.entityReads, caller.permissionLevel)
             : asked?.op === "resolve"
               ? // Where a public entry is: for any caller, signed or not; a
                 // shared one's signed text for a trusted caller that asks.
-                await resolveEntry(
+                resolveEntry(
                   runtime.entityReads,
                   asked,
                   (entry) => runtime.pageUrlOf(entry),
@@ -473,12 +472,13 @@ function createApp(
                     sign: createStatementSigner(runtime),
                   },
                 )
-              : await readSharedEntity(
+              : readSharedEntity(
                   runtime.entityReads,
                   caller.permissionLevel,
                   asked,
                   createStatementSigner(runtime),
-                );
+                ),
+      );
       if (!shared) {
         return withCors(c.json({ error: "Not found" }, 404));
       }

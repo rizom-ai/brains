@@ -6,6 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "../api";
 import { StudioApiProvider } from "../studio-api-context";
+import { OtherBrains } from "../other-brains";
 import { RecordSharing } from "../record-sharing";
 import { SharedRecords } from "./shared-records";
 import { PublishedShelf } from "./published-shelf";
@@ -70,6 +71,62 @@ function buttonNamed(label: string): HTMLButtonElement {
   if (!button) throw Error(`Missing ${label} button`);
   return button;
 }
+
+it("says whose content an entry came from, and asks before letting it out", async () => {
+  const sent: unknown[] = [];
+  let cleared = 0;
+  const api = new StudioApi({
+    basePath: "/tools/studio",
+    fetch: async (input, init): Promise<Response> => {
+      sent.push([String(input), JSON.parse(String(init?.body))]);
+      return Response.json({ cleared: true });
+    },
+  });
+  const show = (canClear: boolean, dirty = false): Promise<void> =>
+    act(async () =>
+      root.render(
+        <StudioApiProvider api={api}>
+          <OtherBrains
+            entity={{
+              id: "id",
+              entityType: "note",
+              contentHash: "hash",
+              fromBrains: ["atlas.example"],
+              ...(canClear && { canClearFromBrains: true }),
+            }}
+            dirty={dirty}
+            onCleared={() => (cleared += 1)}
+          />
+        </StudioApiProvider>,
+      ),
+    );
+
+  await show(false);
+  expect(document.body.textContent).toContain("atlas.example");
+  expect(document.querySelector("button")).toBeNull();
+  await show(true, true);
+  expect(buttonNamed("Allow sharing").disabled).toBe(true);
+
+  await show(true);
+  await act(async () => buttonNamed("Allow sharing").click());
+  expect(sent).toEqual([]);
+  const confirm = document.querySelector<HTMLButtonElement>(
+    '[role="dialog"] button:last-of-type, [role="alertdialog"] button:last-of-type',
+  );
+  await act(async () => confirm?.click());
+  expect(sent).toEqual([
+    [
+      "/tools/studio/api/clear-from-brains",
+      {
+        entityType: "note",
+        id: "id",
+        contentHash: "hash",
+        fromBrains: ["atlas.example"],
+      },
+    ],
+  ]);
+  expect(cleared).toBe(1);
+});
 
 it("confirms a named reader and reuses the operation ID after a lost reply", async () => {
   const attempts: string[] = [];

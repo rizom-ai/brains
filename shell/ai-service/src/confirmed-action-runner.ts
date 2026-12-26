@@ -7,6 +7,7 @@
 
 import {
   approvedActionFailedMessage,
+  staysHereRefusalIn,
   type AgentContextRequest,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
@@ -38,6 +39,7 @@ import {
   buildAgentContactCandidates,
   buildEntityMemoryRefs,
 } from "./entity-memory-refs";
+import { inheritPeerContent } from "@brains/operation-context";
 import { readForTurn } from "./turn-reads";
 import { buildConfirmedActionResult } from "./confirmed-action";
 import { composeConfirmationReply } from "./confirmation-reply";
@@ -208,12 +210,23 @@ export class ConfirmedActionRunner {
       // A disconnect may prevent dispatch. Once dispatched, the outcome must
       // reach conversation history even if nobody is waiting for the reply.
       signal?.throwIfAborted();
+      // What was approved was written in this conversation, from whatever its
+      // answers were made from.
+      inheritPeerContent(
+        await this.messages.sharedContentBehind(
+          conversationId,
+          userPermissionLevel,
+        ),
+      );
       // Told apart from an answer the tool words itself, also where the place
       // hears only that it did not work.
       const handler: Tool["handler"] = async (args, given) => {
         try {
           return await tool.tool.handler(args, given);
         } catch (error) {
+          // It wrote nothing, and says why and what to do instead.
+          const refused = staysHereRefusalIn(error);
+          if (refused) return { success: false, error: refused.publicMessage };
           failureCause = getErrorMessage(error);
           this.deps.logger.error("Approved action failed", {
             conversationId,

@@ -39,7 +39,7 @@ import {
 import { entities } from "./schema/entities";
 import type { SharingTarget } from "./entity-sharing";
 import { admitKept, keptTargetsSchema } from "./kept-targets";
-import { readerConditions } from "./reader-conditions";
+import { readerConditions, writerConditions } from "./reader-conditions";
 import { currentEntities, frozenColumn } from "./current-entities";
 import { withoutFrontmatterFields } from "./frontmatter-extensions";
 import { entityRevision } from "./entity-revision";
@@ -62,7 +62,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import { type Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import type { EntitySerializer } from "./entity-serializer";
-import { normalizeEntityRow, type EntityData } from "./entity-data";
+import { readEntityRow, type EntityData } from "./entity-data";
 
 /**
  * Schema for sort field
@@ -210,23 +210,39 @@ export class EntityQueries {
     publishGate?: { publishedStatuses: PublishGate | undefined },
     keptTargets?: readonly SharingTarget[],
   ): Promise<EntityData | null> {
+    return this.readRow(
+      entityType,
+      id,
+      [
+        ...readerConditions(visibilityScope, keptTargets, [entityType]),
+        ...(publishGate
+          ? [
+              admitKept(
+                publishedStatusCondition(publishGate.publishedStatuses),
+                keptTargets,
+                [entityType],
+              ),
+            ]
+          : []),
+      ],
+      options,
+    );
+  }
+
+  private async readRow(
+    entityType: string,
+    id: string,
+    admitted: SQL[],
+    options: EntityReadOptions,
+  ): Promise<EntityData | null> {
     options.signal?.throwIfAborted();
     this.logger.debug(`Getting entity of type ${entityType} with ID ${id}`);
 
     const conditions: SQL[] = [
       eq(entities.id, id),
       eq(entities.entityType, entityType),
-      ...readerConditions(visibilityScope, keptTargets, [entityType]),
+      ...admitted,
     ];
-    if (publishGate) {
-      conditions.push(
-        admitKept(
-          publishedStatusCondition(publishGate.publishedStatuses),
-          keptTargets,
-          [entityType],
-        ),
-      );
-    }
 
     const result = await this.db
       .select({
@@ -252,7 +268,7 @@ export class EntityQueries {
     // As in hierarchy reads, bypass the driver's NUL-truncating text decoding.
     // Preserve a leading BOM too: the stored ID is opaque identity, not a text file.
     const idDecoder = new TextDecoder("utf-8", { ignoreBOM: true });
-    return normalizeEntityRow({ ...row, id: idDecoder.decode(row.id) });
+    return readEntityRow({ ...row, id: idDecoder.decode(row.id) });
   }
 
   /**
@@ -262,10 +278,10 @@ export class EntityQueries {
   public async getEntityWriteSnapshot(
     request: GetEntityRequest,
   ): Promise<EntityWriteSnapshot | null> {
-    const data = await this.getEntityData(
+    const data = await this.readRow(
       request.entityType,
       request.id,
-      request.visibilityScope,
+      writerConditions(request.visibilityScope),
       request,
     );
     if (!data) return null;
@@ -325,7 +341,7 @@ export class EntityQueries {
     signal?.throwIfAborted();
     // Convert from database format to entities
     const entityList = await this.serializer.convertToEntities(
-      result.map(normalizeEntityRow),
+      result.map(readEntityRow),
       entityType,
       source,
     );
@@ -414,7 +430,7 @@ export class EntityQueries {
     for (const row of rows) {
       input.signal?.throwIfAborted();
       const entity = await this.serializer.convertToEntity(
-        normalizeEntityRow({ ...row, id: decoder.decode(row.id) }),
+        readEntityRow({ ...row, id: decoder.decode(row.id) }),
         input.source,
       );
       if (entity) page.push(entity);
@@ -550,9 +566,7 @@ export class EntityQueries {
     signal?.throwIfAborted();
     const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
     const page = await this.serializer.convertToEntities(
-      rows.map((row) =>
-        normalizeEntityRow({ ...row, id: decoder.decode(row.id) }),
-      ),
+      rows.map((row) => readEntityRow({ ...row, id: decoder.decode(row.id) })),
       entityType,
       input.source,
     );

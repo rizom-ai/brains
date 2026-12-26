@@ -1,3 +1,4 @@
+import { withKeptHereConsent } from "@brains/entity-service/kept-here-consent";
 import { describe, it, expect, mock, spyOn, type Mock } from "bun:test";
 import {
   persistImportEntity,
@@ -104,6 +105,7 @@ function setup(existing: BaseEntity | null = null): {
 }
 
 describe("persistImportEntity authority", () => {
+  const note = { entityType: "note", id: "note-1" };
   it("persists an admitted metadata-only import without a second content-only skip", async () => {
     const existing = makeExistingEntity();
     const f = setup(existing);
@@ -116,12 +118,13 @@ describe("persistImportEntity authority", () => {
     await f.importFile();
     expect(f.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        options: {
+        options: withKeptHereConsent(note, [], {
           persistenceOrigin: "directory-sync",
           conditionalWrite: { expectedRevision: null },
           contentForm: "document",
+          statesFromBrains: true,
           guardedFields: "all",
-        },
+        }),
       }),
     );
   });
@@ -130,13 +133,14 @@ describe("persistImportEntity authority", () => {
     await f.importFile();
     expect(f.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        options: {
+        options: withKeptHereConsent(note, [], {
           persistenceOrigin: "directory-sync",
           replaceInstance: true,
           conditionalWrite: { expectedRevision: "observed-revision" },
           contentForm: "document",
+          statesFromBrains: true,
           guardedFields: "all",
-        },
+        }),
       }),
     );
   });
@@ -227,6 +231,37 @@ describe("persistImportEntity visibility", () => {
     const hash = f.entity().contentHash;
     expect(hash).toBe(computeContentHash(`canonical:restricted:${content}`));
     expect(hash).not.toBe(computeContentHash(content));
+  });
+});
+
+describe("persistImportEntity of an entry written from another brain's content", () => {
+  const marked = (): BaseEntity => ({
+    ...makeExistingEntity("public"),
+    fromBrains: ["third.example"],
+  });
+  it("takes the brains its file names, on a rebuild with nothing stored too", async () => {
+    const f = setup();
+    await f.importFile(
+      undefined,
+      "---\nfromBrains:\n  - third.example\n---\n# Note\n\nBody.",
+    );
+    expect(f.entity().fromBrains).toEqual(["third.example"]);
+    expect(f.upsert.mock.calls[0]?.[0].options).toMatchObject({
+      statesFromBrains: true,
+    });
+  });
+  it("takes a file that no longer names one as its owner clearing it", async () => {
+    const f = setup(marked());
+    await f.importFile(undefined, marked().content);
+    expect(f.entity().fromBrains).toEqual([]);
+  });
+  it("keeps the stored ones for a file with no place to name them", async () => {
+    const f = setup(marked());
+    spyOn(f.deps.entityService, "getEntityTypeConfig").mockReturnValue({
+      binaryStorage: "asset",
+    });
+    await f.importFile();
+    expect(f.entity().fromBrains).toEqual(["third.example"]);
   });
 });
 

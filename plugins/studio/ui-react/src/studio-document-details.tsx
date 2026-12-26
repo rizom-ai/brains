@@ -9,6 +9,7 @@ import {
   RecordSharing,
   useSharingState,
 } from "./record-sharing";
+import { OtherBrains } from "./other-brains";
 import { formatByteSize } from "@brains/utils/string-utils";
 import type { DocumentDetails, DocumentLibraryEntry, StudioApi } from "./api";
 import { useStudioApi } from "./studio-api-context";
@@ -300,6 +301,18 @@ export function StudioDocumentDetails(props: {
               ? "Could not verify who else can read this document."
               : "Shared with additional readers · They can see the title and download the file."}
           </StudioStatus>
+        )}
+        {loaded && (
+          <OtherBrains
+            key={`brains:${loaded.id}:${loaded.contentHash}`}
+            entity={{ ...loaded, entityType: "document" }}
+            dirty={
+              save.isPending ||
+              title !== loaded.title ||
+              description !== storedDescription
+            }
+            onCleared={() => void queryClient.invalidateQueries({ queryKey })}
+          />
         )}
         <label {...stylex.props(shared.label)}>
           <span {...stylex.props(f.label)}>Title</span>

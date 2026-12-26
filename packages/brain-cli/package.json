@@ -84,6 +84,7 @@
     "@brains/identity-service": "workspace:*",
     "@brains/image": "workspace:*",
     "@brains/image-plugin": "workspace:*",
+    "@brains/job-queue": "workspace:*",
     "@brains/knowledge-map": "workspace:*",
     "@brains/link": "workspace:*",
     "@brains/linkedin-import": "workspace:*",

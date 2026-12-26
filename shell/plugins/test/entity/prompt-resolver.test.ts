@@ -197,7 +197,7 @@ describe("resolvePrompt", () => {
             target: "blog:generation",
           }),
         }),
-        options: { contentForm: "document" },
+        options: { contentForm: "document", carriesNoReadContent: true },
       });
     });
 
@@ -213,7 +213,7 @@ describe("resolvePrompt", () => {
             defaultHash: expect.any(String),
           }),
         }),
-        options: { contentForm: "document" },
+        options: { contentForm: "document", carriesNoReadContent: true },
       });
     });
 
@@ -269,7 +269,7 @@ describe("resolvePrompt", () => {
             title: "Conversation memory AI response",
           }),
         }),
-        options: { contentForm: "document" },
+        options: { contentForm: "document", carriesNoReadContent: true },
       });
     });
 
@@ -288,7 +288,7 @@ describe("resolvePrompt", () => {
             title: "Social media LinkedIn",
           }),
         }),
-        options: { contentForm: "document" },
+        options: { contentForm: "document", carriesNoReadContent: true },
       });
     });
   });

@@ -7,7 +7,12 @@ import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import { deferred } from "@brains/utils/deferred";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import { OperationContext } from "@brains/operation-context";
+import {
+  notePeerContent,
+  OperationContext,
+  peerContentRead,
+  trackPeerContent,
+} from "@brains/operation-context";
 
 /** What the predicate below reads off a message it is asked to filter. */
 const prioritizedPayloadSchema = z.looseObject({
@@ -21,6 +26,29 @@ describe("MessageBus", () => {
   beforeEach(() => {
     logger = createSilentLogger();
     messageBus = MessageBus.createFresh(logger);
+  });
+
+  it("works for whoever asks, and on its own account for whoever only hears", async () => {
+    const heard: string[][] = [];
+    messageBus.subscribe("test:content", () => {
+      heard.push(peerContentRead());
+      notePeerContent(["second.example"]);
+      return { success: true };
+    });
+    const send = (broadcast: boolean): Promise<string[]> =>
+      trackPeerContent(async () => {
+        await messageBus.send({
+          type: "test:content",
+          payload: {},
+          sender: "test",
+          broadcast,
+        });
+        return peerContentRead();
+      }, ["first.example"]);
+
+    expect(await send(true)).toEqual(["first.example"]);
+    expect(await send(false)).toEqual(["first.example", "second.example"]);
+    expect(heard).toEqual([[], ["first.example"]]);
   });
 
   describe("peer events", () => {

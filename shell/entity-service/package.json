@@ -9,6 +9,7 @@
     "@brains/db": "workspace:*",
     "@brains/job-queue": "workspace:*",
     "@brains/messaging-service": "workspace:*",
+    "@brains/operation-context": "workspace:*",
     "@brains/utils": "workspace:*",
     "@libsql/client": "^0.17.4",
     "drizzle-orm": "^0.45.2"
@@ -26,6 +27,7 @@
       "default": "./src/index.ts"
     },
     "./effect": "./src/effect.ts",
+    "./kept-here-consent": "./src/kept-here-consent.ts",
     "./migrate": "./src/migrate.ts",
     "./test": "./src/test/index.ts"
   },

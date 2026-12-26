@@ -104,6 +104,18 @@ export interface EntityTypeConfig {
    *  their durable/source character; consumers may map roles to local policy. */
   projectionSourceRole?: ProjectionSourceRole;
   /**
+   * What the brain says of itself, which anyone is told: its words come from
+   * no other brain. A write from another brain's words is refused, where any
+   * other entry is kept from the public.
+   */
+  ownWordsOnly?: boolean;
+  /**
+   * The metadata fields that name the entry whose text this type quotes, as a
+   * comment quotes the passage it is on. An entity of the type is written
+   * from the brains that entry was, and follows it when they change.
+   */
+  quotesEntry?: { typeField: string; idField: string };
+  /**
    * The type this one is contained in, as a book's sections are in their
    * book: a contained entity's id starts with its container's id, it is
    * stored in its container's folder, shown under it, and deleted with it.

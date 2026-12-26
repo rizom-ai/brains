@@ -209,6 +209,7 @@ it("resolves the conflict that holds a refused save, from the comparison", async
     updated: "2026-09-11T00:00:00Z",
   };
   const stored = { current: { ...original, body: "Remote changes" } };
+  let leaves = false;
   const resolved: unknown[] = [];
   const replacements: EntityDetail[] = [];
   const api = new StudioApi({
@@ -218,6 +219,15 @@ it("resolves the conflict that holds a refused save, from the comparison", async
         if (String(input).endsWith("/api/conflicts")) {
           const request: unknown = JSON.parse(String(init?.body));
           resolved.push(request);
+          if (leaves && !String(init?.body).includes("keepHere"))
+            return Response.json(
+              {
+                error: "The site leaves it out. Save anyway?",
+                code: "kept-here",
+                acknowledgement: "kept-here",
+              },
+              { status: 412 },
+            );
           // Applying makes the kept version the current one.
           if (JSON.stringify(request).includes('"apply"')) {
             stored.current = { ...original, body: "My unsaved changes" };
@@ -290,6 +300,22 @@ it("resolves the conflict that holds a refused save, from the comparison", async
     conflictId: "note:note-1:20261118T102030Z",
     action: "apply",
   });
+
+  // A version that takes a public entry off the site says so first.
+  leaves = true;
+  stored.current = { ...original, body: "Remote changes" };
+  await render();
+  await click("Keep mine");
+  await click("Save over latest");
+  expect(document.body.textContent).toContain("The site leaves it out.");
+  expect(replacements).toHaveLength(3);
+  await click("Save anyway");
+  expect(resolved[4]).toEqual({
+    conflictId: "note:note-1:20261118T102030Z",
+    action: "apply",
+    keepHere: true,
+  });
+  expect(replacements).toHaveLength(4);
 }, 30_000);
 
 it("folds a conflict card to its title, and opens it again", async () => {

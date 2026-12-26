@@ -11,5 +11,5 @@ bundles: [chat, add-on]
 docs: [docs/interface-setup]
 maturity: Shipped
 note: opt-in
-checkedAt: 0.2.0-alpha.1181 # Connection setup review: the brain can answer an Admin with a link to a shared connection's form, and LinkedIn's app form leads straight to LinkedIn's approval; only the outgoing sender address can be filled in by a link; incoming mail is unchanged.
+checkedAt: 0.2.0-alpha.1226 # Connection setup review: the brain can answer an Admin with a link to a shared connection's form, and LinkedIn's app form leads straight to LinkedIn's approval; only the outgoing sender address can be filled in by a link; incoming mail is unchanged. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
 ---

@@ -268,6 +268,7 @@ export function createSiteBuilderServices(
         publishedOnly,
         visibilityScope: "public",
       })) !== null,
+    listKeptHereContent: async () => [],
     isCopyStarted: async (): Promise<boolean> => false,
   };
 }

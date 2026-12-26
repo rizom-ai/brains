@@ -44,6 +44,12 @@ import {
 } from "./editor-validation";
 import { entryBodyFields } from "./section-fields";
 import type { StudioContext } from "./studio-context";
+import {
+  keptHereReview,
+  reviewedOptions,
+  statedBrains,
+  writtenFromPayload,
+} from "./other-brains";
 import { readEditorEntity } from "./editor-entity-read";
 import {
   groupOf,
@@ -63,6 +69,7 @@ const updateEntityPayloadSchema = z.object({
    * over a newer version is kept as a conflict, never written blind.
    */
   baseContentHash: z.string().min(1),
+  ...writtenFromPayload,
 });
 
 const deleteEntityPayloadSchema = z.object({
@@ -349,6 +356,16 @@ async function saveStudioEntity(
   );
   if (assignmentError) return assignmentError;
 
+  // An edit taken back out holds nothing of the answer it came from.
+  const brains =
+    content === existing.content
+      ? []
+      : await statedBrains(context, payload.writtenFrom ?? []);
+  if (brains.length > 0)
+    entity.fromBrains = [...(existing.fromBrains ?? []), ...brains];
+  const reviewKeptHere = (): Response | undefined =>
+    keptHereReview(access, existing, brains, payload.keepHere === true);
+
   // Another writer (an agent, a drive, a file import) may have changed this
   // entity since it was opened. The edit is then kept as a conflict before
   // the save is refused: until now it lived only in the browser tab.
@@ -362,13 +379,22 @@ async function saveStudioEntity(
     ) {
       return jsonResponse({ entityId: id, jobId: "", skipped: true });
     }
-    return staleStudioSave(context, access, {
-      existing,
-      base: payload.baseContentHash,
-      text: content,
-      declared: entity.visibility,
-    });
+    // Told before the version is kept for later, as before it is saved:
+    // applying it is no way round what saving it needs.
+    return (
+      reviewKeptHere() ??
+      staleStudioSave(context, access, {
+        existing,
+        base: payload.baseContentHash,
+        text: content,
+        declared: entity.visibility,
+        brains,
+      })
+    );
   }
+
+  const keptHere = reviewKeptHere();
+  if (keptHere) return keptHere;
 
   const disclosure = await checkAudience(
     context,
@@ -397,14 +423,14 @@ async function saveStudioEntity(
   try {
     result = await context.entityService.updateEntity({
       entity,
-      options: {
+      options: reviewedOptions(existing, brains, {
         ...studioMutationOptions(access),
         // The check above and this write are one: a change made between
         // them is not overwritten.
         expectedContentHash: payload.baseContentHash,
         // The editor saves the whole document: its fields above its body.
-        contentForm: "document",
-      },
+        contentForm: "document" as const,
+      }),
     });
   } catch (error) {
     const invalid = editorValidationResponse(error);
@@ -417,6 +443,7 @@ async function saveStudioEntity(
       base: payload.baseContentHash,
       text: content,
       declared: entity.visibility,
+      brains,
     });
   }
   await recordStudioMutationAudit(
@@ -462,9 +489,10 @@ async function staleStudioSave(
     base: string;
     text: string;
     declared: BaseEntity["visibility"];
+    brains: string[];
   },
 ): Promise<Response> {
-  const { existing, base, text, declared } = lost;
+  const { existing, base, text, declared, brains } = lost;
   // The version to replace is read again: the one this request loaded may
   // already be behind the one that overtook it.
   const current =
@@ -481,6 +509,7 @@ async function staleStudioSave(
     base,
     current: current.contentHash,
     text,
+    ...(brains.length > 0 && { fromBrains: brains }),
     targetVisibility: current.visibility,
     ...(declared !== current.visibility && { declaredVisibility: declared }),
   });

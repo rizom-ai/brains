@@ -94,6 +94,7 @@ import type {
   PublishedRecord,
 } from "../../src/published-library";
 import { parseStudioHome, type StudioHome } from "../../src/home-contract";
+import type { ClearFromBrainsRequest } from "../../src/other-brains";
 import type {
   RecordSharingRequest,
   RecordSharingPanel,
@@ -573,10 +574,12 @@ export class StudioApi {
   async resolveConflict(
     conflictId: string,
     action: "apply" | "keep-current",
+    keepHere = false,
   ): Promise<void> {
     await this.sendJson<{ resolved: boolean }>(this.path("conflicts"), {
       conflictId,
       action,
+      ...(keepHere && { keepHere }),
     });
   }
 
@@ -588,6 +591,14 @@ export class StudioApi {
     input: RecordSharingRequest,
   ): Promise<RecordSharingPanel> {
     return this.sendJson(this.path("record-sharing"), input);
+  }
+
+  /** Let an entry written from other brains' content go out again. */
+  async clearFromBrains(input: ClearFromBrainsRequest): Promise<void> {
+    await this.sendJson<{ cleared: boolean }>(
+      this.path("clear-from-brains"),
+      input,
+    );
   }
 
   sharedFilePath(grantId: string, download = false): string {
@@ -674,6 +685,8 @@ export class StudioApi {
     frontmatter: Record<string, unknown>;
     body?: string;
     baseContentHash?: string;
+    writtenFrom?: string[];
+    keepHere?: true;
   }): Promise<{ entityId: string; jobId: string; skipped: boolean }> {
     return this.sendJson<{
       entityId: string;

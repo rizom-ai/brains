@@ -18,6 +18,7 @@ import type {
   StudioEntityTypeInfo,
   StudioMediaCounts,
 } from "../../src/editor-contracts";
+import type { OtherBrainsDisclosure } from "../../src/other-brains";
 import type { PageTexts, SectionReference } from "../../src/section-fields";
 import type {
   STUDIO_ACCOUNT_WORKSPACE_RENDERER,
@@ -232,7 +233,8 @@ interface SharingDisclosure {
   audienceUnknown?: boolean;
 }
 
-export interface EntityDetail extends EntitySummary, SharingDisclosure {
+export interface EntityDetail
+  extends EntitySummary, SharingDisclosure, OtherBrainsDisclosure {
   sourceNoteId?: string;
   /** Who may read it, asked for this entry instead of as its type asks. */
   accessFields?: FieldDescriptor[];
@@ -299,7 +301,7 @@ export type FieldAssistResponse =
     };
 
 /** An image's editable description, as Studio reads it. */
-export interface ImageDetails extends SharingDisclosure {
+export interface ImageDetails extends SharingDisclosure, OtherBrainsDisclosure {
   id: string;
   title: string;
   alt: string;
@@ -329,7 +331,7 @@ export interface DocumentLibraryEntry {
 
 /** A document opened: its facts, what attaches it and what it was made from. */
 export interface DocumentDetails
-  extends DocumentLibraryEntry, SharingDisclosure {
+  extends DocumentLibraryEntry, SharingDisclosure, OtherBrainsDisclosure {
   visibility: string;
   /** The title a person gave; empty when there is none. */
   title: string;

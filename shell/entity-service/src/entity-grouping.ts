@@ -147,6 +147,7 @@ export const GROUPING_RESERVED_FIELDS: ReadonlySet<string> = new Set([
   "updated",
   "visibility",
   "groups",
+  "fromBrains",
   "metadata",
   "__proto__",
   "constructor",

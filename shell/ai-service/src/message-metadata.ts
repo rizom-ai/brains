@@ -45,10 +45,10 @@ export interface AgentMessageMetadata extends ConversationMessageMetadata {
   answerLevel?: UserPermissionLevel;
   /** The groups whose own records the answer was made from. */
   groupRecordsOf?: string[];
-  /** The answer may hold what another brain shared with this one. */
-  fromSharedCopy?: true;
-  /** The answer's own turn read it. */
-  readSharedCopy?: true;
+  /** The brains whose shared content the answer may hold. */
+  fromSharedCopy?: string[];
+  /** Those the answer's own turn read. */
+  readSharedCopy?: string[];
   /** Legacy metadata key from older builds. Do not write new values. */
   entityMemoryNote?: string;
 }
@@ -84,8 +84,8 @@ export async function buildMessageMetadata(params: {
   assistantTurn?: AssistantTurn | undefined;
   answerLevel?: UserPermissionLevel | undefined;
   groupRecordsOf?: readonly string[] | undefined;
-  fromSharedCopy?: boolean | undefined;
-  readSharedCopy?: boolean | undefined;
+  fromSharedCopy?: readonly string[] | undefined;
+  readSharedCopy?: readonly string[] | undefined;
   canonicalIdentityResolver?: ActorEnricher;
 }): Promise<AgentMessageMetadata> {
   const {
@@ -100,8 +100,8 @@ export async function buildMessageMetadata(params: {
     assistantTurn,
     answerLevel,
     groupRecordsOf = [],
-    fromSharedCopy = false,
-    readSharedCopy = false,
+    fromSharedCopy = [],
+    readSharedCopy = [],
     canonicalIdentityResolver,
   } = params;
   const enrichedActor = actor
@@ -132,8 +132,12 @@ export async function buildMessageMetadata(params: {
     ...(groupRecordsOf.length > 0
       ? { [GROUP_RECORDS_METADATA_KEY]: [...groupRecordsOf] }
       : {}),
-    ...(fromSharedCopy ? { [FROM_SHARED_COPY_METADATA_KEY]: true } : {}),
-    ...(readSharedCopy ? { [READ_SHARED_COPY_METADATA_KEY]: true } : {}),
+    ...(fromSharedCopy.length > 0
+      ? { [FROM_SHARED_COPY_METADATA_KEY]: [...fromSharedCopy] }
+      : {}),
+    ...(readSharedCopy.length > 0
+      ? { [READ_SHARED_COPY_METADATA_KEY]: [...readSharedCopy] }
+      : {}),
   };
 }
 

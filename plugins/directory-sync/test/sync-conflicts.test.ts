@@ -27,7 +27,7 @@ import { z } from "@brains/utils/zod";
 import { DirectorySync } from "../src/lib/directory-sync";
 import { memorySyncBase, type SyncBaseStore } from "../src/lib/sync-base";
 import type { PullConflict } from "../src/types";
-import { TINY_PNG_BYTES } from "./fixtures";
+import { TINY_PDF_BYTES, TINY_PNG_BYTES } from "./fixtures";
 
 /**
  * A type whose stored form differs from what a person may type: line endings
@@ -76,6 +76,12 @@ describe("directory-sync against the version it last synced", () => {
       "image",
       baseEntitySchema,
       new PlainAdapter("image"),
+      { binaryStorage: "asset" },
+    );
+    registry.registerEntityType(
+      "document",
+      baseEntitySchema,
+      new PlainAdapter("document"),
       { binaryStorage: "asset" },
     );
     // Another type whose records are bytes, written to a markdown file.
@@ -652,6 +658,97 @@ describe("directory-sync against the version it last synced", () => {
 
       expect(same(await storedImage(), png("from the brain"))).toBe(true);
       expect(result.issues ?? []).toEqual([]);
+    });
+  });
+
+  describe("a document's sidecar", () => {
+    const PDF = "document/report.pdf";
+    const SIDECAR = `${PDF}.meta.json`;
+    const BRAIN = "third.example";
+    const report = async (
+      visibilityScope: "public" | "restricted" = "restricted",
+    ): Promise<BaseEntity | null> =>
+      brain.service.getEntity({
+        entityType: "document",
+        id: "report",
+        visibilityScope,
+        source: true,
+      });
+    const change = async (fields: Partial<BaseEntity>): Promise<void> => {
+      const entity = await report();
+      if (!entity) throw new Error("No document");
+      await brain.service.updateEntity({
+        entity: { ...entity, ...fields },
+        options: { statesFromBrains: true },
+      });
+    };
+    const sidecar = (): unknown => JSON.parse(read(SIDECAR));
+    /** A public document kept here for a brain, as its file says too. */
+    const kept = async (): Promise<string> => {
+      mkdirSync(file("document"), { recursive: true });
+      writeFileSync(file(PDF), TINY_PDF_BYTES);
+      write(SIDECAR, JSON.stringify({ title: "Report", fromBrains: [BRAIN] }));
+      await brain.sync.importEntities([PDF]);
+      expect((await report())?.fromBrains).toEqual([BRAIN]);
+      const entity = await report();
+      if (!entity) throw new Error("No document");
+      await brain.sync.writeEntityFile(entity);
+      return read(SIDECAR);
+    };
+
+    it("does not take a cleared document off the site again when it is old", async () => {
+      const old = await kept();
+      await change({ fromBrains: [] });
+      expect(read(SIDECAR)).toBe(old);
+
+      const result = await brain.sync.importEntities([PDF]);
+
+      expect(result.imported).toBe(0);
+      expect(result.issues ?? []).toEqual([]);
+      expect(await report("public")).not.toBeNull();
+      expect(sidecar()).not.toHaveProperty("fromBrains");
+      // The two agree again.
+      expect((await brain.sync.importEntities([PDF])).imported).toBe(0);
+      expect(await report("public")).not.toBeNull();
+    });
+
+    it("gives way as a whole when both changed, and says so", async () => {
+      await kept();
+      await change({ fromBrains: [] });
+      write(SIDECAR, JSON.stringify({ title: "Mine", fromBrains: [BRAIN] }));
+
+      const result = await brain.sync.importEntities([PDF]);
+
+      expect(await report("public")).not.toBeNull();
+      expect(sidecar()).toMatchObject({ title: "Report" });
+      expect(result.issues?.[0]?.message).toContain("changed in the brain too");
+    });
+
+    it("gives way while the new bytes beside it are taken", async () => {
+      await kept();
+      await change({ fromBrains: [] });
+      const bytes = Buffer.concat([TINY_PDF_BYTES, Buffer.from("\n%more")]);
+      writeFileSync(file(PDF), bytes);
+
+      expect((await brain.sync.importEntities([PDF])).imported).toBe(1);
+
+      const taken = await report("public");
+      if (!taken) throw new Error("Off the site");
+      const stored = Buffer.from(
+        await brain.service.readAsset(assetRefSchema.parse(taken.content)),
+      );
+      expect(stored.equals(bytes)).toBe(true);
+    });
+
+    it("is still an edit when only the file changed", async () => {
+      await kept();
+      write(SIDECAR, JSON.stringify({ title: "Mine" }));
+      expect((await brain.sync.importEntities([PDF])).imported).toBe(1);
+      expect((await report("public"))?.metadata["title"]).toBe("Mine");
+
+      write(SIDECAR, JSON.stringify({ title: "Mine", fromBrains: [BRAIN] }));
+      expect((await brain.sync.importEntities([PDF])).imported).toBe(1);
+      expect(await report("public")).toBeNull();
     });
   });
 

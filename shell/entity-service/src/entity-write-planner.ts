@@ -1,13 +1,24 @@
 import { and, eq } from "drizzle-orm";
-import { groupsAtVisibility } from "@brains/contracts";
+import {
+  distinctBrains,
+  groupsAtVisibility,
+  namedBrains,
+  sameBrains,
+  SdkError,
+  SHARED_COPY_ENTITY_TYPE,
+  StaysHereRefusal,
+} from "@brains/contracts";
+import { peerContentAsk, peerContentRead } from "@brains/operation-context";
 import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { computeContentHash } from "@brains/utils/hash";
 import type { EntityDB } from "./db";
+import { brainsQuoted } from "./entity-dependents";
 import type { EntityMutationReceiptEntry } from "./entity-mutation-receipt";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
+import { extractFromBrainsFromMarkdown } from "./frontmatter";
 import { entityRevision, stableJson } from "./entity-revision";
 import {
   entityWriteConditionSchema,
@@ -80,6 +91,107 @@ function keptFor(
   return named.length > 0 ? { ...rest, groups: named } : rest;
 }
 
+/** The brains the stored row names, and those only for the entry it quotes. */
+interface StoredBrains {
+  fromBrains?: readonly string[] | null | undefined;
+  quotedBrains?: readonly string[] | null | undefined;
+}
+
+/**
+ * The entity with the brains it was written from: the one place this is
+ * settled, whatever writes. A write adds each brain whose shared content was
+ * read for it to those the entry and its document name, so no writer has to
+ * know the rule, or can clear it by leaving the field out. Only a write that
+ * states them, a file's import or an owner's decision, may drop one. A copy
+ * is that brain's own entry, not one written from it, and what the brain says
+ * of itself is never one: a file that says so is not believed.
+ *
+ * The rule for the brains read: a write names them when what was read can be
+ * in the text or the fields it stores. One that only sets a link, a flag, a
+ * status or bookkeeping says that it carries none (`carriesNoReadContent`).
+ * `quoted` are those behind the entry an entity quotes, whoever writes it.
+ *
+ * Of the brains named, `quotedBrains` are those the entity has only from the
+ * entry it quotes. It gives them up when that entry does, and keeps those its
+ * own text was written from. A caller hands back the whole list it read, so a
+ * brain already held for the quoted entry alone does not become its own by it.
+ */
+function writtenFrom(
+  registry: EntityRegistry,
+  entity: BaseEntity,
+  options:
+    | Pick<UpdateEntityOptions, "statesFromBrains" | "carriesNoReadContent">
+    | undefined,
+  stored: StoredBrains,
+  quoted: readonly string[],
+): { entity: BaseEntity; quotedBrains: string[] } {
+  const { fromBrains = [], ...rest } = entity;
+  const none = { entity: rest, quotedBrains: [] };
+  if (entity.entityType === SHARED_COPY_ENTITY_TYPE) return none;
+  if (
+    options?.statesFromBrains &&
+    registry.getEntityTypeConfig(entity.entityType).ownWordsOnly
+  )
+    return none;
+  const read = options?.carriesNoReadContent ? [] : peerContentRead();
+  const states = options?.statesFromBrains === true;
+  const named = [
+    ...fromBrains,
+    ...(states
+      ? []
+      : [
+          ...(stored.fromBrains ?? []),
+          ...extractFromBrainsFromMarkdown(entity.content),
+        ]),
+  ];
+  const own = [
+    ...named.filter((brain) => !stored.quotedBrains?.includes(brain)),
+    ...(states ? [] : read),
+  ];
+  const brains = distinctBrains([...quoted, ...own]);
+  return {
+    entity: brains.length > 0 ? { ...rest, fromBrains: brains } : rest,
+    quotedBrains: distinctBrains(quoted).filter(
+      (brain) => !own.includes(brain),
+    ),
+  };
+}
+
+/**
+ * Why a write from other brains' words may not happen, whoever agrees. What
+ * the brain says of itself is told to anyone, so it takes none.
+ */
+export function ownWordsRefusal(
+  registry: Pick<EntityRegistry, "getEntityTypeConfig">,
+  entity: Pick<BaseEntity, "entityType">,
+  brains: readonly string[],
+): string | undefined {
+  return brains.length > 0 &&
+    registry.getEntityTypeConfig(entity.entityType).ownWordsOnly
+    ? `This is what the brain says of itself to anyone, so it cannot be written from what ${namedBrains(brains)} shared with this brain only. Make the change in Studio, or in a conversation that did not use their content.`
+    : undefined;
+}
+
+function assertOwnWords(registry: EntityRegistry, entity: BaseEntity): void {
+  const refusal = ownWordsRefusal(registry, entity, entity.fromBrains ?? []);
+  if (refusal) throw new SdkError("invalid_input", { publicMessage: refusal });
+}
+
+/**
+ * A new public entry that would be kept here takes nothing off the site, but
+ * a person who can be asked is told before it is made, never after. An
+ * update is held to more, whoever makes it: see `assertStaysOnTheSite`.
+ */
+function assertToldOfNew(entity: BaseEntity): void {
+  const { fromBrains = [] } = entity;
+  if (
+    fromBrains.length > 0 &&
+    entity.visibility === "public" &&
+    peerContentAsk()
+  )
+    throw StaysHereRefusal.of(entity, fromBrains);
+}
+
 export interface FoldRemoval {
   condition: EntityWritePrecondition & { expectedRevision: string };
   prior: BaseEntity;
@@ -92,6 +204,8 @@ export interface EntityWriteGuard {
   markdown: string;
   metadata: Record<string, unknown>;
   contentHash: string;
+  /** The brains it names only for the entry it quotes. */
+  quotedBrains: string[];
   stagedUpload: StagedUpload | undefined;
   options: Pick<UpdateEntityOptions, "signal" | "beforeWrite"> | undefined;
   assertGroupingsCurrent: () => Promise<void>;
@@ -205,7 +319,15 @@ export class EntityWritePlanner {
       entity["entityType"],
       entityWithDefaults,
     );
-    const validatedEntity = keptFor(requested, requested.groups);
+    const { entity: validatedEntity, quotedBrains } = writtenFrom(
+      this.entityRegistry,
+      keptFor(requested, requested.groups),
+      options,
+      {},
+      await brainsQuoted(this.entityRegistry, requested, this.db),
+    );
+    assertOwnWords(this.entityRegistry, validatedEntity);
+    assertToldOfNew(validatedEntity);
 
     await validatePersist(this.entityRegistry, validatedEntity, "create");
     options?.signal?.throwIfAborted();
@@ -240,6 +362,7 @@ export class EntityWritePlanner {
       markdown,
       metadata,
       contentHash,
+      quotedBrains,
       stagedUpload,
     };
   }
@@ -277,12 +400,16 @@ export class EntityWritePlanner {
     return rows.at(0);
   }
 
-  /** The groups the stored row is kept for, when it is stored. */
-  private async storedGroups(
+  /** Who the stored row is kept for and written from, when it is stored. */
+  private async storedPolicy(
     entity: BaseEntity,
-  ): Promise<string[] | undefined> {
+  ): Promise<Pick<BaseEntity, "groups"> & StoredBrains> {
     const rows = await this.db
-      .select({ groups: entities.groups })
+      .select({
+        groups: entities.groups,
+        fromBrains: entities.fromBrains,
+        quotedBrains: entities.quotedBrains,
+      })
       .from(entities)
       .where(
         and(
@@ -291,7 +418,12 @@ export class EntityWritePlanner {
         ),
       )
       .limit(1);
-    return rows.at(0)?.groups ?? undefined;
+    const [row] = rows;
+    return {
+      ...(row?.groups && { groups: row.groups }),
+      fromBrains: row?.fromBrains,
+      quotedBrains: row?.quotedBrains,
+    };
   }
 
   /**
@@ -354,9 +486,13 @@ export class EntityWritePlanner {
       updatedEntity,
     );
     // A write that says nothing about groups keeps the stored ones.
-    const validatedEntity = keptFor(
-      requested,
-      requested.groups ?? (await this.storedGroups(requested)),
+    const policy = await this.storedPolicy(requested);
+    const { entity: validatedEntity, quotedBrains } = writtenFrom(
+      this.entityRegistry,
+      keptFor(requested, requested.groups ?? policy.groups),
+      options,
+      policy,
+      await brainsQuoted(this.entityRegistry, requested, this.db),
     );
 
     const stored = this.entitySerializer.keepsStoredFrontmatter(
@@ -394,6 +530,7 @@ export class EntityWritePlanner {
         contentHash: entities.contentHash,
         visibility: entities.visibility,
         groups: entities.groups,
+        fromBrains: entities.fromBrains,
         metadata: entities.metadata,
       })
       .from(entities)
@@ -428,6 +565,8 @@ export class EntityWritePlanner {
       return { stale: true, entityId: validatedEntity.id };
     }
 
+    assertOwnWords(this.entityRegistry, validatedEntity);
+
     if (
       fold &&
       (validatedEntity.visibility !== fold.prior.visibility ||
@@ -457,6 +596,7 @@ export class EntityWritePlanner {
         markdown,
         metadata,
         contentHash,
+        quotedBrains,
         stagedUpload,
         previousMetadata: existingEntity.metadata,
         ...(options?.generationFailure &&
@@ -470,6 +610,11 @@ export class EntityWritePlanner {
           existingEntity.visibility === validatedEntity.visibility &&
           stableJson(existingEntity.groups ?? []) ===
             stableJson(validatedEntity.groups ?? []) &&
+          sameBrains(
+            existingEntity.fromBrains ?? [],
+            validatedEntity.fromBrains,
+          ) &&
+          sameBrains(policy.quotedBrains ?? [], quotedBrains) &&
           stableJson(existingEntity.metadata) === stableJson(metadata),
       },
     };

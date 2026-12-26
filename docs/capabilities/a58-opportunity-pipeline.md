@@ -12,5 +12,5 @@ docs: [docs/feature-overview]
 maturity: Pilot
 note: opt-in; first on the board brain
 # Submitted, won and lost opportunities hold local application notes read-only, not remote entries or sources.
-checkedAt: 0.2.0-alpha.1218 # A watched record can start a project after review. Go for it alone still moves it to In.
+checkedAt: 0.2.0-alpha.1226 # A watched record can start a project after review. Go for it alone still moves it to In. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
 ---

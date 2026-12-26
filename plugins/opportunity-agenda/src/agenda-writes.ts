@@ -64,6 +64,7 @@ export function agendaWritesOf(
     entity: NonNullable<Awaited<ReturnType<typeof service.getEntity>>>,
     metadata: Record<string, unknown>,
     refused: (issues: readonly { field: string; message: string }[]) => string,
+    options: { carriesNoReadContent?: true } = {},
   ): Promise<Record<string, never>> => {
     // The record's own rules, which the entity service applies to every
     // write, decide; the agenda only says what they refused.
@@ -80,7 +81,7 @@ export function agendaWritesOf(
     }
     const result = await service.updateEntity({
       entity: { ...entity, metadata: checked.data },
-      options: { expectedContentHash: entity.contentHash },
+      options: { ...options, expectedContentHash: entity.contentHash },
     });
     if (result.skipReason === "content-conflict") {
       throw new SdkError("conflict", {
@@ -134,6 +135,8 @@ export function agendaWritesOf(
           : {}),
       },
       (issues) => refusal(actionName, issues),
+      // A move of its own; a reason or a date given with it is content.
+      reason || theme || sent ? {} : { carriesNoReadContent: true },
     );
   };
 

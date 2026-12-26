@@ -15,6 +15,7 @@ import {
   conversationMessageMetadataSchema,
   groupHeldMessageIds,
   isFromSharedCopy,
+  outsidePeerContent,
   type ClassRuntimeState,
   type ClassRuntimeStateStore,
   type ContentVisibility,
@@ -391,19 +392,22 @@ async function ownCards(
   from: number,
 ): Promise<OwnCardWithAssignee[]> {
   const prefix = `${flatId(key, "message")}-`;
-  const entities = await deps.entityService.listEntities(
-    {
-      entityType: ACTION_ITEM_ENTITY_TYPE,
-      options: {
-        filter: {
-          metadata: { conversationId, status: "open" },
-          visibilityScope: deps.visibility,
+  // Shown to be changed, each on its own: a new card is what the messages say.
+  const entities = await outsidePeerContent(() =>
+    deps.entityService.listEntities(
+      {
+        entityType: ACTION_ITEM_ENTITY_TYPE,
+        options: {
+          filter: {
+            metadata: { conversationId, status: "open" },
+            visibilityScope: deps.visibility,
+          },
+          sortFields: [{ field: "created", direction: "desc" }],
+          limit: OWN_CARDS_LIMIT,
         },
-        sortFields: [{ field: "created", direction: "desc" }],
-        limit: OWN_CARDS_LIMIT,
       },
-    },
-    actionItemSchema,
+      actionItemSchema,
+    ),
   );
   return entities
     .filter((entity) => {

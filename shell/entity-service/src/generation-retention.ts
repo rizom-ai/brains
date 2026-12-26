@@ -58,6 +58,14 @@ export function allocatedStub(write: EntityWriteGuard): string | null {
   return JSON.stringify({ revision: revisionOf(write) });
 }
 
+/** Whether nothing was written yet where a generation is to write: any other
+ * update clears the marker, and a placeholder holds no text. */
+export function untouchedStub({
+  generationStub,
+}: Pick<Entity, "generationStub">): boolean {
+  return generationStub !== null;
+}
+
 /** A real failure is eligible only if the original allocation is still untouched.
  * Every other update clears eligibility, even an edit later undone. */
 export function failedStub(

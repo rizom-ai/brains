@@ -39,6 +39,7 @@ function statementFromConfirmationSummary(summary: string): string {
 const INTERNAL_CONFIRMATION_FIELDS = new Set([
   "confirmed",
   "confirmationToken",
+  "keptHereFor",
   "contentHash",
 ]);
 

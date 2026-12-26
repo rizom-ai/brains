@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { groupHeldMessageIds, heldMessageIds } from "../src/held-messages";
+import {
+  FROM_SHARED_COPY_METADATA_KEY,
+  groupHeldMessageIds,
+  heldMessageIds,
+  sharedContentBrains,
+} from "../src/held-messages";
 
 const user = (
   id: string,
@@ -15,6 +20,18 @@ const answer = (
   id,
   role: "assistant",
   metadata,
+});
+
+describe("sharedContentBrains", () => {
+  it("names the brains, and one nobody knows on an answer marked before names were kept", () => {
+    const marked = (mark: unknown): string[] =>
+      sharedContentBrains(
+        answer("a", { [FROM_SHARED_COPY_METADATA_KEY]: mark }),
+      );
+    expect(marked(["third.example"])).toEqual(["third.example"]);
+    expect(marked(true)).toEqual(["another brain"]);
+    expect(marked(undefined)).toEqual([]);
+  });
 });
 
 describe("heldMessageIds", () => {

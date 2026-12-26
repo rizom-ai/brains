@@ -51,6 +51,7 @@ export const chatHistoryMessageSchema: Loose<{
   askedBefore: z.ZodOptional<typeof askedBeforeSchema>;
   author: z.ZodOptional<z.ZodString>;
   onlyYou: z.ZodOptional<z.ZodBoolean>;
+  fromBrains: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }> = z.looseObject({
   id: chatIdSchema,
   role: z.enum(["user", "assistant"]),
@@ -64,6 +65,8 @@ export const chatHistoryMessageSchema: Loose<{
   author: z.string().min(1).optional(),
   /** Left out for the others who read this chat. */
   onlyYou: z.boolean().optional(),
+  /** The brains whose shared content an answer may hold, by domain. */
+  fromBrains: z.array(z.string()).optional(),
 });
 
 export type ChatHistoryMessage = z.output<typeof chatHistoryMessageSchema>;

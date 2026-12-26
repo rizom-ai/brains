@@ -16,6 +16,7 @@ import {
   agentTurnFailedMessage,
   approvedActionFailedMessage,
   parseAgentResponse,
+  StaysHereRefusal,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { MCPService, type IMCPService, type Tool } from "@brains/mcp-service";
@@ -4949,6 +4950,49 @@ describe("AgentService", () => {
           content: response.text,
         }),
       );
+    });
+
+    it("gives the words of a refusal to take a public entry off the site", async () => {
+      setupConfirmationResponse("Deleted.");
+      const logged = createMockLogger();
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        {
+          pluginId: "test",
+          tool: {
+            name: "delete_note",
+            description: "Delete note",
+            inputSchema: { noteId: z.string() },
+            visibility: "trusted" as const,
+            handler: mock(async () => {
+              throw StaysHereRefusal.of({ entityType: "note", id: "page" }, [
+                "third.example",
+              ]);
+            }),
+          },
+        },
+      ]);
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logged,
+        { agentFactory: mockAgentFactory },
+      );
+      const id = approvalIdOf(
+        await service.chat("delete my note", "test-conversation"),
+      );
+      const response = await service.confirmPendingAction(
+        "test-conversation",
+        true,
+        id,
+        adminConfirmationContext,
+      );
+
+      expect(response.text).toContain("Nothing was saved");
+      expect(response.text).toContain("third.example");
+      expect(response.text).not.toContain(approvedActionFailedMessage);
+      expect(logged.error).not.toHaveBeenCalled();
     });
 
     it("saves a terminal approval card when the confirmed tool throws, and logs why once", async () => {

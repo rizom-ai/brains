@@ -60,6 +60,8 @@ export interface FixtureServerState {
    * shows a brain without it, so the page's arrival moved no other baseline.
    */
   remembering: boolean;
+  /** The open entry was written from what another brain shared. */
+  fromOtherBrains: boolean;
   showProjects?: boolean;
   /** The last save of a System entity, to verify its exact payload. */
   lastSystemSave:
@@ -704,7 +706,15 @@ export function createFixtureRoutes(
             },
       );
     if (!hierarchyRequest && url.searchParams.has("id"))
-      return json({ entity });
+      return json({
+        entity: {
+          ...entity,
+          ...(state.fromOtherBrains && {
+            fromBrains: ["atlas.example"],
+            canClearFromBrains: true,
+          }),
+        },
+      });
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 25);
     const query = (url.searchParams.get("q") ?? "").toLowerCase();

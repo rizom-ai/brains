@@ -223,6 +223,9 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
             change.metadata?.["status"] === "failed" &&
             typeof change.metadata["processingError"] === "string" && {
               generationFailure: true,
+              ...(change.content === undefined && {
+                carriesNoReadContent: true,
+              }),
             }),
           ...(change.content !== undefined &&
             change.contentForm !== undefined && {

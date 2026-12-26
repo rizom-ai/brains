@@ -59,9 +59,11 @@ async function moveToFlatId(
         content: entity.content,
         metadata: entity.metadata,
         visibility: entity.visibility,
+        ...(entity.fromBrains && { fromBrains: entity.fromBrains }),
         created: entity.created,
         updated: entity.updated,
       },
+      options: { carriesNoReadContent: true },
     });
   }
   await entityService.deleteEntity({

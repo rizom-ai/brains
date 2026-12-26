@@ -123,6 +123,7 @@ export function useDraftRecovery(input: {
           ...(entity && { baseContentHash: entity.contentHash }),
           ...(baseVersionHashes && { baseVersionHashes }),
           ...(needsReview && { needsReview }),
+          ...(editor.writtenFrom && { writtenFrom: editor.writtenFrom }),
           savedAt: now(),
           secretFields,
         });
@@ -143,6 +144,7 @@ export function useDraftRecovery(input: {
     entity,
     baseVersionHashes,
     needsReview,
+    editor.writtenFrom,
   ]);
 
   return {
@@ -161,6 +163,7 @@ export function useDraftRecovery(input: {
         draft: stored.draft,
         body: stored.body,
         versions: stored.versions,
+        writtenFrom: stored.writtenFrom,
       });
       setDecided(stored);
     },

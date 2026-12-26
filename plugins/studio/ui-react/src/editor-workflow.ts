@@ -8,7 +8,9 @@ export type SaveState =
   | { kind: "idle" }
   | {
       kind: "saving";
-      submitted?: Pick<EditorDocument, "body" | "draft" | "versions">;
+      submitted?: Pick<EditorDocument, "body" | "draft" | "versions"> & {
+        writtenFrom?: string[];
+      };
     }
   /** noop: the entity service skipped a byte-identical write. */
   | { kind: "saved"; noop?: boolean }
@@ -64,6 +66,8 @@ export interface EditorWorkflowState {
   save: SaveState;
   /** A failed write must not re-enable autosave over a newer revision. */
   needsReview?: boolean;
+  /** The brains whose answers were put into the draft since it was saved. */
+  writtenFrom?: string[];
   deleteOpen: boolean;
   /** The entry's language versions by language, as edited; absent for a
    * type with nothing to translate and for an entry not yet saved. */
@@ -98,12 +102,15 @@ export type EditorWorkflowAction =
   | { type: "fieldChanged"; descriptor: FieldDescriptor; raw: unknown }
   | { type: "fieldAssistApplied"; field: string; suggestion: string | string[] }
   | { type: "bodyChanged"; body: string }
+  /** An answer was put into the draft, holding what these brains shared. */
+  | { type: "answerApplied"; brains: readonly string[] }
   /** One language's version, as edited. */
   | { type: "versionChanged"; language: string; texts: Record<string, unknown> }
   /** Unsaved edits kept in this browser, brought back over the open entry. */
   | {
       type: "draftRestored";
       needsReview?: boolean;
+      writtenFrom?: string[] | undefined;
       draft: Record<string, unknown>;
       body: string;
       versions?: Record<string, Record<string, unknown>> | undefined;
@@ -297,6 +304,11 @@ function afterSave(
       ),
     }),
     ...(state.compoundFields && { compoundFields: state.compoundFields }),
+    // The answers saved with the entry are the entry's; a later one is not yet.
+    ...(state.writtenFrom &&
+      state.writtenFrom !== sent.writtenFrom && {
+        writtenFrom: state.writtenFrom,
+      }),
   };
   if (state.body !== sent.body && state.body !== saved.body) {
     if (saved.body !== sent.body) conflict = true;
@@ -306,6 +318,13 @@ function afterSave(
   return conflict
     ? { ...next, needsReview: true, save: reviewDraft }
     : { ...next, save: { kind: "idle" } };
+}
+
+function withBrains(
+  held: readonly string[] | undefined,
+  added: readonly string[],
+): string[] {
+  return [...new Set([...(held ?? []), ...added])];
 }
 
 function same(left: unknown, right: unknown): boolean {
@@ -404,6 +423,13 @@ export function editorWorkflowReducer(
       return state.mode.kind === "browse"
         ? state
         : { ...state, body: action.body };
+    case "answerApplied":
+      return state.mode.kind === "browse" || action.brains.length === 0
+        ? state
+        : {
+            ...state,
+            writtenFrom: withBrains(state.writtenFrom, action.brains),
+          };
     case "versionChanged":
       return state.versions
         ? {
@@ -423,6 +449,9 @@ export function editorWorkflowReducer(
               action.versions && {
                 versions: { ...state.versions, ...action.versions },
               }),
+            ...(action.writtenFrom && {
+              writtenFrom: withBrains(state.writtenFrom, action.writtenFrom),
+            }),
             ...(action.needsReview && { needsReview: true }),
             save: action.needsReview ? reviewDraft : { kind: "idle" },
           };
@@ -450,6 +479,7 @@ export function editorWorkflowReducer(
                 draft: state.draft,
                 body: state.body,
                 ...(state.versions && { versions: state.versions }),
+                ...(state.writtenFrom && { writtenFrom: state.writtenFrom }),
               },
             },
           };

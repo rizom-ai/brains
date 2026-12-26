@@ -6,6 +6,7 @@
   "dependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/messaging-service": "workspace:*",
+    "@brains/operation-context": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/utils": "workspace:*",
     "@modelcontextprotocol/server": "^2.3.1"

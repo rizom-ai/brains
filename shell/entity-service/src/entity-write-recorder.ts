@@ -152,6 +152,7 @@ export class EntityWriteRecorder {
         metadata: write.metadata,
         visibility: write.entity.visibility,
         groups: write.entity.groups,
+        fromBrains: write.entity.fromBrains,
       }),
       operation: "upsert",
       markedAt: this.projectionNow(),

@@ -7,7 +7,7 @@ import {
   type GroupingProjectionTarget,
 } from "./grouping-projection-state";
 import type { Logger } from "@brains/utils/logger";
-import { entityGroupsSchema } from "@brains/contracts";
+import { entityGroupsSchema, fromBrainsSchema } from "@brains/contracts";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { EntityValidationError } from "./errors";
 import { decodeEntityIdPath } from "./entity-id-path";
@@ -259,9 +259,13 @@ export class EntityRegistry implements IEntityRegistry {
         ? Object.fromEntries(Object.entries(parsed))
         : {};
     const groups = this.namedGroups(entity);
+    const fromBrains = isPlainRecord(entity)
+      ? fromBrainsSchema.optional().parse(entity["fromBrains"])
+      : undefined;
     return {
       ...parsedFields,
       ...(groups && { groups }),
+      ...(fromBrains && { fromBrains }),
       id: base.id,
       entityType: base.entityType,
       content: base.content,
@@ -319,8 +323,9 @@ export class EntityRegistry implements IEntityRegistry {
     normalized["visibility"] = contentVisibilitySchema.parse(
       normalized["visibility"],
     );
-    // Read apart from the type's own schema, which need not know the field.
+    // Read apart from the type's own schema, which need not know the fields.
     delete normalized["groups"];
+    delete normalized["fromBrains"];
     const metadata = normalized["metadata"];
     const ownerMetadata = getObjectShape(
       unwrapField(getObjectShape(this.getSchema(type))?.["metadata"]).inner,

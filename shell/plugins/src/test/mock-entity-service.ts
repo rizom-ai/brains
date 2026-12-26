@@ -1,3 +1,4 @@
+import { sameBrains } from "@brains/contracts";
 import {
   getVisibleContentVisibilities,
   entityRevision,
@@ -93,6 +94,16 @@ export function createMockEntityService(
     return status === "published" || status === "active";
   }
 
+  // As the real query layer: unscoped reads see public only, and what another
+  // brain's words went into is read by nobody outside.
+  const readableAt = (
+    scope: BaseEntity["visibility"] = "public",
+  ): ((entity: BaseEntity) => boolean) => {
+    const levels = new Set(getVisibleContentVisibilities(scope));
+    return ({ visibility, fromBrains }) =>
+      levels.has(visibility) && (scope !== "public" || !fromBrains?.length);
+  };
+
   // Overloaded like the real service: without a schema reads return the
   // stored BaseEntity view; with one they parse, so T is proven not asserted.
   async function getEntityFake(
@@ -110,11 +121,7 @@ export function createMockEntityService(
       store.entityKey(request.entityType, request.id),
     );
     if (!entity) return null;
-    // Fail closed like the real query layer: unscoped reads see public only.
-    const visible = getVisibleContentVisibilities(
-      request.visibilityScope ?? "public",
-    ).includes(entity.visibility);
-    if (!visible) return null;
+    if (!readableAt(request.visibilityScope)(entity)) return null;
     if (request.publishedOnly && !isPublished(entity)) return null;
     const read = readEntity(entity, request.source);
     if (!read) return null;
@@ -167,15 +174,9 @@ export function createMockEntityService(
   }
 
   function filterEntitiesFake(request: ListEntitiesRequest): BaseEntity[] {
-    // Fail closed like the real query layer: unscoped reads see public only.
-    const visible = new Set(
-      getVisibleContentVisibilities(
-        request.options?.filter?.visibilityScope ?? "public",
-      ),
-    );
-    let results = Array.from(store.entities.values()).filter(
-      (e) => e.entityType === request.entityType && visible.has(e.visibility),
-    );
+    let results = Array.from(store.entities.values())
+      .filter((e) => e.entityType === request.entityType)
+      .filter(readableAt(request.options?.filter?.visibilityScope));
     const exactVisibility = request.options?.filter?.visibility;
     if (exactVisibility)
       results = results.filter(
@@ -268,7 +269,7 @@ export function createMockEntityService(
       // `EntityInput<T>` leaves id, timestamps and contentHash to the service,
       // so the fake fills them the way the real one does rather than assuming
       // the caller passed a complete entity.
-      const { groups, ...input } = request.entity;
+      const { groups, fromBrains, ...input } = request.entity;
       const now = new Date().toISOString();
       const id = input.id ?? `entity-${Date.now()}`;
       const entity: BaseEntity = {
@@ -282,6 +283,7 @@ export function createMockEntityService(
         entityType: input.entityType,
         contentHash: "",
         ...(groups && { groups }),
+        ...(fromBrains && { fromBrains }),
       };
       store.types.add(entity.entityType);
       const { content, metadata } = store.serialize(
@@ -365,6 +367,7 @@ export function createMockEntityService(
       if (
         existing?.contentHash === contentHash &&
         existing.visibility === entity.visibility &&
+        sameBrains(existing.fromBrains, entity.fromBrains) &&
         JSON.stringify(existing.metadata) === JSON.stringify(metadata)
       ) {
         store.markExportIntent(
@@ -623,12 +626,10 @@ export function createMockEntityService(
     getEntityCounts: async (
       visibilityScope?: BaseEntity["visibility"],
     ): Promise<Array<{ entityType: string; count: number }>> => {
-      const visible = new Set(
-        getVisibleContentVisibilities(visibilityScope ?? "public"),
-      );
+      const readable = readableAt(visibilityScope);
       const counts = new Map<string, number>();
       for (const entity of store.entities.values()) {
-        if (!visible.has(entity.visibility)) continue;
+        if (!readable(entity)) continue;
         counts.set(entity.entityType, (counts.get(entity.entityType) ?? 0) + 1);
       }
       return Array.from(counts.entries()).map(([entityType, count]) => ({

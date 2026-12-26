@@ -10,5 +10,5 @@ bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: Inbox, opportunity and Board reviews can compare records opened in the last review in the same chat with their current state. Each requires its respective capability. Onboarding is opt-in.
-checkedAt: 0.2.0-alpha.1224 # Guide routing review: a saved record moves on the guide whose step asks for it, also beside a paused review; an edited guide is started again; admin guides stay out of answers others can read.
+checkedAt: 0.2.0-alpha.1224 # Guide routing review: a saved record moves on the guide whose step asks for it, also beside a paused review; an edited guide is started again; admin guides stay out of answers others can read. Changed: before a public entry leaves the site because it uses what another brain shared, the approval says so, and a site build names the section texts it leaves out; the claim holds as written.
 ---

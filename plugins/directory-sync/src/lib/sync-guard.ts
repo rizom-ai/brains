@@ -13,6 +13,7 @@ import {
   type ServiceEntityMirrorClient,
 } from "@brains/sdk/internal/service-runtime";
 import { computeContentHash } from "@brains/utils/hash";
+import { documentSidecarHash, isDocumentFile } from "./document-file-utils";
 import type { FileOperations } from "./file-operations";
 import type { SyncConflicts } from "./sync-base";
 
@@ -79,19 +80,19 @@ export class SyncGuard {
       entity.entityType,
       entity.id,
       entity.contentHash,
-      await this.textFileHash(entity),
+      await this.fileHash(entity),
     );
   }
 
-  /** The hash of a text entity's file as it is on disk now. */
-  private async textFileHash(entity: BaseEntity): Promise<string | undefined> {
+  /** The hash of a text entity's file as it is on disk now, or of a document's sidecar. */
+  private async fileHash(entity: BaseEntity): Promise<string | undefined> {
     const { entityService, fileOperations } = this.deps;
+    const filePath = await fileOperations.resolveEntityFilePath(entity);
     if (
       entityService.getEntityTypeConfig(entity.entityType).binaryStorage ===
       "asset"
     )
-      return undefined;
-    const filePath = await fileOperations.resolveEntityFilePath(entity);
+      return isDocumentFile(filePath) ? documentSidecarHash(entity) : undefined;
     if (!(await fileOperations.fileExists(filePath))) return undefined;
     return computeContentHash(await fileOperations.readStoredText(filePath));
   }
@@ -151,7 +152,7 @@ export class SyncGuard {
       entityType,
       id,
       entity.contentHash,
-      await this.textFileHash(entity),
+      await this.fileHash(entity),
     );
     return "kept";
   }

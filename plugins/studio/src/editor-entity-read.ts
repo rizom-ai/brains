@@ -12,6 +12,7 @@ import { getTypeCapabilities } from "./editor-access";
 import { splitEntityContent } from "./editor-content";
 import { type StudioRequestAccess } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
+import { otherBrainsDisclosure } from "./other-brains";
 import { sharingDisclosure } from "./record-sharing";
 import {
   containedTypeOf,
@@ -237,6 +238,7 @@ export async function handleGetEntities(
         ...(versions && { versions }),
         ...(reference && { reference }),
         ...(await sharingDisclosure(context, access, entity)),
+        ...otherBrainsDisclosure(access, entity),
       },
     });
   }

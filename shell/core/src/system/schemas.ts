@@ -1,4 +1,5 @@
 import { canonicalContentVisibilitySchema } from "@brains/entity-service";
+import { brainNameSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { isRecord } from "@brains/utils/is-record";
 
@@ -569,6 +570,26 @@ export const generateOperationInputSchema: GenerateOperationInputSchema =
       .strict(),
   ]);
 
+/** What a write says of the other brains' words it is made from. */
+const peerContentInputShape: {
+  keepHere: z.ZodOptional<z.ZodLiteral<true>>;
+  writtenFrom: z.ZodOptional<z.ZodArray<typeof brainNameSchema>>;
+} = {
+  keepHere: z
+    .literal(true)
+    .optional()
+    .describe(
+      "Only once the person chose that this public entry stays in this brain, off the site",
+    ),
+  writtenFrom: z
+    .array(brainNameSchema)
+    .max(50)
+    .optional()
+    .describe(
+      "Domains earlier results named in fromBrains, when this is written from them",
+    ),
+};
+
 export const createInputSchema: StrictObjectSchema<{
   entityType: z.ZodString;
   title: z.ZodOptional<z.ZodString>;
@@ -576,6 +597,8 @@ export const createInputSchema: StrictObjectSchema<{
   source: typeof createPreferredSourceInputSchema;
   fields: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   replace: z.ZodOptional<z.ZodBoolean>;
+  keepHere: z.ZodOptional<z.ZodLiteral<true>>;
+  writtenFrom: z.ZodOptional<z.ZodArray<z.ZodString>>;
   confirmed: z.ZodOptional<z.ZodLiteral<true>>;
   confirmationToken: z.ZodOptional<z.ZodString>;
 }> = z
@@ -606,6 +629,7 @@ export const createInputSchema: StrictObjectSchema<{
         "Frontmatter for facts the user states outside the source text, e.g. a post first published elsewhere: { status: 'published', publishedAt: '2025-03-12', canonicalUrl }; the section a doc goes in, named exactly as the user names it: { section }; the year a project began: { year }. Never copy values from the text or its frontmatter; omit when nothing extra is stated.",
       ),
     replace: z.boolean().optional().describe("Create a new copy intentionally"),
+    ...peerContentInputShape,
     confirmed: z.literal(true).optional().describe("Confirm the creation"),
     confirmationToken: z
       .string()
@@ -618,6 +642,8 @@ export const createInputSchema: StrictObjectSchema<{
 
 export const generateInputSchema: StrictObjectSchema<{
   operation: typeof generateOperationInputSchema;
+  keepHere: z.ZodOptional<z.ZodLiteral<true>>;
+  writtenFrom: z.ZodOptional<z.ZodArray<z.ZodString>>;
   confirmed: z.ZodOptional<z.ZodLiteral<true>>;
   confirmationToken: z.ZodOptional<z.ZodString>;
 }> = z
@@ -625,6 +651,7 @@ export const generateInputSchema: StrictObjectSchema<{
     operation: generateOperationInputSchema.describe(
       "Exactly one generation operation.",
     ),
+    ...peerContentInputShape,
     confirmed: z.literal(true).optional().describe("Confirm generation"),
     confirmationToken: z
       .string()
@@ -731,8 +758,11 @@ export const updateInputSchema: StrictObjectSchema<{
   entityType: z.ZodString;
   id: z.ZodString;
   operation: typeof updateOperationInputSchema;
+  keepHere: z.ZodOptional<z.ZodLiteral<true>>;
+  writtenFrom: z.ZodOptional<z.ZodArray<z.ZodString>>;
   confirmed: z.ZodOptional<z.ZodLiteral<true>>;
   confirmationToken: z.ZodOptional<z.ZodString>;
+  keptHereFor: z.ZodOptional<z.ZodArray<z.ZodString>>;
   contentHash: z.ZodOptional<z.ZodString>;
 }> = z
   .object({
@@ -741,6 +771,7 @@ export const updateInputSchema: StrictObjectSchema<{
     operation: updateOperationInputSchema.describe(
       "Exactly one update operation",
     ),
+    ...peerContentInputShape,
     confirmed: z.literal(true).optional().describe("Confirm the update"),
     confirmationToken: z
       .string()
@@ -748,6 +779,11 @@ export const updateInputSchema: StrictObjectSchema<{
       .describe(
         "Internal confirmation token returned by the confirmation flow",
       ),
+    keptHereFor: z
+      .array(brainNameSchema)
+      .max(50)
+      .optional()
+      .describe("Internal: the brains the approval named"),
     contentHash: z
       .string()
       .optional()

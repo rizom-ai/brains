@@ -1,5 +1,8 @@
 import { contentOfYamlFile } from "@brains/sdk/internal/entity-runtime";
-import type { RecordConflictRequest } from "@brains/contracts";
+import {
+  staysHereRefusalIn,
+  type RecordConflictRequest,
+} from "@brains/contracts";
 import { computeContentHash } from "@brains/utils/hash";
 import type { MountBase } from "./dav-mounts";
 import type {
@@ -1096,6 +1099,9 @@ function stale(): WriteOutcome {
 }
 
 function invalidOrThrow(error: unknown): WriteOutcome {
+  // A public entry the file would take off the site, which a drive cannot ask.
+  const refused = staysHereRefusalIn(error);
+  if (refused) return { status: 422, message: refused.publicMessage };
   if (isEntityValidationError(error)) {
     return {
       status: 422,

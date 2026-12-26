@@ -38,6 +38,7 @@ import { type EntitySerializer } from "./entity-serializer";
 import type { EntityQueries } from "./entity-queries";
 import type { ProjectionStore } from "./projection-store";
 import type { EntityExportStore } from "./entity-export-store";
+import { sameBrains } from "@brains/contracts";
 import type { IJobQueueService } from "@brains/job-queue";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
@@ -69,9 +70,10 @@ import {
   type FoldRemoval,
 } from "./entity-write-planner";
 import { EntityWriteRecorder } from "./entity-write-recorder";
-import { TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
+import { quotingOf, TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
 import { EntityDeletion } from "./entity-deletion";
 import { EntityRenamer } from "./entity-renamer";
+import { assertStaysOnTheSite } from "./public-entry-guard";
 
 function isUniqueConstraintError(error: unknown): boolean {
   // Drizzle wraps the LibsqlError, so walk the cause chain
@@ -335,6 +337,8 @@ export class EntityMutations {
           contentHash: plan.contentHash,
           visibility: entity.visibility,
           groups: entity.groups ?? null,
+          fromBrains: entity.fromBrains ?? null,
+          quotedBrains: plan.quotedBrains.length ? plan.quotedBrains : null,
           generationStub: options?.generationStub ? allocatedStub(plan) : null,
           metadata,
           created: new Date(entity.created).getTime(),
@@ -431,7 +435,14 @@ export class EntityMutations {
     });
     return this.writeUpdatedEntity(
       {
-        entity,
+        // What is folded in brings the brains it was written from.
+        entity: {
+          ...entity,
+          fromBrains: [
+            ...(entity.fromBrains ?? []),
+            ...(prior.fromBrains ?? []),
+          ],
+        },
         options: {
           ...options,
           conditionalWrite: { expectedRevision: targetRevision },
@@ -452,6 +463,8 @@ export class EntityMutations {
     request: UpdateEntityRequest<T>,
     fold?: FoldRemoval,
     receipt?: EntityMutationReceiptEntry,
+    /** It brings an entity after the entry it follows, already written. */
+    follows = false,
   ): Promise<EntityMutationResult> {
     const prepared = await this.planner.prepareUpdate(request, fold, receipt);
     if (prepared.stale) return contentConflict(prepared.entityId);
@@ -464,9 +477,9 @@ export class EntityMutations {
       entityId: plan.entity.id,
     });
 
-    if ((await this.commitUpdate(plan)) === "stale")
-      return contentConflict(plan.entity.id);
-    return this.afterUpdateCommit(plan);
+    const committed = await this.commitUpdate(plan, follows);
+    if (!committed) return contentConflict(plan.entity.id);
+    return this.afterUpdateCommit(plan, committed.previousFromBrains);
   }
 
   /**
@@ -528,11 +541,13 @@ export class EntityMutations {
   /**
    * Commit the update with its fold removal, FTS, both durable journals and
    * its receipt in one transaction. A row whose expected content hash changed
-   * after preparation commits nothing and reports "stale".
+   * after preparation commits nothing and answers nothing; otherwise the
+   * brains the row was written from until now.
    */
   private async commitUpdate(
     plan: EntityUpdatePlan,
-  ): Promise<"committed" | "stale"> {
+    follows: boolean,
+  ): Promise<{ previousFromBrains: readonly string[] } | undefined> {
     const {
       entity,
       options,
@@ -543,6 +558,7 @@ export class EntityMutations {
       metadata,
       contentHash,
     } = plan;
+    let previousFromBrains: readonly string[] = [];
     try {
       await this.projectionStore.withDirtyInputs(
         [
@@ -570,6 +586,12 @@ export class EntityMutations {
           await assertNotFrozen(transaction, this.entityRegistry, entity);
           if (fold)
             await assertNotFrozen(transaction, this.entityRegistry, fold.prior);
+          previousFromBrains = await assertStaysOnTheSite(
+            transaction,
+            this.entityRegistry,
+            plan,
+            follows,
+          );
           await this.recorder.guardEntityWrite(transaction, plan);
           // Cancellation after this boundary must not split the entity from its journals.
           const updateResult = await transaction
@@ -589,6 +611,8 @@ export class EntityMutations {
               contentHash,
               visibility: entity.visibility,
               groups: entity.groups ?? null,
+              fromBrains: entity.fromBrains ?? null,
+              quotedBrains: plan.quotedBrains.length ? plan.quotedBrains : null,
               metadata,
               updated: new Date(entity.updated).getTime(),
             })
@@ -647,13 +671,14 @@ export class EntityMutations {
       this.logger.debug(
         `Skipping concurrently stale update for ${entity.entityType}:${entity.id}`,
       );
-      return "stale";
+      return undefined;
     }
-    return "committed";
+    return { previousFromBrains };
   }
 
   private async afterUpdateCommit(
     plan: EntityUpdatePlan,
+    previousFromBrains: readonly string[],
   ): Promise<EntityMutationResult> {
     const { entity, options, fold } = plan;
     // Recoverable cross-database/index and notification work starts only after
@@ -675,7 +700,8 @@ export class EntityMutations {
     this.logger.debug(
       `Updated entity ${entity.entityType}:${entity.id} immediately`,
     );
-    await this.versionsFollow(entity);
+    await this.versionsFollow(entity, previousFromBrains);
+    await this.quotingFollow(entity, previousFromBrains);
 
     await this.events.changed(entityUpdatedChannel, {
       entityType: entity.entityType,
@@ -705,8 +731,17 @@ export class EntityMutations {
     );
   }
 
-  /** Bring an entry's language versions to its visibility. */
-  private async versionsFollow(entity: BaseEntity): Promise<void> {
+  /**
+   * Bring an entry's language versions to its visibility, and to a change in
+   * the brains it was written from: what they say beside those, a version
+   * was itself written from, and keeps.
+   */
+  private async versionsFollow(
+    entity: BaseEntity,
+    previously: readonly string[],
+  ): Promise<void> {
+    const brains = entity.fromBrains ?? [];
+    const moved = !sameBrains(brains, previously);
     const behind = (
       await versionsOf(
         this.entityRegistry,
@@ -714,7 +749,7 @@ export class EntityMutations {
         entity.id,
         this.db,
       )
-    ).filter(({ visibility }) => visibility !== entity.visibility);
+    ).filter(({ visibility }) => moved || visibility !== entity.visibility);
     await behind.reduce<Promise<void>>(async (previous, { id }) => {
       await previous;
       const data = await this.entityQueries.getEntityData(
@@ -726,10 +761,62 @@ export class EntityMutations {
         ? await this.entitySerializer.convertToEntity(data)
         : null;
       if (version)
-        await this.updateEntity({
-          entity: { ...version, visibility: entity.visibility },
+        await this.follow({
+          ...version,
+          visibility: entity.visibility,
+          fromBrains: [
+            ...(version.fromBrains ?? []).filter(
+              (brain) => !previously.includes(brain),
+            ),
+            ...brains,
+          ],
         });
     }, Promise.resolve());
+  }
+
+  /**
+   * Bring what quotes an entry to a change in the brains it was written from,
+   * as its language versions are. Who may read it is its own type's to say.
+   */
+  private async quotingFollow(
+    entity: BaseEntity,
+    previously: readonly string[],
+  ): Promise<void> {
+    if (sameBrains(entity.fromBrains, previously)) return;
+    const quoting = await quotingOf(
+      this.entityRegistry,
+      entity.entityType,
+      entity.id,
+      this.db,
+    );
+    await quoting.reduce<Promise<void>>(
+      async (previous, { entityType, id }) => {
+        await previous;
+        const data = await this.entityQueries.getEntityData(
+          entityType,
+          id,
+          internalFullScope(
+            "what quotes an entry follows whose words it holds",
+          ),
+        );
+        const held = data
+          ? await this.entitySerializer.convertToEntity(data)
+          : null;
+        // What it holds for this entry is taken anew, and nothing else.
+        if (held) await this.follow(held);
+      },
+      Promise.resolve(),
+    );
+  }
+
+  /** Write what follows an entry, whose write settled who may read both. */
+  private follow(entity: BaseEntity): Promise<EntityMutationResult> {
+    return this.writeUpdatedEntity(
+      { entity, options: { statesFromBrains: true } },
+      undefined,
+      undefined,
+      true,
+    );
   }
 
   /** Delete an entry with its contents and language versions; see EntityDeletion. */

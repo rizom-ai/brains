@@ -15,6 +15,7 @@
     "@brains/identity-service": "workspace:*",
     "@brains/mcp-service": "workspace:*",
     "@brains/messaging-service": "workspace:*",
+    "@brains/operation-context": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/utils": "workspace:*",
     "ai": "^7.0.165",

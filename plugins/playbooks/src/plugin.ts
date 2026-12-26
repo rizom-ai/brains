@@ -227,13 +227,24 @@ export function createPlaybooksPackage(
                 const record = await entities.get(playbookEntity, playbookId);
                 return record ? parsedPlaybook(record) : undefined;
               },
-              // The public playbooks, as the class listed them.
-              listPlaybooks: async (): Promise<ParsedPlaybook[]> =>
-                (await entities.list(playbookEntity)).flatMap((record) => {
-                  if (record.visibility !== "public") return [];
-                  const playbook = parsedPlaybook(record);
-                  return playbook ? [playbook] : [];
-                }),
+              // The public playbooks: the ones anyone may read.
+              listPlaybooks: async (): Promise<ParsedPlaybook[]> => {
+                const open = new Set(
+                  (
+                    await runtime.entityReads.listEntities({
+                      entityType: "playbook",
+                      options: { filter: { visibilityScope: "public" } },
+                    })
+                  ).map(({ id }) => id),
+                );
+                return (await entities.list(playbookEntity)).flatMap(
+                  (record) => {
+                    if (!open.has(record.id)) return [];
+                    const playbook = parsedPlaybook(record);
+                    return playbook ? [playbook] : [];
+                  },
+                );
+              },
             });
             return operations;
           },

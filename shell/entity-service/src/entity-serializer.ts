@@ -22,6 +22,7 @@ import {
 } from "./yaml-storage";
 import {
   ENTITY_SYSTEM_FIELDS,
+  applyFromBrainsToMarkdown,
   applyGroupsToMarkdown,
   applyVisibilityToMarkdown,
   extractVisibilityFromMarkdown,
@@ -228,7 +229,12 @@ function withoutUnstatedDefaults(
   const source = headerOf(replaced) ?? {};
   const fields = Object.entries(document.data);
   const kept = fields.filter(([key, value]) => {
-    if (key === "visibility" || key === "groups" || Object.hasOwn(source, key))
+    if (
+      key === "visibility" ||
+      key === "groups" ||
+      key === "fromBrains" ||
+      Object.hasOwn(source, key)
+    )
       return true;
     const supplied = schemaDefault(schema.shape[key]);
     return !supplied || !sameValue(supplied.value, value);
@@ -317,9 +323,12 @@ export class EntitySerializer {
     const markdown = adapter.toMarkdown(entity);
     const serialized = assetBacked
       ? markdown
-      : applyGroupsToMarkdown(
-          applyVisibilityToMarkdown(markdown, entity.visibility),
-          groupsAtVisibility(entity.groups, entity.visibility),
+      : applyFromBrainsToMarkdown(
+          applyGroupsToMarkdown(
+            applyVisibilityToMarkdown(markdown, entity.visibility),
+            groupsAtVisibility(entity.groups, entity.visibility),
+          ),
+          entity.fromBrains ?? [],
         );
     const written = preserveSourceFrontmatter(
       stored === undefined
@@ -588,10 +597,13 @@ export class EntitySerializer {
       ),
     };
 
-    // Joined after the type's schema, which need not know these fields.
+    // Joined after the type's schema, which need not know the fields.
     const parsed: BaseEntity = {
       ...adapter.schema.parse(entity),
       ...(entityData.groups?.length ? { groups: entityData.groups } : {}),
+      ...(entityData.fromBrains?.length
+        ? { fromBrains: entityData.fromBrains }
+        : {}),
       ...(entityData.frozen && { frozen: true }),
     };
     // A declared type reads back its decoded body; its source is the stored
@@ -778,7 +790,12 @@ export class EntitySerializer {
     metadata: Record<string, unknown>,
     entityType: string,
   ): Record<string, unknown> {
-    const { visibility: _visibility, groups: _groups, ...rest } = metadata;
+    const {
+      visibility: _visibility,
+      groups: _groups,
+      fromBrains: _fromBrains,
+      ...rest
+    } = metadata;
     const unwritten = unwrittenFields(
       this.entityRegistry.getEntityTypeConfig(entityType),
     );

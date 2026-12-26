@@ -5,10 +5,13 @@ import {
   type ContentVisibility,
   type StagedAsset,
 } from "@brains/sdk/internal/service-runtime";
+import { withKeptHereConsent } from "@brains/sdk/internal/kept-here-consent";
 import {
   type BaseEntity,
   EntityWriteConflictError,
+  extractFromBrainsFromMarkdown,
   extractGroupsFromMarkdown,
+  sameBrains,
   sameGroups,
 } from "@brains/sdk/internal/entity-runtime";
 import type { Logger } from "@brains/utils/logger";
@@ -23,7 +26,7 @@ import {
   isLegacyPendingImageBytes,
 } from "@brains/image";
 import type { ImportResult, RawEntity } from "../types";
-
+import { documentSidecarHash } from "./document-file-utils";
 import { resolveInSyncPath } from "./path-utils";
 import {
   recordedStatus,
@@ -134,6 +137,25 @@ function resolveImportGroups(
   return { groups: stored, retained: stored.length > 0 };
 }
 
+/**
+ * The brains a file says its entry was written from. The file is all there
+ * is to say of it: one that no longer names a brain is its owner clearing
+ * it, as whoever can write to the content decides what the entry holds. A
+ * file with no place to say it, such as an image, keeps the stored ones.
+ */
+function resolveImportFromBrains(
+  deps: ImportPersistenceDeps,
+  rawEntity: RawEntity,
+  parsedEntity: Partial<BaseEntity>,
+  existing: BaseEntity | null,
+): string[] {
+  if (parsedEntity.fromBrains) return parsedEntity.fromBrains;
+  return deps.entityService.getEntityTypeConfig(rawEntity.entityType)
+    .binaryStorage === "asset"
+    ? (existing?.fromBrains ?? [])
+    : extractFromBrainsFromMarkdown(rawEntity.content);
+}
+
 function frontmatterRecord(markdown: string): Record<string, unknown> {
   const { data } = readMarkdownFrontmatter(markdown);
   return isRecord(data) ? data : {};
@@ -141,13 +163,14 @@ function frontmatterRecord(markdown: string): Record<string, unknown> {
 
 /**
  * Whether the stored form drops a frontmatter field the file holds, at the
- * top level or one level inside an object. Visibility and groups are policy:
+ * top level or one level inside an object. Visibility, groups and the brains
+ * it was written from are policy:
  * a file may declare the ordinary case, while its stored form omits it.
  */
 function dropsFrontmatterFields(file: string, stored: string): boolean {
   const kept = frontmatterRecord(stored);
   return Object.entries(frontmatterRecord(file)).some(([key, value]) => {
-    if (key === "visibility" || key === "groups") return false;
+    if (["visibility", "groups", "fromBrains"].includes(key)) return false;
     if (!Object.hasOwn(kept, key)) return true;
     const keptValue = kept[key];
     return (
@@ -170,11 +193,15 @@ export async function persistImportEntity(
   /** Bytes already staged from the file; otherwise inline content is staged here. */
   staged?: StagedAsset,
   /**
-   * The file is an image. An image is settled against its base as text is,
-   * but one that loses is not kept: the brain's image stands.
+   * What a binary file is. An image is settled against its base as text is,
+   * but one that loses is not kept: the brain's image stands. A document's
+   * sidecar is settled before this, and its bytes win; one whose sidecar did
+   * not stand is written back.
    */
-  imageFile = false,
+  binary: { file?: "image" | "document"; writeBack?: boolean } = {},
 ): Promise<void> {
+  const imageFile = binary.file === "image";
+  const documentFile = binary.file === "document";
   // Staged bytes no upsert takes are discarded on every other way out.
   let unpublished = staged;
   try {
@@ -221,6 +248,12 @@ export async function persistImportEntity(
       content: rawEntity.content,
       visibility,
       groups,
+      fromBrains: resolveImportFromBrains(
+        deps,
+        rawEntity,
+        parsedEntity,
+        existing,
+      ),
       metadata: { ...adapterMetadata, ...sidecarMetadata },
       created: existing?.created ?? rawEntity.created.toISOString(),
       updated: rawEntity.updated.toISOString(),
@@ -240,6 +273,13 @@ export async function persistImportEntity(
     // matches this hash and shouldUpdateEntity returns false.
     const stored = deps.entityService.serializeEntity(entity);
     entity.contentHash = computeContentHash(stored);
+    /** The hash its base records of the file itself; see `SyncBaseStore`. */
+    const fileHash = (agreed: BaseEntity): string | undefined =>
+      documentFile
+        ? documentSidecarHash(agreed)
+        : staged || stagedAsset
+          ? undefined
+          : computeContentHash(rawEntity.content);
     // A key the type does not name is kept as written; its author is told.
     const unknownKeys = deps.entityService.unknownFrontmatterKeys(
       rawEntity.content,
@@ -257,6 +297,7 @@ export async function persistImportEntity(
     // A retained tier or group is written back too, so the file stops
     // understating it.
     const writeBack =
+      binary.writeBack === true ||
       retainedFrom !== undefined ||
       retainedGroups ||
       dropsFrontmatterFields(rawEntity.content, stored);
@@ -286,6 +327,7 @@ export async function persistImportEntity(
             entity.contentHash)) &&
       existing.visibility === entity.visibility &&
       sameGroups(existing.groups, entity.groups) &&
+      sameBrains(existing.fromBrains, entity.fromBrains) &&
       Bun.deepEquals(existing.metadata, entity.metadata)
     ) {
       // The two agree: that is their base, whatever was recorded before.
@@ -293,9 +335,7 @@ export async function persistImportEntity(
         entity.entityType,
         entity.id,
         existing.contentHash,
-        staged || stagedAsset
-          ? undefined
-          : computeContentHash(rawEntity.content),
+        fileHash(existing),
       );
       recordSkippedImport(result);
       return;
@@ -306,7 +346,7 @@ export async function persistImportEntity(
     if (
       existing &&
       deps.conflicts &&
-      (imageFile || (!staged && !stagedAsset))
+      (imageFile || (!documentFile && !staged && !stagedAsset))
     ) {
       const settled = await settleAgainstBase(
         deps,
@@ -330,6 +370,7 @@ export async function persistImportEntity(
       conditionalWrite: { expectedRevision: snapshot?.revision ?? null },
       // A file is a whole document: its header is the entity's fields.
       contentForm: "document" as const,
+      statesFromBrains: true,
       // And the durable record of every field, those its type guards
       // included: a brain restored from its files keeps who carries what.
       guardedFields: "all" as const,
@@ -339,7 +380,9 @@ export async function persistImportEntity(
     const upsertResult = await deps.entityService.upsertEntity({
       entity,
       ...(stagedAsset && { stagedAsset }),
-      options,
+      // Whoever writes the file decides who reads the entry: brains it names
+      // take a public one off the site, as leaving them out lets it go again.
+      options: withKeptHereConsent(entity, entity.fromBrains ?? [], options),
     });
     result.imported++;
     result.jobIds.push(upsertResult.jobId);
@@ -355,9 +398,7 @@ export async function persistImportEntity(
       entity.entityType,
       entity.id,
       entity.contentHash,
-      writeBack || staged || stagedAsset
-        ? undefined
-        : computeContentHash(rawEntity.content),
+      writeBack ? undefined : fileHash(entity),
     );
     await deps.quarantine.markAsRecoveredIfNeeded(filePath);
   } catch (error) {

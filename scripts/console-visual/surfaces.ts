@@ -53,6 +53,7 @@ export function consoleSurfaces(): string[] {
     "studio-conflict",
     "studio-invalid",
     "studio-upload",
+    "studio-other-brains",
   ];
 }
 
@@ -65,7 +66,8 @@ export function isStudioSecondarySurface(surface: string): boolean {
     surface === "studio-delete" ||
     surface === "studio-conflict" ||
     surface === "studio-invalid" ||
-    surface === "studio-upload"
+    surface === "studio-upload" ||
+    surface === "studio-other-brains"
   );
 }
 
@@ -84,7 +86,8 @@ export function isStudioAppShellSurface(surface: string): boolean {
     surface === "studio-delete" ||
     surface === "studio-conflict" ||
     surface === "studio-invalid" ||
-    surface === "studio-upload"
+    surface === "studio-upload" ||
+    surface === "studio-other-brains"
   );
 }
 
@@ -139,6 +142,8 @@ export interface SurfacePlan {
   refining: boolean;
   /** Memory surfaces show a brain that keeps decisions and insights. */
   remembering: boolean;
+  /** The open entry was written from what another brain shared. */
+  fromOtherBrains: boolean;
   systemCollection: boolean;
   systemType: string;
   isDashboard: boolean;
@@ -210,6 +215,7 @@ export function planSurface(
     reviewingSystem,
     refining: surface.startsWith("studio-refine"),
     remembering: surface.startsWith("studio-memory"),
+    fromOtherBrains: surface === "studio-other-brains",
     systemCollection,
     systemType,
     isDashboard,

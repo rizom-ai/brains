@@ -707,7 +707,10 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
           operation: "update",
           request: {
             entity: { ...held, metadata },
-            options: { expectedContentHash: held.contentHash },
+            options: {
+              expectedContentHash: held.contentHash,
+              carriesNoReadContent: true,
+            },
           },
         });
       } catch (error) {
@@ -863,7 +866,10 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
         if (content === entity.content) continue;
         await service.updateEntity({
           entity: { ...entity, content },
-          options: { expectedContentHash: entity.contentHash },
+          options: {
+            expectedContentHash: entity.contentHash,
+            carriesNoReadContent: true,
+          },
         });
       }
     }

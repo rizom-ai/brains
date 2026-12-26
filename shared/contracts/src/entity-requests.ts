@@ -60,6 +60,19 @@ export interface EntityJobOptions {
    */
   contentForm?: EntityContentForm | undefined;
   /**
+   * The write settles the brains the entry was written from: its
+   * `fromBrains` is stored as it is, and none clears it. For a file's import
+   * and an owner's own decision; any other write only adds to what is stored.
+   */
+  statesFromBrains?: boolean;
+  /**
+   * Nothing that was read for this write can be in what it stores: it sets a
+   * link, a flag, a status or other bookkeeping, or writes text the brain
+   * ships. It then names no brain whose shared content was read around it. A
+   * write that stores text or values someone or a model made never says so.
+   */
+  carriesNoReadContent?: true;
+  /**
    * The fields its type guards (`guardedFields`) that this write may set,
    * its writer having settled who asks: the named ones, or `all` for an
    * import of the record's own file. Any other is left as stored.

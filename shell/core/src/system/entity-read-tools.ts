@@ -4,9 +4,12 @@ import type { SearchResult } from "@brains/entity-service";
 import { createTool } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
 import {
+  carriesProse,
+  noteEntryRead,
   permissionToVisibilityScope,
   resolveEntityOrError,
 } from "@brains/entity-service";
+import { outsidePeerContent } from "@brains/operation-context";
 import type { SystemServices } from "./types";
 import { getInputSchema, listInputSchema, searchInputSchema } from "./schemas";
 import { notFoundHere, sanitizeEntity } from "./tool-helpers";
@@ -68,7 +71,8 @@ const FILE_TEXT_EXCERPTS = 20;
  * One search hit as the agent reads it: whole when short; a long entity's
  * hit carries no content and the sections that match the query as its
  * excerpt, so it cannot be taken for the whole text. A stored file's hit
- * reads the same from the text read from the file, or says it has none.
+ * reads the same from the text read from the file, or says it has none. What
+ * it says is read here: the search itself weighed more than it hands over.
  */
 async function searchHit(
   hit: Pick<SearchResult, "entity"> &
@@ -77,6 +81,7 @@ async function searchHit(
   services: Pick<SystemServices, "entityRegistry" | "entityService">,
   excerptChars: number,
 ): Promise<Record<string, unknown>> {
+  noteEntryRead(hit.entity);
   const entity = sanitizeEntity(hit.entity, services.entityRegistry);
   if (entity !== hit.entity) {
     const fileText = await services.entityService.fileTextOf(hit.entity);
@@ -187,18 +192,20 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         ) {
           const { entityType } = input.scope;
           const reach = await keptReach(services, context, entityType);
-          const entries = await entityService.listEntities({
-            entityType,
-            options: {
-              limit: searchLimit(input.limit, services.searchBudget),
-              filter: {
-                visibilityScope,
-                ...reach.read,
-                currentOnly: !input.includeHistory,
+          const entries = await outsidePeerContent(() =>
+            entityService.listEntities({
+              entityType,
+              options: {
+                limit: searchLimit(input.limit, services.searchBudget),
+                filter: {
+                  visibilityScope,
+                  ...reach.read,
+                  currentOnly: !input.includeHistory,
+                },
+                ...publishedOnlyFor(visibilityScope),
               },
-              ...publishedOnlyFor(visibilityScope),
-            },
-          });
+            }),
+          );
           return {
             success: true,
             data: {
@@ -257,22 +264,24 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
           context,
           input.scope.kind === "type" ? input.scope.entityType : undefined,
         );
-        const found = await entityService.search({
-          query: input.query,
-          options: {
-            limit: candidateLimit,
-            ...(input.scope.kind === "type" && {
-              types: [input.scope.entityType],
-            }),
-            ...(input.includeHistory && { includeHistory: true }),
-            ...(input.includeUngenerated !== undefined && {
-              includeUngenerated: input.includeUngenerated,
-            }),
-            visibilityScope,
-            ...reach.read,
-            ...publishedOnlyFor(visibilityScope),
-          },
-        });
+        const found = await outsidePeerContent(() =>
+          entityService.search({
+            query: input.query,
+            options: {
+              limit: candidateLimit,
+              ...(input.scope.kind === "type" && {
+                types: [input.scope.entityType],
+              }),
+              ...(input.includeHistory && { includeHistory: true }),
+              ...(input.includeUngenerated !== undefined && {
+                includeUngenerated: input.includeUngenerated,
+              }),
+              visibilityScope,
+              ...reach.read,
+              ...publishedOnlyFor(visibilityScope),
+            },
+          }),
+        );
         // Asked for every hit: even a count of weaker ones is their groups'.
         const keptFor = new Map(
           found.map(({ entity }) => [entity, reach.keptFor(entity)]),
@@ -398,6 +407,7 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
             ),
           );
           if (shared) {
+            noteEntryRead(shared);
             const limit =
               services.searchBudget.excerptChars * FILE_TEXT_EXCERPTS;
             return {
@@ -495,15 +505,19 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
         const { defaultSort } = services.entityRegistry.getEntityTypeConfig(
           input.entityType,
         );
-        const entities = await entityService.listEntities({
-          entityType: input.entityType,
-          options: {
-            limit: input.limit ?? 20,
-            filter,
-            ...publishedOnlyFor(visibilityScope),
-            ...(defaultSort ? { sortFields: defaultSort } : {}),
-          },
-        });
+        // Titles and plain fields are no entry's words; prose in a field is.
+        const entities = await outsidePeerContent(() =>
+          entityService.listEntities({
+            entityType: input.entityType,
+            options: {
+              limit: input.limit ?? 20,
+              filter,
+              ...publishedOnlyFor(visibilityScope),
+              ...(defaultSort ? { sortFields: defaultSort } : {}),
+            },
+          }),
+        );
+        entities.filter(carriesProse).forEach(noteEntryRead);
         // Their status is not among what a reader sees, so none is claimed.
         const ofGroup =
           input.status && input.status !== "any"

@@ -95,7 +95,7 @@ const entityTypeCatalogSchema = z
   .max(200)
   .transform((types) => [...new Set(types)]);
 const preparedConfirmationSchema = z.object({
-  summary: z.string().trim().min(1).max(500),
+  summary: z.string().trim().min(1).max(1_000),
   revision: z.string().trim().min(1).max(500),
 });
 const launchOutputSchema = z.object({ url: z.string() });

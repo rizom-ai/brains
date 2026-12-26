@@ -151,6 +151,7 @@ async function showContact(
       }),
       metadata: { ...entity.metadata, status },
     },
+    options: { carriesNoReadContent: true },
   });
 }
 

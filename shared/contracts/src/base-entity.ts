@@ -103,6 +103,13 @@ export interface BaseEntity<TMetadata = Record<string, unknown>> {
    * it. The entity service owns it: no type's schema names it.
    */
   groups?: string[];
+  /**
+   * The brains whose shared content it was written from, by domain; absent
+   * when there are none. While it names any, no other brain and no public
+   * page is given the entry. The entity service owns it: a write only ever
+   * adds to it, unless it says it states it (`statesFromBrains`).
+   */
+  fromBrains?: string[];
   metadata: TMetadata;
   /** Read-time policy, not a stored property of this entry. */
   frozen?: boolean | undefined;

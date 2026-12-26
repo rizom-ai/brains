@@ -10,7 +10,10 @@ import { z } from "@brains/utils/zod";
 import { ProviderRegistry } from "../src/provider-registry";
 import { QueueManager } from "../src/queue-manager";
 import { RetryTracker } from "../src/retry-tracker";
-import { getPublicationPipelineSnapshot } from "../src/pipeline-snapshot";
+import {
+  getPublicationPipelineSnapshot,
+  publicationRefusal,
+} from "../src/pipeline-snapshot";
 
 class FixtureAdapter extends BaseEntityAdapter<BaseEntity> {
   constructor(entityType: string) {
@@ -207,6 +210,19 @@ describe("publication pipeline snapshot", () => {
         retryCount: 1,
       },
     ]);
+  });
+
+  it("says why an entry may not go out to everyone", () => {
+    expect(publicationRefusal({ visibility: "public" })).toBeUndefined();
+    expect(publicationRefusal({ visibility: "shared" })).toContain(
+      "Only public entries can be published",
+    );
+    expect(
+      publicationRefusal({
+        visibility: "public",
+        fromBrains: ["third.example"],
+      }),
+    ).toContain("third.example shared with this brain only");
   });
 
   it("lists failures with the same title by id", async () => {

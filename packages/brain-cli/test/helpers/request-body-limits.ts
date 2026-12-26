@@ -230,6 +230,7 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
     "a selection of 8,000 characters and an instruction",
   ),
   // (5,000 + 2,000 + 2 x 200) x 6 = 43 KB
+  "POST /studio/api/clear-from-brains": ids,
   "POST /studio/api/comments": characters(
     5_000 + 2_000 + 2 * 200,
     "a comment of 5,000 characters on a passage of 2,000",

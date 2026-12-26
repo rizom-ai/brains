@@ -13,6 +13,7 @@ import {
 } from "./editor-media";
 import { ownView } from "./group-notes";
 import { jsonResponse } from "./editor-response";
+import { otherBrainsDisclosure } from "./other-brains";
 import { sharingDisclosure, withSharingWrite } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
 
@@ -62,6 +63,7 @@ export async function handleGetImageDetails(
     visibility: image.visibility,
     updated: image.updated,
     ...(await sharingDisclosure(context, access, image)),
+    ...otherBrainsDisclosure(access, image),
     // Only an actual cover or image link counts as a use.
     usedIn: await mediaUses(
       context,

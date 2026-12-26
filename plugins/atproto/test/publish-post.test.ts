@@ -551,6 +551,21 @@ describe("AT Protocol post publishing", () => {
     }
   });
 
+  it("refuses to publish what was written from another brain's content", async () => {
+    const plugin = createAtprotoPlugin({
+      pdsEndpoint: "https://pds.example.com",
+      identifier: "brain.example.com",
+      appPassword: "secret",
+    });
+    const refused = plugin.publishPost(
+      createContext({ ...createPost(), fromBrains: ["third.example"] }),
+      { entityId: "post-123", dryRun: true },
+    );
+    await expect(refused).rejects.toThrow(
+      "Written from what third.example shared with this brain only. An admin can choose Allow sharing in Details.",
+    );
+  });
+
   it("refuses to publish entities their projection does not deem publishable", async () => {
     const registry = new AtprotoProjectionRegistry();
     const buildRecord = mock(async ({ entity }: { entity: BaseEntity }) => ({

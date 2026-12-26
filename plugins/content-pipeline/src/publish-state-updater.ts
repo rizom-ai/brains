@@ -75,10 +75,15 @@ export async function markEntityPublished(
       written.entity = asPublished(current);
       return written.entity;
     },
+    // It records where the post went.
     write: (changed, expectedContentHash) =>
       context.entityService.updateEntity({
         entity: changed,
-        options: { expectedContentHash, contentForm },
+        options: {
+          expectedContentHash,
+          contentForm,
+          carriesNoReadContent: true,
+        },
       }),
   });
   return written.entity;

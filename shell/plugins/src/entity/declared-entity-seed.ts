@@ -55,7 +55,10 @@ async function plantSeed(
         content: seed.content(),
         metadata: seed.metadata ?? {},
       },
-      options: { conditionalWrite: { expectedRevision: null } },
+      options: {
+        conditionalWrite: { expectedRevision: null },
+        carriesNoReadContent: true,
+      },
     });
   } catch (error) {
     // Someone created it between the read and the write; theirs stays.
