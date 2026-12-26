@@ -382,7 +382,7 @@ export function createPlaybooksPackage(
               `${id.replaceAll("-", " ")} → playbookId=${id}: ${intent}`,
           );
         const reviewStarts = reviewNames.length
-          ? `To finish, resume or explain a review, use action=status with its playbookId, never action=start. For a new review of the person's own live work records, call action=start first. These judgments can request one implicitly: ${reviewNames.join("; ")}. Open the individual records the guide calls for, not just summaries. Don't start for lists, counts, facts or when the user declines. Answer general advice, separate questions and other people's choices directly, without review tools or lookups. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools, even after the review completes. `
+          ? `To finish or resume a review, or explain how it works or how to start one, use action=status with its playbookId, never action=start. For a new review of the person's own live work records, call action=start first. These judgments can request one implicitly: ${reviewNames.join("; ")}. Open the individual records the guide calls for, not just summaries. Don't start for lists, counts, facts or when the user declines. Answer general advice, separate questions and other people's choices directly, without review tools or lookups. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools, even after the review completes. `
           : "";
         return [
           firstPartyTool(
