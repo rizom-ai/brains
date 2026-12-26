@@ -4,9 +4,13 @@ import type { AccountRoom } from "./account-rooms";
 import type { RoomMessage } from "./devices/protocol";
 import { messagesOf } from "./room-messages";
 
+/** Further back than this, only what names the reader is worth listing. */
+const RECENT = 20;
+
 /** What the list says of a room without opening it. */
 export interface RoomGlimpse {
   recent?: Room["recent"];
+  own?: Room["own"];
   last?: RoomMessageView | undefined;
   unread?: number | undefined;
   /** While something is new: how far they read, and the first new message. */
@@ -28,6 +32,7 @@ const mentions = z.object({
 });
 interface Kept {
   recent: NonNullable<Room["recent"]>;
+  own: NonNullable<Room["own"]>;
   last?: RoomMessageView | undefined;
   /** Newest first; whether it says something to read. */
   events: { id: string; sender: string; isSaid: boolean }[];
@@ -103,9 +108,13 @@ export class RoomGlimpses {
           now.set(id, readWindow);
           const kept = await readWindow.result;
           if (!kept) return [id, {}];
-          const { last, recent } = kept;
+          const { last, recent, own } = kept;
+          const mine = own.length > 0 && { own };
           if (kept.isSeen)
-            return [id, { last, unread: 0, ...(recent.length && { recent }) }];
+            return [
+              id,
+              { last, unread: 0, ...mine, ...(recent.length && { recent }) },
+            ];
           const mark = await this.deps.readMark(userId, id);
           const read = kept.events.findIndex(
             (event) => event.id === mark || accounts.includes(event.sender),
@@ -121,6 +130,7 @@ export class RoomGlimpses {
             {
               last,
               unread: fresh.length,
+              ...mine,
               ...(recent.length && {
                 recent: recent.map((item) => ({
                   ...item,
@@ -155,9 +165,18 @@ export class RoomGlimpses {
     const views = messagesOf(page, people, this.deps.isDoor);
     const said = new Set(views.map(({ id }) => id));
     const byId = new Map(views.map((view) => [view.id, view]));
-    const recent = page
-      .slice(0, 20)
-      .flatMap(({ eventId: id, content, sender }) => {
+    const isSpoken = ({ body }: RoomMessageView): boolean =>
+      body.kind === "text" || body.kind === "file";
+    const own = page.flatMap(({ eventId, sender }) => {
+      const view = byId.get(eventId);
+      if (!view || !accounts.includes(sender) || !isSpoken(view)) return [];
+      const { id, sentAt, thread, replyTo } = view;
+      return [
+        { id, sentAt, ...(thread && { thread }), ...(replyTo && { replyTo }) },
+      ];
+    });
+    const recent = page.flatMap(
+      ({ eventId: id, content, sender }, position) => {
         const view = byId.get(id);
         if (
           !view ||
@@ -174,6 +193,7 @@ export class RoomGlimpses {
             .data?.["m.mentions"].user_ids.some((user) =>
               accounts.includes(user),
             ) ?? false;
+        if (position >= RECENT && !mentioned) return [];
         return [
           {
             id,
@@ -185,9 +205,11 @@ export class RoomGlimpses {
             ...(view.thread && { thread: view.thread }),
           },
         ];
-      });
+      },
+    );
     return {
       recent,
+      own,
       last: views.at(-1),
       waiting: views.some(({ body }) => body.kind === "unreadable"),
       events: page.map(({ eventId: id, sender }) => ({

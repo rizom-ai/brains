@@ -85,10 +85,14 @@ function render(
   overrides: Partial<AccountBootstrap> = {},
 ): string {
   return renderToStaticMarkup(
-    createElement(AccountApp, {
-      bootstrap: { ...bootstrap, ...overrides },
-      initialAccount: snapshot,
-    }),
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient() },
+      createElement(AccountApp, {
+        bootstrap: { ...bootstrap, ...overrides },
+        initialAccount: snapshot,
+      }),
+    ),
   );
 }
 

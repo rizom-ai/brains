@@ -6,7 +6,6 @@ import { saveRoomFocus, useRoomFocus, type RoomFocus } from "./room-focus";
 import { chatClass } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { useStudioApi } from "./studio-api-context";
-import { WatchSetup } from "./room-watch";
 
 export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
   const focus = useRoomFocus(room);
@@ -86,7 +85,6 @@ export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
         </Button>
       </form>
       <small role="status">{notice}</small>
-      <WatchSetup room={room} />
     </section>
   );
 }
