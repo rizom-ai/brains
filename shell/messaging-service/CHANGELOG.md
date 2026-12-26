@@ -1,5 +1,15 @@
 # @brains/messaging-service
 
+## 0.2.0-alpha.1240
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1240
+  - @brains/operation-context@0.2.0-alpha.1240
+  - @brains/utils@0.2.0-alpha.1240
+  - @brains/templates@0.2.0-alpha.1240
+
 ## 0.2.0-alpha.1239
 
 ### Patch Changes

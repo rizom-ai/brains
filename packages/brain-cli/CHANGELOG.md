@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1240
+
+### Patch Changes
+
+- [#2029](https://github.com/rizom-ai/brains/pull/2029) [`b902400`](https://github.com/rizom-ai/brains/commit/b9024005f5e045a92931aae51bdaa476546bb817) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask in Studio no longer uploads a selected passage over and over when the upload fails. It says that the selection could not be attached and offers to try again; a question can still be asked without it. A chat that could not be opened from another page no longer puts its first text back over what you typed.
+
 ## 0.2.0-alpha.1239
 
 ### Patch Changes
