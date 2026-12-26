@@ -1,5 +1,17 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1236
+
+### Patch Changes
+
+- [#2007](https://github.com/rizom-ai/brains/pull/2007) [`2829515`](https://github.com/rizom-ai/brains/commit/28295157a88cf9bc45b573cc91cfe77361b8f36e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain auth new-setup-link` prints a new first setup link and ends the one before it, also when that one was sent by mail. Before, a mistyped `MAIL_TO` locked the owner of a new brain out for up to 24 hours: the emailed link was protected and nothing in the log said it existed. The command runs only on the machine the brain runs on. While nobody can sign in, the log now says at each start that the link went by mail and names this command, never the link itself. That link keeps working through restarts and redeploys for as long as it is valid: until it is used or expires, the brain sends and logs no other.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1236
+  - @brains/contracts@0.2.0-alpha.1236
+  - @brains/db@0.2.0-alpha.1236
+  - @brains/utils@0.2.0-alpha.1236
+  - @brains/plugins@0.2.0-alpha.1236
+
 ## 0.2.0-alpha.1235
 
 ### Patch Changes
