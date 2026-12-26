@@ -20,7 +20,7 @@ turns:
 
           Read it first with action-board_list, input {}: that is what the page shows, at the filters they chose. Read it again for every question, also when an earlier answer lists it: others change it too.
 
-          Answer from what it returns. When they ask to change things on it, do so with the actions made for them, for every one they mean, and never with a generic update. If it is not clear which ones they mean, say which you take it to be and ask.
+          Answer from what it returns. When they ask to change things on it, do so with the actions made for them, for every one they mean and with everything they ask of it, and never with a generic update. If it is not clear which ones they mean, say which you take it to be and ask.
     successCriteria:
       expectedTools:
         - toolName: action-board_list

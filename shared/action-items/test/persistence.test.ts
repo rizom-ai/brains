@@ -1200,6 +1200,28 @@ describe("rewording a stored card", () => {
     expect(actionItemParts(after.content).notes).toContain("Started.");
   });
 
+  it("takes a title against the card as listed, and a text only as read", async () => {
+    const service = await brain();
+    const wordsRevision = actionItemRevision(await stored(service));
+    const reword = (words: {
+      title?: string;
+      text?: string;
+    }): ReturnType<typeof rewordActionItem> =>
+      rewordActionItem(deps(service), { id: ID, wordsRevision, ...words });
+    // A list shows the title, and not the text this would replace.
+    expect(await reword({ text: "For forty people." })).toEqual({
+      status: "conflict",
+    });
+    expect(await reword({ title: "Book the hall" })).toEqual({
+      status: "reworded",
+    });
+    // Listed before that title was given.
+    expect(await reword({ title: "Book a tent" })).toEqual({
+      status: "conflict",
+    });
+    expect(actionItemTitle(await stored(service))).toBe("Book the hall");
+  });
+
   it("never writes over words someone else changed", async () => {
     const service = await brain();
     const wordsRevision = actionItemWordsHash(await stored(service));

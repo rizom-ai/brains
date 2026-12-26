@@ -208,7 +208,10 @@ export async function addActionItemNote(
 
 export interface ActionItemWordsRequest {
   id: string;
-  /** The words the writer read, as `actionItemWordsHash` gives them. */
+  /**
+   * The words the writer read, as `actionItemWordsHash` gives them. For a
+   * title alone the version a list gives will do: a list shows the title.
+   */
   wordsRevision: string;
   /** Left out, the title stays. */
   title?: string | undefined;
@@ -225,8 +228,10 @@ export async function rewordActionItem(
   deps: ActionItemMoveDeps,
   request: ActionItemWordsRequest,
 ): Promise<ActionItemWordsResult> {
+  const { wordsRevision } = request;
   const { status } = await writeActionItem(deps, request.id, (entity) =>
-    actionItemWordsHash(entity) === request.wordsRevision
+    actionItemWordsHash(entity) === wordsRevision ||
+    (request.text === undefined && isActionItemRevision(entity, wordsRevision))
       ? applyWords(entity, request)
       : { refused: entity.metadata.status },
   );

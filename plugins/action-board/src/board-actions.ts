@@ -256,9 +256,9 @@ export const updateInput: z.ZodObject<{
   previousProject: z.ZodOptional<z.ZodString>;
   id: z.ZodString;
   revision: z.ZodString;
+  status: z.ZodOptional<typeof boardStatusSchema>;
   assigneeId: z.ZodOptional<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodISODate>;
-  status: z.ZodOptional<typeof boardStatusSchema>;
 }> = z.object({
   project: projectValue.optional(),
   previousProject: projectValue.optional(),
@@ -267,13 +267,13 @@ export const updateInput: z.ZodObject<{
     .string()
     .min(1)
     .describe("Copy the card's revision, as listed. Moving the card keeps it."),
-  assigneeId: z.string().trim().min(1).max(200).optional(),
-  dueDate: z.iso.date().optional(),
   status: boardStatusSchema
     .optional()
     .describe(
-      "The column it moves to in the same change, whenever they also ask to move, start, block, finish or reopen it (open is To do).",
+      "The column this card goes to, when they ask to move, start, block, finish or reopen it: open is To do, and reopening is open.",
     ),
+  assigneeId: z.string().trim().min(1).max(200).optional(),
+  dueDate: z.iso.date().optional(),
 });
 
 export const boardUpdate: ActionDefinition<
@@ -283,7 +283,7 @@ export const boardUpdate: ActionDefinition<
 > = defineAction({
   name: "update",
   description:
-    "For a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or confirmed project membership. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. When a card is also to move, add its new status here, so that one approval covers all of it. To only move a card, or mark it done, use system_transition instead. Take id and revision from the list. Giving the current owner until a date is a deadline change, not reassignment. Send only id, revision and dueDate: the existing owner stays even if not listed in members. Only for a requested reassignment: if `you` is absent for 'assign to me', or a new owner is missing from members, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
+    "Change a card's dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`) or confirmed project membership, and its status when it is to move as well. One call with an item for every card; each item holds everything they asked of that card, for 'reopen it and set a date' both status and dueDate. What an item leaves out stays as it is and is not done later. When nothing but the column changes, use system_transition instead. Take id and revision from the list. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. Giving the current owner until a date is a deadline change, not reassignment: leave assigneeId out, and the existing owner stays even if not listed in members. Only for a requested reassignment: if `you` is absent for 'assign to me', or a new owner is missing from members, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
   permission: "trusted",
   confirmation: { kind: "prepared" },
   input: updateInput,
@@ -322,7 +322,9 @@ export const rewordInput: z.ZodObject<{
   wordsRevision: z
     .string()
     .min(1)
-    .describe("Copy open.wordsRevision from the card details."),
+    .describe(
+      "For a new title alone, the card's listed revision. For its text, open.wordsRevision from the opened card.",
+    ),
   title: z.string().trim().min(1).max(500).optional(),
   text: z.string().max(CARD_TEXT_LENGTH).optional(),
 });
@@ -333,7 +335,7 @@ export const boardReword: ActionDefinition<
 > = defineAction({
   name: "reword",
   description:
-    "Change a card's title or text. Open the card first for wordsRevision and its current words. Send only what changes; text replaces the whole text.",
+    "Change a card's title or text. A new title alone goes straight from the list. For its text, open the card first for wordsRevision and its current words. Send only what changes; text replaces the whole text.",
   agentRequest:
     "Did the user explicitly ask to change, correct or rewrite this card's title or text? A question about the wording, or a suggestion they have not accepted, is not a request.",
   permission: "trusted",
