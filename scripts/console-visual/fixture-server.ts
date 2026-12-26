@@ -77,6 +77,7 @@ export async function startFixtureServer(
     remembering: false,
     fromOtherBrains: false,
     lastSystemSave: undefined,
+    policyViolations: [],
   };
   const routes = createFixtureRoutes({
     studyState: STUDY_STATE,

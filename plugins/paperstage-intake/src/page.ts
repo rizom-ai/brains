@@ -593,7 +593,7 @@ export const PAGE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Robots-Tag": "noindex, nofollow",
   // The site's analytics count these pages, as they count its own.
-  "Content-Security-Policy": `default-src 'self'; script-src 'self' ${ANALYTICS_SCRIPT_SRC}; connect-src 'self' ${ANALYTICS_CONNECT_SRC}; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+  "Content-Security-Policy": `default-src 'self'; script-src 'self' ${ANALYTICS_SCRIPT_SRC}; connect-src 'self' ${ANALYTICS_CONNECT_SRC}; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; object-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
 };
 
 /** A sample's opening: a page as any other, but pictured inside this site's own editor. */

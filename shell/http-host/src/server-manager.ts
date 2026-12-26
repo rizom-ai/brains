@@ -699,6 +699,9 @@ export class ServerManager {
           const page = Bun.file(path);
           if (await page.exists()) {
             const headers = new Headers(response.headers);
+            // The policy names the standalone page's own scripts. The site's
+            // page holds whatever its owner put there: embeds, analytics.
+            headers.delete("Content-Security-Policy");
             headers.delete("Content-Length");
             headers.delete("Content-Encoding");
             headers.delete("ETag");
