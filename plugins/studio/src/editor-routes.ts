@@ -674,6 +674,18 @@ export function createEditorRoutes(
           : jsonResponse({ error: "Not a collection" }, 404);
       },
     ),
+    ...(["GET", "POST"] as const).map((method) =>
+      api(
+        method,
+        "library-context",
+        method === "POST"
+          ? { level: "trusted", sameOrigin: "json" }
+          : { level: "trusted" },
+        async (request, access): Promise<Response> =>
+          options.libraryReader?.handle(request, access.principal) ??
+          new Response("Private selections unavailable", { status: 404 }),
+      ),
+    ),
     api(
       "GET",
       "hierarchy",

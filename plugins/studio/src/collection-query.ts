@@ -53,6 +53,26 @@ export const studioCollectionQuerySchema: z.ZodObject<{
     .default(STUDIO_ENTITY_PAGE_LIMIT),
 });
 
+export function hierarchyParams(
+  entityType: string,
+  query: StudioCollectionQuery,
+): URLSearchParams {
+  const page = studioCollectionQuerySchema.parse(query);
+  const params = new URLSearchParams({
+    type: entityType,
+    offset: String(page.offset),
+    limit: String(page.limit),
+  });
+  if (page.prefix) params.set("prefix", JSON.stringify(page.prefix));
+  if (page.place) params.set("place", page.place);
+  if (page.projectId !== undefined) params.set("projectId", page.projectId);
+  if (page.scope !== "folder") params.set("scope", page.scope);
+  if (page.q) params.set("q", page.q);
+  if (page.visibility !== "all") params.set("visibility", page.visibility);
+  if (page.status) params.set("status", page.status);
+  if (page.sort !== "updated-desc") params.set("sort", page.sort);
+  return params;
+}
 export function studioCollectionQueryFromParams(
   params: URLSearchParams,
 ): unknown {

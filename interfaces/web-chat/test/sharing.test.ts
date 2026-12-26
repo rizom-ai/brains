@@ -273,6 +273,20 @@ describe("sharing a chat", () => {
     return chatReadersSchema.parse(await response.json());
   }
 
+  it("does not convert a private Library question into a shared selection", async () => {
+    const chat = chats.find((item) => item.id === "festival");
+    if (!chat) throw Error("Missing conversation");
+    chat.metadata = JSON.stringify({
+      contextHandoff: {
+        version: 1,
+        sourceId: "studio-library",
+        itemId: crypto.randomUUID(),
+        titleSeed: "Library",
+      },
+    });
+    expect((await share("Ada", { kind: "team" })).status).toBe(409);
+    expect(chat.metadata).not.toContain("sharedWith");
+  });
   it("keeps a chat from other admins until its owner shares it", async () => {
     expect((await listedFor("Root")).map(({ id }) => id)).toEqual(["nobodys"]);
     expect(await readBy("Root")).toEqual([]);
