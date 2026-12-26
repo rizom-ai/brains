@@ -786,26 +786,7 @@ export async function registerBoardWorkspace(
             const finished = done.slice(0, DONE_LIMIT);
             const shown = [open, doing, blocked, finished];
             const selected = asked.card;
-            const track =
-              asked.trackSource && asked.trackType && asked.trackId
-                ? {
-                    sourceId: asked.trackSource,
-                    entityType: asked.trackType,
-                    entityId: asked.trackId,
-                    title: asked.trackTitle ?? "",
-                    summary: asked.trackSummary ?? "",
-                    tracked:
-                      (await context.entityService.getEntity({
-                        entityType: ACTION_ITEM_ENTITY_TYPE,
-                        id: inboxCardId({
-                          sourceId: asked.trackSource,
-                          entityType: asked.trackType,
-                          entityId: asked.trackId,
-                        }),
-                        ...view,
-                      })) !== null,
-                  }
-                : undefined;
+            const track = await inboxPreview(context, caller, asked, view);
             const opened = selected
               ? await context.entityService.getEntity(
                   {
@@ -1056,13 +1037,59 @@ export async function registerBoardWorkspace(
 }
 export const BOARD_WORKSPACE_ID = "action-board:board";
 
-/** The Board link a "Track as action item" follow-up opens, prefilled from the Inbox item. */
+/** A Board link is not authority to read the Admin Inbox. Look up only
+ * a current item, never text supplied in a URL or an original message. */
+async function inboxPreview(
+  context: BoardContext,
+  caller: OperatorCaller,
+  query: z.output<typeof boardQuerySchema>,
+  view: CardView,
+): Promise<
+  | {
+      sourceId: string;
+      entityType: string;
+      entityId: string;
+      title: string;
+      summary: string;
+      tracked: boolean;
+    }
+  | undefined
+> {
+  const {
+    trackSource: sourceId,
+    trackType: entityType,
+    trackId: entityId,
+  } = query;
+  if (!sourceId || !entityType || !entityId || sourceId === "action-items")
+    return undefined;
+  const ref = { sourceId, entityType, entityId };
+  const card = await context.entityService.getEntity({
+    entityType: ACTION_ITEM_ENTITY_TYPE,
+    id: inboxCardId(ref),
+    ...view,
+  });
+  if (card) return { ...ref, title: "", summary: "", tracked: true };
+  if (caller.permission !== "admin" || caller.conversation) return undefined;
+  const source = context.inbox.getSource(sourceId);
+  if (!source) return undefined;
+  const item = (await source.list()).find(
+    ({ entityRef }) =>
+      entityRef?.entityType === entityType && entityRef.entityId === entityId,
+  );
+  if (!item) return undefined;
+  return {
+    ...ref,
+    title: item.title.slice(0, 160),
+    summary: (item.summary ?? "").slice(0, 500),
+    tracked: false,
+  };
+}
+
+/** Only the item's identity travels in the link. */
 export function trackHref(
   boardUrl: string,
   sourceId: string,
   item: {
-    title: string;
-    summary?: string | undefined;
     entityRef?: { entityType: string; entityId: string } | undefined;
   },
 ): string | undefined {
@@ -1071,8 +1098,6 @@ export function trackHref(
     trackSource: sourceId,
     trackType: item.entityRef.entityType,
     trackId: item.entityRef.entityId,
-    trackTitle: item.title.slice(0, 160),
-    trackSummary: (item.summary ?? "").slice(0, 500),
   });
   return `${boardUrl}?${query.toString()}`;
 }

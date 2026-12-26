@@ -75,7 +75,7 @@ export const COLUMNS: readonly {
   { status: "done", label: "Done", empty: "Nothing finished yet." },
 ];
 
-/** An Inbox item a follow-up asked to track, carried in the URL. */
+/** The Board reads the current item; only its identifiers travel in the URL. */
 const trackSchema: z.ZodObject<{
   sourceId: z.ZodString;
   entityType: z.ZodString;
@@ -179,8 +179,6 @@ export const boardQuerySchema: z.ZodObject<{
   trackSource: z.ZodOptional<z.ZodString>;
   trackType: z.ZodOptional<z.ZodString>;
   trackId: z.ZodOptional<z.ZodString>;
-  trackTitle: z.ZodOptional<z.ZodString>;
-  trackSummary: z.ZodOptional<z.ZodString>;
 }> = z.object({
   assigned: z.string().optional(),
   card: z.string().optional(),
@@ -188,8 +186,6 @@ export const boardQuerySchema: z.ZodObject<{
   trackSource: z.string().optional(),
   trackType: z.string().optional(),
   trackId: z.string().optional(),
-  trackTitle: z.string().optional(),
-  trackSummary: z.string().optional(),
 });
 
 type Projects = z.output<typeof projectsSchema>;
@@ -568,7 +564,12 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                     {
                       type: "text" as const,
                       id: "track-source",
-                      text: `From the Inbox: ${data.track.title}`,
+                      text:
+                        data.cardVisibility === "restricted"
+                          ? "Only admins can read this card."
+                          : data.cardVisibility === "shared"
+                            ? "Trusted readers can see this card. Remove private details first."
+                            : "Everyone can read this card. Remove private details first.",
                     },
                     {
                       type: "action" as const,
@@ -585,7 +586,12 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                       },
                       form: {
                         presentation: "inline" as const,
-                        submitLabel: "Track on the board",
+                        submitLabel:
+                          data.cardVisibility === "restricted"
+                            ? "Track on the board"
+                            : data.cardVisibility === "shared"
+                              ? "Create shared card"
+                              : "Create public card",
                         fields: {
                           title: { label: "Title", control: "text" as const },
                           text: {

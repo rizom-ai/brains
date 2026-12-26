@@ -1,5 +1,6 @@
 ---
 id: A11
+# Studio review: reply capture is a browser action; no new MCP tool or permission.
 # Reviewed at alpha.1240: proposed playbooks do not grant tools or approval.
 # Reviewed at alpha.1222: Cleanup registers no MCP tool or approval.
 # Reviewed at alpha.1218: card planning is a Studio-only action, not an agent tool.

@@ -4,6 +4,7 @@ import { createEditorDocument } from "./editor-document";
 import {
   applyFieldChange,
   changedVersions,
+  creationIdPath,
   editorWorkflowReducer,
   hasUnsavedEditorChanges,
   initialEditorWorkflowState,
@@ -88,6 +89,34 @@ describe("hasUnsavedEditorChanges", () => {
       prefilled: true,
     });
     expect(hasUnsavedEditorChanges(prefilled)).toBe(true);
+  });
+
+  it("keeps an Inbox subject out of the address, including after recovery", () => {
+    const inboxId = `inbox-${crypto.randomUUID()}`;
+    const capture = {
+      draft: { title: "Sensitive subject", visibility: "restricted" },
+      body: "Summary",
+      inboxId,
+    };
+    const start = editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "creationStarted",
+      prefilled: true,
+      ...capture,
+    });
+    const blank = editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "creationStarted",
+      draft: {},
+      prefix: null,
+    });
+    const resumed = editorWorkflowReducer(blank, {
+      type: "draftRestored",
+      ...capture,
+    });
+    for (const editor of [start, resumed]) {
+      expect(creationIdPath(editor.mode)).toEqual([inboxId]);
+      expect(editor.draft).toEqual(capture.draft);
+      expect(hasUnsavedEditorChanges(editor)).toBe(true);
+    }
   });
 
   it("snapshots singleton defaults instead of retaining a mutable baseline", () => {

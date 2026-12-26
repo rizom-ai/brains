@@ -503,6 +503,7 @@ const studioService = defineServicePlugin(
             href: studioCreatePath(routePath, "note"),
             state: createStudioCreatePrefillState({
               title: item.title,
+              visibility: "restricted",
               source: inboxSource(
                 entityBacklink(
                   item.entityRef.entityType,

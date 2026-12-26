@@ -1,5 +1,6 @@
 ---
 id: A59
+# Studio review: Home lists local recovery only in the current browser, without changing install or push behaviour.
 # Reviewed at alpha.1240: the server checks while Studio is closed without device privileges.
 # Reviewed at alpha.1218: no new device permissions for follow-ups.
 # Reviewed at alpha.1214: reminders are copied drafts, not device notifications.

@@ -5,7 +5,7 @@ id: A52
 theme: Shared team memory
 title: A board for action items
 canDo: "Work the action items from conversations on a board: filter and create cards by project, find your assignments, confirm project, owner and due date changes in chat, move cards between columns, add cards by hand or from saved notes; blocked items go to the Inbox"
-feature: "`action-board` add-on (team recipe)"
+feature: "`action-board` add-on (team recipe); Inbox tracking uses identifier-only links and shows the card audience before creation"
 packages:
   - "@brains/action-board"
 bundles: [add-on]
