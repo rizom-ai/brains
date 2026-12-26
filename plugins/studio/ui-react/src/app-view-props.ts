@@ -38,6 +38,13 @@ import type { RefineNotice, RefineOutcome } from "./refine";
 /** On a phone: the writing, or Details pulled up over it. */
 export type MobileEditorPane = "details" | "write";
 
+/** What is open on the page, whichever page that is. */
+export interface OpenRecord {
+  readonly entityType: string;
+  readonly id: string;
+  readonly title: string;
+}
+
 export interface StudioAppViewProps {
   groupings?: GroupingNavigation | undefined;
   groupingView?: ReactNode;
@@ -137,6 +144,8 @@ export interface StudioAskState {
   draftStore: StudioChatDraftStore;
   open: boolean;
   setOpen: (open: boolean) => void;
+  /** Told what is open on a page that is not the editor, or that nothing is. */
+  setRecord: (record: OpenRecord | null) => void;
   /** The passage selected in the body, which Ask is then about. */
   selection: AskSelection | null;
   setSelection: (selection: AskSelection | null) => void;

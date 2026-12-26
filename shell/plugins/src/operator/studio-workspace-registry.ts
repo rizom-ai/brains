@@ -176,6 +176,7 @@ export class StudioWorkspaceRegistry {
       ...(parsed.aliases ? { aliases: parsed.aliases } : {}),
       entityTypes,
       ...(parsed.lifecycle ? { lifecycle: parsed.lifecycle } : {}),
+      ...(parsed.opens ? { opens: parsed.opens } : {}),
       ...(parsed.section ? { section: parsed.section } : {}),
       ...(parsed.paletteActions
         ? { paletteActions: parsed.paletteActions }
@@ -243,6 +244,13 @@ export class StudioWorkspaceRegistry {
         priority,
         ...(keywords && { keywords }),
       }),
+    );
+  }
+
+  /** Whether a page is the one page of this kind of entry. */
+  hasPageFor(entityType: string): boolean {
+    return [...this.workspaces.values()].some(
+      ({ opens }) => opens?.entityType === entityType,
     );
   }
 
@@ -409,6 +417,7 @@ export class StudioWorkspaceRegistry {
                 ? await workspace.entityTypes(actor)
                 : workspace.entityTypes,
             ...(workspace.lifecycle ? { lifecycle: workspace.lifecycle } : {}),
+            ...(workspace.opens ? { opens: workspace.opens } : {}),
             // A workspace that names no section belongs to Brain.
             section: workspace.section ?? "brain",
             ...(badge !== undefined ? { badge } : {}),

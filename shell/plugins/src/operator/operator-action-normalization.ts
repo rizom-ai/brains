@@ -29,7 +29,8 @@ export interface SourceActionControl {
   readonly input?: unknown;
   readonly form?:
     | {
-        readonly presentation?: "inline" | "disclosure" | undefined;
+        readonly presentation?:
+          "inline" | "disclosure" | "in-place" | undefined;
         readonly submitLabel?: string | undefined;
         readonly fields: Readonly<Record<string, SourceActionFormField>>;
       }

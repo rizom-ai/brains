@@ -1024,6 +1024,7 @@ html {
 .xdt5ytf:not(#\\#):not(#\\#):not(#\\#){flex-direction:column}
 .x1q0g3np:not(#\\#):not(#\\#):not(#\\#){flex-direction:row}
 .x2lah0s:not(#\\#):not(#\\#):not(#\\#){flex-shrink:0}
+.x1kjn19k:not(#\\#):not(#\\#):not(#\\#){flex-shrink:1000}
 .xozqiw3:not(#\\#):not(#\\#):not(#\\#){flex-wrap:nowrap}
 .x1a02dak:not(#\\#):not(#\\#):not(#\\#){flex-wrap:wrap}
 .x18mqm2i:not(#\\#):not(#\\#):not(#\\#){float:right}
@@ -1614,6 +1615,7 @@ html {
 .x1e56ztr:not(#\\#):not(#\\#):not(#\\#):not(#\\#){margin-bottom:8px}
 .xfitlp5:not(#\\#):not(#\\#):not(#\\#):not(#\\#){margin-bottom:9px}
 .xj3b58b:not(#\\#):not(#\\#):not(#\\#):not(#\\#){margin-left:0}
+.xq1n1xh:not(#\\#):not(#\\#):not(#\\#):not(#\\#){margin-left:16px}
 .x16vho4v:not(#\\#):not(#\\#):not(#\\#):not(#\\#){margin-left:6px}
 .x8x9d4c:not(#\\#):not(#\\#):not(#\\#):not(#\\#){margin-left:auto}
 .x15ku74s:not(#\\#):not(#\\#):not(#\\#):not(#\\#){margin-right:6px}
@@ -1649,6 +1651,7 @@ html {
 .x148vls7:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:46ch}
 .x15qx0h6:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:55ch}
 .x1qp14f0:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:66ch}
+.x1lke7as:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:75%}
 .xw7nakj:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:calc(100vw - 32px)}
 .x1x1rfll:not(#\\#):not(#\\#):not(#\\#):not(#\\#){max-width:none}
 .x2lwn1j:not(#\\#):not(#\\#):not(#\\#):not(#\\#){min-height:0}

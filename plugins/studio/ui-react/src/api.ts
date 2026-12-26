@@ -1,3 +1,4 @@
+import { entryNewsSchema, type EntryNews } from "../../src/change-contract";
 import {
   cleanupPageSchema,
   cleanupResultSchema,
@@ -1041,6 +1042,19 @@ export class StudioApi {
     const query = new URLSearchParams({ type: entityType, id: entityId });
     return entryCommentsSchema.parse(
       await this.requestJson<unknown>(this.path(`comments?${query}`), {
+        signal,
+      }),
+    );
+  }
+
+  /** Resolves when something the reader can see changed since `seen`, or after a while. */
+  async waitForChanges(
+    seen: string | undefined,
+    signal: AbortSignal,
+  ): Promise<EntryNews> {
+    const query = new URLSearchParams(seen ? { seen } : {});
+    return entryNewsSchema.parse(
+      await this.requestJson<unknown>(this.path(`changes?${query}`), {
         signal,
       }),
     );

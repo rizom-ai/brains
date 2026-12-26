@@ -101,7 +101,10 @@ export const layoutStyles: Record<
     lineHeight: 1.6,
     textTransform: "none",
     letterSpacing: 0,
-    overflowWrap: "anywhere",
+    // The label keeps its line; what is said of it wraps first.
+    flexShrink: 1000,
+    maxWidth: "75%",
+    overflowWrap: "break-word",
   },
   heading: {
     display: "flex",

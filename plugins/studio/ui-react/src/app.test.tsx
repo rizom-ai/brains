@@ -890,6 +890,7 @@ function renderCapabilityView(
       setOpen: () => {},
       selection: null,
       setSelection: () => {},
+      setRecord: () => {},
       openInChat: () => {},
     },
     deleting: false,

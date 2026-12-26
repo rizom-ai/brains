@@ -4,6 +4,8 @@ import { entryContextAttachment } from "../src/entry-context-source";
 // A conversation about an open entry carries that entry into every turn.
 describe("the open entry as a turn's context", () => {
   const entry = {
+    entityType: "post",
+    entityId: "the-commons",
     title: "The Commons",
     typeLabel: "post",
     markdown: "---\ntitle: The Commons\n---\nA commons starts here.",
@@ -32,6 +34,12 @@ describe("the open entry as a turn's context", () => {
     expect(attachment.content).toContain(
       "--- BEGIN ENTRY ---\n\n---\ntitle: The Commons\n---\nA commons starts here.\n\n--- END ENTRY ---",
     );
+  });
+
+  test("has an entry with a page of its own changed, not proposed", () => {
+    const { content } = entryContextAttachment({ ...entry, fields: [] });
+    expect(content).toContain("reword for its title or text");
+    expect(content).not.toContain("proposal");
   });
 
   test("keeps a long entry within bounds", () => {

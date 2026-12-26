@@ -21,11 +21,13 @@ import {
   lensSchema,
   openStatusSchema,
   showSchema,
+  statusLabel,
   type AgendaData,
   type AgendaRow,
   type EntryLink,
   type Focus,
   type Lens,
+  type Open,
   type Triage,
   type agendaQuerySchema,
 } from "./agenda-schemas";
@@ -47,7 +49,7 @@ import {
 } from "./agenda-records";
 import { sumAmounts } from "./amount";
 import { passThemes } from "./pass-themes";
-import { opportunityBody } from "./suggestion-basis";
+import { opportunityBody, opportunityWordsHash } from "./suggestion-basis";
 
 const REACH: readonly { status: OpportunityStatus; label: string }[] = [
   { status: "watch", label: "Watch" },
@@ -162,38 +164,46 @@ export function agendaLoaderOf(
       }),
     );
     const form = readForm();
-    const body = opportunityBody(record.content, form);
     const tone: "warn" | "error" | undefined = date?.overdue
       ? "error"
       : date?.soon
         ? "warn"
         : undefined;
+    const written = date?.date ?? metadata.deadline;
     const facts: Focus["facts"] = [
+      { label: "Status", value: statusLabel(metadata.status) },
       { label: "Kind", value: capitalize(metadata.kind) },
       ...(metadata.organization
         ? [{ label: "Organization", value: metadata.organization }]
         : []),
       ...(metadata.amount ? [{ label: "Amount", value: metadata.amount }] : []),
-      ...(date?.date
-        ? [
-            {
-              label: "Deadline",
-              value: `${longDate(date.date)}${distance(date)}`,
-              ...(tone ? { tone } : {}),
-            },
-          ]
-        : [{ label: "Deadline", value: "none written" }]),
+      {
+        label: date?.field === "decisionBy" ? "Decision by" : "Deadline",
+        value: written
+          ? `${longDate(written)}${date ? distance(date) : ""}`
+          : "none written",
+        ...(tone ? { tone } : {}),
+      },
+      ...(metadata.nextStep
+        ? [{ label: "Next step", value: metadata.nextStep }]
+        : []),
+      ...(metadata.submittedAt
+        ? [{ label: "Sent", value: longDate(metadata.submittedAt) }]
+        : []),
+      ...(metadata.status === "passed" && metadata.passedReason
+        ? [{ label: "Passed because", value: metadata.passedReason }]
+        : []),
       ...(metadata.url ? [{ label: "URL", value: metadata.url }] : []),
     ];
     const { suggestion } = currentSuggestion(record, form);
-    const why = suggestion?.fit ?? body;
     return {
       id: record.id,
       title: metadata.title,
-      ...(why.length > 0 ? { body: why } : {}),
-      ...(suggestion
-        ? { suggestion: { call: suggestion.call, reason: suggestion.reason } }
-        : {}),
+      status: metadata.status,
+      text: opportunityBody(record.content, form),
+      wordsRevision: opportunityWordsHash(record, form),
+      // A call is only for what is still to decide.
+      ...(suggestion && metadata.status === "watch" ? { suggestion } : {}),
       facts,
       linked,
       elsewhere: addresses.filter((written) => !localEntry(written, types)),
@@ -215,6 +225,34 @@ export function agendaLoaderOf(
         },
       })
     ).flatMap(asRecord);
+
+  /** The record asked for by id, whatever its status. */
+  const openedRecord = async (
+    id: string,
+    day: string,
+    types: ReadonlySet<string>,
+    visibilityScope: Scope,
+  ): Promise<Open> => {
+    const entity = await service.getEntity({
+      entityType: OPPORTUNITY,
+      id,
+      visibilityScope,
+    });
+    if (!entity) return { state: "gone" };
+    const [record] = asRecord(entity);
+    if (!record) {
+      const title = entity.metadata["title"];
+      return {
+        state: "unreadable",
+        id,
+        title: typeof title === "string" && title.length > 0 ? title : id,
+      };
+    }
+    return {
+      state: "record",
+      record: await focus(record, day, types, visibilityScope),
+    };
+  };
 
   /** Where the walk stands for the record asked: it, the one after it once decided, or the end. */
   const walk = async (
@@ -376,8 +414,20 @@ export function agendaLoaderOf(
               reason: record.metadata.passedReason ?? "",
             }))
           : [],
+      ...(!asked.triage && asked.opportunity
+        ? {
+            asked: asked.opportunity,
+            open: await openedRecord(
+              asked.opportunity,
+              day,
+              types,
+              visibilityScope,
+            ),
+          }
+        : {}),
       ...(asked.triage
         ? {
+            asked: asked.triage,
             triage: await walk(
               asked.triage,
               watch,

@@ -186,6 +186,44 @@ export function actionItemText(entity: ActionItemEntity): string {
     .trim();
 }
 
+/**
+ * A card's title and own text, as a hash: what a rewording is written
+ * against, so a move or a note meanwhile is no clash and other words are.
+ */
+export function actionItemWordsHash(entity: ActionItemEntity): string {
+  return computeContentHash(
+    JSON.stringify([
+      actionItemTitle(entity),
+      actionItemParts(entity.content).text,
+    ]),
+  );
+}
+
+/** Give a card another title or text; its notes, people and fields stay. */
+export function applyWords(
+  entity: ActionItemEntity,
+  words: { title?: string | undefined; text?: string | undefined },
+): ActionItemEntity {
+  const before = {
+    title: actionItemTitle(entity),
+    ...actionItemParts(entity.content),
+  };
+  const asked = words.title?.replace(/\s+/g, " ").trim();
+  const title = asked !== undefined && asked.length > 0 ? asked : before.title;
+  // A card that says no more than its title still does under the new one.
+  const text =
+    words.text?.trim() ?? (before.text === before.title ? title : before.text);
+  const content = generateMarkdown(
+    actionItemFrontmatter(entity),
+    [
+      `# Action item: ${title}`,
+      ...(text ? [text] : []),
+      ...(before.notes ? [`## Notes\n\n${before.notes}`] : []),
+    ].join("\n\n") + "\n",
+  );
+  return { ...entity, content, contentHash: computeContentHash(content) };
+}
+
 export interface ActionItemNote {
   text: string;
   /** The writer's name as the signed-in surface knows it. */

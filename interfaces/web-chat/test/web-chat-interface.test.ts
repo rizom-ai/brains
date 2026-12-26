@@ -583,6 +583,8 @@ describe("WebChatPlugin", () => {
 
   it("gives a turn about an open entry that entry, read as the asker may", async () => {
     const { response, agent, asked } = await entryTurn({
+      entityType: "post",
+      entityId: "the-commons",
       title: "The Commons",
       typeLabel: "post",
       markdown: "---\ntitle: The Commons\n---\nA commons starts here.",
@@ -612,6 +614,8 @@ describe("WebChatPlugin", () => {
   it("reads the saved project brief at turn time, without using the thread key as an entry id", async () => {
     const { response, agent, asked } = await entryTurn(
       {
+        entityType: "series",
+        entityId: "trust",
         title: "Trust",
         typeLabel: "series",
         markdown: "A saved project brief.",

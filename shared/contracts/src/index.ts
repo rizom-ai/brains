@@ -737,6 +737,7 @@ export {
   studioEntryContextContract,
   entryCommentText,
   ENTRY_COMMENT_REMARKS,
+  ENTRY_CHANGED_BY_ACTIONS,
   ENTRY_COMMENT_THREADS,
   type StudioEntryComment,
   studioEntryContextItemId,

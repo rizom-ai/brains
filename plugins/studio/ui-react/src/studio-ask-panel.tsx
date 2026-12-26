@@ -41,6 +41,7 @@ import type { Proposal, ProposalField } from "./chat-proposals";
 import { askStyles as s } from "./studio-ask-panel.styles";
 import { Composer } from "./studio-chat-composer";
 import { usePanelFocus } from "./use-panel-focus";
+import { studioChatDraftKey } from "./studio-chat-draft-key";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { ChatTurn, type ChatTurnProposals } from "./studio-chat-thread";
@@ -161,6 +162,17 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
       })
       .then(({ conversationId }) => {
         if (!current) return;
+        // What was typed while it opened belongs to it.
+        const early = studioChatDraftKey(props.chatApiPath, null);
+        const { text } = props.draftStore.read(early);
+        if (text) {
+          const own = studioChatDraftKey(props.chatApiPath, conversationId);
+          const kept = props.draftStore.read(own).text;
+          props.draftStore.update(own, {
+            text: kept ? `${kept}\n${text}` : text,
+          });
+          props.draftStore.update(early, { text: "" });
+        }
         setSessionId(conversationId);
         setOpening("open");
       })
@@ -557,7 +569,9 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           <p {...stylex.props(s.notice)}>
             {props.selection
               ? "Ask about the selected passage, or have it rewritten."
-              : `Ask about this ${props.typeLabel}. Select a passage to ask about it alone.`}
+              : props.fields.length > 0
+                ? `Ask about this ${props.typeLabel}. Select a passage to ask about it alone.`
+                : `Ask about this ${props.typeLabel}, or say what should happen with it.`}
           </p>
         ) : (
           turns.map((turn) => turn.node)
