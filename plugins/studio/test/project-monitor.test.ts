@@ -3,7 +3,20 @@ import {
   evaluateProject,
   advanceSchedule,
   type Fact,
+  type Finding,
 } from "../src/project-monitor";
+it("reads member IDs, not lookalike display names", () => {
+  const rows = (member: unknown): Fact[] => [
+    fact("c", "blocked", { commitment: true, assignedTo: [member] }),
+  ];
+  const promise: Finding = { id: "c", reason: "follow" };
+  expect(
+    evaluateProject(rows({ id: "user:ada", name: "Ada" }), "ada", now, []),
+  ).toContainEqual(promise);
+  expect(
+    evaluateProject(rows({ name: "user:ada" }), "ada", now, []),
+  ).not.toContainEqual(promise);
+});
 const now = Date.parse("2026-12-14T09:00Z");
 const fact = (
   id: string,

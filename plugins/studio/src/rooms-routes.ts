@@ -51,6 +51,8 @@ import {
   assignmentUpdateRequest,
 } from "./room-assignment-contract";
 import { roomNotes } from "./room-notes";
+import type { StudioRequestAccess } from "./editor-contracts";
+import { approvedHandoff } from "./assignment-origin";
 import type { ApiRoute } from "./editor-route-guard";
 import type { StudioContext } from "./studio-context";
 
@@ -86,6 +88,7 @@ export function roomsRoutes({
         userId: string;
         personId: string;
         principal: AuthPrincipal;
+        access: StudioRequestAccess;
       },
     ) => Promise<Response>,
   ): WebRouteDefinition =>
@@ -103,6 +106,7 @@ export function roomsRoutes({
               userId,
               personId,
               principal: access.principal,
+              access,
             })
           : jsonResponse({ error: "Account changed" }, 403);
       },
@@ -319,12 +323,18 @@ export function roomsRoutes({
     ownPost(
       "room-assignment",
       assignmentRequest,
-      async ({ roomId, assignment }, { userId, personId }) => {
+      async ({ roomId, assignment, origin }, { userId, personId, access }) => {
         const source = await ask().request(roomMissedContract, {
           userId,
           roomId,
         });
         if (source.status !== "answered") return answer(source);
+        if (
+          origin &&
+          (assignment.action !== "start" ||
+            !(await approvedHandoff(getContext(), access, origin)))
+        )
+          return jsonResponse({ error: "Review the assignment again" }, 409);
         const view = await assignments.request(
           JSON.stringify([personId, userId, roomId]),
           assignment,

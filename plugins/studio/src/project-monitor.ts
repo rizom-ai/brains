@@ -91,6 +91,15 @@ export function advanceSchedule(
     publish: elapsed % period < 900000,
   };
 }
+function mine(value: unknown, owner: string): boolean {
+  if (!Array.isArray(value) || value.length !== 1) return false;
+  const person: unknown = value[0];
+  return (
+    (typeof person === "object" && person && "id" in person
+      ? person.id
+      : person) === `user:${owner}`
+  );
+}
 export function evaluateProject(
   rows: Fact[],
   owner: string,
@@ -150,9 +159,7 @@ export function evaluateProject(
       add("tight");
     if (
       f["commitment"] === true &&
-      Array.isArray(f["assignedTo"]) &&
-      f["assignedTo"].length === 1 &&
-      f["assignedTo"][0] === `user:${owner}` &&
+      mine(f["assignedTo"], owner) &&
       (waiting || status === "blocked" || due <= 2 * day || ago >= 7 * day)
     )
       add("follow");
@@ -172,11 +179,7 @@ export function visibleReport(
         (r) => r.entityType === "action-item" && r.id === id,
       )?.frontmatter;
       if (reason === "resolved")
-        return (
-          f?.["status"] === "done" &&
-          Array.isArray(f["assignedTo"]) &&
-          f["assignedTo"].includes(`user:${owner}`)
-        );
+        return f?.["status"] === "done" && mine(f["assignedTo"], owner);
       return (
         !!f &&
         ["open", "doing"].includes(String(f["status"])) &&

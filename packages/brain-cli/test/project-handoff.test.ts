@@ -252,7 +252,10 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     for (const [entityType, fields] of [
       ["review", { kind: "meeting", status: "draft" }],
       ["milestone", { target: "2027-07-01", status: "active" }],
-      ["assignment", { status: "working" }],
+      [
+        "assignment",
+        { status: "in-review", owner: [`user:${users.get("trusted")}`] },
+      ],
     ] as const) {
       const frontmatter = {
         title: `Team ${entityType}`,
@@ -323,7 +326,23 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       plan: report,
     });
     expect(privateReport.status).toBe(200);
-    expect(await privateReport.text()).not.toContain("Keep these terms.");
+    const assignment = complete.entities.find(
+      (r) => r.entityType === "assignment",
+    );
+    expect(assignment?.frontmatter["owner"]).toEqual([
+      `user:${users.get("trusted")}`,
+    ]);
+    const output = await privateReport.json();
+    expect(output).toMatchObject({
+      report: {
+        project,
+        current: expect.arrayContaining([
+          { reason: "review", id: assignment?.id },
+        ]),
+      },
+    });
+    expect(JSON.stringify(output)).not.toContain("Reviewed with the team.");
+    expect(JSON.stringify(output)).not.toContain("Keep these terms.");
     expect(
       (
         await request(admin, "room-plan", {
