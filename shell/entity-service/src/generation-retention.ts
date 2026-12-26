@@ -1,4 +1,5 @@
 import { and, asc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { computeContentHash } from "@brains/utils/hash";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import type { EntityDB } from "./db";
@@ -87,34 +88,46 @@ export function failedStub(
   return sql`CASE WHEN ${entities.generationStub} = ${pending} THEN ${failed} ELSE NULL END`;
 }
 
-/** Recheck the clock and exact reviewed evidence inside the delete transaction. */
-export async function canExpireStub(
+/** A manual review can waive the wait, never proof of an untouched failure. */
+export function verifiedFailure(
+  row: Entity,
+): { proof: string; failedAt: number } | undefined {
+  const marker = row.generationStub;
+  if (
+    !marker ||
+    row.groups !== null ||
+    row.sharingKey !== null ||
+    row.metadata["status"] !== "failed"
+  )
+    return undefined;
+  const failure = failureSchema.safeParse(JSON.parse(marker));
+  if (
+    !failure.success ||
+    entityRevision(row) !== failure.data.revision ||
+    !placeholder(row.entityType, row.content, row.metadata)
+  )
+    return undefined;
+  return { proof: computeContentHash(marker), failedAt: failure.data.failedAt };
+}
+
+/** Recheck the exact evidence and, for automatic expiry, the clock, at deletion. */
+export async function canRemoveStub(
   db: Pick<EntityDB, "select">,
   entityType: string,
   id: string,
-  marker: string,
+  guard: { expiredStub?: string; reviewedStub?: string },
 ): Promise<boolean> {
-  const failure = failureSchema.safeParse(JSON.parse(marker));
-  if (!failure.success || failure.data.failedAt > Date.now() - RETENTION_MS)
-    return false;
   const [row] = await db
     .select()
     .from(entities)
-    .where(
-      and(
-        eq(entities.entityType, entityType),
-        eq(entities.id, id),
-        eq(entities.generationStub, marker),
-        isNull(entities.groups),
-        isNull(entities.sharingKey),
-      ),
-    );
-  return (
-    !!row &&
-    row.metadata["status"] === "failed" &&
-    entityRevision(row) === failure.data.revision &&
-    placeholder(entityType, row.content, row.metadata)
-  );
+    .where(and(eq(entities.entityType, entityType), eq(entities.id, id)));
+  if (!row) return false;
+  const failure = verifiedFailure(row);
+  if (!failure) return false;
+  return guard.expiredStub !== undefined
+    ? row.generationStub === guard.expiredStub &&
+        failure.failedAt <= Date.now() - RETENTION_MS
+    : failure.proof === guard.reviewedStub;
 }
 
 /** Cycle through bounded pages so referenced failures cannot starve later ones. */
