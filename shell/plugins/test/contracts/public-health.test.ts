@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   publicHealthInfoSchema,
+  toOperatorHealthInfo,
   toPublicHealthInfo,
 } from "../../src/contracts/public-health";
 import { createMockAppInfo } from "../../src/test/mock-app-info";
@@ -51,8 +52,22 @@ describe("public health info", () => {
     ],
   });
 
-  it("keeps version, uptime and daemon state", () => {
-    expect(toPublicHealthInfo(appInfo)).toEqual({
+  it("tells a visitor the version and each daemon's state, no uptime", () => {
+    expect(toPublicHealthInfo(toOperatorHealthInfo(appInfo))).toEqual({
+      version: "0.2.0-alpha.46",
+      daemons: [
+        {
+          name: "webserver:webserver",
+          status: "running",
+          health: { status: "healthy" },
+        },
+        { name: "discord:discord", status: "stopped" },
+      ],
+    });
+  });
+
+  it("keeps uptime, owners and check times for an operator", () => {
+    expect(toOperatorHealthInfo(appInfo)).toEqual({
       version: "0.2.0-alpha.46",
       uptime: 42,
       daemons: [
@@ -68,10 +83,13 @@ describe("public health info", () => {
   });
 
   it("carries no counts, totals, models, endpoints, interactions or daemon messages", () => {
-    const info = toPublicHealthInfo(appInfo);
+    const operator = toOperatorHealthInfo(appInfo);
+    const info = toPublicHealthInfo(operator);
 
     expect(publicHealthInfoSchema.strict().parse(info)).toEqual(info);
-    expect(JSON.stringify(info)).not.toContain("preview.example.com");
-    expect(JSON.stringify(info)).not.toContain("rover");
+    for (const answer of [info, operator]) {
+      expect(JSON.stringify(answer)).not.toContain("preview.example.com");
+      expect(JSON.stringify(answer)).not.toContain("rover");
+    }
   });
 });

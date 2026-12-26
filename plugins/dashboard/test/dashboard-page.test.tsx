@@ -623,8 +623,8 @@ describe("renderDashboardPageHtml", () => {
         baseUrl: "https://brain.test",
         character: { role: "", purpose: "", values: [] },
         profile: { name: "Test Owner" },
+        runtime: { version: "1.2.3-test", uptime: 100 },
         appInfo: createMockAppInfo({
-          version: "1.2.3-test",
           interactions: [
             {
               id: "site",

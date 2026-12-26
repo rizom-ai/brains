@@ -36,7 +36,7 @@ import {
   ProjectionJsonObjectSchema,
   resolvePrompt,
   toPublicAppInfo,
-  toPublicHealthInfo,
+  toOperatorHealthInfo,
   type IAttachmentsNamespace,
   type IChannelRegistry,
   type IInboxFollowUpRegistry,
@@ -916,7 +916,7 @@ export class Shell implements IShell {
             ({ plugin }) => plugin,
           ),
         getOperationalInfo: async () =>
-          toPublicHealthInfo(toPublicAppInfo(await this.getAppInfo())),
+          toOperatorHealthInfo(toPublicAppInfo(await this.getAppInfo())),
         getReadinessData: () => this.getRuntimeReadiness(),
       }),
       HTTP_HOST_ID,

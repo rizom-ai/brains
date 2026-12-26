@@ -36,6 +36,10 @@
       "types": "./src/origin-ca.ts",
       "default": "./src/origin-ca.ts"
     },
+    "./predeploy-readiness": {
+      "types": "./src/deploy-scripts/predeploy-backup-remote-steps.ts",
+      "default": "./src/deploy-scripts/predeploy-backup-remote-steps.ts"
+    },
     "./push-target": {
       "types": "./src/push-target.ts",
       "default": "./src/push-target.ts"

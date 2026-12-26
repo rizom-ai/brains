@@ -1,9 +1,11 @@
 /** @jsxImportSource react */
-import type { AppInfo } from "@brains/sdk/internal/service-runtime";
 import type { JSX } from "react";
 import { sourceHref } from "./reading-paths";
+import type { DashboardRenderInput } from "./types";
 
-export function Colophon({ appInfo }: { appInfo: AppInfo }): JSX.Element {
+export function Colophon({
+  appInfo,
+}: Pick<DashboardRenderInput, "appInfo">): JSX.Element {
   // The request origin may serve only this dashboard, not a public website.
   const site = appInfo.interactions.find(
     (door) =>
