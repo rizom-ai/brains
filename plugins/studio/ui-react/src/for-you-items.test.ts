@@ -76,6 +76,31 @@ describe("what is in For you", () => {
     ).toHaveLength(2);
   });
 
+  it("says when a briefing they asked for is ready, not before the first", () => {
+    const day = 86_400_000;
+    const created = Date.parse("2026-12-20T09:00:00.000Z");
+    const first = created + day / 2;
+    const checks = {
+      id: "4f9c2d1e-8a3b-4c5d-9e6f-7a8b9c0d1e2f",
+      failed: false,
+      last: created,
+      daily: first,
+      weekly: first,
+      expires: created + 28 * day,
+    };
+    const ready = (monitoring: PlanView["monitoring"]): string[] =>
+      items({
+        plan: { ...plan, asks: [], monitoring },
+        rooms: [],
+        approvals: [],
+        commitments: [],
+      });
+    expect(ready(checks)).toEqual([]);
+    expect(ready({ ...checks, ready: first })).toEqual([
+      "Your project briefing is ready | Private, on the Projects page",
+    ]);
+  });
+
   it("leaves out a muted room", () => {
     expect(
       items({ isMuted: () => true, approvals: [], commitments: [] }),

@@ -1,11 +1,13 @@
 import type { Room, RoomPerson } from "@brains/contracts";
 import type { ChatSession } from "@brains/contracts/chat";
+import { studioWorkspacePath } from "../../src/studio-paths";
 import {
   studioChatWorkspacePath,
   studioRoomPath,
 } from "../../src/chat-workspace";
 import { askKey, isQuestion, keptAsks } from "../../src/room-asks";
 import type { PlanView } from "../../src/room-plan-contract";
+import { getStudioRouterBasePath } from "./studio-router";
 
 /** A promise of theirs on the Board that needs them. */
 export interface Commitment {
@@ -118,7 +120,22 @@ export function forYouItems({
         ]
       : [];
   });
-  return [decisions, asks, promises, matches, answers]
+  return [decisions, asks, promises, briefing(plan), matches, answers]
     .flatMap((items) => [...items].sort((a, b) => b.at - a.at))
     .filter(({ key }) => !done.has(key));
+}
+
+/** The latest daily briefing, once there is one. */
+function briefing(plan: PlanView | undefined): ForYouItem[] {
+  const checks = plan?.monitoring;
+  if (!checks?.ready) return [];
+  return [
+    {
+      key: `briefing:${checks.id}@${checks.ready}`,
+      title: "Your project briefing is ready",
+      detail: "Private, on the Projects page",
+      url: studioWorkspacePath(getStudioRouterBasePath(), "studio:projects"),
+      at: checks.ready,
+    },
+  ];
 }

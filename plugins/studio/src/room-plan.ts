@@ -20,7 +20,15 @@ import {
   type PlanAction,
 } from "./room-plan-contract";
 
-type Owner = Pick<AuthPrincipal, "userId" | "personId">;
+import {
+  monitorSchema,
+  checkProject,
+  visibleReport,
+  type Fact,
+  type Monitor,
+} from "./project-monitor";
+type Owner = Pick<AuthPrincipal, "userId" | "personId"> | AuthPrincipal;
+type Source = (owner: AuthPrincipal, id: string) => Promise<Fact[] | null>;
 interface Entry {
   rule: Rule;
   seen: string[];
@@ -29,6 +37,7 @@ interface Entry {
   expires: number;
 }
 interface Plan {
+  monitor?: Monitor | undefined;
   revision: number;
   profile: string;
   entries: Entry[];
@@ -36,6 +45,7 @@ interface Plan {
   done: string[];
 }
 const schema: z.ZodType<Plan> = z.object({
+  monitor: monitorSchema.optional(),
   revision: z.number(),
   profile: z.string(),
   // Absent in a plan of before there was a list.
@@ -96,13 +106,28 @@ function visible(plan: Plan, rooms: Room[]): PlanView {
   const rules = plan.entries
     .filter(({ rule, person }) => eligible(rooms, rule.roomId, person))
     .map(({ rule }) => rule);
-  return { profile, revision, rules, asks, done };
+  const view: PlanView = { profile, revision, rules, asks, done };
+  if (plan.monitor) {
+    const { id, last, failed, daily, weekly, expires, morning } = plan.monitor;
+    view.monitoring = {
+      id,
+      last,
+      failed,
+      daily,
+      weekly,
+      expires,
+      ready: morning?.at,
+    };
+  }
+  return view;
 }
 /** One sealed private plan. Scheduler claims advance before generation; a stale result cannot recreate stopped work. */
 export class RoomPlan {
   private readonly vault: RoomVault;
-  constructor(vault: RoomVault) {
+  private readonly source: Source | undefined;
+  constructor(vault: RoomVault, source?: Source) {
     this.vault = vault;
+    this.source = source;
   }
   private async snapshot(
     owner: Owner,
@@ -148,7 +173,6 @@ export class RoomPlan {
       0,
       MOST_DONE,
     );
-    plan.asks = keptAsks(plan.asks, rooms);
     if (await this.vault.replace(key, token, plan)) return visible(plan, rooms);
     return triesLeft > 1
       ? this.finish(owner, rooms, action, triesLeft - 1)
@@ -163,7 +187,57 @@ export class RoomPlan {
     if (action.kind === "read") return this.read(owner, rooms);
     if (action.kind === "done") return this.finish(owner, rooms, action);
     const { key, token, plan } = await this.snapshot(owner);
+    if (action.kind === "report") {
+      const m = plan.monitor;
+      if (
+        m?.id !== action.id ||
+        m.expires <= now ||
+        !("permissionLevel" in owner)
+      )
+        return null;
+      const rows = await this.source?.(owner, m.project);
+      // Stopped meanwhile: it is gone. Anything else may have changed freely.
+      const { plan: latest } = await this.snapshot(owner);
+      if (!rows || latest.monitor?.id !== m.id) return null;
+      return {
+        ...visible(plan, rooms),
+        report: visibleReport(m, rows, owner.userId, now),
+      };
+    }
     if (action.revision !== plan.revision) return null;
+    if (action.kind === "unmonitor") {
+      if (plan.monitor?.id !== action.id) return null;
+      delete plan.monitor;
+    }
+    if (action.kind === "monitor") {
+      if (
+        plan.monitor ||
+        !("permissionLevel" in owner) ||
+        action.first <= now ||
+        action.first > now + 86400000 ||
+        action.weekly < action.first ||
+        action.weekly > now + 7 * 86400000
+      )
+        return null;
+      const rows = await this.source?.(owner, action.project);
+      if (!rows) return null;
+      plan.monitor = checkProject(
+        {
+          id: crypto.randomUUID(),
+          project: action.project,
+          expires: now + 28 * 86400000,
+          next: now,
+          daily: action.first,
+          weekly: action.weekly,
+          last: 0,
+          failed: false,
+          current: [],
+        },
+        rows,
+        owner.userId,
+        now,
+      );
+    }
     if (action.kind === "profile") plan.profile = action.text;
     if (action.kind === "stop")
       plan.entries = plan.entries.filter((e) => e.rule.id !== action.id);
@@ -207,6 +281,29 @@ export class RoomPlan {
     return (await this.vault.replace(key, token, plan))
       ? visible(plan, rooms)
       : null;
+  }
+  async monitor(owner: AuthPrincipal, now: number): Promise<void> {
+    const { plan, key, token } = await this.snapshot(owner);
+    const state = plan.monitor;
+    if (!state || !this.source) return;
+    if (state.expires <= now) {
+      delete plan.monitor;
+      plan.revision++;
+    } else if (state.next <= now) {
+      try {
+        const rows = await this.source(owner, state.project);
+        if (rows) plan.monitor = checkProject(state, rows, owner.userId, now);
+        else {
+          delete plan.monitor;
+          plan.revision++;
+        }
+      } catch {
+        // Never publish partial reads or retry missed editions.
+        state.failed = true;
+        state.next = now + interval;
+      }
+    } else return;
+    await this.vault.replace(key, token, plan);
   }
   /** Every check that is due, each on its own: one that fails holds up none. */
   async tick(
@@ -336,6 +433,7 @@ export class RoomPlan {
     const look = async (owner: AuthPrincipal): Promise<void> => {
       const { plan } = await this.snapshot(owner);
       const now = Date.now();
+      if (plan.monitor) await this.monitor(owner, now);
       if (!plan.entries.some((entry) => isDue(entry, now))) return;
       const { userId, personId } = owner;
       const view = await context.messaging.request(roomsListContract, {

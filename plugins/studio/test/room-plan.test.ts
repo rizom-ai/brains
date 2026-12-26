@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { RoomPlan } from "../src/room-plan";
 import { RoomVault } from "../src/room-vault";
-import type { Room, RoomMissedView } from "@brains/contracts";
+import type { AuthPrincipal, Room, RoomMissedView } from "@brains/contracts";
 import type { Rule } from "../src/room-plan-contract";
 const room: Room = {
   id: "!room",
@@ -24,6 +24,67 @@ const room: Room = {
   ],
 };
 const owner = { userId: "ada", personId: "p" };
+it("prepares private editions without a room, rechecks access and lets stop win against a delayed check", async () => {
+  const p = {
+    ...owner,
+    displayName: "Ada",
+    role: "admin",
+    permissionLevel: "admin",
+    status: "active",
+    isAnchor: false,
+  } satisfies AuthPrincipal;
+  const rows = [
+    {
+      id: "a",
+      updated: "2026-01-01",
+      entityType: "action-item",
+      frontmatter: { status: "blocked" },
+    },
+  ];
+  let denied = false;
+  const store = vault();
+  const plan = new RoomPlan(store, async () => (denied ? null : rows));
+  const now = Date.parse("2026-02-01");
+  const start = await plan.change(
+    p,
+    [],
+    {
+      kind: "monitor",
+      project: "work",
+      revision: 0,
+      first: now + 1000,
+      weekly: now + 1000,
+    },
+    now,
+  );
+  const id = start?.monitoring?.id;
+  if (!id) throw new Error("not scheduled");
+  await plan.monitor(p, now + 1000);
+  const report = await plan.change(p, [], { kind: "report", id }, now + 1001);
+  expect(report?.report?.morning?.items).toContainEqual({
+    id: "a",
+    reason: "blocked",
+  });
+  expect(report?.report?.week?.at).toBe(now + 1000);
+  expect((await plan.view(p, [])).report).toBeUndefined();
+  expect(start.monitoring?.ready).toBeUndefined();
+  expect((await plan.view(p, [])).monitoring?.ready).toBe(now + 1000);
+  denied = true;
+  expect(
+    await plan.change(p, [], { kind: "report", id }, now + 1002),
+  ).toBeNull();
+  const slow = new RoomPlan(store, async () => {
+    await plan.change(
+      p,
+      [],
+      { kind: "unmonitor", id, revision: 1 },
+      now + 1000000,
+    );
+    return rows;
+  });
+  await slow.monitor(p, now + 1000000);
+  expect((await plan.view(p, [])).monitoring).toBeUndefined();
+});
 function vault(rows = new Map<string, string>()): RoomVault {
   return new RoomVault(
     {

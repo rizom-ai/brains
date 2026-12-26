@@ -27,6 +27,11 @@ export function useRoomPlan(): {
       if (studioPrincipalId() !== owner) return false;
       try {
         const kept = await api.roomPlan(owner, action);
+        if (action.kind === "monitor" || action.kind === "unmonitor") {
+          // This answer knows nothing of the rooms.
+          await queries.invalidateQueries({ queryKey });
+          return true;
+        }
         // A look that began before this would show what was.
         await queries.cancelQueries({ queryKey });
         queries.setQueryData(queryKey, kept);

@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { EntityDetail, EntitySummary as Row, StudioMember } from "./api";
 import { useStudioApi } from "./studio-api-context";
 import { entityTitle, studioPrincipalId } from "./ui-utils";
+import { Alignment } from "./work-outlook";
 import { WorkDraft } from "./work-draft";
 import { acrossProjects, type WorkProject } from "./work-cycle";
 import { teamPulse, reviewGuide } from "./work-drafts";
@@ -30,6 +31,7 @@ export function TeamPulse({
         Rolling seven days. Only work you can see. A shared card is counted once
         above. These overlaps are not estimates of availability.
       </p>
+      <Alignment projects={projects} />
       {overview.shared.map(({ card, projects: briefs }) => (
         <p key={card.id}>
           <strong>{entityTitle(card)}</strong> ·{" "}

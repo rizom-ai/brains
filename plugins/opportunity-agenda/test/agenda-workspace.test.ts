@@ -1550,6 +1550,68 @@ describe("the opportunity agenda", () => {
     });
   });
 
+  it("shows a record whose texts run long, shortened, wherever it stands", async () => {
+    const long = (start: string, length = 900): string =>
+      `${start} ${"and then some more ".repeat(60)}`.slice(0, length);
+    const about = {
+      title: long("Payroll relief"),
+      organization: long("Office"),
+      amount: long("Relief"),
+      nextStep: long("Not this round:"),
+    };
+    const { registration } = await opened(
+      [
+        {
+          id: "late",
+          metadata: {
+            ...about,
+            status: "watch",
+            deadline: "2026-12-01",
+            sources: ["mail-item/m1"],
+          },
+        },
+        { id: "next", metadata: { ...about, status: "in" } },
+        {
+          id: "lead",
+          metadata: {
+            ...about,
+            status: "watch",
+            sources: ["mail-item/m1", `note/${"a".repeat(300)}`],
+          },
+        },
+        {
+          id: "sent",
+          metadata: {
+            ...about,
+            status: "submitted",
+            submittedAt: "2026-12-01",
+          },
+        },
+        {
+          id: "gone",
+          metadata: {
+            ...about,
+            status: "passed",
+            passedReason: long("Too far away:", 5000),
+          },
+        },
+      ],
+      [{ id: "m1", title: long("Re: Fwd:", 400) }],
+    );
+    const [late] = rows(await section(registration, "act-now"));
+    expect(late?.title).toStartWith("Not this round: and then some more");
+    expect(late?.title).toEndWith("...");
+    expect(late?.title.length).toBeLessThanOrEqual(200);
+    for (const id of ["next-steps", "decide", "waiting"])
+      expect(rows(await section(registration, id))).toHaveLength(1);
+    expect(
+      rows(await section(registration, "passed", { show: "passed" })),
+    ).toHaveLength(1);
+    expect(
+      (await section(registration, "triage", { triage: "lead" })).label,
+    ).toStartWith("Payroll relief");
+  });
+
   it("offers to add an opportunity in chat, where its create route runs", async () => {
     const { registration } = await opened([]);
     const add = JSON.stringify(

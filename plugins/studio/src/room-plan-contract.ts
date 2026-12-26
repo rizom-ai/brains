@@ -1,11 +1,21 @@
 import { z } from "@brains/utils/zod";
 import { askSchema, type RoomAsk } from "./room-asks";
+import { monitorSchema, scheduleSchema, type Monitor } from "./project-monitor";
 const revision = z.number().int().nonnegative();
 const roomId = z.string().min(1).max(500);
 export type PlanAction =
   | { kind: "read" }
   /** Take something off their list, or put it back. */
   | { kind: "done"; key: string; on: boolean }
+  | {
+      kind: "monitor";
+      revision: number;
+      project: string;
+      first: number;
+      weekly: number;
+    }
+  | { kind: "report"; id: string }
+  | { kind: "unmonitor"; revision: number; id: string }
   | { kind: "profile"; revision: number; text: string }
   | { kind: "watch"; revision: number; roomId: string; topic: string }
   | {
@@ -23,6 +33,19 @@ export const planAction: z.ZodType<PlanAction> = z.discriminatedUnion("kind", [
     kind: z.literal("done"),
     key: z.string().min(1).max(1100),
     on: z.boolean(),
+  }),
+  z.strictObject({
+    kind: z.literal("monitor"),
+    revision,
+    project: z.string().min(1).max(160),
+    first: z.number().int().positive(),
+    weekly: z.number().int().positive(),
+  }),
+  z.strictObject({ kind: z.literal("report"), id: z.uuid() }),
+  z.strictObject({
+    kind: z.literal("unmonitor"),
+    revision,
+    id: z.uuid(),
   }),
   z.strictObject({
     kind: z.literal("profile"),
@@ -84,6 +107,16 @@ export const ruleSchema: z.ZodType<Rule> = z.object({
   skipped: z.boolean().optional(),
 });
 export interface PlanView {
+  monitoring?:
+    | (Pick<
+        Monitor,
+        "id" | "last" | "failed" | "daily" | "weekly" | "expires"
+      > & {
+        /** When the latest daily briefing was prepared, once there is one. */
+        ready?: number | undefined;
+      })
+    | undefined;
+  report?: Monitor | undefined;
   revision: number;
   profile: string;
   rules: Rule[];
@@ -94,6 +127,10 @@ export interface PlanView {
   assignments?: string[] | undefined;
 }
 export const planView: z.ZodType<PlanView> = z.object({
+  monitoring: scheduleSchema
+    .and(z.object({ ready: z.number().optional() }))
+    .optional(),
+  report: monitorSchema.optional(),
   revision,
   profile: z.string(),
   rules: ruleSchema.array(),

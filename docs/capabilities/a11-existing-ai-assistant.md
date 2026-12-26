@@ -1,5 +1,6 @@
 ---
 id: A11
+# Reviewed at alpha.1240: proposed playbooks do not grant tools or approval.
 # Reviewed at alpha.1222: Cleanup registers no MCP tool or approval.
 # Reviewed at alpha.1218: card planning is a Studio-only action, not an agent tool.
 # Reviewed at alpha.1214: no new agent tools for team reviews.

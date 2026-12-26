@@ -10,6 +10,7 @@ import {
   lazy,
   Suspense,
   useState,
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -52,6 +53,10 @@ import {
 } from "./ui-utils";
 
 import { coordination, linkableDecision } from "./project-coordination";
+import { WorkOutlook } from "./work-outlook";
+import { BackgroundBrief } from "./background-brief";
+import { useRoomPlan } from "./use-room-plan";
+import { AssignmentHandoff } from "./assignment-handoff";
 import { ProjectPlan } from "./project-plan";
 import { TeamPulse, LivingBrief } from "./team-pulse";
 import { WorkDraft } from "./work-draft";
@@ -143,6 +148,45 @@ function Bar({ counts }: { counts: Progress }): ReactElement {
           .join(" · ")}
       </span>
     </div>
+  );
+}
+
+/** What the brain checks for them alone. Nothing where it cannot keep it. */
+function Briefing({
+  projects,
+  navigate,
+}: {
+  projects: ComponentProps<typeof BackgroundBrief>["projects"];
+  navigate: Navigate;
+}): ReactElement | null {
+  const { plan, save } = useRoomPlan();
+  const [isWorking, setWorking] = useState(false);
+  const [hasFailed, setFailed] = useState(false);
+  if (!plan) return null;
+  return (
+    <>
+      <BackgroundBrief
+        key={plan.monitoring?.id ?? "setup"}
+        plan={plan}
+        projects={projects}
+        pending={isWorking}
+        save={async (action) => {
+          setWorking(true);
+          const isKept = await save(action);
+          setWorking(false);
+          setFailed(!isKept);
+          return isKept;
+        }}
+        open={(project) => (
+          <Link to={projectUrl(project.id)} navigate={navigate}>
+            {project.name}
+          </Link>
+        )}
+      />
+      <small role="status">
+        {hasFailed && "Could not confirm this. Check before trying again."}
+      </small>
+    </>
   );
 }
 
@@ -252,6 +296,16 @@ export default function ProjectHome({
         A running list of what we carry together. Pick a task or carry a
         project.
       </p>
+      {!page.isError && page.data && page.data.length > 0 && (
+        <Briefing
+          projects={page.data.map(({ brief, rows }) => ({
+            id: brief.id,
+            name: entityTitle(brief),
+            rows: [brief, ...rows],
+          }))}
+          navigate={navigate}
+        />
+      )}
     </>
   );
   return (
@@ -801,6 +855,9 @@ function Project({
                     </Link>{" "}
                     · {row.entityType} · {text(row, "status")}{" "}
                     {peopleOf(row, "owner").map(person)}
+                    {row.entityType === "assignment" && (
+                      <AssignmentHandoff record={row} />
+                    )}
                   </div>
                 ))}
               <WorkDraft
@@ -841,6 +898,14 @@ function Project({
               Open cards per person, not capacity. Shared work counts for each
               person. Dates use UTC.
             </p>
+            <WorkOutlook
+              rows={rows}
+              link={(r) => (
+                <Link navigate={navigate} to={entry(r)}>
+                  {entityTitle(r)}
+                </Link>
+              )}
+            />
             {[...report.load].map(([id, n]) => (
               <div className={css("", s.spread, s.task)} key={id}>
                 {person(id)} <strong>{n}</strong>
