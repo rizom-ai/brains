@@ -1,5 +1,29 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- [#2056](https://github.com/rizom-ai/brains/pull/2056) [`82ccb25`](https://github.com/rizom-ai/brains/commit/82ccb255cbac10e6e554c8e58832b8de7c9be931) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the global Board, Calendar and Opportunity agenda from Home or Projects. Find their full workspaces in Library, with the same access rules and direct links. Plugins can offer an unfiltered shortcut with `opens.globalShortcut`.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1258
+  - @brains/content-formatters@0.2.0-alpha.1258
+  - @brains/contracts@0.2.0-alpha.1258
+  - @brains/operation-context@0.2.0-alpha.1258
+  - @brains/site-composition@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+  - @brains/ai-service@0.2.0-alpha.1258
+  - @brains/content-service@0.2.0-alpha.1258
+  - @brains/conversation-service@0.2.0-alpha.1258
+  - @brains/entity-service@0.2.0-alpha.1258
+  - @brains/identity-service@0.2.0-alpha.1258
+  - @brains/job-queue@0.2.0-alpha.1258
+  - @brains/mcp-service@0.2.0-alpha.1258
+  - @brains/messaging-service@0.2.0-alpha.1258
+  - @brains/recurring-checks@0.2.0-alpha.1258
+  - @brains/runtime-state@0.2.0-alpha.1258
+  - @brains/templates@0.2.0-alpha.1258
+
 ## 0.2.0-alpha.1257
 
 ### Patch Changes

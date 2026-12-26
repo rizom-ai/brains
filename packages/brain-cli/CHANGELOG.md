@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- [#2056](https://github.com/rizom-ai/brains/pull/2056) [`82ccb25`](https://github.com/rizom-ai/brains/commit/82ccb255cbac10e6e554c8e58832b8de7c9be931) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the global Board, Calendar and Opportunity agenda from Home or Projects. Find their full workspaces in Library, with the same access rules and direct links. Plugins can offer an unfiltered shortcut with `opens.globalShortcut`.
+
 ## 0.2.0-alpha.1257
 
 ### Patch Changes
