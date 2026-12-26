@@ -29,7 +29,12 @@ import type { PastedPaperstage } from "./paste";
 import { GALLERY_PATH, PAPER_CSS, PRIVACY_LINK, paperBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
 import { SIGN_IN_CODE_PATH } from "./access";
-import { EDITOR_PAGE_PATH, MADE_PATH, PASTE_PAGE_PATH } from "./state";
+import {
+  EDITOR_PAGE_PATH,
+  MADE_PATH,
+  MINE_PATH,
+  PASTE_PAGE_PATH,
+} from "./state";
 
 /**
  * Claim for the signed-in email what this browser made, by the form tokens
@@ -566,6 +571,26 @@ export function minePage(options: {
     options.themeCSS,
     `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${paperBar({ current: "mine" })}<main class="ps-mine__body">${mine ? notice : ""}${body}</main></div>`,
   );
+}
+
+/**
+ * Signing in, refused at an address it cannot work at: why, where it does
+ * work, and what the brain's owner sets up.
+ */
+export function insecurePage(options: {
+  themeCSS: string;
+  /** The address this page was opened at. */
+  asked: string;
+  /** The brain's own https address, where it has one. */
+  secure: string | undefined;
+}): Response {
+  const { themeCSS, asked, secure } = options;
+  const page = document(
+    "Signing in needs a secure address",
+    themeCSS,
+    `<style>${PAPER_CSS}${MINE_CSS}</style><div class="ps-paper ps-mine">${paperBar({ current: "mine" })}<main class="ps-mine__body"><h1>Signing in needs a secure address</h1><p>You opened ${escape(asked)}, which is plain http. Someone else on the network could read your sign-in there, and your browser would not keep it. No link or code was sent or used.</p>${secure ? `<p><a class="ps-btn ps-btn--secondary" href="${escape(secure)}${MINE_PATH}">Sign in at ${escape(secure)}</a></p>` : ""}<p>Is this your brain? Set <code>domain</code> in its brain.yaml and serve it over https. On the computer it runs on, its http://localhost address works too.</p></main></div>`,
+  );
+  return new Response(page, { status: 403, headers: PAGE_HEADERS });
 }
 
 /** A link that names no paperstage, or one whose time ran out: on the paper, under the site's bar. */
