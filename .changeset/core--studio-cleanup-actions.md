@@ -9,6 +9,6 @@
 "@brains/entity-service": patch
 ---
 
-Admins can compare older generated files in Studio → Brain → Upkeep → Cleanup, confirm removal of selected unused copies and see why other files are kept. Cleanup rechecks each file before removal and leaves draft and published links alone.
+Admins can compare older generated files in Studio → Brain → Operations → Cleanup, confirm removal of selected unused copies and see why other files are kept. Cleanup rechecks each file before removal and leaves draft and published links alone.
 
 Remove verified empty generation attempts without waiting 30 days, or retry eligible recent Studio refinements after a fresh confirmation. Saved history and submitted work no longer appear in Cleanup.
