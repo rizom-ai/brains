@@ -1,5 +1,13 @@
 # @brains/opportunity-pipeline
 
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- [#2054](https://github.com/rizom-ai/brains/pull/2054) [`890bbc4`](https://github.com/rizom-ai/brains/commit/890bbc4674e11f782c2632c051ac1e432201db68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find Memory and Comments in Library. Filter opportunities by place, follow deadlines on a Timeline, or see supplied coordinates on a Map with an accessible list. Records without a deadline or coordinates stay available. Plugins can offer these views without adding actions.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1256
+
 ## 0.2.0-alpha.1255
 
 ### Patch Changes
