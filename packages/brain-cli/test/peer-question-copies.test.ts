@@ -441,13 +441,14 @@ it("keeps a copy out of the memory it makes of a chat space", async () => {
       interfaceType: "discord",
       channelId: "space",
       isAnchor: false,
+      source: { fromTeam: true },
     });
   const conversations = shell.getConversationService();
   await conversations.addMessage({
     conversationId,
     role: "user",
     content: `${AGREED}.`,
-    metadata: { spaceId: "discord:space" },
+    metadata: { spaceId: "discord:space", source: { fromTeam: true } },
   });
   const said = await conversations.getMessages(conversationId);
   expect(said.map(({ content }) => content).join("\n")).toContain(COPIED_WORD);

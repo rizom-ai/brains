@@ -33,6 +33,7 @@ import {
   type LinkableEntry,
 } from "./body-link-picker";
 import { BodyFormatBar, BodySelectionBar } from "./body-format-bar";
+import { useWritingPosition } from "./use-writing-position";
 import {
   commentMarkExtension,
   OPEN_COMMENT_EVENT,
@@ -485,6 +486,7 @@ export function BodyTools(props: {
  * Markdown is one quiet step away, by M↓ or ⌘/.
  */
 export function BodyEditor(props: {
+  revision?: string | undefined;
   value: string;
   mode: BodyMode;
   onChange: (value: string) => void;
@@ -529,6 +531,7 @@ export function BodyEditor(props: {
   const crlf = rawNote && value.includes("\r\n");
   // The formatting bars act on the editor, and redraw as its cursor moves.
   const [view, setView] = useState<EditorView | null>(null);
+  useWritingPosition(view, props.revision);
   const [, setActivity] = useState(0);
   const root = useRef<HTMLDivElement | null>(null);
   const editable = !readOnly;

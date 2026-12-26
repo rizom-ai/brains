@@ -461,6 +461,74 @@ describe("Studio App transport", () => {
     expect(opened).toEqual([]);
     expect(document.body.contains(confirm)).toBe(false);
   });
+  it("distinguishes temporary Home conversation failures from revoked access and empty results", async () => {
+    const now = "2026-07-11T10:00:00Z";
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (): Promise<Response> =>
+        Response.json({
+          now,
+          needsYou: [],
+          drafts: [],
+          published: [],
+          status: {
+            tone: "good",
+            text: "Ready",
+            history: { label: "History", href: "/studio/history" },
+          },
+        }),
+    });
+    const client = createStudioQueryClient();
+    let status = 200;
+    const fetch: AppFetch = async () =>
+      Response.json(
+        {
+          sessions:
+            status === 200
+              ? [{ id: "sample", title: "Saved discussion", lastActiveAt: now }]
+              : [],
+        },
+        { status },
+      );
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={client}>
+          <AppFetchProvider fetch={fetch}>
+            <StudioApiProvider api={api}>
+              <NoteDraftContext.Provider value={new StudioNoteDrafts()}>
+                <StudioHomeView
+                  role="trusted"
+                  chatApiPath="/api/chat"
+                  onAsk={() => {}}
+                  onNavigate={() => {}}
+                />
+              </NoteDraftContext.Provider>
+            </StudioApiProvider>
+          </AppFetchProvider>
+        </QueryClientProvider>,
+      );
+    });
+    const shown = (): string => document.body.textContent;
+    const refresh = async (code: number): Promise<void> => {
+      status = code;
+      await act(async () => {
+        await client.invalidateQueries({
+          queryKey: ["studio", "home", "conversations"],
+        });
+      });
+    };
+    await waitFor(() => shown().includes("Saved discussion"));
+    await refresh(503);
+    await waitFor(() => shown().includes("Showing earlier conversations"));
+    expect(shown()).toContain("Saved discussion");
+    await refresh(403);
+    await waitFor(() => shown().includes("Conversations unavailable"));
+    expect(shown()).not.toContain("Saved discussion");
+    await refresh(201);
+    await waitFor(() => !shown().includes("Conversations unavailable"));
+    expect(document.getElementById("home-continue")).toBeNull();
+  });
+
   it("keeps a pending save, the next thought and the receipt across Home remounts", async () => {
     const pending = Promise.withResolvers<Response>();
     const home = {

@@ -104,6 +104,7 @@ async function installed(
     auth?: Parameters<typeof createMockAuthBackend>[0];
     setUpBotKeys?: MatrixServerDeps["setUpBotKeys"];
     devices?: DeviceProcess;
+    peerRoomsRoundMs?: number;
   } = {},
 ): Promise<{
   plugins: Plugin[];
@@ -137,6 +138,7 @@ async function installed(
         options.fetch ??
         (async (): Promise<Response> => Response.json({ access_token: "t" })),
       devices: options.devices,
+      peerRoomsRoundMs: options.peerRoomsRoundMs,
       // Real key set-up needs a homeserver; by default the bot's keys belong
       // to another app, which ends the set-up at once.
       setUpBotKeys:
@@ -654,6 +656,87 @@ describe("rooms for trusted peers, as the plugin hears them", () => {
       "GET /_matrix/client/v3/directory/room/#team-rizom-ai:brain.example.com",
       "POST /_matrix/client/v3/rooms/!peer:brain.example.com/kick",
       "PUT /_matrix/client/v3/rooms/!peer:brain.example.com/state/m.room.server_acl/",
+    ]);
+  });
+});
+
+describe("a room for a trusted peer from before those were encrypted", () => {
+  it("is encrypted once both bots are seen to hold keys", async () => {
+    let chatDevice = "";
+    let theirDevices: Record<string, unknown> = {};
+    let asked = 0;
+    const turnedOn: string[] = [];
+    const { shell, plugins } = await installed({
+      peerRoomsRoundMs: 5,
+      setUpBotKeys: async () => ({
+        outcome: { status: "created", recoveryKey: "BOT KEY" },
+        device: keysDevice,
+      }),
+      auth: {
+        listA2APeerTrust: async () => [
+          {
+            domain: "team.rizom.ai",
+            keyFingerprint: "k1",
+            grantedLevel: "trusted",
+          },
+          {
+            domain: "other.example",
+            keyFingerprint: "k2",
+            grantedLevel: "public",
+          },
+        ],
+      },
+      fetch: async (input, init) => {
+        const path = decodeURIComponent(new URL(String(input)).pathname);
+        if (path.includes("/directory/room/")) {
+          return Response.json({ room_id: `!${path.split("#")[1]}` });
+        }
+        if (path.endsWith("/keys/query")) {
+          asked += 1;
+          return Response.json({
+            device_keys: {
+              "@_brain:brain.example.com": { [chatDevice]: {} },
+              "@_brain:team.rizom.ai": theirDevices,
+            },
+          });
+        }
+        if (path.endsWith("/state/m.room.encryption/")) {
+          if (init?.method !== "PUT")
+            return Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
+          turnedOn.push(path);
+        }
+        return Response.json({
+          user_id: "@_brain:brain.example.com",
+          access_token: "t",
+          device_id: "brain-keys-1",
+        });
+      },
+    });
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    await until(async () => {
+      const answer = await shell.getMessageBus().send({
+        type: matrixBotCredentialsContract.name,
+        payload: { purpose: "chat" },
+        sender: "chat",
+      });
+      chatDevice =
+        z.object({ data: z.object({ deviceId: z.string() }) }).safeParse(answer)
+          .data?.data.deviceId ?? "";
+      return chatDevice !== "";
+    });
+
+    const before = asked;
+    await until(() => asked > before + 2);
+    expect(asked).toBeGreaterThan(before + 2);
+    expect(turnedOn).toEqual([]);
+
+    theirDevices = { "brain-chat-9": {} };
+    await until(() => turnedOn.length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(turnedOn).toEqual([
+      "/_matrix/client/v3/rooms/!team-rizom-ai:brain.example.com/state/m.room.encryption/",
     ]);
   });
 });

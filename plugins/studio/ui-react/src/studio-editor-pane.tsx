@@ -925,6 +925,17 @@ export function StudioEditorPane(
                   </header>
                 )}
                 <BodyEditor
+                  revision={
+                    mode.kind === "edit" &&
+                    !hasUnsavedChanges &&
+                    !bodyComments?.active
+                      ? JSON.stringify([
+                          selectedEntityType,
+                          mode.entity.id,
+                          mode.entity.contentHash,
+                        ])
+                      : undefined
+                  }
                   docked={docked}
                   value={body}
                   mode={bodyMode}

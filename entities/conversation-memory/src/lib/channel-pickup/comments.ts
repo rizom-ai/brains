@@ -104,13 +104,13 @@ function decoded(part: string): string | undefined {
 
 /**
  * The entry a conversation is about, by the link people last gave to one:
- * its address in Studio, in a message that was not for the brain.
+ * its address in Studio, in a message of the team that was not for the brain.
  */
 export function entryLinkedIn(
   messages: PositionedMessage[],
 ): EntryRef | undefined {
   return messages
-    .filter(({ withBrain }) => !withBrain)
+    .filter(({ withBrain, guestWords }) => !withBrain && !guestWords)
     .flatMap(({ message }) => [...message.content.matchAll(ENTRY_LINK)])
     .flatMap(([, type, id]) => {
       const entityType = type && decoded(type);

@@ -117,6 +117,13 @@ async function browseConversations({
       () => document.querySelectorAll(".studio-chat-session").length === 1,
     ),
   );
+  await evaluatePage(page, () => {
+    const target = document
+      .querySelector('[aria-label="Pin Verdigris export review"]')
+      ?.getBoundingClientRect();
+    if (!target || target.height < 44 || target.width < 44)
+      throw new Error("Conversation pin needs a 44px target");
+  });
   await fillLabel(page, "Search conversations", "");
   await clickText(page, ".studio-collection-controls summary", "Filter");
   await verifyCollectionFiltersFit(page);
