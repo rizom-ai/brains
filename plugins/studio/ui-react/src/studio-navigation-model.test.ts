@@ -4,6 +4,7 @@ import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import {
   deriveNavigationModel,
   libraryShelves,
+  globalDestinations,
   sectionHasList,
 } from "./studio-navigation-model";
 import { studioTypeHierarchy } from "../../src/config";
@@ -231,6 +232,38 @@ describe("deriveNavigationModel", () => {
     expect(shelves.more).toEqual([]);
   });
 
+  it("offers only declared shortcuts as clean links and keeps independent Library and Home tools", () => {
+    const exhibits = {
+      ...workspace("visiting:shows", "library"),
+      opens: {
+        entityType: "show",
+        queryKey: "show",
+        globalShortcut: "All exhibitions",
+      },
+    };
+    const tools = [
+      workspace("outside:news", "home"),
+      workspace("paperstage:work", "library"),
+      exhibits,
+    ];
+    expect(globalDestinations(tools, "/studio")).toEqual([
+      {
+        id: exhibits.id,
+        label: "All exhibitions",
+        href: "/studio/workspaces/visiting%3Ashows",
+      },
+    ]);
+    expect(globalDestinations(tools.slice(0, 2), "/studio")).toEqual([]);
+    const model = deriveNavigationModel({
+      types: [],
+      active: null,
+      workspaces: tools,
+    });
+    expect(model.homeWorkspaces.map((w) => w.id)).toEqual(["outside:news"]);
+    expect(model.libraryWorkspaces.map((w) => w.label)).toContain(
+      "All exhibitions",
+    );
+  });
   it("places each workspace in the section it names", () => {
     const model = deriveNavigationModel({
       types: [type("post")],

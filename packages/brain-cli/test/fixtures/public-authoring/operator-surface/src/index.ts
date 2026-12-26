@@ -584,8 +584,14 @@ export default defineServicePlugin(
         exhibitions.bind(context, {
           actions: [],
           load: async () => ({}),
-          loadLibrary: async ({ read }) =>
-            read("exhibition", { visibilityScope: "public" }),
+          loadLibrary: async ({ caller, read }) => {
+            if (!caller || caller.permission === "public")
+              throw new Error("Exhibitions require a signed-in reader");
+            await read("exhibition", {
+              visibilityScope:
+                caller.permission === "admin" ? "restricted" : "shared",
+            });
+          },
         }),
         readingWorkspace.bind(context, {
           actions: [

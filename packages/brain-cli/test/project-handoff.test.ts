@@ -514,6 +514,33 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         },
       },
     });
+    const destinations = async (reader: typeof member): Promise<string[]> => {
+      const nav = z
+        .object({
+          workspaces: z.array(
+            z.object({
+              section: z.string().optional(),
+              opens: z
+                .object({ globalShortcut: z.string().optional() })
+                .optional(),
+            }),
+          ),
+        })
+        .parse(await (await request(reader, "types")).json());
+      return nav.workspaces
+        .flatMap((w) =>
+          w.section === "library" && w.opens?.globalShortcut
+            ? [w.opens.globalShortcut]
+            : [],
+        )
+        .sort();
+    };
+    expect(await destinations(member)).toEqual(["Board", "Calendar"]);
+    expect(await destinations(admin)).toEqual([
+      "Board",
+      "Calendar",
+      "Opportunity agenda",
+    ]);
     const calendar = (projectScope?: string): Promise<Response> =>
       request(
         member,

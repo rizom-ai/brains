@@ -879,9 +879,10 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
   description:
     "What to act on now, next steps, what to decide and what waits on others.",
   // Beside the action board, which shares the priority and sorts first by id.
-  priority: 15,
+  priority: 61,
   permission: "admin",
-  section: "home",
+  section: "library",
+  keywords: ["Opportunity agenda", "Agenda"],
   entityCatalog: agendaEntries,
   query: agendaQuerySchema,
   data: dataSchema,
@@ -904,7 +905,11 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
       map: { place: "place", latitude: "latitude", longitude: "longitude" },
     },
   },
-  opens: { entityType: OPPORTUNITY, queryKey: "opportunity" },
+  opens: {
+    entityType: OPPORTUNITY,
+    queryKey: "opportunity",
+    globalShortcut: "Opportunity agenda",
+  },
   ask: workspaceAskOf(agendaRead, (query) => {
     const { lens, show } = query.get(agendaQuerySchema);
     return {

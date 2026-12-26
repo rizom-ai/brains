@@ -485,7 +485,12 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "action-board:board",
-      section: "home",
+      section: "library",
+      opens: {
+        entityType: "action-item",
+        queryKey: "card",
+        globalShortcut: "Board",
+      },
       pluginId: "action-board",
       label: "Board",
       rendererName: "DeclarativeOperatorWorkspace",

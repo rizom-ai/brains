@@ -19,6 +19,7 @@ export const home: Record<
   | "link"
   | "stack"
   | "line"
+  | "shortcuts"
   | "proposal"
   | "pick"
   | "assign"
@@ -132,6 +133,7 @@ export const home: Record<
     gap: "2px 6px",
   },
   line: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  shortcuts: { marginBlock: 16 },
   proposal: {
     display: "grid",
     gridTemplateColumns: "32px minmax(0, 1fr)",
