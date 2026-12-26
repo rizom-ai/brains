@@ -380,6 +380,20 @@ In **Knowledge**, choose a topic to highlight its entries on the terrain map. **
 
 When Ask is available, visitors can start with a reading or choose **Use in Ask** on a skill example. They can edit the draft, copy it or keep reading. **Open Ask** takes the question to chat for review, without sending it. If automatic transfer is unavailable, copy and paste the draft instead.
 
+## <a name="wishes"></a>Wishes
+
+A wish records something the brain was asked for and cannot do, such as sending text messages when no tool for it is installed. It needs the `wishlist` add-on (`add: [wishlist]` in [`brain.yaml`](../packages/brain-cli/docs/brain-yaml-reference.md)); no bundle includes it.
+
+**Making a wish.** Ask the brain for something it cannot do. It says so and proposes to save a wish, which waits for approval like any other entry the brain proposes. Something your account may not do is not a wish: the brain explains the limit instead. By default only an admin's request can become a wish, because creating one takes the same permission as other entries without a rule of their own. To open it to Trusted people, set `create`, `update` and `publish` to `trusted` under `permissions.entityActions.wish`: a wish is saved as Public, which takes the right to publish. Visitors cannot make one.
+
+**The same wish again.** When a new wish asks for what an earlier one does, even in other words, the brain raises that wish's **Requested** count instead of adding a second. A declined or finished wish counts on as well.
+
+**What it holds.** A title, a description of what was asked, a status (`new`, `planned`, `in-progress`, `done` or `declined`), a priority (`low` to `critical`; a new wish is `medium`) and the number of times it was asked for.
+
+**Who sees it.** Trusted people and admins find wishes in the **Library** and can ask the brain to list them. Visitors do not: no status counts as published, so the website, search and Guest Ask leave wishes out. The [public dashboard](#the-public-dashboard) has no list of wishes either. The add-on offers it one, **Top Wishes**, but the page does not draw it.
+
+**Acting on a wish.** An admin opens it in the Library and changes its status or priority. To decline one, set the status to `declined` and, if you like, give a **Declined Reason**. To remove one, delete it. The status is a record only: it starts no work and tells nobody.
+
 ## Related docs
 
 - [Content Management](./content-management.md)
