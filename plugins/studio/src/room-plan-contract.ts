@@ -1,9 +1,11 @@
 import { z } from "@brains/utils/zod";
+import { askSchema, type RoomAsk } from "./room-asks";
 const revision = z.number().int().nonnegative();
 const roomId = z.string().min(1).max(500);
 export type PlanAction =
   | { kind: "read" }
-  | { kind: "visit"; revision: number; through: number }
+  /** Take something off their list, or put it back. */
+  | { kind: "done"; key: string; on: boolean }
   | { kind: "profile"; revision: number; text: string }
   | { kind: "watch"; revision: number; roomId: string; topic: string }
   | {
@@ -18,9 +20,9 @@ export type PlanAction =
 export const planAction: z.ZodType<PlanAction> = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("read") }),
   z.strictObject({
-    kind: z.literal("visit"),
-    revision,
-    through: z.number().int().positive(),
+    kind: z.literal("done"),
+    key: z.string().min(1).max(1100),
+    on: z.boolean(),
   }),
   z.strictObject({
     kind: z.literal("profile"),
@@ -83,17 +85,19 @@ export const ruleSchema: z.ZodType<Rule> = z.object({
 });
 export interface PlanView {
   revision: number;
-  through: number;
   profile: string;
   rules: Rule[];
-  observed: number;
+  /** The messages that wait for their answer. */
+  asks: RoomAsk[];
+  /** What they took off their list. */
+  done: string[];
   assignments?: string[] | undefined;
 }
 export const planView: z.ZodType<PlanView> = z.object({
   revision,
-  through: z.number(),
   profile: z.string(),
   rules: ruleSchema.array(),
-  observed: z.number(),
+  asks: askSchema.array(),
+  done: z.array(z.string()),
   assignments: z.array(z.string()).optional(),
 });

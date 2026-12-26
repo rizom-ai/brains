@@ -99,7 +99,7 @@ function ShareUpdate({
         ) : status === "sending" ? (
           "Posting…"
         ) : root ? (
-          <a href={studioRoomPath(room.id, root)}>Open shared assignment</a>
+          <a href={studioRoomPath(room.id, root)}>Open what you shared</a>
         ) : (
           "Posted."
         )}
@@ -108,7 +108,7 @@ function ShareUpdate({
   if (text === undefined)
     return (
       <Button size="sm" variant="outline" onClick={review}>
-        Review room update
+        Share with the room
       </Button>
     );
   return (
@@ -120,9 +120,9 @@ function ShareUpdate({
       </p>
       {taken !== state && (
         <p role="status">
-          The assignment is now {state}. Your text is as you left it.{" "}
+          The answer is now {state}. Your text is as you left it.{" "}
           <Button size="sm" variant="ghost" onClick={review}>
-            Start again from the {state === "ready" ? "result" : "assignment"}
+            Start again from the {state === "ready" ? "answer" : "question"}
           </Button>
         </p>
       )}
@@ -149,11 +149,9 @@ function ShareUpdate({
 export function RoomAssignment({
   roomId,
   room,
-  close,
 }: {
   room?: Room;
   roomId: string;
-  close: () => void;
 }): ReactElement {
   const api = useStudioApi();
   const owner = studioPrincipalId();
@@ -202,30 +200,22 @@ export function RoomAssignment({
   const id = view?.id;
   return (
     <section
-      className={chatClass("", roomStyles.missed)}
-      aria-label="Private room assignment"
+      className={chatClass("", roomStyles.preference)}
+      aria-label="Your question about this room"
     >
       <div className={chatClass("", roomStyles.missedText)}>
-        <strong>Private assignment</strong>
-        <p>
-          Analyze recent messages with the brain. Nothing posts automatically.
-          You can leave and return for up to an hour, or a day for a scheduled
-          run. With server encryption, instructions and results survive
-          restarts. Interrupted work never restarts automatically.
-        </p>
         {failed ? (
           <p role="alert">
-            Couldn’t confirm the assignment. Check its status before starting
-            again.
+            Couldn’t confirm your question arrived. Check before asking again.
           </p>
         ) : !view ? (
           <p role="status">Checking…</p>
         ) : view.state === "idle" ? (
           <>
             <textarea
-              className={chatClass("", chatLayout.input)}
-              aria-label="Assignment instructions"
-              placeholder="Draft a handover with decisions and open questions"
+              className={chatClass("", chatLayout.input, roomStyles.askField)}
+              aria-label="Ask anything about this room"
+              placeholder="Or ask anything, e.g. draft a handover with decisions and open questions"
               maxLength={1200}
               value={instruction}
               disabled={saving}
@@ -243,8 +233,11 @@ export function RoomAssignment({
                 })
               }
             >
-              Start assignment
-            </Button>
+              Ask
+            </Button>{" "}
+            <small>
+              You can leave while it works. The answer waits here for an hour.
+            </small>
           </>
         ) : (
           <>
@@ -259,7 +252,7 @@ export function RoomAssignment({
                   void run({ action: "clear", id });
                 }}
               >
-                Return instructions to draft
+                Ask it again
               </Button>
             )}
             {view.count !== undefined && (
@@ -272,8 +265,8 @@ export function RoomAssignment({
             <p role="status">
               {
                 {
-                  busy: "Another assignment is active or the brain is busy.",
-                  failed: "Could not finish this assignment.",
+                  busy: "The brain is busy with another question of yours.",
+                  failed: "The brain could not finish this.",
                   cancelled: "Cancelled",
                   working: "Working in the background…",
                   unavailable:
@@ -282,20 +275,20 @@ export function RoomAssignment({
                 }[view.state]
               }
             </p>
+            {view.result?.split("\n").map((line, i) => (
+              <p key={i}>{line}</p>
+            ))}
             {view.id && view.instruction && (
               <WorkDraft
                 key={`${view.id}-${view.state}`}
                 type="assignment"
-                label="Review as assignment record"
+                label="Keep as an assignment"
                 initial={view.instruction}
                 body={[view.instruction, view.result]
                   .filter(Boolean)
                   .join("\n\n")}
               />
             )}
-            {view.result?.split("\n").map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
             {room &&
               id &&
               isShareable(view.state) &&
@@ -327,8 +320,8 @@ export function RoomAssignment({
                 }
               >
                 {view.state === "working"
-                  ? "Cancel assignment"
-                  : "Clear assignment"}
+                  ? "Stop"
+                  : "Clear and ask something else"}
               </Button>
             )}
           </>
@@ -346,9 +339,6 @@ export function RoomAssignment({
           </Button>
         )}
       </div>
-      <Button type="button" size="sm" variant="ghost" onClick={close}>
-        Close
-      </Button>
     </section>
   );
 }

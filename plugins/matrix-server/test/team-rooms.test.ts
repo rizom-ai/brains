@@ -327,6 +327,22 @@ describe("the team's room, for one person", () => {
     ).toBe(true);
   });
 
+  it("finds a mention behind many newer messages, and says what they wrote", async () => {
+    page = [
+      ...Array.from({ length: 40 }, (_, i) => spoke(`$n${i}`, BOB)),
+      spoke("$mine", ADA, {
+        "m.relates_to": { "m.in_reply_to": { event_id: "$old" } },
+      }),
+      spoke("$ask", BOB, { "m.mentions": { user_ids: [ADA] } }),
+      spoke("$old", BOB),
+    ];
+    const room = await theRoom();
+    expect(room?.recent).toHaveLength(21);
+    expect(room?.recent?.at(-1)).toMatchObject({ id: "$ask", mentioned: true });
+    expect(room?.own).toEqual([{ id: "$mine", sentAt: 1, replyTo: "$old" }]);
+    expect(asked.at(-1)).toMatchObject({ limit: 60 });
+  });
+
   it("recovers an older mention when its key arrives without a newer event", async () => {
     const latest = spoke("$3", BOB);
     page = [
