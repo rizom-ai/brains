@@ -8,7 +8,12 @@ import {
   chatContinuityRequestSchema,
   renameChatSessionRequestSchema,
 } from "@brains/contracts/chat";
-import { renderEditorShellHtml, studioTypeHierarchy } from "@brains/studio";
+import { publicPagePolicy } from "@brains/utils/page-policy";
+import {
+  renderEditorShellHtml,
+  studioShellPolicy,
+  studioTypeHierarchy,
+} from "@brains/studio";
 import { FIXTURE_THEMES } from "./fixture-themes";
 import {
   type DashboardAppearanceView,
@@ -66,6 +71,8 @@ export interface FixtureServerState {
   /** The last save of a System entity, to verify its exact payload. */
   lastSystemSave:
     { frontmatter?: Record<string, unknown>; body?: string } | undefined;
+  /** What a page tried that its Content-Security-Policy refused. */
+  policyViolations: string[];
 }
 
 export interface StudioAssets {
@@ -99,6 +106,17 @@ type FixtureRoute = (
   request: Request,
   url: URL,
 ) => Response | undefined | Promise<Response | undefined>;
+
+const POLICY_REPORT_PATH = "/policy-violation";
+const FIXTURE_NONCE = "fixture";
+
+/** The page under the policy the brain serves it with, refusals reported here. */
+function pageHeaders(policy: string): Record<string, string> {
+  return {
+    "content-type": "text/html",
+    "content-security-policy": `${policy}; report-uri ${POLICY_REPORT_PATH}`,
+  };
+}
 
 function json(value: unknown): Response {
   return Response.json(value);
@@ -139,6 +157,12 @@ export function createFixtureRoutes(
   const sessionTitleOverrides = new Map<string, string>();
   const pendingUploadResponses = new Set<() => void>();
   let retryImageUploadFailed = false;
+
+  const policyReport: FixtureRoute = async (request, url) => {
+    if (url.pathname !== POLICY_REPORT_PATH) return undefined;
+    state.policyViolations.push(await request.text());
+    return new Response(null, { status: 204 });
+  };
 
   const fixtureImage: FixtureRoute = (_request, url) =>
     url.pathname === "/fixture/verdigris.png"
@@ -242,15 +266,16 @@ export function createFixtureRoutes(
     url.pathname === "/dashboard"
       ? new Response(
           climateHtml(
-            renderDashboardPageHtml(
-              dashboardFixtureInput(
+            renderDashboardPageHtml({
+              ...dashboardFixtureInput(
                 url.searchParams.get("fixture-state"),
                 dashboardWidgetRendering,
               ),
-            ),
+              nonce: FIXTURE_NONCE,
+            }),
             request,
           ),
-          { headers: { "content-type": "text/html" } },
+          { headers: pageHeaders(publicPagePolicy(FIXTURE_NONCE)) },
         )
       : undefined;
 
@@ -413,6 +438,7 @@ export function createFixtureRoutes(
             // Drafts save only where a flow saves (Ctrl+S), so captures do
             // not race a timer; the conflict flow turns it back on.
             renderEditorShellHtml({
+              nonce: FIXTURE_NONCE,
               assetPath: `/studio/assets/${studio.manifest.entrypoints.script}`,
               stylesheetPath: `/studio/assets/${studio.manifest.entrypoints.stylesheet}`,
               basePath: "/studio",
@@ -431,7 +457,7 @@ export function createFixtureRoutes(
             ),
             request,
           ),
-          { headers: { "content-type": "text/html" } },
+          { headers: pageHeaders(studioShellPolicy(FIXTURE_NONCE)) },
         )
       : undefined;
 
@@ -861,6 +887,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
   const routes: readonly FixtureRoute[] = [
     (request, url): ReturnType<FixtureRoute> =>
       appRoutes.find((route) => route.path === url.pathname)?.handler(request),
+    policyReport,
     fixtureImage,
     appearance,
     dashboard,

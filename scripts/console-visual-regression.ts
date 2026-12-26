@@ -367,6 +367,13 @@ try {
   await fixtureServer.stop();
 }
 
+failures.push(
+  ...new Set(
+    fixtureServer.state.policyViolations.map(
+      (report) => `Content-Security-Policy: ${report}`,
+    ),
+  ),
+);
 if (failures.length > 0) {
   throw new Error(
     `Console visual regression failed:\n${failures.join("\n")}\nReview artifacts in ${ARTIFACT_DIR}.`,

@@ -77,6 +77,7 @@ describe("the paperstage pages' policy", () => {
         /script-src [^;]*https:\/\/static\.cloudflareinsights\.com/,
       );
       expect(csp).toMatch(/connect-src [^;]*https:\/\/cloudflareinsights\.com/);
+      expect(csp).toContain("object-src 'none'");
     }
   });
 });

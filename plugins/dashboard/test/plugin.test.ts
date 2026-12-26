@@ -17,6 +17,7 @@ import type {
   SearchResult,
 } from "@brains/plugins";
 import { createTempDir } from "@brains/test-utils";
+import { publicPagePolicy } from "@brains/utils/page-policy";
 import { authServiceOf, authServicePlugin } from "@brains/auth-service";
 import { dashboardPlugin, type DashboardPlugin } from "./dashboard-plugins";
 import { consoleJumpResponseSchema } from "../src/console-jump";
@@ -115,10 +116,17 @@ describe("DashboardPlugin", () => {
       expect(response?.headers.get("cache-control")).toBe("private, no-store");
       // No other site may frame the page and overlay a click on it.
       expect(response?.headers.get("x-frame-options")).toBe("DENY");
-      expect(response?.headers.get("content-security-policy")).toBe(
-        "frame-ancestors 'none'",
-      );
+      const policy = response?.headers.get("content-security-policy") ?? "";
+      const nonce = /'nonce-([\w-]{36})'/.exec(policy)?.[1];
+      expect(nonce).toBeDefined();
+      expect(policy).toBe(publicPagePolicy(nonce ?? ""));
       const html = await response?.text();
+      // Each inline script of the page is one the policy names.
+      const inline = html?.match(/<script(?![^>]*\ssrc=)[^>]*>/g) ?? [];
+      expect(inline.length).toBeGreaterThan(0);
+      expect(inline.filter((tag) => !tag.includes(`nonce="${nonce}"`))).toEqual(
+        [],
+      );
       expect(html).toContain("Test Owner");
       expect(html).toContain("What I hold");
       expect(html).toContain("Public brain");

@@ -24,6 +24,7 @@ afterEach(() => {
 describe("standalone Web Chat transport bootstrap", () => {
   it("publishes the configured API path without executable configuration", () => {
     const html = renderGuestChatPage({
+      nonce: "test-nonce",
       apiPath: "/custom/chat-api",
     });
 

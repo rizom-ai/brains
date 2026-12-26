@@ -86,6 +86,7 @@ describe("the embed page", () => {
     const csp = response.headers.get("content-security-policy") ?? "";
     expect(csp).toContain("frame-ancestors *");
     expect(csp).not.toContain("frame-ancestors 'none'");
+    expect(csp).toContain("object-src 'none'");
     // The site's analytics count it.
     expect(csp).toMatch(
       /script-src [^;]*https:\/\/static\.cloudflareinsights\.com/,

@@ -64,7 +64,10 @@ export function DashboardDocument({
         />
         <title>{input.title}</title>
         <link rel="icon" type="image/svg+xml" href={DEFAULT_FAVICON_HREF} />
-        <script dangerouslySetInnerHTML={{ __html: CONSOLE_CLIMATE_SCRIPT }} />
+        <script
+          nonce={input.nonce}
+          dangerouslySetInnerHTML={{ __html: CONSOLE_CLIMATE_SCRIPT }}
+        />
         {input.assetUrls?.themeStyles ? (
           <link
             data-dashboard-theme
@@ -192,15 +195,20 @@ export function DashboardDocument({
         ) : (
           <>
             <script
+              nonce={input.nonce}
               dangerouslySetInnerHTML={{ __html: CONSOLE_PALETTE_SCRIPT }}
             />
-            <script dangerouslySetInnerHTML={{ __html: DASHBOARD_UI_SCRIPT }} />
+            <script
+              nonce={input.nonce}
+              dangerouslySetInnerHTML={{ __html: DASHBOARD_UI_SCRIPT }}
+            />
           </>
         )}
         {(input.widgetScripts ?? []).map((script, index) => (
           <script
             key={`widget-script:${index}`}
             data-dashboard-widget-script
+            nonce={input.nonce}
             dangerouslySetInnerHTML={{ __html: script }}
           />
         ))}

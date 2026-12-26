@@ -1,4 +1,5 @@
 /** Web Chat owns this mount; the dashboard owns the disclosure. */
+import "@brains/utils/zod-without-eval";
 import {
   ASK_FILL_ATTRIBUTE,
   ASK_SHEET_ATTRIBUTE,
