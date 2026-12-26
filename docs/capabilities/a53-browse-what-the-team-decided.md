@@ -1,5 +1,6 @@
 ---
 id: A53
+# Studio review: opening a Board tracking link grants no access to the source Inbox item.
 # Reviewed at alpha.1240: workflow suggestions use current decisions and explicit card sources.
 # Reviewed at alpha.1218: a saved review is not itself a decision.
 # Reviewed at alpha.1214: project follow-through excludes superseded decisions.

@@ -18,7 +18,9 @@ import { StudioHomeView } from "./studio-home";
 import { askFields } from "./ask-panel-model";
 import { StudioAskPanel } from "./studio-ask-panel";
 import { StudioChatDraftStore } from "./studio-chat-drafts";
-import { NotePostDraft } from "./note-post-draft";
+import { NotePostDraft, WritingDialog } from "./note-post-draft";
+import { draftKey, keepDraft } from "./draft-store";
+import { PICK_LINK_EVENT, type LinkableEntry } from "./body-link-picker";
 import { draftAudiences } from "../../src/note-draft-contract";
 import { LifecycleActions, TAKE_PRIMARY_STEP_EVENT } from "./lifecycle-actions";
 import { NoteDraftContext, StudioNoteDrafts } from "./studio-note-drafts";
@@ -126,6 +128,73 @@ afterEach(async () => {
 });
 
 describe("System Properties disclosure", () => {
+  it("retires link choices while typing and distinguishes an outage from no matches", async () => {
+    const edits: string[] = [];
+    const links = {
+      open: (): void => {},
+      findEntries: async (query: string): Promise<LinkableEntry[]> => {
+        if (query === "offline") throw new Error("offline");
+        return query === "field"
+          ? [
+              {
+                type: "post",
+                id: "one",
+                title: "Field notes",
+                typeLabel: "Post",
+              },
+            ]
+          : [];
+      },
+    };
+    await act(async () =>
+      root.render(
+        <BodyEditor
+          links={links}
+          value="Writing"
+          mode="write"
+          onChange={(text) => edits.push(text)}
+          onModeChange={() => {}}
+        />,
+      ),
+    );
+    await act(async () => {
+      document
+        .querySelector(".cm-content")
+        ?.dispatchEvent(new Event(PICK_LINK_EVENT, { bubbles: true }));
+    });
+    const box = document.querySelector<HTMLInputElement>(
+      "[data-link-picker] input",
+    );
+    if (!box) throw new Error("Missing link picker");
+    const fill = async (value: string): Promise<void> =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set?.call(box, value);
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    const picker = (): string =>
+      document.querySelector("[data-link-picker]")?.textContent ?? "";
+    await fill("field");
+    await waitFor(() => picker().includes("Field notes"), 80);
+    await fill("other");
+    expect(picker()).toContain("Searching");
+    expect(
+      document.querySelector("[data-link-picker] [role=option]"),
+    ).toBeNull();
+    await act(async () => {
+      box.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    expect(edits).toEqual([]);
+    await waitFor(() => picker().includes("No matching entries"), 80);
+    await fill("offline");
+    await waitFor(() => picker().includes("Search unavailable"), 80);
+    expect(document.activeElement).toBe(box);
+  });
+
   it("names the writing and the Markdown, and keeps both keyboard-focusable", async () => {
     await act(async () =>
       root.render(
@@ -461,6 +530,172 @@ describe("Studio App transport", () => {
     expect(opened).toEqual([]);
     expect(document.body.contains(confirm)).toBe(false);
   });
+  it.each(["note", "post"] as const)(
+    "copies reply Markdown only after choosing the %s audience",
+    async (entityType) => {
+      const body = "**Time** and [space](https://example.org)";
+      const api = new StudioApi({
+        basePath: "/studio",
+        fetch: async (_input, init): Promise<Response> => {
+          requests.push(String(init?.body));
+          return Response.json({ entityId: "writing" });
+        },
+      });
+      const opened: string[] = [];
+      await act(async () =>
+        root.render(
+          <QueryClientProvider client={createStudioQueryClient()}>
+            <StudioApiProvider api={api}>
+              <WritingDialog
+                title="Writing"
+                reply={{ entityType, body }}
+                audiences={["restricted"]}
+                cancel={() => {}}
+                open={(id) => opened.push(id)}
+              />
+            </StudioApiProvider>
+          </QueryClientProvider>,
+        ),
+      );
+      const button = (name: string): HTMLButtonElement | undefined =>
+        Array.from(document.querySelectorAll("button")).find(
+          (b) => b.textContent === name,
+        );
+      const confirm = button(
+        entityType === "note" ? "Save note" : "Create draft",
+      );
+      const select = document.querySelector("select");
+      if (!confirm || !select) throw new Error("Missing reply controls");
+      await act(async () => confirm.click());
+      expect(requests).toHaveLength(0);
+      await act(async () => {
+        select.value = "restricted";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await act(async () => confirm.click());
+      const label = entityType === "note" ? "Open note" : "Open draft";
+      await waitFor(() => Boolean(button(label)));
+      expect(opened).toEqual([]);
+      await act(async () => button(label)?.click());
+      expect(opened).toEqual(["writing"]);
+      expect(requests.map((text): unknown => JSON.parse(text))).toEqual([
+        {
+          entityType,
+          idPath: ["writing"],
+          frontmatter: {
+            title: "Writing",
+            visibility: "restricted",
+            ...(entityType === "post" && {
+              status: "draft",
+              author: "",
+              excerpt: "",
+            }),
+          },
+          body,
+        },
+      ]);
+    },
+  );
+
+  it("Home only names a recoverable entry after an authorised read and leaves its content in storage", async () => {
+    const now = new Date().toISOString();
+    const host = document.createElement("div");
+    host.dataset["studioRoot"] = "";
+    host.dataset["studioPrincipalId"] = "alex";
+    document.body.append(host);
+    for (const [user, id] of [
+      ["alex", "denied"],
+      ["alex", "ok"],
+      ["other", "private"],
+    ] as const)
+      keepDraft(localStorage, draftKey(user, `post:${id}`), {
+        body: "Hidden prose",
+        draft: { title: "Hidden title" },
+        savedAt: Date.now(),
+        secretFields: [],
+      });
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input): Promise<Response> => {
+        const url = String(input);
+        if (url.endsWith("/home"))
+          return Response.json({
+            now,
+            needsYou: [],
+            drafts: [],
+            published: [],
+            status: {
+              tone: "good",
+              text: "Ready",
+              history: { label: "History", href: "/studio/history" },
+            },
+          });
+        requests.push(url);
+        if (url.includes("denied"))
+          return Response.json({ error: "Denied" }, { status: 403 });
+        return Response.json({
+          entity: {
+            id: "ok",
+            entityType: "post",
+            frontmatter: { title: "Saved title" },
+            body: "",
+            updated: now,
+            created: now,
+            contentHash: "hash",
+          },
+        });
+      },
+    });
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <NoteDraftContext.Provider value={new StudioNoteDrafts()}>
+              <StudioHomeView
+                role="trusted"
+                types={[
+                  {
+                    entityType: "post",
+                    label: "Posts",
+                    singularLabel: "Post",
+                    classification: "content",
+                    isSingleton: false,
+                    hasBody: true,
+                    count: 1,
+                    hierarchy: studioTypeHierarchy("post"),
+                    capabilities: {
+                      canRead: true,
+                      canCreate: true,
+                      canUpdate: true,
+                      canDelete: false,
+                      canExtract: false,
+                      canPublish: false,
+                      canAssist: false,
+                    },
+                  },
+                ]}
+                onNavigate={() => {}}
+                onAsk={() => {}}
+              />
+            </NoteDraftContext.Provider>
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    await waitFor(() => document.body.textContent.includes("Saved title"));
+    expect(
+      document
+        .querySelector('[aria-labelledby="home-unfinished"] a')
+        ?.getAttribute("href"),
+    ).toBe("/studio/entities/post/ok");
+    expect(document.body.textContent).not.toContain("Hidden");
+    expect(requests).toHaveLength(2);
+    expect(requests.join()).not.toContain("private");
+    expect(localStorage.getItem(draftKey("alex", "post:denied"))).toContain(
+      "Hidden prose",
+    );
+  });
+
   it("distinguishes temporary Home conversation failures from revoked access and empty results", async () => {
     const now = "2026-07-11T10:00:00Z";
     const api = new StudioApi({

@@ -64,6 +64,15 @@ const main = z
  * bindings for a blank draft on this restricted Board; keep all historical
  * controls, tool responses and stored rows in the comparison. */
 function expectedAnswer(name: string, answer: unknown): unknown {
+  // The old link carried private text. Pin the identifier-only replacement.
+  if (name === "followUp")
+    return [
+      {
+        kind: "track-as-action-item",
+        label: "Track as action item",
+        href: "/studio/workspaces/action-board%3Aboard?trackSource=contact-requests&trackType=contact-request&trackId=req-2",
+      },
+    ];
   if (!name.startsWith("board")) return answer;
   const expected = z
     .looseObject({
@@ -83,6 +92,13 @@ function expectedAnswer(name: string, answer: unknown): unknown {
         ),
       ),
     );
+  // A Trusted member following that URL cannot read an Admin Inbox preview.
+  if (name === "boardTrack") {
+    const blocks = z
+      .array(z.looseObject({ id: z.string() }))
+      .parse(expected.view["blocks"]);
+    expected.view["blocks"] = blocks.filter((block) => block.id !== "track");
+  }
   Object.assign(expected.view.primaryAction.input, {
     expectedVisibility: "restricted",
     sourceNoteId: "",

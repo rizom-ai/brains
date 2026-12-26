@@ -419,16 +419,51 @@ describe("the Board workspace", () => {
   });
 
   it("offers to track an Inbox item that a follow-up links to", async () => {
-    const registration = await registered(await brain([]));
-    const view = JSON.stringify(
-      await registration.dataProvider(niels, {
-        trackSource: "contact-requests",
-        trackType: "contact-request",
-        trackId: "req-1",
-        trackTitle: "Could we share your field notes?",
-        trackSummary: "Grace asks whether we would share our field notes.",
-      }),
+    const context = await brain([]);
+    const list = mock(async () => [
+      {
+        id: "req-1",
+        entityRef: { entityType: "contact-request", entityId: "req-1" },
+        title: "Could we share your field notes?",
+        summary: "Grace asks whether we would share our field notes.",
+        receivedAt: NOW.toISOString(),
+        urgency: "normal" as const,
+        actions: [],
+      },
+    ]);
+    context.inbox.registerSource({
+      sourceId: "contact-requests",
+      displayName: "Requests",
+      list,
+      act: async () => {},
+    });
+    shells.get(context)?.getInboxRegistry().finalize();
+    const registration = await registered(context);
+    const query = {
+      trackSource: "contact-requests",
+      trackType: "contact-request",
+      trackId: "req-1",
+    };
+    const admin: StudioWorkspaceActor = {
+      ...niels,
+      userPermissionLevel: "admin",
+      visibilityScope: "restricted",
+    };
+    expect(
+      JSON.stringify(await registration.dataProvider(niels, query)),
+    ).not.toContain('"actionId":"track"');
+    expect(list).not.toHaveBeenCalled();
+    expect(
+      JSON.stringify(
+        await registration.dataProvider(admin, { ...query, trackId: "other" }),
+      ),
+    ).not.toContain('"actionId":"track"');
+    const view = JSON.stringify(await registration.dataProvider(admin, query));
+    expect(view).toContain(
+      "Grace asks whether we would share our field notes.",
     );
+    expect(view).toContain("Trusted readers");
+    expect(view).toContain('"submitLabel":"Create shared card"');
 
     expect(view).toContain('"label":"Track as action item"');
     expect(view).toContain('"actionId":"track"');
@@ -464,7 +499,6 @@ describe("the Board workspace", () => {
         trackSource: "contact-requests",
         trackType: "contact-request",
         trackId: "req-1",
-        trackTitle: "Could we share your field notes?",
       }),
     );
     expect(after).toContain("This Inbox item is on the board.");

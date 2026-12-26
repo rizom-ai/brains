@@ -11,6 +11,7 @@ import {
   createStudioCreatePrefillState,
   inboxSource,
 } from "../../src/create-prefill-contract";
+import { stageInboxNote } from "./create-prefill";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
@@ -144,13 +145,16 @@ export function useStudioNavigationActions(
     ): void => {
       history.push(
         studioCreatePath(studioBasePath, "note"),
-        createStudioCreatePrefillState({
-          title,
-          source: inboxSource(
-            `entity://${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
-          ),
-          body: summary,
-        }),
+        stageInboxNote(
+          createStudioCreatePrefillState({
+            title,
+            visibility: "restricted",
+            source: inboxSource(
+              `entity://${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
+            ),
+            body: summary,
+          }),
+        ),
       );
     },
     [studioBasePath, history],
@@ -308,8 +312,6 @@ export function useStudioNavigationActions(
                 trackSource: launch.sourceId,
                 trackType: launch.entityType,
                 trackId: launch.entityId,
-                trackTitle: launch.title.slice(0, 160),
-                trackSummary: (launch.summary ?? "").slice(0, 500),
               },
             ),
           );

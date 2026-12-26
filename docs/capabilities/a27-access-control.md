@@ -1,5 +1,6 @@
 ---
 id: A27
+# Studio review: Inbox notes require Restricted by default; Board preview checks Admin access. Chat copies require an audience.
 # Reviewed at alpha.1240: reports recheck grouping and record access before display.
 # Reviewed at alpha.1222: Cleanup requires Admin. Refine needs update and create rights and omits more private replacement addresses.
 # Reviewed at alpha.1218: Board checks ownership, audience, project and revision.
