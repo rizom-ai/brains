@@ -745,6 +745,10 @@ export {
   type StudioEntryContext,
 } from "./studio-entry-context";
 export {
+  STUDIO_LIBRARY_SOURCE,
+  studioLibraryContextContract,
+} from "./studio-library-context";
+export {
   STUDIO_PAGE_CONTEXT_SOURCE,
   studioPageContextContract,
   type StudioPageContext,

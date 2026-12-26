@@ -23,6 +23,7 @@ interface ContextSessionHandlerDeps {
   authorizeSource(input: {
     sourceId: string;
     itemId: string;
+    owner: WebChatConversationAccess;
     permissionLevel: UserPermissionLevel;
     signal: AbortSignal;
   }): Promise<boolean>;
@@ -55,6 +56,7 @@ export async function handleContextSessionRequest(
 
   const authorized = await deps
     .authorizeSource({
+      owner: access,
       sourceId: parsed.data.sourceId,
       itemId: parsed.data.itemId,
       permissionLevel: access.permissionLevel,
@@ -126,7 +128,7 @@ export async function handleContextSessionRequest(
   return contextSessionResponse(conversationId);
 }
 
-function contextConversationId(
+export function contextConversationId(
   personId: string,
   handoff: ChatContextHandoffRequest,
 ): string {

@@ -17,6 +17,7 @@ import { isPlainLinkClick } from "./link-click";
 import { getStudioRouterBasePath } from "./studio-router";
 import { headStyles } from "./studio-page-head.styles";
 import { libraryStyles as library } from "./studio-library.styles";
+import { AskSelection } from "./private-selection";
 import { StudioStatus } from "./studio-status";
 import {
   editorClassName as editorClass,
@@ -182,7 +183,12 @@ export function StudioLibraryPane(
   const visit = historyEntry();
   const [selection, setSelection] = useState(
     () =>
-      tabPlace(visit ? `library-mode:${visit}` : undefined, libraryMode).saved,
+      tabPlace(visit ? `library-mode:${visit}` : undefined, libraryMode)
+        .saved ??
+      libraryMode.safeParse({
+        provider: provider?.id,
+        mode: new URLSearchParams(window.location.search).get("display"),
+      }).data,
   );
   const mode =
     selection &&
@@ -343,6 +349,23 @@ export function StudioLibraryPane(
           }
         />
       )}
+      {props.entityType &&
+        provider &&
+        views &&
+        !picking &&
+        !props.readError && (
+          <AskSelection
+            key={JSON.stringify([provider.id, props.collectionQuery, mode])}
+            workspaces={props.workspaces}
+            select={props.selectWorkspace}
+            selection={{
+              provider: provider.id,
+              entityType: props.entityType,
+              query: props.collectionQuery,
+              mode,
+            }}
+          />
+        )}
       {!entitySchema.isSingleton && (
         <StudioCollectionControls
           kind={hierarchyKind}
