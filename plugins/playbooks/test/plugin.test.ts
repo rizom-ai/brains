@@ -717,6 +717,77 @@ describe("PlaybooksPlugin", () => {
       },
     );
 
+    it.each([
+      { timestamp: "2020-01-01T00:00:00.000Z", paired: true },
+      // Another question arrived in the same turn, so which one was answered is unclear.
+      { timestamp: undefined, paired: false },
+    ])(
+      "tells the check what a guide's reply answers when that is clear ($paired)",
+      async ({ timestamp, paired }) => {
+        const harness = createPluginHarness({
+          dataDir: await tempStorageDir(),
+        });
+        const judge = mock(
+          async (_input: { material: string; instruction: string }) => ({
+            verdict: { met: true, reason: "It argues for Saturday." },
+            usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+          }),
+        );
+        const shell = harness.getMockShell();
+        Object.assign(shell, { judge });
+        const conversationId = "reply-evidence";
+        const startedAt = new Date(Date.now() + 1000).toISOString();
+        const message = { conversationId, metadata: null };
+        Object.assign(shell.getConversationService(), {
+          getMessages: async () => [
+            {
+              ...message,
+              id: "previous",
+              role: "assistant",
+              content: "What are you leaning toward?",
+              timestamp: timestamp ?? startedAt,
+            },
+            {
+              ...message,
+              id: "question",
+              role: "user",
+              content: "Friday, instead of Saturday.",
+              timestamp: startedAt,
+            },
+            {
+              ...message,
+              id: "reply-1",
+              role: "assistant",
+              content: "Saturday may be stronger.",
+              timestamp: startedAt,
+            },
+          ],
+        });
+        await installPlaybooks(harness);
+        addPlaybookEntity(harness, {
+          ...playbookBody,
+          states: [transformState, completeState],
+        });
+        const runId = await startRun(harness, conversationId);
+        await reply(harness, {
+          startedAt,
+          content: "Saturday may be stronger.",
+        });
+        const { material, instruction } = judge.mock.calls[0]?.[0] ?? {};
+        const { answered } = z
+          .object({ answered: z.unknown().optional() })
+          .parse(JSON.parse(material ?? "{}"));
+        if (paired)
+          expect(answered).toEqual({
+            request: "Friday, instead of Saturday.",
+            precedingMessage: "What are you leaning toward?",
+          });
+        else expect(answered).toBeUndefined();
+        expect(instruction?.includes("answered.request")).toBe(paired);
+        expect((await runState(harness, runId)).status).toBe("completed");
+      },
+    );
+
     it("offers a skip but not the automatic advance on a reply step", async () => {
       const skip = {
         event: "SKIP",
@@ -941,7 +1012,7 @@ describe("PlaybooksPlugin", () => {
     );
 
     expect(manageTool?.description).toContain(
-      "action=status MUST include playbookId whenever the user's request names a specific playbook",
+      "Include playbookId whenever the request names a playbook",
     );
     expect(
       JSON.stringify(z.toJSONSchema(z.object(manageTool?.inputSchema ?? {}))),
@@ -1398,6 +1469,35 @@ describe("PlaybooksPlugin", () => {
 
     const data = parsePlaybookToolData(restarted.data);
     expect(data.activeRun.lifecycle).toBe("first-admin-web-chat");
+  });
+
+  it("doesn't replay a step's question when start is called again in its conversation", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {});
+    addPlaybookEntity(harness);
+    const start = async (
+      conversationId: string,
+    ): Promise<z.output<typeof playbookStatusResponseSchema>> => {
+      const result = await harness.executeTool(
+        "playbook_manage",
+        { action: "start", playbookId: "rover-onboarding" },
+        { conversationId },
+      );
+      expectSuccess(result);
+      return playbookStatusResponseSchema.parse(result.data);
+    };
+
+    const first = await start("answering");
+    const question = first.currentState?.prompt;
+    if (!question) throw new Error("Expected the first step to ask something");
+    expect(first.guidance).toBeUndefined();
+
+    // A prompt ends the turn word for word, so the answer would get no reply.
+    const again = await start("answering");
+    expect(again.activeRun?.id).toBe(first.activeRun?.id ?? "");
+    expect(again.currentState?.id).toBe(first.currentState?.id ?? "");
+    expect(again.currentState?.prompt).toBeUndefined();
+    expect(again.guidance).toContain(question);
   });
 
   it("uses playbook metadata lifecycle over model-authored start lifecycle", async () => {

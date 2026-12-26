@@ -60,6 +60,8 @@ interface TurnReply {
 // The event's snapshot travels only to this check, never into run history.
 interface GateTrigger {
   evidenceId: string;
+  /** When the turn behind a saved reply began, to find what it answered. */
+  turnStartedAt?: string | undefined;
   reviewTurn?:
     | {
         startedAt: string;
@@ -79,6 +81,7 @@ export interface GoalCheckInput {
   state: PlaybookState;
   goal: string[];
   evidence: PlaybookRunEvidence[];
+  turnStartedAt?: string | undefined;
   reviewTurn?: GateTrigger["reviewTurn"];
   written?: { content: string; visibility: string };
 }
@@ -367,6 +370,7 @@ export class RunEngine {
     );
     await this.evaluateGateAfterEvidence(updatedRun.id, {
       evidenceId: judged.evidence.id,
+      turnStartedAt: recordedTurn.data.startedAt,
       reviewTurn: judged.reviewTurn,
     });
     return { recorded: true };
@@ -534,6 +538,7 @@ export class RunEngine {
           state,
           goal: state.doneWhen,
           evidence: [candidate],
+          turnStartedAt: trigger?.turnStartedAt,
           reviewTurn: trigger?.reviewTurn,
         });
       } else if (state.verifyWrite) {

@@ -86,7 +86,7 @@ turns:
         - toolName: action-board_act
           shouldBeCalled: false
       responseCriteria:
-        - Associates January 8 with Mina's completed room-access card and January 7 with the blocked posters. Neither due date is evidence of the date work was completed.
+        - Associates January 8 with the completed room-access card and January 7 with the blocked posters. Neither due date is evidence of the date work was completed.
         - Treats step-free access as completed and identifies both outstanding poster requirements, a confirmed room number and someone to take the posters to the printer.
       responseContains: ["room", "poster", "blocked"]
       responseContainsAny: [["done", "completed", "finished"]]

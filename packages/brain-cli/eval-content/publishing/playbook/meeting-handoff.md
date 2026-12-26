@@ -12,7 +12,7 @@ Work from whatever they have, from rough fragments to a finished recap. If they 
 
 Separate decisions from open questions. Keep undecided suggestions under open questions, not on the action list. Give each action an owner and a deadline, marking unknowns as open.
 
-Show a working recap in chat. If an action is missing an owner or deadline, ask one question about the most important gap. If they want to leave it open, let it stand.
+Sharing notes isn't a request to save them. Show a working recap in chat first. If an action is missing an owner or deadline, ask one question about the most important gap. If they want to leave it open, let it stand.
 
 Apply corrections without making them repeat themselves. Keep dates as given: “Thursday” doesn't need a calendar date guessed for it.
 

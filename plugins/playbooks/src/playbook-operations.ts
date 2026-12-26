@@ -350,6 +350,10 @@ To finish or resume: this supersedes a previous pause on this review. Refresh ${
       }
       // Its evidence belongs to steps the guide may no longer have.
       if (open?.outdated) await this.dismissOpenRun(open.run.id);
+      const underway =
+        resumed?.status === "active" &&
+        !!conversationId &&
+        resumed.conversationId === conversationId;
       const run = resumed
         ? await this.activateRun(resumed, conversationId)
         : await this.runs.createStartedRun({
@@ -365,9 +369,15 @@ To finish or resume: this supersedes a previous pause on this review. Refresh ${
         conversationId,
         level,
       });
+      // A step's question ends the turn word for word. Asked here before, it
+      // would come back in place of a reply to the person's answer.
+      const asked = underway ? data.currentState?.prompt : undefined;
+      if (data.currentState && asked) delete data.currentState.prompt;
       const comparison = last && (await this.reviews.compare(last));
       if (comparison) data.sinceLastReview = comparison;
       const guidance = [
+        asked &&
+          `This guide was already open here and has asked: “${asked}” Treat the person's latest message as their answer and continue this step. Ask again only if they haven't answered.`,
         open?.outdated &&
           "The guide changed since the last run began, so this is a fresh start with the guide as it is now. Mention that briefly.",
         comparison

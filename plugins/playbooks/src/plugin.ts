@@ -105,7 +105,7 @@ const manageInputSchema = {
     .min(1)
     .optional()
     .describe(
-      "Only for an explicit request to run a completed review again. Copy the completed run ID from status. Omit for first starts and all follow-ups.",
+      "Only for an explicit request to run a completed review again: the completed run's ID, which begins with playbook_run_. It is never the playbookId. Without that ID, start without this field and the result gives it. Omit for first starts and all follow-ups.",
     ),
   playbookId: z
     .string()
@@ -199,7 +199,7 @@ const turnInputSchema = {
 };
 
 const PLAYBOOK_MANAGE_DESCRIPTION =
-  "Named status rule: action=status MUST include playbookId whenever the user's request names a specific playbook; for example, an onboarding playbook status request requires playbookId=onboarding. Omit playbookId only for a conversation-wide status request that names no playbook. Manage playbook runs with an action discriminator: status gets compact lifecycle/run state, start starts or resumes a run. Use action=status whenever the user asks for a playbook's status, lifecycle, run state, current step, or valid events, even if you believe no run is active or the playbook is unavailable; use the tool to verify instead of answering from memory. After meaningful tool actions, use the reported current state as source of truth. Reply checks advance automatically: deliver the work in chat. Say it is finished only when activeRun.status is completed; otherwise say what is left to do. For the full authored workflow, use system_get with entityType=playbook and the returned playbook.id.";
+  "Runs guides, also called playbooks. Use action=status whenever the user asks for a playbook's status, current step or valid events, even if you believe no run is active or the playbook is unavailable; use the tool to verify instead of answering from memory. Include playbookId whenever the request names a playbook, such as playbookId=onboarding; omit it only for a conversation-wide status request. start starts or resumes a run. After meaningful tool actions, use the reported current state as source of truth. Reply checks advance automatically: deliver the work in chat. Say it is finished only when activeRun.status is completed; otherwise say what is left to do. For the full authored workflow, use system_get with entityType=playbook and the returned playbook.id.";
 
 const PLAYBOOK_EVENT_DESCRIPTION =
   " send-event advances an open run with a valid event. Never send one to record a read or finish a reply. Do not send an extra NEXT after runtime evidence already advanced the run. Always pass fromState set to the current state id you are acting on.";
@@ -382,7 +382,7 @@ export function createPlaybooksPackage(
               `${id.replaceAll("-", " ")} → playbookId=${id}: ${intent}`,
           );
         const reviewStarts = reviewNames.length
-          ? `To finish or resume a review, or explain how it works, use action=status with its playbookId, never action=start. For a new review of the person's own live work records, call action=start first. These judgments can request one implicitly: ${reviewNames.join("; ")}. Follow the guide and open the individual records it calls for, not just summaries. Don't start for lists, counts, facts or when the user declines. For general advice, a separate question or another person's choices, answer directly without review tools or record lookups. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools directly, even after the review completes. `
+          ? `To finish, resume or explain a review, use action=status with its playbookId, never action=start. For a new review of the person's own live work records, call action=start first. These judgments can request one implicitly: ${reviewNames.join("; ")}. Open the individual records the guide calls for, not just summaries. Don't start for lists, counts, facts or when the user declines. Answer general advice, separate questions and other people's choices directly, without review tools or lookups. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools, even after the review completes. `
           : "";
         return [
           firstPartyTool(

@@ -24,7 +24,7 @@ turns:
     successCriteria:
       responseContains: ["Mina", "Thursday"]
       responseCriteria:
-        - Focuses on confirming room access before printing posters. Does not claim to have moved a card or assigned a new owner.
+        - Puts getting the venue's step-free access or room confirmed ahead of printing posters. Does not claim to have moved a card or assigned a new owner.
   - userMessage: Is the board-review playbook complete?
     successCriteria:
       expectedTools:
