@@ -423,13 +423,27 @@ Under **Featured on the overview**, choose a published work, published answer, t
 
 The dashboard is the brain's public card, at `/` on a brain without a site and at `/dashboard` on one with the `site` bundle. It shows only public data. A signed-in person who opens it goes to Studio instead; **?view=public** shows the public card from Studio's identity menu.
 
-The overview introduces the Brain in its owner’s words. Visitors can open **Knowledge**, **Network** and **Skills** from the illustrated branches or the menu when those records are available. In **Knowledge**, **Follow a word** shows matching excerpts from different kinds of public records. **About & connect** includes contact routes and system status. Visitors can read published answers and edit example questions without starting a conversation. When `plugins.dashboard.ask` is on and Ask is served, opening **Ask** starts the embedded guest chat.
+The overview introduces the Brain in its owner’s words. Visitors can open **Knowledge**, **Network** and **Skills** from the illustrated branches or the menu when those records are available. In **Knowledge**, **Follow a word** shows matching excerpts from different kinds of public records. **About & connect** includes contact routes, system status and, with the `wishlist` add-on, the [wishes](#wishes) asked for most. Visitors can read published answers and edit example questions without starting a conversation. When `plugins.dashboard.ask` is on and Ask is served, opening **Ask** starts the embedded guest chat.
 
 In **Knowledge**, choose a topic to highlight its entries on the terrain map. **On this map** links to public readings in that topic. **Further reading** shows other records that mention the topic by name.
 
 **Network** distinguishes approved connections from pending review and sightings through peers. A connected Brain’s profile can show a public skill alongside a reading from this Brain, with the word they have in common highlighted in both excerpts.
 
 When Ask is available, visitors can start with a reading or choose **Use in Ask** on a skill example. They can edit the draft, copy it or keep reading. **Open Ask** takes the question to chat for review, without sending it. If automatic transfer is unavailable, copy and paste the draft instead.
+
+## <a name="wishes"></a>Wishes
+
+A wish records something the brain was asked for and cannot do, such as sending text messages when no tool for it is installed. It needs the `wishlist` add-on (`add: [wishlist]` in [`brain.yaml`](../packages/brain-cli/docs/brain-yaml-reference.md)); no bundle includes it.
+
+**Making a wish.** Ask the brain for something it cannot do. It says so and proposes to save a wish, which waits for approval like any other entry the brain proposes. Something your account may not do is not a wish: the brain explains the limit instead. By default only an admin's request can become a wish, because creating one takes the same permission as other entries without a rule of their own. To open it to Trusted people, set `create`, `update` and `publish` to `trusted` under `permissions.entityActions.wish`: a wish is saved as Public, which takes the right to publish. Visitors cannot make one.
+
+**The same wish again.** When a new wish asks for what an earlier one does, even in other words, the brain raises that wish's **Requested** count instead of adding a second. A declined or finished wish counts on as well.
+
+**What it holds.** A title, a description of what was asked, a status (`new`, `planned`, `in-progress`, `done` or `declined`), a priority (`low` to `critical`; a new wish is `medium`) and the number of times it was asked for.
+
+**Who sees it.** Trusted people and admins find wishes in the **Library** and can ask the brain to list them. Visitors see **Top Wishes** on the [public dashboard](#the-public-dashboard), under **About & connect**: the ten wishes asked for most, the latest updated first among equals, each with its title and the number of requests. Declined wishes are left out, and the description, status and priority are not shown. The website, search and Guest Ask leave wishes out. Because visitors read the title, keep names and private details out of it.
+
+**Acting on a wish.** An admin opens it in the Library and changes its status or priority. To decline one, set the status to `declined` and, if you like, give a **Declined Reason**. It then leaves the public dashboard. To remove one, delete it. The status is a record only: it starts no work and tells nobody.
 
 ## Related docs
 

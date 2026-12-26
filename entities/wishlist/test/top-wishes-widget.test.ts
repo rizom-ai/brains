@@ -106,7 +106,7 @@ describe("the top wishes widget", () => {
 describe("the top wishes widget for a viewer nobody signed in", () => {
   const statuses = ["new", "planned", "in-progress", "done", "declined"];
 
-  async function installed(): Promise<{
+  async function installed(seeded = statuses): Promise<{
     harness: ReturnType<typeof createPluginHarness>;
     widget: Registration;
   }> {
@@ -123,7 +123,7 @@ describe("the top wishes widget for a viewer nobody signed in", () => {
       });
     await harness.installPlugin(wishlistPlugin());
     await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {});
-    for (const status of statuses) {
+    for (const status of seeded) {
       await harness.getEntityService().createEntity({
         entity: {
           id: `wish-${status}`,
@@ -158,7 +158,7 @@ describe("the top wishes widget for a viewer nobody signed in", () => {
     return parsed.view.blocks.flatMap((block) => block.items);
   };
 
-  it("lists every public wish but a declined one, as title, count, priority and status", async () => {
+  it("lists every public wish but a declined one, as title and count", async () => {
     const { harness, widget } = await installed();
     try {
       const data = await widget.dataProvider({
@@ -173,15 +173,71 @@ describe("the top wishes widget for a viewer nobody signed in", () => {
         "Wish planned",
       ]);
       for (const item of items) {
-        expect(Object.keys(item).sort()).toEqual([
-          "badges",
-          "count",
-          "id",
-          "title",
-        ]);
+        expect(Object.keys(item).sort()).toEqual(["count", "id", "title"]);
       }
       expect(JSON.stringify(data)).not.toContain("Secret request body");
       expect(JSON.stringify(data)).not.toContain("Wish declined");
+    } finally {
+      await harness.reset();
+    }
+  });
+
+  it("ranks every wish by requests, then the latest update, before it takes ten", async () => {
+    const { harness, widget } = await installed([]);
+    try {
+      const day = (n: number): string =>
+        new Date(Date.UTC(2026, 0, n)).toISOString();
+      const add = (
+        id: string,
+        requested: number,
+        updated: number,
+        status = "new",
+      ): Promise<unknown> =>
+        harness.getEntityService().createEntity({
+          entity: {
+            id,
+            entityType: "wish",
+            content: "",
+            metadata: {
+              title: id,
+              status,
+              priority: id === "low-priority" ? "low" : "high",
+              requested,
+              slug: id,
+            },
+            visibility: "public",
+            created: day(1),
+            updated: day(updated),
+          },
+        });
+      // The oldest is asked for most; the newest are declined or asked once.
+      await add("often", 9, 1);
+      await add("high-priority", 2, 2);
+      await add("low-priority", 2, 3);
+      for (const n of [10, 11, 12, 13, 14, 15, 16, 17, 18]) {
+        await add(`once-${n}`, 1, n);
+        await add(`declined-${n}`, 5, n, "declined");
+      }
+
+      const items = itemsOf(
+        await widget.dataProvider({
+          caller: null,
+          signal: new AbortController().signal,
+        }),
+      );
+
+      expect(items.map((item) => item["title"])).toEqual([
+        "often",
+        "low-priority",
+        "high-priority",
+        "once-18",
+        "once-17",
+        "once-16",
+        "once-15",
+        "once-14",
+        "once-13",
+        "once-12",
+      ]);
     } finally {
       await harness.reset();
     }
