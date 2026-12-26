@@ -1,5 +1,6 @@
 ---
 id: A12
+# Reviewed at alpha.1240: an assignment handoff needs a selected room and explicit start.
 # Reviewed at alpha.1218: private work is not automatically copied to records.
 # Reviewed at alpha.1214: room analysis uses only readable discussion on request.
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.

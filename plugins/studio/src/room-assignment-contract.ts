@@ -35,13 +35,40 @@ export const roomAssignmentView: z.ZodType<RoomAssignmentView> = z.object({
   count: z.number().optional(),
   partial: z.boolean().optional(),
 });
+export function canDelegate(
+  fields: Record<string, unknown>,
+  owner: string,
+): boolean {
+  const owners = fields["owner"];
+  if (!Array.isArray(owners) || owners.length !== 1) return false;
+  const member: unknown = owners[0];
+  return (
+    (typeof member === "object" && member && "id" in member
+      ? member.id
+      : member) === `user:${owner}` &&
+    ["proposed", "working"].includes(String(fields["status"]))
+  );
+}
+export interface AssignmentOrigin {
+  id: string;
+  hash: string;
+  confirmed: true;
+}
 export const assignmentRequest: z.ZodType<{
+  origin?: AssignmentOrigin | undefined;
   roomId: string;
   expectedUserId: string;
   assignment: RoomAssignmentAction;
 }> = z.strictObject({
   roomId: z.string().min(1).max(500),
   expectedUserId: z.string().min(1),
+  origin: z
+    .strictObject({
+      id: z.string().min(1).max(500),
+      hash: z.string().min(1).max(200),
+      confirmed: z.literal(true),
+    })
+    .optional(),
   assignment: z.discriminatedUnion("action", [
     z.strictObject({
       action: z.literal("start"),

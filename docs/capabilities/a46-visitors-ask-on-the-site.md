@@ -1,5 +1,6 @@
 ---
 id: A46
+# Reviewed at alpha.1240: visitor tools cannot request personal project checks.
 # Reviewed at alpha.1218: private project planning is not available to site guests.
 # Reviewed at alpha.1214: team reviews remain unavailable to visitors.
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
