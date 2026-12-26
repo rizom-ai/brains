@@ -495,6 +495,7 @@ export class StudioApi {
       limit: String(page.limit),
     });
     if (page.prefix) params.set("prefix", JSON.stringify(page.prefix));
+    if (page.place) params.set("place", page.place);
     if (page.projectId !== undefined) params.set("projectId", page.projectId);
     if (page.scope !== "folder") params.set("scope", page.scope);
     if (page.q) params.set("q", page.q);

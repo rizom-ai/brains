@@ -479,7 +479,7 @@ const memoryWorkspace = defineStudioWorkspace({
   description: "What your channels decided and found out.",
   priority: 16,
   permission: "trusted",
-  section: "home",
+  section: "library",
   // The agent reads Memory through conversation-memory_list.
   agent: false,
   entities: [decision, insight],

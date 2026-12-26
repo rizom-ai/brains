@@ -67,7 +67,7 @@ import { LibraryView, PresentationSwitch } from "./library-view";
 import { LibraryProjectScope, projectBoard } from "./library-project";
 const libraryMode = z.object({
   provider: z.string(),
-  mode: z.enum(["list", "board", "calendar"]),
+  mode: z.enum(["list", "board", "calendar", "timeline", "map"]),
 });
 
 function useLibraryPosition(
@@ -189,7 +189,7 @@ export function StudioLibraryPane(
     selection.provider === provider?.id &&
     views &&
     !picking &&
-    (selection.mode !== "calendar" || views.calendar)
+    (selection.mode === "list" || views[selection.mode])
       ? selection.mode
       : "list";
   const listing = mode === "list";
@@ -337,7 +337,7 @@ export function StudioLibraryPane(
       {views && !picking && (
         <PresentationSwitch
           mode={mode}
-          calendar={Boolean(views.calendar)}
+          views={views}
           onChange={(next) =>
             setSelection({ provider: provider.id, mode: next })
           }
@@ -348,6 +348,7 @@ export function StudioLibraryPane(
           kind={hierarchyKind}
           query={props.collectionQuery}
           fields={entitySchema.fields}
+          places={Boolean(views?.map)}
           total={entityTotal}
           {...(listing && phonePage && { phonePage: page, collectionLabel })}
           onChange={props.onCollectionQueryChange}

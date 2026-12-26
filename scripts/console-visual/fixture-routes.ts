@@ -61,7 +61,7 @@ export interface FixtureServerState {
   /** Refine surfaces offer Refine on the fixture collection. */
   refining: boolean;
   /**
-   * Memory surfaces list the Memory page under Home. Every other surface
+   * Memory surfaces list the Memory page under Library. Every other surface
    * shows a brain without it, so the page's arrival moved no other baseline.
    */
   remembering: boolean;

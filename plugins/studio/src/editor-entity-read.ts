@@ -9,6 +9,7 @@ import { isRawEntityType } from "./config";
 import { STUDIO_THUMBNAIL_WIDTH } from "./studio-thumbnail";
 import { entryAccessFields } from "./access-fields";
 import { getTypeCapabilities } from "./editor-access";
+import { toStudioWorkspaceActor } from "./editor-access";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { readLibraryView } from "./library-view";
 import { splitEntityContent } from "./editor-content";
@@ -341,8 +342,22 @@ export async function handleGetEntityHierarchy(
   );
   if (!query.success)
     return jsonResponse({ error: "Invalid folder query" }, 400);
-  const { prefix, scope, q, visibility, status, sort, limit, offset } =
+  const { prefix, scope, q, visibility, status, sort, limit, offset, place } =
     query.data;
+  const metadata: Record<string, string> = status ? { status } : {};
+  if (place) {
+    if (params.getAll("place").length !== 1)
+      return jsonResponse({ error: "Invalid place" }, 400);
+    const workspaces = await registry?.listDescriptors(
+      toStudioWorkspaceActor(access),
+    );
+    const field = workspaces?.find(
+      (w) => w.lifecycle?.entityType === entityType,
+    )?.lifecycle?.libraryViews?.map?.place;
+    if (!field || field === "status")
+      return jsonResponse({ error: "Place filter unavailable" }, 404);
+    metadata[field] = place;
+  }
   const view = await ownView(context, access);
   const base: HierarchyQueryBase = {
     ...view,
@@ -350,7 +365,7 @@ export async function handleGetEntityHierarchy(
     filter: {
       ...(q && { contentContains: q, currentOnly: status !== "superseded" }),
       ...(visibility !== "all" && { visibility }),
-      ...(status && { metadata: { status } }),
+      ...((status || place) && { metadata }),
     },
     sortFields: [
       {

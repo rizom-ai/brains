@@ -52,6 +52,56 @@ export const queuedReading = defineEntity({
   }),
 });
 
+// An optional external provider: no built-in field names or Studio renderer.
+export const exhibition = defineEntity({
+  type: "exhibition",
+  purpose: "A visiting exhibition on the reading programme",
+  metadata: z.object({
+    title: z.string(),
+    status: z.enum(["planned", "open"]),
+    opening: z.iso.date().optional(),
+    venue: z.string().optional(),
+    lat: z.number().optional(),
+    lng: z.number().optional(),
+  }),
+});
+export const exhibitions = defineStudioWorkspace({
+  id: "exhibitions",
+  label: "Exhibitions",
+  permission: "trusted",
+  section: "library",
+  entities: [exhibition],
+  query: z.object({}),
+  data: z.object({}),
+  actions: [],
+  lifecycle: {
+    entityType: "exhibition",
+    initial: "planned",
+    states: [
+      { id: "planned", label: "Planned" },
+      { id: "open", label: "Open" },
+    ],
+    steps: [],
+    libraryViews: {
+      version: 1,
+      board: true,
+      calendar: { field: "opening", label: "Opening" },
+      timeline: true,
+      map: { place: "venue", latitude: "lat", longitude: "lng" },
+    },
+  },
+  view: () => ({
+    title: "Exhibitions",
+    blocks: [
+      {
+        type: "text",
+        id: "programme",
+        label: "Programme",
+        text: "See the exhibition records in Library.",
+      },
+    ],
+  }),
+});
 const READING_PROVIDER = "https://reading.example";
 
 // Connecting the provider sends the reader's browser to its consent page. The
@@ -386,7 +436,7 @@ export default defineServicePlugin(
     id: "reading-operator",
     config: z.object({}),
     accountSettings: readingAccountSettings,
-    entities: [queuedReading],
+    entities: [queuedReading, exhibition],
   },
   {
     // The provider sends the reader's browser back here with the state the
@@ -531,6 +581,12 @@ export default defineServicePlugin(
       );
 
       return [
+        exhibitions.bind(context, {
+          actions: [],
+          load: async () => ({}),
+          loadLibrary: async ({ read }) =>
+            read("exhibition", { visibilityScope: "public" }),
+        }),
         readingWorkspace.bind(context, {
           actions: [
             refreshDigestHandler,

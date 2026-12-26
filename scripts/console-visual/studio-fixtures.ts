@@ -498,7 +498,7 @@ export function studioWorkspaces(badges: {
       ? [
           {
             id: "conversation-memory:memory",
-            section: "home",
+            section: "library",
             pluginId: "conversation-memory",
             label: "Memory",
             rendererName: "DeclarativeOperatorWorkspace",

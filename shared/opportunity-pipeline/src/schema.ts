@@ -132,6 +132,9 @@ type OpportunityMetadataSchema = z.ZodObject<{
   status: typeof opportunityStatusSchema;
   applicant: z.ZodString;
   organization: z.ZodOptional<z.ZodString>;
+  place: z.ZodOptional<z.ZodString>;
+  latitude: z.ZodOptional<z.ZodNumber>;
+  longitude: z.ZodOptional<z.ZodNumber>;
   url: z.ZodOptional<z.ZodString>;
   amount: z.ZodOptional<z.ZodString>;
   deadline: z.ZodOptional<CalendarDateSchema>;
@@ -163,6 +166,9 @@ export const opportunityMetadataSchema: OpportunityMetadataSchema = z
     /** Who applies or receives, such as personal, bv or foundation. */
     applicant: z.string().min(1),
     organization: z.string().optional(),
+    place: z.string().trim().min(1).max(240).optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
     url: z.string().url().optional(),
     /** As written: "€50k", "6–12 months living expenses". */
     amount: z.string().optional(),

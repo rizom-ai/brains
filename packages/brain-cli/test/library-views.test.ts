@@ -101,6 +101,11 @@ it("keeps the Library selection across views without granting workspace or recor
         applicant: "foundation",
         status: "watch",
         ...(deadline ? { deadline } : {}),
+        ...(id === "call"
+          ? { place: "Pier", latitude: 0, longitude: 4.2 }
+          : id === "other"
+            ? { place: "Marsh" }
+            : {}),
       });
     const nav = z.object({
       workspaces: z.array(
@@ -133,6 +138,8 @@ it("keeps the Library selection across views without granting workspace or recor
       version: 1,
       board: true,
       calendar: { field: "deadline", label: "Deadline" },
+      timeline: true,
+      map: { place: "place", latitude: "latitude", longitude: "longitude" },
     });
     if (!board || !agenda) throw Error("Missing view provider");
     expect(
@@ -147,6 +154,9 @@ it("keeps the Library selection across views without granting workspace or recor
           title: z.string(),
           status: z.string(),
           date: z.string().optional(),
+          place: z.string().optional(),
+          latitude: z.number().optional(),
+          longitude: z.number().optional(),
         }),
       ),
     });
@@ -182,12 +192,45 @@ it("keeps the Library selection across views without granting workspace or recor
     expect((await member.get(filtered, admin.userId)).status).toBe(404);
     expect(items.filter((r) => r.status === "open")).toHaveLength(2);
     expect(items.find((r) => r.id === "field-0")?.status).toBe("blocked");
+    const byPlace = "hierarchy?type=opportunity&place=Pier";
+    expect(await (await admin.get(byPlace)).json()).toMatchObject({ total: 1 });
+    for (const presentation of ["board", "calendar", "timeline", "map"])
+      expect(
+        (
+          await read(
+            await admin.get(
+              `${byPlace}&libraryView=${agenda.id}&presentation=${presentation}`,
+            ),
+          )
+        ).map((r) => r.id),
+      ).toEqual(["call"]);
+    expect((await admin.get(`${byPlace}&place=Marsh`)).status).toBe(400);
+    expect((await member.get(byPlace)).status).not.toBe(200);
+    const points = await read(
+      await admin.view("opportunity", agenda.id, "map"),
+    );
+    expect(points.find((r) => r.id === "call")).toMatchObject({
+      place: "Pier",
+      latitude: 0,
+      longitude: 4.2,
+    });
+    expect(points.find((r) => r.id === "other")).not.toHaveProperty("latitude");
+    expect(
+      (await member.view("opportunity", agenda.id, "map")).status,
+    ).not.toBe(200);
+    expect((await admin.view("action-item", board.id, "timeline")).status).toBe(
+      400,
+    );
     const dates = await read(
       await admin.view("opportunity", agenda.id, "calendar"),
     );
     expect(dates).toEqual(
       await read(await admin.view("opportunity", agenda.id, "board")),
     );
+    expect(
+      await read(await admin.view("opportunity", agenda.id, "timeline")),
+    ).toEqual(dates);
+    expect(dates.every((r) => r.place === undefined)).toBe(true);
     expect(dates.map((r) => r.date ?? "none").sort()).toEqual([
       "2026-10-08",
       "2026-12-04",
@@ -299,6 +342,20 @@ it("keeps the Library selection across views without granting workspace or recor
       });
       expect((await load()).status).toBe(404);
       expect((await load()).status).toBe(404);
+      pages.mockImplementation(original);
+      registry.register(provider);
+      expect((await load()).status).toBe(200);
+      const mapProvider = registry.get(agenda.id);
+      if (!mapProvider) throw Error("Missing map provider");
+      expect(registry.withdraw(mapProvider.pluginId, agenda.id)).toBe(true);
+      expect((await admin.view("opportunity", agenda.id, "map")).status).toBe(
+        404,
+      );
+      expect((await admin.get(byPlace)).status).toBe(404);
+      registry.register(mapProvider);
+      expect(
+        await read(await admin.view("opportunity", agenda.id, "map")),
+      ).toEqual(points);
     } finally {
       pages.mockRestore();
     }
