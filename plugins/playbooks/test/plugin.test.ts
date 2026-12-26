@@ -1323,8 +1323,10 @@ describe("PlaybooksPlugin", () => {
       "Do not send an extra NEXT after runtime evidence already advanced the run",
     );
     expect(manageTool.description).toContain(
-      "Do not claim the playbook is finished",
+      "Say it is finished only when activeRun.status is completed",
     );
+    // The assistant repeats this description's words to the person.
+    expect(manageTool.description).not.toContain("final state");
   });
 
   it("preserves an active run lifecycle when playbook_manage start is called again", async () => {

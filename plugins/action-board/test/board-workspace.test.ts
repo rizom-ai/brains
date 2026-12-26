@@ -1345,6 +1345,25 @@ describe("the agent's Board tools", () => {
     expect(reopened).not.toHaveProperty("statusContext");
   });
 
+  it("says that what a card in Doing waited for may be settled, until it is blocked again", async () => {
+    const text = "Needs a confirmed room number.";
+    const context = await brain([
+      { id: "room", title: "Print posters", text, status: "blocked" },
+    ]);
+    const { list, act } = await boardTools(context);
+    const items = [{ entityType: "action-item", entityId: "room" }];
+    await act.handler({ action: "start", items }, alexInMatrix);
+    expect(await openRoom(list)).toMatchObject({
+      status: "doing",
+      statusContext: expect.stringContaining("may already be settled"),
+      text,
+    });
+    await act.handler({ action: "block", items }, alexInMatrix);
+    const blocked = await openRoom(list);
+    expect(blocked).toMatchObject({ status: "blocked", text });
+    expect(blocked).not.toHaveProperty("statusContext");
+  });
+
   it("flags notes in the list but returns their contents only on the card they belong to", async () => {
     const context = await brain([
       { id: "posters", text: "Need a room number", status: "blocked" },
