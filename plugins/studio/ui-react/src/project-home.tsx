@@ -52,6 +52,8 @@ import {
 } from "./ui-utils";
 
 import { coordination, linkableDecision } from "./project-coordination";
+import { WorkOutlook } from "./work-outlook";
+import { AssignmentHandoff } from "./assignment-handoff";
 import { ProjectPlan } from "./project-plan";
 import { TeamPulse, LivingBrief } from "./team-pulse";
 import { WorkDraft } from "./work-draft";
@@ -801,6 +803,9 @@ function Project({
                     </Link>{" "}
                     · {row.entityType} · {text(row, "status")}{" "}
                     {peopleOf(row, "owner").map(person)}
+                    {row.entityType === "assignment" && (
+                      <AssignmentHandoff record={row} />
+                    )}
                   </div>
                 ))}
               <WorkDraft
@@ -841,6 +846,14 @@ function Project({
               Open cards per person, not capacity. Shared work counts for each
               person. Dates use UTC.
             </p>
+            <WorkOutlook
+              rows={rows}
+              link={(r) => (
+                <Link navigate={navigate} to={entry(r)}>
+                  {entityTitle(r)}
+                </Link>
+              )}
+            />
             {[...report.load].map(([id, n]) => (
               <div className={css("", s.spread, s.task)} key={id}>
                 {person(id)} <strong>{n}</strong>

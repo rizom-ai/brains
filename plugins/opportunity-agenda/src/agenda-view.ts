@@ -7,6 +7,7 @@ import {
   ACT_NOW_DAYS,
   type OpportunityStatus,
 } from "@brains/opportunity-pipeline";
+import { truncateText } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
 import {
   LENSES,
@@ -42,6 +43,20 @@ import {
   type ListItem,
   type Move,
 } from "./agenda-actions";
+
+/**
+ * A record's text is as long as whoever wrote it made it, and Studio refuses
+ * a whole page for one text past its bound: each is shortened to the line it
+ * stands on. "Open" shows it in full.
+ */
+const LINE_LENGTH = 200;
+const LABEL_LENGTH = 160;
+const DESCRIPTION_LENGTH = 1000;
+
+function short(text: string, length: number): string {
+  // The dots that mark the cut count too.
+  return text.length <= length ? text : truncateText(text, length - 3);
+}
 
 function stepOf(
   id: string,
@@ -81,7 +96,7 @@ function passMove(
                 control: "select" as const,
                 options: themes.map((theme) => ({
                   value: theme,
-                  label: theme,
+                  label: short(theme, LABEL_LENGTH),
                 })),
               },
             }
@@ -214,7 +229,7 @@ function catalogLink(link: EntryLink): CatalogLink[] {
   return link.id.length <= LINKABLE_ID_LENGTH
     ? [
         {
-          label: link.label,
+          label: short(link.label, LABEL_LENGTH),
           target: {
             catalog: agendaEntries,
             entityType: link.entityType,
@@ -244,7 +259,9 @@ function rowMetadata(row: AgendaRow, led: boolean): string[] {
     row.organization ?? "",
     row.amount ?? "",
     row.status === "drafting" ? "drafting" : "",
-  ].filter((segment) => segment.length > 0);
+  ]
+    .filter((segment) => segment.length > 0)
+    .map((segment) => short(segment, LINE_LENGTH));
 }
 
 /** "Suggested: go for it", toned as the call it makes. */
@@ -276,9 +293,11 @@ function rowItem(
   ];
   return {
     id: row.id,
-    title: led && row.nextStep ? row.nextStep : row.title,
+    title: short(led && row.nextStep ? row.nextStep : row.title, LINE_LENGTH),
     metadata: rowMetadata(row, led),
-    ...(row.suggestion ? { description: row.suggestion.reason } : {}),
+    ...(row.suggestion
+      ? { description: short(row.suggestion.reason, DESCRIPTION_LENGTH) }
+      : {}),
     ...(badges.length > 0
       ? {
           badges,
@@ -476,9 +495,9 @@ function passedCard(data: AgendaData): AgendaBlock {
         empty: "Nothing passed.",
         items: data.passed.map((record) => ({
           id: record.id,
-          title: record.title,
-          metadata: record.metadata,
-          description: record.reason,
+          title: short(record.title, LINE_LENGTH),
+          metadata: record.metadata.map((text) => short(text, LINE_LENGTH)),
+          description: short(record.reason, DESCRIPTION_LENGTH),
           // The title opens it: a passed record has nothing else to do.
           ...editorLink(record.id, "Open").map(({ target }) => ({
             link: target,
@@ -539,7 +558,7 @@ function triageCard(triage: Triage, data: AgendaData): AgendaBlock {
   return {
     type: "card",
     id: "triage",
-    label: record.title,
+    label: short(record.title, LABEL_LENGTH),
     presentation: "feature",
     metadata: [`Decide · ${triage.position} of ${triage.total}`],
     blocks: [
@@ -553,7 +572,14 @@ function triageCard(triage: Triage, data: AgendaData): AgendaBlock {
             },
           ]
         : []),
-      { type: "key-values", id: "triage-facts", items: record.facts },
+      {
+        type: "key-values",
+        id: "triage-facts",
+        items: record.facts.map((fact) => ({
+          ...fact,
+          value: short(fact.value, DESCRIPTION_LENGTH),
+        })),
+      },
       ...(record.suggestion
         ? [
             {
@@ -654,7 +680,7 @@ function overviewBlocks(data: AgendaData): AgendaBlock[] {
           items: [
             ...overview.themes.map(({ theme, count: n }, index) => ({
               id: `theme-${index + 1}`,
-              title: theme,
+              title: short(theme, LINE_LENGTH),
               count: n,
             })),
             ...(overview.ungrouped > 0

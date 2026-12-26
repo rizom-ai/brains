@@ -148,17 +148,21 @@ function ShareUpdate({
 }
 export function RoomAssignment({
   roomId,
+  handoff,
   room,
   close,
 }: {
   room?: Room;
   roomId: string;
+  handoff?: { id: string; hash: string; instruction: string };
   close: () => void;
 }): ReactElement {
   const api = useStudioApi();
   const owner = studioPrincipalId();
   const [view, set] = useState<RoomAssignmentView>();
-  const [instruction, edit] = useState("");
+  const [instruction, edit] = useState(
+    handoff?.instruction.slice(0, 1200) ?? "",
+  );
   const [thread, connect] = useState<{ assignment: string; root: string }>();
   const [saving, save] = useState(false);
   const [failed, fail] = useState(false);
@@ -171,7 +175,14 @@ export function RoomAssignment({
       try {
         if (!owner || studioPrincipalId() !== owner)
           throw new Error("Account changed");
-        const result = await api.roomAssignment(roomId, owner, action);
+        const result = await api.roomAssignment(
+          roomId,
+          owner,
+          action,
+          action.action === "start" && handoff
+            ? { id: handoff.id, hash: handoff.hash, confirmed: true }
+            : undefined,
+        );
         if (ticket !== version.current || studioPrincipalId() !== owner) return;
         set(result);
         fail(false);
@@ -186,7 +197,7 @@ export function RoomAssignment({
         if (ticket === version.current) save(false);
       }
     },
-    [api, owner, roomId],
+    [api, owner, roomId, handoff?.id, handoff?.hash],
   );
   useEffect(() => {
     void run({ action: "check" });
@@ -222,6 +233,12 @@ export function RoomAssignment({
           <p role="status">Checking…</p>
         ) : view.state === "idle" ? (
           <>
+            {handoff && handoff.instruction.length > 1200 && (
+              <small>
+                Only the first 1,200 characters were copied. Check the draft
+                before starting.
+              </small>
+            )}
             <textarea
               className={chatClass("", chatLayout.input)}
               aria-label="Assignment instructions"

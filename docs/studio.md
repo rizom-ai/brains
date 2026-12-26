@@ -292,6 +292,22 @@ Tap your initial → **Your account**. Check your name, role and Brain before ma
 2. Follow the instructions for your assistant there. Use the address that page gives you, not the handbook URL. Check the destination and the account before approving access. Do not paste a passkey or setup link into chat.
 3. Ask the assistant to find a harmless note you can already open in Studio. Ask for its title and a quote. Compare both with the original before using real material. The assistant is a separate service; review what it will receive.
 
+## Private background briefings
+
+In **Chat → For you → Briefing**, choose **Set up a background briefing**, one project, the first daily time within 24 hours, and a day for the weekly review. **Start private checks** enables 28 days of checks on the running web host, even when Studio is closed. This needs server encryption. The times are fixed intervals from the first edition, so local time can shift with daylight saving. A missed edition is skipped, not replayed.
+
+- Open **Background briefing** for the latest check, daily briefing and weekly review. These are private, not messages, calendar entries or shared reports. **Review before saving** opens a separate draft. Check the text and audience before sharing it. **Stop and forget checks** removes the schedule and its results, not a record already saved.
+- Every 15 minutes the server checks the selected brief and up to 500 readable cards, assignments, milestones, decisions, insights and reviews in that project. An incomplete read is not a complete briefing. A removed project, archived brief or lost project access ends monitoring. Checks use dates, ownership, status and explicit links, not an AI model or private conversation history. The encrypted results store references and reasons, not a copy of the documents.
+- The next check can show a completed commitment or a newly unblocked card. A missing prerequisite does not count as done. A report filters out items no longer visible or relevant when opened, so it is not a historical audit. The weekly review covers recent decisions, completed work and outstanding risks. There is no automatic posting or change to the administrative Inbox.
+
+## From a signal to an action
+
+**Home → Projects → Team pulse → Goals and outcomes** connects each open milestone to the goals of the projects it belongs to. A shared milestone counts linked cards once. A goal with no visible open milestone, or a milestone with no visible linked cards, is a reason to check the plan, not proof that work has stopped.
+
+In a project, open **Project health → What to do next**. Inspect prerequisite chains, conflicting deadlines and work ready to start. The warnings are rules, not estimated completion dates. Project memory lists current decisions and lessons, with explicit links to outcomes where available. When deadlines conflict, prerequisites finish or assignments await review, admins can prepare a corresponding restricted playbook draft. It contains no copied project text. Activate and run it separately; the guide asks for a fresh check and approval before creating a review.
+
+Under **Project records & brief**, the named coordinator of a proposed or working assignment can choose **Prepare private run**. Choose a room with the brain, edit the instructions and select **Start assignment**. Only the reviewed instructions and recent readable room messages are analyzed. The server checks the source revision and coordinator before starting. It uses the existing private room run, not a second queue. Return through the room or **For you → Assignments**. The result stays private until separately shared; the shared status and owner are not changed by running an analysis.
+
 ## Planning and reviewing project work
 
 **Home → Projects → Team pulse** shows a rolling seven-day review of work you can see. Open cards count once across projects. Overlap means the same card or the same assigned person in more than one project, not a match by title. The pulse lists recently updated completed cards and decisions, current risks and assignments awaiting review. It refreshes while Projects is open. It does not send a weekly message or save a report by itself.
