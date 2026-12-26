@@ -79,7 +79,12 @@ function buildAppImports(options: {
   hasRefs: boolean;
   hasConventions?: boolean;
 }): string[] {
-  const appImports = ["resolve", "handleCLI", "parseInstanceOverrides"];
+  const appImports = [
+    "resolve",
+    "handleCLI",
+    "parseBrainYaml",
+    "ConsoleLogger",
+  ];
 
   if (options.hasRefs) {
     appImports.push("registerPackage");
@@ -116,9 +121,11 @@ function buildEntrypointSource(options: EntrypointSourceOptions): string {
     ...options.registrationLines,
     "",
     `const yaml = readFileSync(join(process.cwd(), "brain.yaml"), "utf-8");`,
-    `const overrides = parseInstanceOverrides(yaml);`,
+    `const brainYaml = parseBrainYaml(yaml);`,
+    `const { overrides } = brainYaml;`,
     ...(options.effectiveOverridesLine ? [options.effectiveOverridesLine] : []),
-    `const config = resolve(definition, process.env, ${options.configOverridesVariable});`,
+    // Says what brain.yaml gets wrong, as the published `brain start` does.
+    `const config = resolve(definition, process.env, ${options.configOverridesVariable}, ConsoleLogger.getInstance(), brainYaml);`,
     `await handleCLI(config);`,
     "",
   ].join("\n");

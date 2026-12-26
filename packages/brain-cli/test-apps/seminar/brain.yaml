@@ -40,7 +40,5 @@ plugins:
       repo: rizom-ai/canonical-seminar-test-content
       gitUrl: file:///tmp/canonical-seminar-offline-test-content.git
       bootstrapFromSeed: true
-  onboarding:
-    enabled: false
   site-builder:
     autoRebuild: false

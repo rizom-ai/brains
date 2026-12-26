@@ -276,8 +276,14 @@ describe("built binary boot smoke", () => {
           "bundles:",
           "  - core",
           "plugins:",
-          "  onboarding:",
-          "    enabled: false",
+          // The first exists but no selected bundle has it.
+          "  analytics:",
+          "    cloudflare: {}",
+          "site:",
+          "  varient: wide",
+          "permissions:",
+          "  entityActions:",
+          "    notee: { create: trusted }",
           "",
         ].join("\n"),
       );
@@ -301,6 +307,19 @@ describe("built binary boot smoke", () => {
       const output = `${startup.stdout}${startup.stderr}`;
 
       expect(startup.exitCode, output).toBe(0);
+      // Each named once, and nothing else about brain.yaml.
+      const reported = output
+        .split("\n")
+        .filter((line) => line.includes("brain.yaml "));
+      expect(reported).toEqual([
+        expect.stringContaining('plugins names "analytics", which exists but'),
+        expect.stringContaining(
+          'site names "varient", which is not a setting there; it is ignored. Did you mean "variant"?',
+        ),
+        expect.stringContaining(
+          'permissions.entityActions names "notee", which is not an entity type of this brain; it is ignored. Did you mean "note"?',
+        ),
+      ]);
       expect(output).toContain("A2A interface registered in tool-only mode");
       expect(output).not.toContain("Production server listening");
       expect(output).not.toContain(

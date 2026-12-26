@@ -192,8 +192,6 @@ add: [analytcs]
 plugins:
   directory-sync: { interval: 5 }
   directory-snyc: { interval: 9 }
-  analytics: { site: x }
-  chat: { room: y }
   playbook: { on: true }
 `),
       logger,
@@ -201,7 +199,6 @@ plugins:
 
     expect(pluginIds(config)).toEqual(["directory-sync"]);
     expect(configs).toEqual([{ interval: 5 }]);
-    // A known capability the bundles leave out is not a mistake.
     expect(warnings).toEqual([
       'brain.yaml add names "analytcs", which is not a capability or interface of this brain; it is ignored. Did you mean "analytics"?',
       'brain.yaml plugins names "directory-snyc", which is not a capability or interface of this brain; it is ignored. Did you mean "directory-sync"?',

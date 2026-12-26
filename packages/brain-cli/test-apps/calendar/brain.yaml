@@ -35,5 +35,3 @@ plugins:
       repo: rizom-ai/canonical-calendar-test-content
       gitUrl: file:///tmp/canonical-calendar-offline-test-content.git
       bootstrapFromSeed: true
-  onboarding:
-    enabled: false

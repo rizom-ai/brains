@@ -37,7 +37,5 @@ plugins:
       repo: rizom-ai/rizom-work-test-content
       gitUrl: file:///tmp/rizom-work-offline-test-content.git
       bootstrapFromSeed: true
-  onboarding:
-    enabled: false
   site-builder:
     autoRebuild: false

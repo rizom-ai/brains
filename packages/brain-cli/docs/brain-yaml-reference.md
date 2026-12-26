@@ -348,7 +348,7 @@ plugins:
     initialSync: true
 ```
 
-A key that names no member of this brain, such as a misspelled one or a member a release removed, does not stop the start: its settings are ignored and the log names it, with the near name if there is one. `add`, `remove` and `jobQueue.slots` do the same.
+A key that names no member of this brain, such as a misspelled one or a member a release removed, does not stop the start: its settings are ignored and the log names it, with the near name if there is one. `add`, `remove` and `jobQueue.slots` do the same. Settings for a member that exists but that no selected bundle brings are ignored too, and the log says so.
 
 `brain.yaml` cannot load an external plugin package. A plugin entry with a `package` field uses the removed alpha contract and fails validation. An external plugin is a declarative package that a brain-definition package composes with `use()` in `defineBrain()`:
 
@@ -476,6 +476,8 @@ permissions:
 `publish` also decides who may make an entry `public`, whatever its status. Someone without it saves a new entry as `shared` unless they choose another level they may set, and goes on editing one that is public already. A file imported by directory sync keeps the visibility it states.
 
 Principal seeds are unioned. Effective policy follows plugin, definition, bundle, then instance precedence, subject to validation that publishing cannot be looser than updating.
+
+An entity type this brain does not have, under `entityActions` or `groupActions`, sets nothing: the log names it at start, with the near name if there is one. So does a field `permissions` or `site` does not have.
 
 ### `groupActions`
 

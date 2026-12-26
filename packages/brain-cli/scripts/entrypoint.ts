@@ -67,7 +67,7 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
 
   const {
     resolve,
-    parseInstanceOverrides,
+    parseBrainYaml,
     InstanceOverridesParseError,
     App,
     handleCLI,
@@ -77,9 +77,9 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
     await import("../src/lib/register-conventional-site-theme");
 
   const yaml = readFileSync(join(cwd, "brain.yaml"), "utf-8");
-  let overrides;
+  let brainYaml;
   try {
-    overrides = parseInstanceOverrides(yaml);
+    brainYaml = parseBrainYaml(yaml);
   } catch (err) {
     // Printed before the brain's logging is configured; still names the
     // child it came from.
@@ -94,6 +94,8 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
     }
     process.exit(1);
   }
+
+  const { overrides } = brainYaml;
 
   // Dynamically import @-prefixed package refs from brain.yaml
   // (site.package, plugin config values) and register them in the
@@ -118,6 +120,7 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
     process.env,
     effectiveOverrides,
     reportsSettings ? ConsoleLogger.getInstance() : undefined,
+    brainYaml,
   );
 
   if (flags.operation === "migrate") {
