@@ -487,7 +487,7 @@
         {
           "id": "system_status",
           "name": "system_status",
-          "description": "Get system status including version, background work, and the web surfaces the caller can open, with their paths; trusted callers also get the model and entity totals. Report only the paths it lists; when a surface the user asks about is not listed, say its path was not reported.",
+          "description": "Get system status and the web surfaces the caller can open, with their paths; trusted callers also get the version, background work, the model and entity totals. Report only the paths it lists; when a surface the user asks about is not listed, say its path was not reported.",
           "tags": [],
           "examples": []
         },

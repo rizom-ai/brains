@@ -264,6 +264,7 @@ export class Shell implements IShell {
               agentCapabilities: this.agentCapabilities,
               query: (prompt, context) => this.query(prompt, context),
               getAppInfo: () => this.getAppInfo(),
+              getReadiness: () => this.getRuntimeReadiness(),
               getCapacity: () => this.getCapacity(),
               pageUrlOf: (entry) =>
                 entityPageUrl(

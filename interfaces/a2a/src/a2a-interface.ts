@@ -70,7 +70,6 @@ import {
   type SearchAllowance,
 } from "./search-allowance";
 import { A2A_MAX_REQUEST_BYTES, readRequestText } from "./request-body";
-import packageJson from "../package.json";
 import { withHeaders } from "@brains/utils/http-response";
 import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
 
@@ -212,7 +211,6 @@ async function agentCardOf(
   return buildAgentCard({
     character: runtime.identity.get(),
     profile: runtime.identity.getProfile(),
-    version: packageJson.version,
     ...(runtime.domain ? { domain: runtime.domain } : {}),
     ...(config.organization ? { organization: config.organization } : {}),
     profileKind: runtime.profileKinds.getResolved(),

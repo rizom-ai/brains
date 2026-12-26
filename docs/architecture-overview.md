@@ -458,7 +458,9 @@ gets statuses only: readiness, and on `/health/operate` each check and daemon by
 name and status plus the app version, which deploy verification reads. An admin,
 and a request made on the brain's own machine, also gets uptime and bounded
 process, queue, and causal-work resource signals. Entity counts and totals stay
-on authenticated surfaces. Generated
+on authenticated surfaces. `system_status` tells a public caller only whether the
+brain is ready and which public pages it has, and the public Agent Card's
+`version` is the agent's own, not the software's. Generated
 containers probe liveness, while generated host deployment artifacts install a
 restart-budgeted systemd
 watchdog that preserves container diagnostics before restarting a persistently

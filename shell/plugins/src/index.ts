@@ -804,7 +804,6 @@ export { AppInfoSchema, type AppInfo } from "./contracts/app-info";
 export { toPublicAppInfo } from "./base/public-app-info";
 export {
   publicHealthInfoSchema,
-  publicStatusInfoSchema,
   toOperatorHealthInfo,
   toOperatorRuntimeReadiness,
   toPublicHealthInfo,
@@ -818,7 +817,6 @@ export {
   type PublicHealthInfo,
   type PublicOperationalStatus,
   type PublicRuntimeReadiness,
-  type PublicStatusInfo,
 } from "./contracts/public-health";
 export {
   OperationalHealthRegistry,

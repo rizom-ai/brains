@@ -1,6 +1,5 @@
 import { z } from "@brains/utils/zod";
 import type { AppInfo } from "./app-info";
-import { backgroundWorkInfoSchema } from "./runtime-app-info";
 import type {
   RuntimeHealthCheck,
   RuntimeProjectionCircuitSignal,
@@ -69,24 +68,6 @@ export const publicHealthInfoSchema: z.ZodObject<{
 });
 
 export type PublicHealthInfo = z.output<typeof publicHealthInfoSchema>;
-
-/**
- * `system_status` for a public caller. Daemons stay out of that tool at every
- * level, so its output stays compact and stable across calls. Entry counts,
- * entity and embedding totals, models, endpoints and interactions are operator
- * data and stay on authenticated surfaces.
- */
-export const publicStatusInfoSchema: z.ZodObject<{
-  version: z.ZodString;
-  uptime: z.ZodNumber;
-  backgroundWork: typeof backgroundWorkInfoSchema;
-}> = z.object({
-  version: z.string(),
-  uptime: z.number(),
-  backgroundWork: backgroundWorkInfoSchema,
-});
-
-export type PublicStatusInfo = z.output<typeof publicStatusInfoSchema>;
 
 export function toOperatorHealthInfo(info: AppInfo): OperatorHealthInfo {
   return {
@@ -175,7 +156,7 @@ export function toOperatorRuntimeReadiness(
   };
 }
 
-/** `/health/ready` for a caller without a session. */
+/** `/health/ready`, and `system_status`, for a public caller. */
 export type PublicRuntimeReadiness = Pick<RuntimeReadiness, "status">;
 
 export function toPublicRuntimeReadiness(
