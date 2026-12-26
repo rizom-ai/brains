@@ -16,7 +16,11 @@ import type {
 } from "./entity-grouping";
 import { SHELL_CHANNELS } from "@brains/contracts";
 import type { EntityDB } from "./db";
-import type { RecordWithGroups } from "./entity-service-types";
+import type {
+  RecordWithGroups,
+  ArtifactRequest,
+  ArtifactReview,
+} from "./entity-service-types";
 import { dbUrlToPath, type EmbeddingDB } from "./db/embedding-db";
 import type {
   EntityDbConfig,
@@ -90,6 +94,7 @@ import type { SharingRecord, SharingTarget } from "./entity-sharing";
 import { EntityQueries } from "./entity-queries";
 import { EntityMutations } from "./entity-mutations";
 import { EntityMaintenance } from "./entity-maintenance";
+import { reviewArtifact } from "./artifact-review";
 import { expiredStubPage } from "./generation-retention";
 import type {
   EntityReadText,
@@ -614,6 +619,22 @@ export class EntityService implements IEntityService {
     await this.initialize();
     this.indexReady = false;
     return this.entityMutations.backfillMissingEmbeddings();
+  }
+
+  public async reviewArtifact(
+    request: ArtifactRequest,
+    mentionedInChat: (id: string) => Promise<boolean>,
+  ): Promise<ArtifactReview | null> {
+    await this.initialize();
+    return reviewArtifact(
+      this.db,
+      this.entityRegistry,
+      this.entitySerializer,
+      this.entityQueries,
+      this.jobQueueService,
+      request,
+      mentionedInChat,
+    );
   }
 
   public async expireGenerationStubs(

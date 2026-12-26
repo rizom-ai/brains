@@ -24,6 +24,7 @@ import { z } from "@brains/utils/zod";
 import { parseEntryAddress } from "@brains/utils/entry-address";
 import { renderEditorShellHtml, studioShellPolicy } from "./editor-shell";
 import { studioAppRoutes } from "./installable";
+import { cleanupRoutes } from "./cleanup-routes";
 import { normalizeStudioBasePath } from "./studio-paths";
 import {
   resolveStudioChatApiPath,
@@ -340,6 +341,11 @@ export function createEditorRoutes(
       roomPlan: options.roomPlan,
     }),
     ...commentsRoutes({ api, getContext }),
+    ...cleanupRoutes({
+      api,
+      getContext,
+      recordAuditEvent: options.recordAuditEvent,
+    }),
     ...sharingRoutes({
       api,
       getContext,

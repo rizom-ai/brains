@@ -116,6 +116,12 @@ export function answerGenerateFromSources(
         interfaceType: request.interfaceType,
         actor: request.actor,
         userPermissionLevel: request.userPermissionLevel,
+        ...(request.reviewedFailure && {
+          reviewedFailure: {
+            entityType: request.entityType,
+            ...request.reviewedFailure,
+          },
+        }),
       };
       const answer = toolAnswerSchema.parse(
         await generate.handler(

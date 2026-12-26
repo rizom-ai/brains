@@ -660,6 +660,7 @@ export function createMockEntityService(
     countEmbeddings: async (): Promise<number> => 0,
     backfillMissingEmbeddings: async () => ({ queued: 0, skipped: 0 }),
     backfillMissingReads: async () => ({ queued: 0 }),
+    reviewArtifact: async () => null,
     expireGenerationStubs: async () => 0,
     fileTextOf: async () => undefined,
     searchTextOf: async (entity: BaseEntity) => entity.content,

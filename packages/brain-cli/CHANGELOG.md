@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- [#2038](https://github.com/rizom-ai/brains/pull/2038) [`540757e`](https://github.com/rizom-ai/brains/commit/540757ebbfbb3093d1f0e598672fd66251bab0dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public dashboard shows Top Wishes again, under About & connect: the ten wishes asked for most, with their titles and the number of requests. Declined wishes are left out and no longer take up places, so a wish asked for often is listed however long ago it was last updated. Visitors do not get a wish's status or priority. A brain without the `wishlist` add-on, or without wishes, shows no list.
+
 ## 0.2.0-alpha.1244
 
 ### Patch Changes

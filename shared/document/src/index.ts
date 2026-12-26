@@ -14,6 +14,7 @@ export type {
   DocumentMimeType,
   DocumentOrigin,
 } from "./schemas/document";
+export { normalizeDocumentId, retirableRender } from "./lib/render-version";
 export { documentOrigin, withDocumentOrigin } from "./lib/document-origin";
 export {
   createDocumentEntity,

@@ -1,0 +1,622 @@
+/* @jsxImportSource react */
+import { Button, ConfirmDialog } from "@brains/app-ui-react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
+import {
+  CLEANUP_PAGE_SIZE,
+  type CleanupCopy,
+  type CleanupPage,
+} from "../../src/cleanup-contract";
+import { studioDocumentsPath, studioEntityPath } from "../../src/studio-paths";
+import { useStudioApi } from "./studio-api-context";
+import { accountClass as css } from "./studio-account.styles";
+import { cleanupStyles as s } from "./studio-cleanup.styles";
+import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
+import { headStyles } from "./studio-page-head.styles";
+
+const date = (value: string | number): string =>
+  new Date(value).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+const moment = (value: string | number): string =>
+  new Date(value).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+const quantity = (n: number, one: string, many = one + "s"): string =>
+  `${n} ${n === 1 ? one : many}`;
+const detail = css("", s.detail);
+interface Choice {
+  ticket: string;
+  label: string;
+}
+interface Review {
+  items: Choice[];
+  attempt: boolean;
+}
+
+function Comparison({
+  copy,
+  basePath,
+}: {
+  copy: CleanupCopy;
+  basePath: string;
+}): ReactElement {
+  return (
+    <div className={css("", s.pair)}>
+      {[copy.older, copy.newer].map((file) => (
+        <div key={file.id}>
+          <strong>
+            {file === copy.older ? "Older copy" : "Newer copy · kept"}
+          </strong>
+          <p className={detail}>
+            {moment(file.created)}
+            {file.pages ? ` · ${quantity(file.pages, "page")}` : ""}
+          </p>
+          <a
+            href={studioDocumentsPath(basePath, file.id)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open {file.title} ↗
+          </a>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Copies({
+  copies,
+  basePath,
+  review,
+}: {
+  copies: CleanupCopy[];
+  basePath: string;
+  review: (value: Review) => void;
+}): ReactElement {
+  const [picked, setPicked] = useState(new Set<string>());
+  const [compare, setCompare] = useState<string>();
+  const checked = copies.filter((c) => picked.has(c.ticket));
+  const all = checked.length === copies.length;
+  return (
+    <section>
+      <div className={css("", s.intro)}>
+        <svg
+          className={css("", s.icon)}
+          viewBox="0 0 60 56"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        >
+          <rect
+            x="10"
+            y="10"
+            width="31"
+            height="39"
+            rx="3"
+            transform="rotate(-17 25 30)"
+          />
+          <rect
+            x="16"
+            y="7"
+            width="30"
+            height="40"
+            rx="3"
+            fill="var(--console-bg)"
+            transform="rotate(-7 31 27)"
+          />
+          <g transform="rotate(9 35 28)">
+            <path d="M22 7h21l8 8v33H22z" fill="#dff16b" stroke="#282d20" />
+            <path d="M43 7v9h8M28 23h16m-16 6h16m-16 6h10" stroke="#282d20" />
+          </g>
+        </svg>
+        <div>
+          <h2 className={css("", s.title)}>
+            {quantity(copies.length, "older copy", "older copies")} you can
+            remove
+          </h2>
+          <p className={detail}>
+            A newer version of each file exists. We found no links to these
+            copies in this brain.
+          </p>
+        </div>
+      </div>
+      <div className={css("", s.panel)}>
+        <div className={css("", s.row, s.columns)}>
+          <label className={css("", s.name)}>
+            <input
+              className={css("", s.check)}
+              type="checkbox"
+              checked={all}
+              ref={(box) => {
+                if (box) box.indeterminate = !all && !!checked.length;
+              }}
+              onChange={() =>
+                setPicked(new Set(all ? [] : copies.map((c) => c.ticket)))
+              }
+            />
+            Select all on this page
+          </label>
+          <span className={css("", s.wide)}>Older copy</span>
+          <span className={css("", s.wide)}>Newer copy · kept</span>
+        </div>
+        {copies.map((copy) => {
+          const { older, newer, ticket } = copy;
+          const pickedHere = picked.has(ticket);
+          const show = compare === ticket;
+          const sameDay = date(older.created) === date(newer.created);
+          const showDate = sameDay ? moment : date;
+          return (
+            <Fragment key={ticket}>
+              <div className={css("", s.row, pickedHere && s.selected)}>
+                <label className={css("", s.name)}>
+                  <input
+                    type="checkbox"
+                    className={css("", s.check)}
+                    checked={pickedHere}
+                    aria-label={`Select ${older.title}, ${moment(older.created)}`}
+                    onChange={() => {
+                      const next = new Set(picked);
+                      if (pickedHere) next.delete(ticket);
+                      else next.add(ticket);
+                      setPicked(next);
+                    }}
+                  />
+                  <span>
+                    <strong>{older.title}</strong>
+                    <br />
+                    <small className={detail}>{older.format}</small>
+                  </span>
+                </label>
+                <span className={css("", s.date)}>
+                  <span className={css("", s.narrow)}>Older: </span>
+                  {showDate(older.created)}
+                </span>
+                <span className={css("", s.date, s.keep)}>
+                  ✓ <span className={css("", s.narrow)}>Keep: </span>
+                  {showDate(newer.created)}
+                </span>
+                <div className={css("", s.compare)}>
+                  <Button
+                    variant="ghost"
+                    aria-expanded={show}
+                    aria-label={`${show ? "Close comparison for" : "Compare"} ${older.title}`}
+                    onClick={() => setCompare(show ? undefined : ticket)}
+                  >
+                    {show ? "Close" : "Compare"}
+                  </Button>
+                </div>
+              </div>
+              {show && <Comparison copy={copy} basePath={basePath} />}
+            </Fragment>
+          );
+        })}
+        <div className={css("", s.bar)}>
+          <div>
+            <strong aria-live="polite">
+              {checked.length
+                ? `${checked.length} of ${copies.length} selected`
+                : "Select the older copies to remove"}
+            </strong>
+            <div className={detail}>
+              Links outside this brain can’t be checked.
+            </div>
+          </div>
+          <Button
+            disabled={!checked.length}
+            onClick={() =>
+              review({
+                attempt: false,
+                items: checked.map(({ ticket, older }) => ({
+                  ticket,
+                  label: `${older.title} · ${moment(older.created)}`,
+                })),
+              })
+            }
+          >
+            Review removal →
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function OtherTasks({
+  page,
+  basePath,
+  review,
+  retry,
+}: {
+  retry: (ticket: string) => void;
+  page: CleanupPage;
+  basePath: string;
+  review: (value: Review) => void;
+}): ReactElement {
+  const [attempts, showAttempts] = useState(false);
+  const [protectedFiles, showProtected] = useState(false);
+  return (
+    <>
+      {page.attempts.length > 0 && (
+        <section className={css("", s.part)}>
+          <div className={css("", s.partHead)}>
+            <div>
+              <h2 className={css("", s.summary)}>
+                {quantity(page.attempts.length, "failed attempt")}
+              </h2>
+              <p className={detail}>
+                Nothing was created. You can remove the empty entries now.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              aria-expanded={attempts}
+              onClick={() => showAttempts(!attempts)}
+            >
+              {attempts ? "Hide attempts" : "Review attempts"}
+            </Button>
+          </div>
+          {attempts && (
+            <>
+              <p className={detail}>
+                Unused, unchanged entries are eligible for automatic removal 30
+                days after failure. If the original request isn’t available,
+                start again where you made it.
+              </p>
+              {page.attempts.map((a) => {
+                const label = `${a.title} · ${a.type} · ${moment(a.failedAt)}`;
+                return (
+                  <div key={a.ticket} className={css("", s.item, s.partHead)}>
+                    <div>
+                      <strong>{a.title}</strong>
+                      <p className={detail}>
+                        {a.type} · Failed {moment(a.failedAt)}
+                      </p>
+                    </div>
+                    {a.retryable && (
+                      <Button
+                        variant="outline"
+                        aria-label={`Retry ${label}`}
+                        onClick={() => retry(a.ticket)}
+                      >
+                        Retry
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      aria-label={`Remove entry ${label}`}
+                      onClick={() =>
+                        review({
+                          attempt: true,
+                          items: [{ ticket: a.ticket, label }],
+                        })
+                      }
+                    >
+                      Remove entry
+                    </Button>
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </section>
+      )}
+      {page.protected.length > 0 && (
+        <section className={css("", s.part)}>
+          <div className={css("", s.partHead)}>
+            <div>
+              <h2 className={css("", s.summary)}>
+                {quantity(page.protected.length, "older file")} still in use
+              </h2>
+              <p className={detail}>
+                We keep files that other entries or conversations may still
+                refer to.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              aria-expanded={protectedFiles}
+              onClick={() => showProtected(!protectedFiles)}
+            >
+              {protectedFiles ? "Hide uses" : "See where used"}
+            </Button>
+          </div>
+          {protectedFiles &&
+            page.protected.map(({ file, uses }) => (
+              <div key={file.id} className={css("", s.item)}>
+                <strong>
+                  {file.title} · {moment(file.created)}
+                </strong>
+                {uses.length ? (
+                  <ul>
+                    {uses.map((entry) => (
+                      <li key={JSON.stringify([entry.entityType, entry.id])}>
+                        <a
+                          href={studioEntityPath(
+                            basePath,
+                            entry.entityType,
+                            entry.id,
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {entry.title} ↗
+                        </a>{" "}
+                        · {entry.entityType}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={detail}>
+                    A reference was found, but its details aren’t available
+                    here.
+                  </p>
+                )}
+              </div>
+            ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+export default function StudioCleanup({
+  basePath,
+}: {
+  basePath: string;
+}): ReactElement {
+  const api = useStudioApi();
+  const [offset, setOffset] = useState(0);
+  const [refresh, setRefresh] = useState(0);
+  const [page, setPage] = useState<CleanupPage>();
+  const [review, setReview] = useState<Review>();
+  const [retry, setRetry] = useState<{
+    ticket: string;
+    summary: string;
+    preview: string;
+  }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const [results, setResults] = useState<string[]>([]);
+  const result = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    setError(false);
+    setPage(undefined);
+    void api.cleanupPage(offset, controller.signal).then(
+      (value) => {
+        if (!controller.signal.aborted) setPage(value);
+      },
+      () => {
+        if (!controller.signal.aborted) setError(true);
+      },
+    );
+    return (): void => controller.abort();
+  }, [api, offset, refresh]);
+  useEffect(() => {
+    if (results.length) result.current?.focus();
+  }, [results]);
+  const reload = (start: number): void => {
+    setPage(undefined);
+    setOffset(start);
+    setRefresh((x) => x + 1);
+  };
+  async function retryAttempt(ticket: string, confirm = false): Promise<void> {
+    if (busy) return;
+    setBusy(true);
+    try {
+      if (!confirm) {
+        setRetry({ ticket, ...(await api.reviewCleanupRetry(ticket)) });
+        return;
+      }
+      await api.retryCleanup(ticket);
+      setResults(["Retry queued. The refined note is not ready yet."]);
+    } catch {
+      // A lost confirmation response may mean a paid retry is already queued. Never resend it automatically.
+      setResults([
+        confirm
+          ? "Couldn’t confirm whether the retry started. Check before trying again."
+          : "This attempt can’t be retried. Check the original notes.",
+      ]);
+    } finally {
+      setBusy(false);
+    }
+    setRetry(undefined);
+    reload(0);
+  }
+  async function remove(): Promise<void> {
+    if (!review || busy) return;
+    setBusy(true);
+    try {
+      const response = await api.removeCleanup(
+        review.items.map((item) => item.ticket),
+      );
+      setResults(
+        review.items.map(({ ticket, label }) => {
+          const item = response.find((r) => r.ticket === ticket);
+          if (item?.status === "removed") return `Removed: ${label}`;
+          if (item?.status !== "kept")
+            return `Couldn’t verify removal: ${label}`;
+          const reason =
+            item.reason === "used"
+              ? "a link was found"
+              : item.reason === "permission"
+                ? "you no longer have permission"
+                : "the file or its eligibility changed";
+          return `Kept — ${reason}: ${label}`;
+        }),
+      );
+    } catch {
+      // A failed response can follow a partial commit. Refresh rather than guessing which files were removed.
+      setResults([
+        "We couldn’t confirm removal. Check the refreshed list before trying again.",
+      ]);
+    } finally {
+      setBusy(false);
+      setReview(undefined);
+      reload(0);
+    }
+  }
+  return (
+    <div className={css("", s.page, headStyles.inset)}>
+      <StudioPageHead
+        model={{
+          access: studioAccessRequirement("admin"),
+          title: "Cleanup",
+          totals: [],
+        }}
+      />
+      {results.length > 0 && (
+        <div
+          className={css("", s.outcome)}
+          tabIndex={-1}
+          ref={result}
+          role="status"
+        >
+          <strong>Cleanup results</strong>
+          <ul className={css("", s.list)}>
+            {results.map((message, i) => (
+              <li key={i}>{message}</li>
+            ))}
+          </ul>
+          <Button variant="ghost" onClick={() => setResults([])}>
+            Dismiss
+          </Button>
+        </div>
+      )}
+      {error ? (
+        <p role="alert">
+          We couldn’t check every file.{" "}
+          <Button variant="outline" onClick={() => reload(0)}>
+            Check again
+          </Button>
+        </p>
+      ) : !page ? (
+        <p role="status">Checking files and links…</p>
+      ) : (
+        <>
+          {page.copies.length ? (
+            <Copies
+              copies={page.copies}
+              basePath={basePath}
+              review={setReview}
+            />
+          ) : (
+            !page.attempts.length && (
+              <div className={css("", s.intro)}>
+                <h2 className={css("", s.title)}>
+                  {offset || page.more
+                    ? "No items to remove on this page"
+                    : "Nothing to clean up"}
+                </h2>
+              </div>
+            )
+          )}
+          <OtherTasks
+            page={page}
+            basePath={basePath}
+            review={setReview}
+            retry={(ticket) => void retryAttempt(ticket)}
+          />
+          {(offset > 0 || page.more) && (
+            <nav aria-label="Cleanup pages" className={css("", s.bar)}>
+              <Button
+                variant="outline"
+                disabled={!offset}
+                onClick={() => reload(offset - CLEANUP_PAGE_SIZE)}
+              >
+                Previous
+              </Button>
+              Page {offset / CLEANUP_PAGE_SIZE + 1}
+              <Button
+                variant="outline"
+                disabled={!page.more}
+                onClick={() => reload(offset + CLEANUP_PAGE_SIZE)}
+              >
+                Next
+              </Button>
+            </nav>
+          )}
+          <details className={css("", s.help)}>
+            <summary>How cleanup works</summary>
+            <p>
+              We only offer older generated copies and verified empty attempts.
+              We check links again before removal. Uploads, saved history and
+              submitted work stay out of this list. Cleanup never changes what a
+              draft or published post links to.
+            </p>
+          </details>
+        </>
+      )}
+      {retry && (
+        <ConfirmDialog
+          mark="↻"
+          title="Retry this refinement?"
+          titleId="cleanup-retry"
+          pending={busy}
+          cancelLabel="Cancel"
+          confirmLabel="Queue retry"
+          onCancel={() => setRetry(undefined)}
+          onConfirm={() => void retryAttempt(retry.ticket, true)}
+        >
+          <p>{retry.summary}</p>
+          <div className={css("", s.list)}>
+            {retry.preview.split("\n").map((line, i) => (
+              <div key={i}>{line}</div>
+            ))}
+          </div>
+          <p>This uses the current notes and may incur AI charges.</p>
+        </ConfirmDialog>
+      )}
+      {review && (
+        <ConfirmDialog
+          mark="!"
+          titleId="cleanup-confirmation"
+          title={
+            review.attempt
+              ? "Remove this empty entry?"
+              : `Remove ${quantity(review.items.length, "older file")}?`
+          }
+          cancelLabel="Cancel"
+          confirmLabel={
+            review.attempt
+              ? "Remove entry"
+              : `Remove ${quantity(review.items.length, "file")}`
+          }
+          confirmVariant="danger"
+          pending={busy}
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void remove()}
+        >
+          <p>
+            {review.attempt
+              ? "Only the empty entry will be removed. Your source material stays."
+              : "Only these older copies will be removed. The newer files and source documents stay."}
+          </p>
+          <ul className={css("", s.list)}>
+            {review.items.map((item) => (
+              <li key={item.ticket}>{item.label}</li>
+            ))}
+          </ul>
+          <p>
+            We’ll check again and keep anything that changed or is now in use.
+          </p>
+          <p>
+            Links shared outside this brain may stop working.{" "}
+            <strong>You can’t undo this.</strong>
+          </p>
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}
