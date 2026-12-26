@@ -27,6 +27,7 @@ An event is an [`event`](./entity-types-reference.md#event) record: a title, a s
 - An event planned in another time zone shows its own times, and those on this calendar.
 - On a phone a day shows a dot for each event. Tap a day to see its events under the calendar, and tap an event to open it.
 - In chat, or with **Ask** beside the month or an open event, ask the brain to plan, move, change, call off or list events. It uses `calendar_act` (`add`, `reschedule`, `reword` for the title and notes, `details` for the rest) and `calendar_list`, which reads between two moments or a whole `month`, and works out time zone offsets itself.
+- To skip one occurrence, read the event by id with `calendar_list` and send `details` with the complete `excludedDates` list, including the new day. To put a skipped occurrence back, remove that date and pass `open.revision` as `removeExclusionsRevision`. If the event has changed, read it again before restoring the occurrence.
 - A repeating event keeps its clock time when the clocks change.
 - Members see shared events. Admins also see the calendars the brain follows.
 
