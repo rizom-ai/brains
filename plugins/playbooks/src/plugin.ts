@@ -2,6 +2,7 @@ import {
   clipPublicMessage,
   agentActionContract,
   agentContextContract,
+  replyDraftContract,
   lifecycleStarterRegistrationContract,
   playbookSeedContract,
   type PlaybookSeed,
@@ -307,6 +308,19 @@ export function createPlaybooksPackage(
             request.userPermissionLevel,
             request.phase,
           ),
+        }));
+        runtime.answer(replyDraftContract, async ({ request }) => ({
+          missing:
+            (await playbooks.runs.missingFromDraft({
+              conversationId: request.conversationId,
+              level: request.userPermissionLevel,
+              turn: request.turn,
+              content: request.reply,
+              asked: {
+                request: request.question,
+                precedingMessage: request.precedingMessage,
+              },
+            })) ?? null,
         }));
         runtime.answer(playbookProgressContract, async ({ request }) =>
           request.userPermissionLevel === "admin"

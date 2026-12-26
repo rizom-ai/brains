@@ -45,7 +45,7 @@ When playbooks are enabled, each of these capabilities adds an admin guide. Ask 
 | Opportunities | Which opportunities are worth pursuing this week? | `Start playbook opportunity-review.` |
 | Action Board  | Are we going to deliver what we promised?         | `Start playbook board-review.`       |
 
-The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. The brain checks the recommendation after the reply is saved. Ask “Is the review finished?” to check the recorded result. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
+The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. Before a reply is sent, the brain checks that it delivers the review you asked for and rewrites it once if a recommendation is missing. Only the saved reply can complete the review. Ask “Is the review finished?” to check the recorded result. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
 
 Board and Inbox reviews check each blocker against related completed cards and their notes. When you open a blocker, the Board can point to completed cards with notes from the same source. That's a lead, not proof that the work is unblocked.
 

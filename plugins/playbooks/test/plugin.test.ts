@@ -1,5 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
-import { agentActionContract, agentContextContract } from "@brains/contracts";
+import {
+  agentActionContract,
+  agentContextContract,
+  replyDraftContract,
+} from "@brains/contracts";
 import {
   createPlaybookContent,
   parsePlaybookBody,
@@ -561,6 +565,76 @@ describe("PlaybooksPlugin", () => {
       expect(getMessages).toHaveBeenCalledTimes(8);
       expect(judge).toHaveBeenCalledTimes(2);
       expect((await runState(harness, runId)).status).toBe("active");
+    });
+
+    it("says what a review still needs before the reply is sent, and records nothing", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const verdict = {
+        requestScope: "deliver_review",
+        met: false,
+        reason: "The reply lists blockers but recommends no first action.",
+      };
+      const judge = mock(async (_input: { material: string }) => ({
+        verdict,
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      }));
+      Object.assign(harness.getMockShell(), { judge });
+      await installPlaybooks(harness);
+      addPlaybookEntity(
+        harness,
+        { ...playbookBody, states: [transformState, completeState] },
+        "board-review",
+      );
+      const conversationId = "reply-evidence";
+      const runId = await startRun(harness, conversationId, "board-review");
+      const before = await runState(harness, runId);
+      const question = "Now finish it. What is still blocking us?";
+      const check = async (
+        toolCalls = [
+          { toolName: "playbook_manage", ok: true, checkedRunId: runId },
+          { toolName: "action-board_list", ok: true },
+        ],
+        asked = question,
+      ): Promise<unknown> =>
+        replyDraftContract.response.parse(
+          await harness.sendMessage(replyDraftContract.name, {
+            conversationId,
+            userPermissionLevel: "admin",
+            question: asked,
+            precedingMessage: "The review is still open.",
+            reply: "The posters need a room number.",
+            turn: {
+              startedAt: new Date(Date.now() + 1000).toISOString(),
+              retrieved: [],
+              toolCalls,
+            },
+          }),
+        ).missing;
+
+      expect(await check()).toBe(verdict.reason);
+      expect(
+        JSON.parse(judge.mock.calls[0]?.[0].material ?? "{}").review,
+      ).toMatchObject({
+        request: question,
+        precedingMessage: "The review is still open.",
+      });
+      verdict.requestScope = "partial_or_status";
+      expect(await check()).toBeNull();
+      verdict.requestScope = "deliver_review";
+      verdict.met = true;
+      expect(await check()).toBeNull();
+      expect(judge).toHaveBeenCalledTimes(3);
+
+      // A status question and an unreadable request never reach the judge.
+      verdict.met = false;
+      expect(
+        await check([
+          { toolName: "playbook_manage", ok: true, checkedRunId: runId },
+        ]),
+      ).toBeNull();
+      expect(await check(undefined, "x".repeat(8001))).toBeNull();
+      expect(judge).toHaveBeenCalledTimes(3);
+      expect(await runState(harness, runId)).toEqual(before);
     });
 
     it.each([

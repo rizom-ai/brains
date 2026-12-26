@@ -6,7 +6,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { AgentService } from "../src/agent-service";
 import { AIProviderDeclinedError } from "../src/errors";
 import type { AgentResponse } from "../src";
-import type { ChatContext } from "../src/agent-types";
+import type { AgentConfig, ChatContext } from "../src/agent-types";
 import {
   createMockLogger,
   createSilentLogger,
@@ -2827,6 +2827,138 @@ describe("AgentService", () => {
 
         expect(mockGenerate).toHaveBeenCalledTimes(1);
         expect(response.text).not.toContain("Confirmation required");
+      });
+    });
+
+    describe("a reply that leaves out what was asked for", () => {
+      const usage = { inputTokens: 1, outputTokens: 2, totalTokens: 3 };
+      const result = (
+        text: string,
+        steps: BrainAgentResult["steps"] = [],
+      ): BrainAgentResult => ({ text, steps, usage });
+      const call = (
+        toolName: string,
+        output: unknown,
+      ): BrainAgentResult["steps"][number] => ({
+        toolCalls: [
+          {
+            toolCallId: `call-${toolName}`,
+            toolName,
+            input: { action: "status" },
+          },
+        ],
+        toolResults: [{ toolCallId: `call-${toolName}`, toolName, output }],
+      });
+      const status = call("playbook_manage", {
+        success: true,
+        data: { activeRun: { id: "run", status: "active" } },
+      });
+      const list = call("action-board_list", {
+        success: true,
+        data: { cards: ["Posters need a room number"] },
+      });
+      const blockers = "The posters need a room number.";
+      const advice = "Confirm the room first, so the posters can be printed.";
+      const ask = async (
+        check: NonNullable<AgentConfig["replyDraftCheck"]>,
+        ...results: BrainAgentResult[]
+      ): Promise<AgentResponse> => {
+        const remaining = [...results];
+        mockGenerate.mockImplementation(
+          async () => remaining.shift() ?? result("Unexpected"),
+        );
+        return AgentService.createFresh(
+          mockMCPService,
+          mockConversationService,
+          mockCharacterService,
+          mockProfileService,
+          logger,
+          { agentFactory: mockAgentFactory, replyDraftCheck: check },
+        ).chat(
+          "Now finish it. What is still blocking us?",
+          "test-conversation",
+          adminConfirmationContext,
+        );
+      };
+
+      it("asks once more, without tools, from what the turn already read", async () => {
+        const addMessage = mock(mockConversationService.addMessage);
+        mockConversationService.addMessage = addMessage;
+        const check = mock(async () => "No first action is recommended.");
+        const response = await ask(
+          check,
+          result(blockers, [status, list]),
+          result(advice),
+        );
+
+        expect(response.text).toBe(advice);
+        expect(response.usage.totalTokens).toBe(6);
+        expect(check).toHaveBeenCalledTimes(1);
+        expect(check).toHaveBeenCalledWith(
+          expect.objectContaining({
+            question: "Now finish it. What is still blocking us?",
+            reply: blockers,
+            userPermissionLevel: "admin",
+          }),
+        );
+        expect(mockGenerate).toHaveBeenCalledTimes(2);
+        const retry = mockGenerate.mock.calls[1]?.[0];
+        expect(retry?.options.disableTools).toBe(true);
+        const reminder = JSON.stringify(retry?.messages.at(-1));
+        expect(reminder).toContain("No first action is recommended.");
+        expect(reminder).toContain("Posters need a room number");
+        // The saved reply keeps the facts of the turn that did the reading.
+        const saved = JSON.stringify(addMessage.mock.calls.at(-1));
+        expect(saved).toContain(advice);
+        expect(saved).not.toContain(blockers);
+        expect(saved).toContain("action-board_list");
+      });
+
+      it("sends the draft as written when nothing is missing", async () => {
+        const response = await ask(
+          async () => undefined,
+          result(blockers, [status, list]),
+        );
+        expect(response.text).toBe(blockers);
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+      });
+
+      it("sends the draft when the check fails", async () => {
+        const response = await ask(
+          async () => {
+            throw new Error("judge unavailable");
+          },
+          result(blockers, [status, list]),
+        );
+        expect(response.text).toBe(blockers);
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+      });
+
+      it("keeps the draft when the second answer is empty", async () => {
+        const response = await ask(
+          async () => "No first action is recommended.",
+          result(blockers, [status, list]),
+          result(""),
+        );
+        expect(response.text).toBe(blockers);
+      });
+
+      it("never checks a reply that awaits an approval", async () => {
+        const check = mock(async () => "No first action is recommended.");
+        const response = await ask(
+          check,
+          result("", [
+            call("system_update", {
+              needsConfirmation: true,
+              toolName: "system_update",
+              summary: "Update the note?",
+              args: { id: "note" },
+            }),
+          ]),
+        );
+        expect(response.pendingConfirmations).toHaveLength(1);
+        expect(check).not.toHaveBeenCalled();
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
       });
     });
 

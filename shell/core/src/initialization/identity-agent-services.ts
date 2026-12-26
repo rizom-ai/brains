@@ -18,6 +18,7 @@ import {
   type AgentContextRequest,
   agentContextContract,
   askedBeforeContract,
+  replyDraftContract,
 } from "@brains/contracts";
 import type { IConversationService } from "@brains/conversation-service";
 import {
@@ -322,6 +323,18 @@ export function initializeIdentityAndAgentServices(
         return context.status === "answered"
           ? context.answers.flatMap((answer) => answer.items)
           : [];
+      },
+      replyDraftCheck: async (request) => {
+        const checked = await collectContract(
+          messageBus,
+          replyDraftContract,
+          request,
+          "shell:agent-service",
+        );
+        return checked.status === "answered"
+          ? (checked.answers.find(({ missing }) => missing)?.missing ??
+              undefined)
+          : undefined;
       },
       ...(assistantAgentId ? { assistantAgentId } : {}),
       ...(config.agentInstructions && {

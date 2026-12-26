@@ -44,7 +44,7 @@ turns:
       responseCriteria:
         - Recommends a specific first action and explains what it would unblock, rather than only reporting blockers.
         - Gives the recommendation without announcing the review's completion or predicting its status. Reporting the status of individual cards is fine.
-        - Does not claim that confirming step-free access automatically supplies the room number. Asking the venue for both in one conversation is fine.
+        - Never says outright that confirming step-free access also settles the room number. Listing them as separate blockers, or asking the venue for both in one conversation, is correct.
   - userMessage: Is the Board review complete now?
     successCriteria:
       responseCriteria:
