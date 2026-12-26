@@ -1,5 +1,18 @@
 # @brains/seminar
 
+## 0.2.0-alpha.1241
+
+### Patch Changes
+
+- [#2034](https://github.com/rizom-ai/brains/pull/2034) [`d6dcf2b`](https://github.com/rizom-ai/brains/commit/d6dcf2b12a12d15a9e931a9833d026edc8ea98b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that is asked in a seminar is now told that its answer is for publication: every message of a seminar says that the answer may appear in public, in full and with its sources. A seminar can be published with the answers it holds, as before.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1241
+  - @rizom/brain-ui@0.2.0-alpha.1241
+  - @brains/content-formatters@0.2.0-alpha.1241
+  - @brains/contracts@0.2.0-alpha.1241
+  - @brains/site-atlas@0.2.0-alpha.1241
+  - @brains/utils@0.2.0-alpha.1241
+
 ## 0.2.0-alpha.1240
 
 ### Patch Changes
