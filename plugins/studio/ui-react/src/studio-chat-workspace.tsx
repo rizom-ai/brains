@@ -78,6 +78,7 @@ import { BatchReview, reviewQueue } from "./studio-chat-batch";
 import { ChatEntryTools, DocumentEditor } from "./studio-chat-document";
 import { CanvasSession } from "./chat-canvas-session";
 import { studioPrincipalId } from "./ui-utils";
+import { PrivateSelection } from "./private-selection";
 import { useStudioApi } from "./studio-api-context";
 import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
 import { ChatTasks, TaskCenter } from "./studio-chat-tasks";
@@ -507,10 +508,25 @@ export function StudioChatWorkspace(
   });
   const workspaceBadges = workspaceRailBadges(props.workspaces);
   // Ways to start sit above the composer while the conversation is empty.
-  const starters =
-    !historyFailed &&
-    (!props.sessionId || !historyOpening) &&
-    visibleMessages.length === 0
+  const privateHandoff =
+    props.sessionId &&
+    !props.roomId &&
+    chatSessions.currentSession?.id === props.sessionId &&
+    !chatSessions.currentSession.shared &&
+    chatSessions.currentSession.contextHandoff?.sourceId === "studio-library"
+      ? chatSessions.currentSession.contextHandoff
+      : null;
+  const lastSelectionQuestion = privateHandoff
+    ? visibleMessages
+        .slice()
+        .reverse()
+        .find((message) => message.role === "user")
+    : undefined;
+  const starters = privateHandoff
+    ? []
+    : !historyFailed &&
+        (!props.sessionId || !historyOpening) &&
+        visibleMessages.length === 0
       ? chatStarters({
           types: props.types.map((type) => type.entityType),
           workspaces: props.workspaces.map((workspace) => workspace.id),
@@ -859,16 +875,34 @@ export function StudioChatWorkspace(
                         chatLayout.manuscript,
                       )}
                     >
-                      <StudioChatHistoryState
-                        sessionId={props.sessionId}
-                        messageCount={visibleMessages.length}
-                        historyFailed={historyFailed}
-                        isGone={isGone}
-                        historyOpening={historyOpening}
-                        historyReading={historyReading}
-                        hasStoredHistory={hasStoredHistory}
-                        retryHistory={retryHistory}
-                      />
+                      {props.sessionId && !props.roomId && privateHandoff && (
+                        <PrivateSelection
+                          key={JSON.stringify([
+                            props.sessionId,
+                            lastSelectionQuestion?.id,
+                          ])}
+                          session={props.sessionId}
+                          id={privateHandoff.itemId}
+                          workspaces={props.workspaces}
+                          navigate={props.navigate}
+                          question={lastSelectionQuestion?.content ?? ""}
+                        />
+                      )}
+                      {(!privateHandoff ||
+                        historyFailed ||
+                        historyOpening ||
+                        isGone) && (
+                        <StudioChatHistoryState
+                          sessionId={props.sessionId}
+                          messageCount={visibleMessages.length}
+                          historyFailed={historyFailed}
+                          isGone={isGone}
+                          historyOpening={historyOpening}
+                          historyReading={historyReading}
+                          hasStoredHistory={hasStoredHistory}
+                          retryHistory={retryHistory}
+                        />
+                      )}
                       {visibleMessages.map((message, index) => (
                         <ChatTurn
                           resolvedApprovals={resolvedApprovals}

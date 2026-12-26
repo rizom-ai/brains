@@ -53,6 +53,9 @@ import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
 import { projectFacts } from "./project-monitor-source";
+import { studioLibraryContextContract } from "@brains/contracts";
+import { LibraryReader } from "./library-context-read";
+import { LibraryContexts } from "./library-context";
 import { RoomVault } from "./room-vault";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
@@ -184,6 +187,7 @@ interface StudioState {
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
+  readonly libraryReader: LibraryReader | undefined;
   readonly workspaceRegistry: StudioWorkspaceRegistry;
   /** The activity feed and the re-homed widgets Home and History read. */
   readonly overviewRegistry: StudioOverviewRegistry;
@@ -473,6 +477,40 @@ const studioService = defineServicePlugin(
           },
         ),
       );
+      const selectionSealer = runtime.sealer("studio-library-context");
+      const libraryReader = selectionSealer
+        ? new LibraryReader(
+            new LibraryContexts(
+              new RoomVault(
+                slot.runtimeState({
+                  namespace: "library-context",
+                  schema: z.string(),
+                }),
+                selectionSealer,
+              ),
+            ),
+            context,
+            workspaceRegistry,
+            () =>
+              definitionSource?.getEffectiveSnapshot() ?? {
+                groupings: {},
+                issues: [],
+                excludedTypes: [],
+              },
+          )
+        : undefined;
+      runtime.answer(studioLibraryContextContract, async ({ request }) => {
+        if (!libraryReader) return null;
+        const owner = (await runtime.auth()?.listUsers())?.find(
+          (user) =>
+            user.userId === request.userId &&
+            user.personId === request.personId,
+        );
+        if (!owner) return null;
+        return (
+          (await libraryReader.current(owner, request.id))?.summary ?? null
+        );
+      });
       // Chat beside a page asks what the brain reads for it.
       runtime.answer(
         studioPageContextContract,
@@ -550,6 +588,7 @@ const studioService = defineServicePlugin(
         context,
         push,
         sharedChat,
+        libraryReader,
         assignments,
         roomPreferences,
         roomPlan,
@@ -592,6 +631,7 @@ export function createStudioPackage(): ServicePackageDefinition<
         getContext: () => state.context,
         changes: state.changes,
         sharedChat: state.sharedChat,
+        libraryReader: state.libraryReader,
         assignments: state.assignments,
         roomPreferences: state.roomPreferences,
         roomPlan: state.roomPlan,

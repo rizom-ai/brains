@@ -79,6 +79,7 @@ import {
 } from "../../src/form-file-contract";
 import {
   studioCollectionQuerySchema,
+  hierarchyParams,
   type StudioCollectionQuery,
 } from "../../src/collection-query";
 import type { StudioMediaCounts } from "../../src/editor-contracts";
@@ -196,6 +197,10 @@ export function jsonWrite(
   };
 }
 
+import {
+  librarySelectionSchema,
+  type LibraryContext,
+} from "../../src/library-context";
 import {
   preferenceSchema,
   type RoomPreference,
@@ -484,27 +489,50 @@ export class StudioApi {
     );
   }
 
-  private hierarchyParams(
-    entityType: string,
-    query: StudioCollectionQuery,
-  ): URLSearchParams {
-    const page = studioCollectionQuerySchema.parse(query);
-    const params = new URLSearchParams({
-      type: entityType,
-      offset: String(page.offset),
-      limit: String(page.limit),
-    });
-    if (page.prefix) params.set("prefix", JSON.stringify(page.prefix));
-    if (page.place) params.set("place", page.place);
-    if (page.projectId !== undefined) params.set("projectId", page.projectId);
-    if (page.scope !== "folder") params.set("scope", page.scope);
-    if (page.q) params.set("q", page.q);
-    if (page.visibility !== "all") params.set("visibility", page.visibility);
-    if (page.status) params.set("status", page.status);
-    if (page.sort !== "updated-desc") params.set("sort", page.sort);
-    return params;
+  async saveLibraryContext(
+    principal: string,
+    selection: LibraryContext,
+  ): Promise<string> {
+    const init = jsonWrite(selection);
+    const headers = new Headers(init.headers);
+    headers.set("X-Studio-Principal", principal);
+    return z.object({ id: z.uuid() }).parse(
+      await this.requestJson<unknown>(this.path("library-context"), {
+        ...init,
+        headers,
+      }),
+    ).id;
   }
-
+  async readLibraryContext(
+    principal: string,
+    id: string,
+    signal: AbortSignal,
+  ): Promise<{
+    selection: LibraryContext;
+    total: number;
+    modes: string[];
+    preview: { id: string; title: string }[];
+  }> {
+    return z
+      .object({
+        selection: librarySelectionSchema,
+        preview: z
+          .array(z.object({ id: z.string(), title: z.string() }))
+          .max(5),
+        total: z.number().int().nonnegative(),
+        modes: z.array(z.string()),
+      })
+      .parse(
+        await this.requestJson<unknown>(
+          this.path(`library-context?id=${encodeURIComponent(id)}`),
+          {
+            headers: { "X-Studio-Principal": principal },
+            signal,
+            cache: "no-store",
+          },
+        ),
+      );
+  }
   async fetchLibraryView(
     entityType: string,
     query: StudioCollectionQuery,
@@ -513,7 +541,7 @@ export class StudioApi {
     expectedUserId: string,
     signal: AbortSignal,
   ): Promise<LibraryPage> {
-    const params = this.hierarchyParams(entityType, {
+    const params = hierarchyParams(entityType, {
       ...query,
       limit: libraryPageSize,
     });
@@ -535,7 +563,7 @@ export class StudioApi {
     query: StudioCollectionQuery = studioCollectionQuerySchema.parse({}),
     actor?: { principal: string; signal: AbortSignal },
   ): Promise<EntityPage> {
-    const params = this.hierarchyParams(entityType, query);
+    const params = hierarchyParams(entityType, query);
     const page = await this.requestJson<EntityPage>(
       this.path(`hierarchy?${params.toString()}`),
       actor

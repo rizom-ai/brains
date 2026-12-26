@@ -95,6 +95,9 @@ export interface EditorRouteOptions {
   changes?: ChangeFeed | undefined;
   push?: (request: Request, principal: AuthPrincipal) => Promise<Response>;
   sharedChat?: SharedChatHandler | undefined;
+  libraryReader?:
+    | { handle(request: Request, owner: AuthPrincipal): Promise<Response> }
+    | undefined;
   assignments?: RoomAssignments | undefined;
   roomPreferences?: RoomPreferences | undefined;
   roomPlan?: RoomPlan | undefined;

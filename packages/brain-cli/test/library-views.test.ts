@@ -10,6 +10,13 @@ it("keeps the Library selection across views without granting workspace or recor
   const app = createFullPresetApp(
     dir.dir,
     fullPresetYaml + "add: [action-board, opportunity]\n",
+    (config) => ({
+      ...config,
+      shellConfig: {
+        ...config.shellConfig,
+        encryptionKey: crypto.randomUUID(),
+      },
+    }),
   );
   try {
     await app.migrate();
@@ -22,7 +29,11 @@ it("keeps the Library selection across views without granting workspace or recor
       store = shell.getEntityService();
     async function reader(role: "admin" | "trusted"): Promise<{
       userId: string;
-      get: (path: string, expected?: string) => Promise<Response>;
+      get: (
+        path: string,
+        expected?: string,
+        body?: unknown,
+      ) => Promise<Response>;
       view: (type: string, provider: string, mode: string) => Promise<Response>;
     }> {
       const { userId } = await auth.createUser({ role, displayName: role });
@@ -31,17 +42,29 @@ it("keeps the Library selection across views without granting workspace or recor
       const get = async (
         path: string,
         expected = userId,
+        body?: unknown,
       ): Promise<Response> => {
-        const url = new URL("/studio/api/" + path, "https://studio.test");
+        const url = new URL(
+          path.startsWith("/") ? path : "/studio/api/" + path,
+          "https://studio.test",
+        );
         const route = shell
           .getPluginWebRoutes()
           .find(
-            (r) => r.fullPath === url.pathname && r.definition.method === "GET",
+            (r) =>
+              r.fullPath === url.pathname &&
+              r.definition.method === (body ? "POST" : "GET"),
           );
         if (!route) throw Error(path);
         return route.definition.handler(
           new Request(url, {
-            headers: { cookie, "X-Studio-Principal": expected },
+            headers: {
+              cookie,
+              "X-Studio-Principal": expected,
+              origin: url.origin,
+              "Content-Type": "application/json",
+            },
+            ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
           }),
         );
       };
@@ -193,6 +216,43 @@ it("keeps the Library selection across views without granting workspace or recor
     expect(items.filter((r) => r.status === "open")).toHaveLength(2);
     expect(items.find((r) => r.id === "field-0")?.status).toBe("blocked");
     const byPlace = "hierarchy?type=opportunity&place=Pier";
+    const input = {
+      entityType: "opportunity",
+      provider: agenda.id,
+      mode: "map",
+      query: { scope: "collection", place: "Pier" },
+    };
+    const saved = await admin.get("library-context", admin.userId, input);
+    expect(saved.status).toBe(200);
+    const { id } = z.object({ id: z.uuid() }).parse(await saved.json());
+    const ref = `library-context?id=${id}`;
+    const handoff = {
+      version: 1,
+      sourceId: "studio-library",
+      itemId: id,
+      titleSeed: "Private selection",
+    };
+    const chatPath = "/api/chat/context-sessions";
+    const started = await admin.get(chatPath, admin.userId, handoff);
+    expect(started.status, await started.clone().text()).toBe(200);
+    const thread = z
+      .object({ conversationId: z.string() })
+      .parse(await started.json());
+    expect(
+      await (await admin.get(chatPath, admin.userId, handoff)).json(),
+    ).toEqual(thread);
+    expect((await member.get(chatPath, member.userId, handoff)).status).toBe(
+      409,
+    );
+    expect((await member.get(ref)).status).toBe(404);
+    expect((await admin.get(ref, member.userId)).status).toBe(404);
+    expect(await (await admin.get(ref)).json()).toMatchObject({
+      selection: input,
+      total: 1,
+    });
+    expect(
+      (await member.get("library-context", member.userId, input)).status,
+    ).toBe(404);
     expect(await (await admin.get(byPlace)).json()).toMatchObject({ total: 1 });
     for (const presentation of ["board", "calendar", "timeline", "map"])
       expect(
@@ -352,6 +412,21 @@ it("keeps the Library selection across views without granting workspace or recor
         404,
       );
       expect((await admin.get(byPlace)).status).toBe(404);
+      expect((await admin.get(ref)).status).toBe(404);
+      const turn = await admin.get("/api/chat", admin.userId, {
+        id: thread.conversationId,
+        messages: [
+          {
+            role: "user",
+            parts: [{ type: "text", text: "Show those on a calendar" }],
+          },
+        ],
+      });
+      expect(turn.status).toBe(409);
+      expect(await turn.text()).toContain("Private selection unavailable");
+      expect((await admin.get(chatPath, admin.userId, handoff)).status).toBe(
+        409,
+      );
       registry.register(mapProvider);
       expect(
         await read(await admin.view("opportunity", agenda.id, "map")),

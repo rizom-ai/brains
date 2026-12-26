@@ -1,7 +1,9 @@
 import type { AuthPrincipal } from "@brains/contracts";
+import { contextConversationId } from "../src/context-session-handler";
 import {
   agentActionContract,
   createExternalActorId,
+  studioLibraryContextContract,
   studioEntryContextContract,
   studioPageContextContract,
   studioApprovalRequested,
@@ -525,6 +527,83 @@ describe("WebChatPlugin", () => {
       filename: "inbox-source.txt",
       content: expect.stringContaining("Durable context detail"),
     });
+  });
+
+  it("rechecks a private selection on each turn and stops before the agent when access is lost", async () => {
+    const agent = createSpyAgentService();
+    harness.setAgentService(agent);
+    const actor = trustedPrincipal();
+    const handoff = {
+      version: 1 as const,
+      sourceId: "studio-library",
+      itemId: crypto.randomUUID(),
+      titleSeed: "Library",
+    };
+    const id = contextConversationId(actor.personId, handoff);
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation(id, "web-chat", {
+            personId: actor.personId,
+            metadata: JSON.stringify({ contextHandoff: handoff }),
+          }),
+        ],
+        messagesByConversation: { [id]: [] },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const reads: unknown[] = [];
+    harness.subscribe(studioLibraryContextContract.name, async (message) => {
+      reads.push(message.payload);
+      return {
+        success: true,
+        data:
+          reads.length === 1
+            ? {
+                entityType: "exhibition",
+                total: 2,
+                undated: 1,
+                dateLabel: "Opening",
+                modes: ["list", "calendar"],
+              }
+            : null,
+      };
+    });
+    await harness.finalizeRegistration();
+    const turn = async (): Promise<Response> =>
+      requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("http://brain/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            messages: [
+              {
+                role: "user",
+                parts: [{ type: "text", text: "Show those on a calendar" }],
+              },
+            ],
+          }),
+        }),
+      );
+    const response = await turn();
+    expect(response.status).toBe(200);
+    await response.text();
+    expect(agent.chatCalls[0]?.context?.attachments).toMatchObject([
+      {
+        filename: "private-selection.md",
+        content: expect.stringContaining('"undated":1'),
+      },
+    ]);
+    expect((await turn()).status).toBe(409);
+    const expected = {
+      userId: actor.userId,
+      personId: actor.personId,
+      id: handoff.itemId,
+    };
+    expect(reads).toEqual([expected, expected]);
+    expect(agent.chatCalls).toHaveLength(1);
   });
 
   // Chat beside an open entry reads it through Studio on every turn.

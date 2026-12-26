@@ -501,6 +501,20 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/collection-members", { cookie }),
     },
     {
+      routePath: "/studio/api/library-context",
+      request: (cookie) => request("/studio/api/library-context", { cookie }),
+    },
+    {
+      routePath: "/studio/api/library-context",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/library-context", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/hierarchy",
       request: (cookie) => request("/studio/api/hierarchy", { cookie }),
     },

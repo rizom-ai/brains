@@ -254,6 +254,7 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
   ),
   "POST /studio/api/form-trial": entry,
   "PUT /studio/api/image-details": byDefault("a title and alt text"),
+  "POST /studio/api/library-context": ids,
   "POST /studio/api/project-carrier": ids,
   // An address of 2,048 and two keys x 6 = 13 KB
   "POST /studio/api/push": characters(

@@ -386,7 +386,12 @@ export function useStudioNavigationActions(
     (workspaceId: string, query: StudioWorkspaceQuery = {}): void => {
       history.push(
         workspaceId === STUDIO_CHAT_WORKSPACE_ID
-          ? studioChatWorkspacePath(studioBasePath)
+          ? studioChatWorkspacePath(
+              studioBasePath,
+              typeof query["session"] === "string"
+                ? query["session"]
+                : undefined,
+            )
           : workspaceUrlHref(
               studioWorkspacePath(studioBasePath, workspaceId),
               query,
