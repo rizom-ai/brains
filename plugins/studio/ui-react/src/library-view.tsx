@@ -1,5 +1,7 @@
 /** @jsxImportSource react */
-import { useState, type ReactElement } from "react";
+import { useState, useLayoutEffect, type ReactElement } from "react";
+import { z } from "@brains/utils/zod";
+import { historyEntry, tabPlace } from "./tab-places";
 import { useQuery } from "@tanstack/react-query";
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import {
@@ -62,11 +64,24 @@ interface ViewProps {
   phone: boolean;
   open: (id: string, type: string) => void;
 }
+const pages = z.record(
+  z.string().max(40),
+  z.number().int().nonnegative().multipleOf(columnSize),
+);
 export function LibraryView(props: ViewProps): ReactElement {
   const api = useStudioApi(),
     principal = studioPrincipalId();
   const { workspaceId, entityType, query, mode } = props;
-  const [offsets, setOffsets] = useState<Record<string, number>>({});
+  const entry = historyEntry();
+  const key = entry
+    ? `library-page:${entry}:${workspaceId}:${mode}`
+    : undefined;
+  const [offsets, setOffsets] = useState<Record<string, number>>(
+    () => tabPlace(key, pages).saved ?? {},
+  );
+  useLayoutEffect(() => {
+    tabPlace(key, pages).save(offsets);
+  }, [key, offsets]);
   const data = useQuery({
     queryKey: [
       ...studioKeys.entities(entityType),
@@ -146,7 +161,14 @@ function Presentation({
   changePage: (id: string, offset: number) => void;
 }): ReactElement {
   const { rows, totals } = page;
-  const [selected, setSelected] = useState<string>();
+  const entry = historyEntry();
+  const monthPlace = tabPlace(
+    entry ? `library-month:${entry}` : undefined,
+    z.string().regex(/^\d{4}-\d{2}$/),
+  );
+  const [selected, setSelected] = useState<string | undefined>(
+    monthPlace.saved,
+  );
   const controls = {
     renderHead: false,
     components: STUDIO_OPERATOR_COMPONENTS,
@@ -243,7 +265,11 @@ function Presentation({
             <NativeSelect
               aria-label="Month"
               value={grid.month}
-              onChange={(e) => setSelected(e.currentTarget.value)}
+              onChange={(e) => {
+                const month = e.currentTarget.value;
+                monthPlace.save(month);
+                setSelected(month);
+              }}
             >
               {months.map((m) => (
                 <option key={m} value={m}>

@@ -63,11 +63,11 @@ import { hierarchyStyles as hierarchy } from "./studio-hierarchy.styles";
 import type { StudioAppViewProps } from "./app-view-props";
 import type { StudioAppModel } from "./studio-app-model";
 import { PageTextsStatus } from "./section-reference";
-import {
-  LibraryView,
-  PresentationSwitch,
-  type LibraryMode,
-} from "./library-view";
+import { LibraryView, PresentationSwitch } from "./library-view";
+const libraryMode = z.object({
+  provider: z.string(),
+  mode: z.enum(["list", "board", "calendar"]),
+});
 
 function useLibraryPosition(
   loading: boolean,
@@ -141,10 +141,11 @@ export function StudioLibraryPane(
       w.lifecycle?.libraryViews && w.lifecycle.entityType === props.entityType,
   );
   const views = provider?.lifecycle?.libraryViews;
-  const [selection, setSelection] = useState<{
-    provider: string;
-    mode: LibraryMode;
-  }>();
+  const visit = historyEntry();
+  const [selection, setSelection] = useState(
+    () =>
+      tabPlace(visit ? `library-mode:${visit}` : undefined, libraryMode).saved,
+  );
   const mode =
     selection &&
     selection.provider === provider?.id &&
@@ -154,6 +155,10 @@ export function StudioLibraryPane(
       ? selection.mode
       : "list";
   const listing = mode === "list";
+  useLayoutEffect(() => {
+    if (!visit || !selection || selection.provider !== provider?.id) return;
+    tabPlace(`library-mode:${visit}`, libraryMode).save(selection);
+  }, [visit, selection, provider?.id]);
   const [density, setDensity] = useDensityPreference();
   // Only rows with an excerpt or a cover have anything to leave out.
   const compactable = entitySchema.fields.some(
