@@ -1,5 +1,21 @@
 # @brains/docs-chrome
 
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- Updated dependencies [[`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33)]:
+  - @brains/utils@0.2.0-alpha.1244
+  - @rizom/brain-ui@0.2.0-alpha.1244
+
 ## 0.2.0-alpha.1243
 
 ### Patch Changes

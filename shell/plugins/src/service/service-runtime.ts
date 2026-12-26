@@ -49,6 +49,7 @@ import type { OpenOwnerSetting } from "../internal/owner-setting";
 import type { AssignableMember, CapacityReport } from "@brains/contracts";
 import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
 import type { ReadOnlyEntityService } from "@brains/entity-service";
+import type { ServicePluginContext } from "./context";
 import {
   PermissionService,
   type Template,
@@ -282,6 +283,8 @@ export interface ServiceRuntime {
   auth(): AuthBackend | undefined;
   /** Only Studio's authenticated browser routes can use the sharing bridge. */
   entitySharing(): ServiceEntitySharing;
+  /** Studio's checked cleanup inventory. */
+  readonly reviewArtifact: ServicePluginContext["reviewArtifact"];
   /**
    * The records kept for a signed-in person's groups, for the drive, which
    * authenticates each request itself, and the Board, whose cards a group may

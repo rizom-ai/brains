@@ -1,5 +1,35 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- [#2038](https://github.com/rizom-ai/brains/pull/2038) [`540757e`](https://github.com/rizom-ai/brains/commit/540757ebbfbb3093d1f0e598672fd66251bab0dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public dashboard shows Top Wishes again, under About & connect: the ten wishes asked for most, with their titles and the number of requests. Declined wishes are left out and no longer take up places, so a wish asked for often is listed however long ago it was last updated. Visitors do not get a wish's status or priority. A brain without the `wishlist` add-on, or without wishes, shows no list.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1245
+  - @brains/brand-rizom@0.2.0-alpha.1245
+  - @brains/console-theme@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/operator-view-react@0.2.0-alpha.1245
+  - @brains/site-atlas@0.2.0-alpha.1245
+  - @brains/site-composition@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- [#2032](https://github.com/rizom-ai/brains/pull/2032) [`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who opens `/health/ready` learns only whether the brain is ready. Queue, memory and process figures, and the uptime, are kept for an admin and for requests made on the brain's own machine. `/health/operate` still names each check and daemon with its status, and the version, which a deploy is verified by. The public dashboard shows the version and uptime to a signed-in admin only. `system_status` tells a public caller only whether the brain is ready and which pages it can open, and the public Agent Card's `version` no longer names the software build. The `brains-ops` stress run reads the queue inside the container.
+- Updated dependencies [[`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33)]:
+  - @brains/utils@0.2.0-alpha.1244
+  - @brains/sdk@0.2.0-alpha.1244
+  - @brains/site-atlas@0.2.0-alpha.1244
+  - @brains/contracts@0.2.0-alpha.1244
+  - @brains/operator-view-react@0.2.0-alpha.1244
+  - @brains/site-composition@0.2.0-alpha.1244
+  - @brains/console-theme@0.2.0-alpha.1244
+  - @brains/brand-rizom@0.2.0-alpha.1244
+
 ## 0.2.0-alpha.1243
 
 ### Patch Changes

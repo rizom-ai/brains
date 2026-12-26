@@ -305,7 +305,7 @@ Creating a link with `system_create` and `source: { kind: "url", url }` uses the
 
 ### `wish`
 
-Wish entities record a capability or outcome the brain was asked for and no installed tool could fulfill. The assistant creates one unless the user declines; a repeated request raises `requested`.
+Wish entities record a capability or outcome the brain was asked for and no installed tool could fulfill. The assistant creates one unless the user declines; a repeated request raises `requested`. [Wishes](/docs/studio#wishes) says who can make one, who sees it and how to decline it.
 
 Key frontmatter:
 

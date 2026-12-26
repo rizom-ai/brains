@@ -1,0 +1,1308 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cleanup · Studio design preview</title>
+    <style>
+      @font-face {
+        font-family: Plex;
+        src: url(../../test/visual/console/fonts/ibmplexsans-v23-zYXzKVElMYYaJe8bpLHnCwDKr932-G7dytD-Dmu1syxeKYY.woff2);
+        font-weight: 300 600;
+      }
+      @font-face {
+        font-family: Mono;
+        src: url(../../test/visual/console/fonts/ibmplexmono-v20--F63fjptAgt5VM-kVkqdyU8n1i8q1w.woff2);
+      }
+      :root {
+        --paper: #fcfbf6;
+        --white: #fffefa;
+        --ink: #21241e;
+        --dim: #5e6258;
+        --rule: #dedfd5;
+        --rail: #edede4;
+        --lime: #ddf26c;
+        --sage: #f1f6df;
+        --olive: #4d6215;
+        --red: #ad331e;
+        --sand: #f4f3ec;
+        --mono: Mono,monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.5 Plex,
+          "Helvetica Neue",
+          sans-serif;
+        margin: 0;
+        padding-left: 68px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3,
+      b,
+      strong {
+        font-weight: 600;
+      }
+      h1 {
+        letter-spacing: -1.3px;
+        font-size: 36px;
+      }
+      h2 {
+        font-size: 23px;
+        letter-spacing: -0.6px;
+        line-height: 1.25;
+      }
+      h3 {
+        font-size: 18px;
+        letter-spacing: -0.35px;
+        line-height: 1.35;
+      }
+      p {
+        color: var(--dim);
+        margin-top: 4px;
+      }
+      small {
+        color: var(--dim);
+        font-size: 13px;
+      }
+      svg {
+        display: block;
+        flex-shrink: 0;
+      }
+      .ic {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        stroke-width: 1.65;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        background: transparent;
+        border: none;
+        border-radius: 7px;
+        padding: 0;
+      }
+      button,
+      .flex,
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+      button {
+        font-weight: 500;
+        min-height: 40px;
+      }
+      button:hover:not(:disabled),
+      select:hover {
+        background: var(--rail);
+      }
+      button:disabled {
+        cursor: default;
+        color: #60655a;
+        background: #e4e5dd;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #718a20;
+        outline-offset: 3px;
+      }
+      .btn,
+      select {
+        background: var(--white);
+        border: 1px solid #d3d4c9;
+        min-height: 42px;
+        padding: 0 16px;
+        font-weight: 500;
+        font-size: 14px;
+        white-space: nowrap;
+      }
+      .primary,
+      .danger {
+        background: var(--ink);
+        color: white;
+        border: 0;
+        font-weight: 600;
+      }
+      .primary:hover:not(:disabled) {
+        background: #414539;
+      }
+      .danger {
+        background: var(--red);
+      }
+      .danger:hover:not(:disabled) {
+        background: #842614;
+      }
+      .text {
+        font-size: 14px;
+        padding: 0 8px;
+      }
+      .text .ic {
+        width: 16px;
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      aside {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 68px;
+        background: var(--rail);
+        border-right: 1px solid #cccdc4;
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        gap: 5px;
+        color: #54584d;
+      }
+      .logo {
+        height: 30px;
+        width: 30px;
+        color: var(--ink);
+      }
+      aside .logo {
+        margin: 19px 0 26px;
+      }
+      aside span {
+        width: 44px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+      }
+      aside span:last-child {
+        background: var(--lime);
+        border: 1px solid #c4d55f;
+        color: var(--ink);
+      }
+      header {
+        padding: 14px 28px 14px 23px;
+        height: 70px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .crumb {
+        font-size: 13px;
+        gap: 12px;
+      }
+      .crumb b {
+        font-size: 19px;
+        letter-spacing: -0.5px;
+      }
+      .crumb i {
+        font-style: normal;
+        color: #77796d;
+      }
+      .crumb .logo {
+        display: none;
+      }
+      .sample {
+        position: relative;
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+      .sample select {
+        font-size: 13px;
+        padding: 0 29px 0 13px;
+        min-height: 36px;
+        appearance: none;
+        width: 165px;
+        border-radius: 20px;
+        background: transparent;
+      }
+      .sample select:hover {
+        background: var(--sand);
+      }
+      .sample .ic {
+        position: absolute;
+        right: 62px;
+        pointer-events: none;
+        width: 15px;
+      }
+      .avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #546011;
+        color: white;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      main {
+        max-width: 1060px;
+        margin: 23px auto 50px;
+        padding: 0 36px;
+      }
+      .page-title {
+        border-bottom: 2px solid var(--ink);
+        padding-bottom: 11px;
+        margin-bottom: 25px;
+      }
+      .page-title button {
+        color: var(--dim);
+      }
+      .intro {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        margin-bottom: 20px;
+      }
+      .stack {
+        width: 67px;
+        height: 62px;
+      }
+      .intro p {
+        font-size: 15px;
+      }
+      .panel {
+        background: var(--white);
+        border: 1px solid #d5d6cc;
+        border-radius: 11px;
+        overflow: hidden;
+        box-shadow: 0 2px 3px #24251a05;
+        margin-bottom: 22px;
+      }
+      .file {
+        display: grid;
+        grid-template-columns: 46px minmax(210px, 1.65fr) minmax(
+            140px,
+            1fr
+          ) minmax(150px, 1fr) 104px;
+        align-items: center;
+        padding: 0 17px 0 6px;
+        min-height: 70px;
+        border-bottom: 1px solid var(--rule);
+        gap: 5px;
+      }
+      .columns {
+        min-height: 41px;
+        font-size: 13px;
+        color: var(--dim);
+        font-weight: 500;
+        background: var(--sand);
+      }
+      .check {
+        display: grid;
+        place-items: center;
+        width: 100%;
+        align-self: stretch;
+        cursor: pointer;
+      }
+      .check input {
+        cursor: pointer;
+        accent-color: var(--ink);
+        width: 17px;
+        height: 17px;
+        margin: 0;
+      }
+      .picked {
+        background: #f5f8e9;
+      }
+      .name {
+        display: flex;
+        gap: 13px;
+        align-items: center;
+        font-size: 15px;
+        font-weight: 500;
+        line-height: 1.32;
+      }
+      .name small {
+        display: block;
+        font: 11px/1.6 var(--mono);
+        margin-top: 2px;
+      }
+      .art {
+        width: 34px;
+        flex: none;
+        border-radius: 2px;
+        box-shadow: 0 1px 3px #202c171c;
+        outline: 1px solid #24291a15;
+      }
+      .date {
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .date em {
+        font-style: normal;
+        display: none;
+      }
+      .kept {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--olive);
+        font-weight: 500;
+      }
+      .kept .ic {
+        height: 16px;
+        width: 16px;
+      }
+      .compare {
+        justify-self: end;
+        font-size: 14px;
+        gap: 5px;
+        padding: 0 6px;
+      }
+      .compare .ic {
+        width: 14px;
+      }
+      .bar {
+        padding: 14px 21px 14px 20px;
+        background: var(--sand);
+      }
+      .bar strong {
+        font-size: 14px;
+      }
+      .bar .btn {
+        min-width: 164px;
+      }
+      .bar label {
+        font-weight: 500;
+        font-size: 14px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        cursor: pointer;
+      }
+      .bar small {
+        display: block;
+      }
+      .other {
+        display: flex;
+        align-items: center;
+        gap: 17px;
+        padding: 23px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      .other p {
+        font-size: 14px;
+      }
+      .other .btn {
+        min-width: 165px;
+      }
+      .badge {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        color: #51554a;
+        background: var(--rail);
+        flex-shrink: 0;
+      }
+      .badge .ic {
+        height: 22px;
+        width: 22px;
+      }
+      .amber {
+        background: #faecd4;
+        color: #89511c;
+      }
+      .green {
+        color: var(--olive);
+        background: #e5efbf;
+      }
+      .notice {
+        display: flex;
+        align-items: start;
+        gap: 14px;
+        background: var(--sage);
+        border-radius: 9px;
+        padding: 17px;
+        margin-bottom: 22px;
+      }
+      .notice p {
+        font-size: 14px;
+        color: #45532b;
+      }
+      .notice .ic {
+        margin-top: 2px;
+      }
+      .notice button,
+      .close {
+        width: 36px;
+        min-height: 36px;
+      }
+      .notice ul {
+        margin: 5px 0;
+        padding-left: 20px;
+        font-size: 14px;
+      }
+      .empty {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        margin: 36px 0;
+      }
+      .empty + .other {
+        border-top: 1px solid var(--rule);
+      }
+      footer {
+        font: 11px/1.65 var(--mono);
+        color: var(--dim);
+        margin-top: 24px;
+        display: flex;
+        gap: 7px;
+        align-items: center;
+      }
+      footer .ic {
+        width: 15px;
+      }
+      dialog {
+        color: var(--ink);
+        background: var(--paper);
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        padding: 26px;
+        width: min(540px, calc(100vw - 28px));
+        max-height: 90dvh;
+        box-shadow: 0 12px 60px #13150f30;
+      }
+      dialog::backdrop {
+        background: #22241f66;
+      }
+      dialog[open] {
+        animation: show 0.15s ease-out;
+      }
+      @keyframes show {
+        from {
+          opacity: 0;
+          transform: translateY(5px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        dialog[open] {
+          animation: none;
+        }
+      }
+      dialog .line:first-child {
+        margin-bottom: 12px;
+      }
+      dialog h2 {
+        font-size: 24px;
+      }
+      dialog h3 {
+        margin-top: 16px;
+      }
+      dialog p {
+        font-size: 15px;
+        margin-top: 8px;
+      }
+      .close {
+        flex: none;
+      }
+      .actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 24px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .confirm-list {
+        list-style: none;
+        padding: 0;
+        margin: 20px 0 15px;
+        border-top: 1px solid var(--rule);
+      }
+      .confirm-list li {
+        font-size: 14px;
+        padding: 12px 0;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--rule);
+      }
+      .confirm-list small {
+        white-space: nowrap;
+      }
+      .warning {
+        color: #8a311f;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        margin: 18px 0;
+      }
+      .pair .art {
+        width: 100%;
+        margin: 10px 0 8px;
+      }
+      .pair strong {
+        font-size: 14px;
+      }
+      .cover {
+        position: relative;
+      }
+      .cover .title {
+        position: absolute;
+        top: 7%;
+        left: 8%;
+        right: 5%;
+        font-size: clamp(14px, 3vw, 23px);
+        line-height: 1;
+        font-weight: 600;
+        letter-spacing: -0.7px;
+        color: #191f1a;
+      }
+      .cover .issue {
+        display: block;
+        font: 10px var(--mono);
+        margin-top: 8px;
+      }
+      .detail {
+        padding: 16px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+      .detail p {
+        font-size: 14px;
+      }
+      .detail .actions {
+        margin-top: 8px;
+        justify-content: start;
+      }
+      .detail .btn {
+        min-height: 36px;
+      }
+      .detail .name small {
+        font:
+          13px Plex,
+          sans-serif;
+      }
+      .uses {
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 9px 0 0 47px;
+      }
+      .uses .ic {
+        width: 15px;
+      }
+      .question {
+        border-top: 1px solid var(--rule);
+        padding-top: 12px;
+        margin-top: 16px;
+      }
+      .question p {
+        font-size: 14px;
+      }
+      @media (max-width: 940px) {
+        main {
+          padding: 0 20px;
+        }
+        .file {
+          grid-template-columns: 40px minmax(178px, 1.5fr) 1fr 1fr 90px;
+          padding-right: 8px;
+        }
+        .bar {
+          padding: 13px;
+        }
+        .name {
+          gap: 8px;
+        }
+        .other {
+          gap: 12px;
+        }
+        .other .btn {
+          min-width: 145px;
+        }
+      }
+      @media (max-width: 800px) {
+        body {
+          padding: 0;
+        }
+        aside,
+        .crumb > *:not(.logo, .here) {
+          display: none;
+        }
+        .crumb .logo {
+          display: block;
+          width: 25px;
+        }
+        header {
+          padding: 0 16px;
+          height: 58px;
+          border-bottom: 1px solid var(--rule);
+        }
+        main {
+          margin-top: 16px;
+        }
+        .sample {
+          gap: 10px;
+        }
+        .sample .ic {
+          right: 53px;
+        }
+        .avatar {
+          height: 32px;
+          width: 32px;
+        }
+        .sample select {
+          width: 155px;
+          padding-left: 10px;
+          font-size: 12px;
+        }
+        .page-title {
+          display: none;
+        }
+        .intro {
+          margin: 24px 0 18px;
+          gap: 10px;
+        }
+        .intro p {
+          font-size: 14px;
+        }
+        .stack {
+          width: 53px;
+          height: 53px;
+        }
+        h2 {
+          font-size: 21px;
+        }
+        .other p {
+          font-size: 14px;
+        }
+        .mobile-help {
+          display: flex !important;
+          margin: 14px auto 0;
+        }
+        footer {
+          justify-content: center;
+        }
+      }
+      @media (min-width: 801px) {
+        .mobile-help {
+          display: none;
+        }
+      }
+      @media (max-width: 685px) {
+        main {
+          padding: 0 15px;
+        }
+        .file {
+          padding: 12px 11px 12px 2px;
+          grid-template-columns: 36px 1fr auto;
+          grid-template-rows: auto auto;
+          gap: 7px 2px;
+        }
+        .columns {
+          padding-block: 0;
+          grid-template-rows: auto;
+          min-height: 42px;
+        }
+        .columns .wide {
+          display: none;
+        }
+        .columns .narrow {
+          display: inline;
+        }
+        .columns .select-label {
+          grid-column: 2/4;
+          cursor: pointer;
+        }
+        .check {
+          grid-row: 1/-1;
+        }
+        .name {
+          font-size: 15px;
+          gap: 10px;
+        }
+        .art {
+          width: 28px;
+        }
+        .date {
+          grid-column: 2/4;
+          font-size: 13px;
+          color: var(--dim);
+          grid-row: 2;
+          display: flex;
+          gap: 4px;
+          white-space: nowrap;
+        }
+        .date em {
+          display: inline;
+        }
+        .kept {
+          justify-self: end;
+          color: var(--olive);
+        }
+        .kept .ic {
+          display: none;
+        }
+        .compare {
+          grid-column: 3;
+          grid-row: 1;
+          font-size: 13px;
+          padding: 0 2px;
+        }
+        .compare .ic {
+          display: none;
+        }
+        .bar {
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+        .bar .btn {
+          width: 100%;
+        }
+        .bar small {
+          font-size: 12px;
+        }
+        .other {
+          display: grid;
+          grid-template-columns: auto 1fr;
+          align-items: start;
+          padding: 20px 0;
+          gap: 12px;
+        }
+        .other .btn {
+          grid-column: 2;
+          justify-self: start;
+        }
+        .badge {
+          width: 36px;
+          height: 36px;
+        }
+        .other .ic {
+          width: 18px;
+        }
+        .panel {
+          margin-bottom: 6px;
+        }
+        .intro {
+          align-items: start;
+        }
+        .stack {
+          width: 46px;
+          height: 45px;
+        }
+        .intro h2 {
+          line-height: 1.15;
+        }
+        .pair {
+          gap: 10px;
+        }
+        dialog {
+          padding: 17px;
+        }
+        dialog h2 {
+          font-size: 21px;
+        }
+        .cover .issue {
+          font-size: 8px;
+        }
+        .confirm-list li {
+          flex-wrap: wrap;
+        }
+        .notice {
+          gap: 8px;
+          padding: 14px;
+        }
+        .notice .badge {
+          display: none;
+        }
+        .uses {
+          margin-left: 38px;
+        }
+        .empty {
+          align-items: start;
+          gap: 13px;
+        }
+        .empty .stack {
+          width: 42px;
+        }
+      }
+      @media (min-width: 686px) {
+        .narrow {
+          display: none;
+        }
+      }
+      @media (max-width: 385px) {
+        .avatar {
+          display: none;
+        }
+        .sample .ic {
+          right: 10px;
+        }
+        .file:not(.columns) {
+          grid-template-rows: auto auto auto;
+          row-gap: 3px;
+        }
+        .kept {
+          grid-row: 3;
+          justify-self: start;
+        }
+        .stack {
+          display: none;
+        }
+        .date em {
+          width: 42px;
+        }
+        .confirm-list li {
+          align-items: start;
+          flex-direction: column;
+        }
+        .pair strong {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg
+      width="0"
+      height="0"
+      style="position: absolute"
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <symbol id="logo" viewBox="0 0 30 30">
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="4.5"
+          d="M15 5H8Q5 5 5 8v8q0 3 3 3h7"
+        />
+        <path
+          stroke="#ee4926"
+          stroke-width="4.5"
+          fill="none"
+          d="M15 11h7q3 0 3 3v8q0 3-3 3h-7"
+        />
+      </symbol>
+      <symbol id="pages" viewBox="0 0 76 68">
+        <g stroke="#2b3026" stroke-width="1.6" stroke-linejoin="round">
+          <rect
+            x="15"
+            y="13"
+            width="37"
+            height="46"
+            rx="3"
+            transform="rotate(-18 33 36)"
+            fill="#e0dece"
+          />
+          <rect
+            x="21"
+            y="9"
+            width="37"
+            height="48"
+            rx="3"
+            transform="rotate(-7 39 33)"
+            fill="#fffef9"
+          />
+          <g transform="rotate(9 43 33)">
+            <path
+              d="M28 10h23l10 10v36q0 3-3 3H28q-3 0-3-3V13q0-3 3-3Z"
+              fill="#e0f36c"
+            />
+            <path d="M51 10v10h10" fill="#f9ffd4" />
+            <path d="M32 27h20M32 33h20M32 39h13" />
+          </g>
+          <path d="M67 6v9m-4.5-4.5h9M5 15v6m-3-3h6" />
+        </g>
+      </symbol>
+      <symbol id="home" viewBox="0 0 24 24">
+        <path d="m2 11 10-9 10 9M5 9v12h14V9M10 21v-8h4v8" />
+      </symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15" />
+      </symbol>
+      <symbol id="upload" viewBox="0 0 24 24">
+        <path d="M3 14v6h18v-6M12 15V3M7 8l5-5 5 5" />
+      </symbol>
+      <symbol id="chat" viewBox="0 0 24 24">
+        <path d="M5 4h14q2 0 2 2v10q0 2-2 2H9l-5 3v-3q-2 0-2-2V6q0-2 3-2Z" />
+      </symbol>
+      <symbol id="brain" viewBox="0 0 24 24">
+        <path
+          d="M12 6a4 4 0 0 0-8 0v2a4 4 0 0 0 0 8v1a4 4 0 0 0 8 0V6a4 4 0 0 1 8 0v2a4 4 0 0 1 0 8v1a4 4 0 0 1-8 0M4 8l2 1m14-1-2 1"
+        />
+      </symbol>
+      <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M9 9a3 3 0 1 1 4 2.8q-1 .3-1 2M12 17h.01" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24">
+        <path stroke-width="2.2" d="m5 12 5 5 9-10" />
+      </symbol>
+      <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="next" viewBox="0 0 24 24">
+        <path d="M4 12h16m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12m0-12L6 18" />
+      </symbol>
+      <symbol id="retry" viewBox="0 0 24 24">
+        <path d="M4 5v6h6M4 11a8.3 8.3 0 1 1 .8 6" />
+      </symbol>
+      <symbol id="link" viewBox="0 0 24 24">
+        <path
+          d="m10 14 4-4m-5 1 6-6a4 4 0 1 1 5 6l-4 4m-1-2-6 6a4 4 0 1 1-5-6l4-4"
+        />
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+      </symbol>
+    </svg>
+    <aside aria-hidden="true">
+      <svg class="logo"><use href="#logo" /></svg>
+    </aside>
+    <header>
+      <div class="crumb flex">
+        <svg class="logo" aria-hidden="true"><use href="#logo" /></svg
+        ><span>Brain</span><i>›</i><span>Operations</span><i>›</i
+        ><b class="here">Cleanup</b>
+      </div>
+      <div class="sample">
+        <select aria-label="Sample data scenarios" id="sample">
+          <option value="normal" hidden>Sample data · Demo</option>
+          <option value="reset">Reset examples</option>
+          <option value="race">New link during removal</option>
+          <option value="clear">Nothing to clean up</option>
+          <option value="failed">Incomplete check</option></select
+        ><svg aria-hidden="true" class="ic"><use href="#down" /></svg
+        ><span class="avatar">M</span>
+      </div>
+    </header>
+    <main>
+      <div class="page-title line">
+        <h1>Cleanup</h1>
+        <button class="text" data-do="help">
+          <svg class="ic" aria-hidden="true"><use href="#help" /></svg>How
+          cleanup works
+        </button>
+      </div>
+      <div id="message" role="status"></div>
+      <div id="view"></div>
+      <button class="mobile-help text" data-do="help">How cleanup works</button>
+      <footer>
+        <svg class="ic" aria-hidden="true"><use href="#lock" /></svg>Interactive
+        mockup · No real files or jobs are changed.
+      </footer>
+    </main>
+    <dialog aria-labelledby="dialogTitle"></dialog>
+    <script>
+      // Fictional, local-only scenario. No storage, remote calls or live actions.
+      const $ = (s) => document.querySelector(s);
+      const icon = (name) =>
+        `<svg class="ic" aria-hidden="true"><use href="#${name}"/></svg>`;
+      const stack =
+        '<svg class="stack" aria-hidden="true"><use href="#pages"/></svg>';
+      const btn = (action, label, cls = "btn") =>
+        `<button type="button" class="${cls}" data-do="${action}">${label}</button>`;
+      const count = (n, noun, plural = noun + "s") =>
+        `${n} ${n === 1 ? noun : plural}`;
+      $("aside").insertAdjacentHTML(
+        "beforeend",
+        ["home", "book", "upload", "chat", "brain"]
+          .map((n) => `<span>${icon(n)}</span>`)
+          .join(""),
+      );
+      const dialog = $("dialog");
+      const examples = [
+        [
+          "Annual report",
+          "4 Dec",
+          "18 Dec",
+          "Updated the grants total and added the financial statements.",
+        ],
+        [
+          "Workshop guide",
+          "22 Nov",
+          "14 Dec",
+          "Added an accessibility checklist for facilitators.",
+        ],
+        [
+          "Partner briefing",
+          "8 Nov",
+          "12 Dec",
+          "Corrected the project timeline and added two partners.",
+        ],
+        [
+          "Funding overview",
+          "19 Oct",
+          "6 Dec",
+          "Added the winter round and revised the closing dates.",
+        ],
+        ["Members’ handbook", "17 Sep", "8 Nov", ""],
+        ["Research digest", "13 Oct", "29 Nov", ""],
+        ["Welcome pack", "8 Aug", "19 Dec", ""],
+      ].map(([name, old, latest, change], id) => ({
+        name,
+        old,
+        latest,
+        change,
+        id,
+      }));
+      const attempts = [
+        {
+          name: "Winter event poster",
+          kind: "Image",
+          when: "20 Dec",
+          reason: "The image service timed out.",
+        },
+        {
+          name: "Volunteer guide",
+          kind: "PDF",
+          when: "16 Dec",
+          reason: "The PDF could not be created.",
+        },
+      ];
+      let files, used, failed, selection, scenario, result;
+      function reset(which) {
+        scenario = which;
+        result = "";
+        selection = new Set();
+        files = examples.slice(0, which === "race" ? 2 : 4);
+        failed = [...attempts];
+        used = examples
+          .slice(4)
+          .map((f, i) => ({
+            ...f,
+            use: [
+              "Draft · January newsletter",
+              "Published post · Field notes",
+              "Draft · Member onboarding",
+            ][i],
+          }));
+        if (which === "clear" || which === "failed") {
+          files = [];
+          failed = [];
+          used = [];
+        }
+        $("#sample").value = "normal";
+        render();
+      }
+      function art(id, newer = false) {
+        const [paper, ink, accent] = [
+          ["#f7cead", "#b44429", "#ec7049"],
+          ["#e0ecb5", "#3e582b", "#a9be47"],
+          ["#cedfe9", "#234468", "#678eb9"],
+          ["#f6de96", "#563e2b", "#e59d34"],
+        ][id % 4];
+        const motifs = [
+          `<circle cx="32" cy="83" r="29" fill="${accent}"/><circle cx="69" cy="99" r="32"/>`,
+          `<path fill="${accent}" d="M0 90 100 54v76H0Z"/><path d="M0 65 100 110v20H0Z"/>`,
+          `<path fill="${accent}" d="M8 130V88a26 26 0 0 1 52 0v42Z"/><path d="M42 130V80a26 26 0 0 1 52 0v50Z"/>`,
+          `<path fill="${accent}" d="M0 85h23V72h23V60h23V48h33v82H0Z"/><path d="M0 117h31V98h30V81h39v49H0Z"/>`,
+        ];
+        return `<svg class="art" viewBox="0 0 100 130" aria-hidden="true"><rect width="100" height="130" fill="${paper}"/><g fill="${ink}" ${newer ? 'transform="translate(100 0) scale(-1 1)"' : ""}>${motifs[id % 4]}</g></svg>`;
+      }
+      const nameBlock = (file, sub) =>
+        `<div class="name">${art(file.id)}<div>${file.name}<small>${sub}</small></div></div>`;
+      const check = (id, description) =>
+        `<label class="check"><input type="checkbox" id="${id}" aria-label="${description}"></label>`;
+      function other(symbol, tone, title, text, action, label) {
+        return `<section class="other"><span class="badge ${tone}">${icon(symbol)}</span><div class="grow"><h3>${title}</h3><p>${text}</p></div>${btn(action, label)}</section>`;
+      }
+      function render() {
+        let body = "";
+        if (scenario === "race")
+          body =
+            '<div class="notice">Demo: a draft will link to the first file you select just before removal.</div>';
+        if (scenario === "failed")
+          body = `<div class="empty"><div><h2>We couldn’t check every file</h2><p>Saved conversations were unavailable. No files were removed.</p></div>${btn("rescan", "Check again")}</div>`;
+        else if (files.length) {
+          body += `<section aria-label="Unused copies"><div class="intro">${stack}<div><h2>${count(files.length, "older copy", "older copies")} you can remove</h2><p>${files.length === 1 ? "A newer PDF is available. We found no links to this copy" : "Each PDF has a newer version. We found no links to these copies"} in this brain.</p></div></div>
+        <div class="panel"><div class="file columns">${check("all", "Select all older copies")}<label class="select-label" for="all"><span class="wide">File · select all</span><span class="narrow">Select all older copies</span></label><span class="wide">Older copy to remove</span><span class="wide">Newer copy · kept</span></div>
+        ${files.map((f) => `<div class="file" id="row${f.id}">${check("pick" + f.id, `Select ${f.name}, ${f.old}`)}${nameBlock(f, "PDF")}<div class="date"><em>Older:</em>${f.old} 2026</div><div class="date kept">${icon("check")}<em>Keep:</em>${f.latest} 2026</div><button class="compare" data-do="compare:${f.id}" aria-label="Compare versions of ${f.name}">Compare ${icon("next")}</button></div>`).join("")}
+        <div class="line bar"><div><strong id="selected" aria-live="polite"></strong><small>Links outside this brain can’t be checked.</small></div><button id="review" class="btn primary" data-do="review">Review removal ${icon("next")}</button></div></div></section>`;
+        } else if (!failed.length)
+          body += `<div class="empty">${stack}<div><h2>Nothing to clean up</h2><p>No unused copies or empty attempts need your attention.</p></div></div>`;
+        if (failed.length)
+          body += other(
+            "retry",
+            "amber",
+            count(failed.length, "failed attempt"),
+            "No files were created. Retry or remove an empty entry.",
+            "attempts",
+            failed.length === 1 ? "Review attempt" : "Review attempts",
+          );
+        if (used.length)
+          body += other(
+            "link",
+            "",
+            count(used.length, "older file") + " still in use",
+            "We keep files that drafts, posts or conversations still link to.",
+            "uses",
+            "See where used",
+          );
+        $("#view").innerHTML = body;
+        $("#message").innerHTML = result;
+        if (files.length) paintSelection();
+      }
+      function paintSelection() {
+        $("#all").checked = selection.size === files.length;
+        $("#all").indeterminate =
+          selection.size > 0 && selection.size < files.length;
+        for (const f of files) {
+          $("#pick" + f.id).checked = selection.has(f.id);
+          $("#row" + f.id).classList.toggle("picked", selection.has(f.id));
+        }
+        $("#selected").textContent = selection.size
+          ? `${selection.size} of ${files.length} selected`
+          : "Select the older copies to remove";
+        $("#review").disabled = !selection.size;
+      }
+      $("#sample").onchange = (e) => reset(e.target.value);
+      $("#view").onchange = ({ target }) => {
+        if (target.id === "all")
+          selection = new Set(target.checked ? files.map((f) => f.id) : []);
+        else {
+          const id = Number(target.id.slice(4));
+          if (target.checked) selection.add(id);
+          else selection.delete(id);
+        }
+        paintSelection();
+      };
+      function popup(title, content, actions = "") {
+        dialog.innerHTML = `<div class="line"><h2 id="dialogTitle" tabindex="-1">${title}</h2><button class="close" aria-label="Close" data-do="close">${icon("close")}</button></div>${content}${actions ? `<div class="actions">${actions}</div>` : ""}`;
+        if (!dialog.open) dialog.showModal();
+        $("#dialogTitle").focus();
+        dialog.scrollTop = 0;
+      }
+      function finish(title, description) {
+        dialog.close();
+        result = `<div class="notice"><span class="badge green">${icon("check")}</span><div class="grow"><h3 tabindex="-1">${title}</h3>${description}</div><button aria-label="Dismiss result" data-do="dismiss">${icon("close")}</button></div>`;
+        render();
+        $("#message h3").focus();
+      }
+      const cancel = btn("close", "Cancel");
+      const oldCopy = (f) => `${f.name} · ${f.old} 2026`;
+      const selected = () =>
+        Array.from(selection, (id) => files.find((f) => f.id === id));
+      document.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-do]");
+        if (!button) return;
+        const [action, key] = button.dataset.do.split(":");
+        const i = Number(key);
+        if (action === "close") dialog.close();
+        if (action === "dismiss") {
+          result = "";
+          $("#message").innerHTML = "";
+          $("#sample").focus();
+        }
+        if (action === "rescan") {
+          reset("normal");
+          $("#all").focus();
+        }
+        if (action === "help")
+          popup(
+            "How cleanup works",
+            `<h3>Only older generated files</h3><p>We look for a newer version made from the same source. Uploads, shared files and saved history stay out of this list.</p><h3>We check again before removing</h3><p>If a file has changed or a new link turns up, we keep it. We can’t see links you’ve sent outside this brain.</p><h3>Failed attempts</h3><p>Only verified empty entries appear here. After 30 days the brain can remove them automatically if they’re still unused and untouched.</p>`,
+            btn("close", "Got it", "btn primary"),
+          );
+        if (action === "compare") {
+          const f = examples[i];
+          popup(
+            f.name,
+            `<p>Two PDF versions of the same document.</p><div class="pair">${[false, true].map((newer) => `<div><strong>${newer ? "Newer · keep" : "Older copy"}</strong><div class="cover">${art(i, newer)}<div class="title">${f.name}<span class="issue">${newer ? f.latest : f.old} 2026</span></div></div><small>${newer ? f.latest : f.old} 2026</small></div>`).join("")}</div><p><b>In the newer copy:</b> ${f.change}</p>`,
+            btn("close", "Back") +
+              btn(
+                "toggle:" + i,
+                selection.has(i) ? "Deselect older copy" : "Select older copy",
+                "btn primary",
+              ),
+          );
+        }
+        if (action === "toggle") {
+          dialog.close();
+          $("#pick" + i).click();
+        }
+        if (action === "review" && selection.size) {
+          const n = selection.size;
+          popup(
+            `Remove ${count(n, "older file")}?`,
+            `<p>Only the copies listed below will be permanently removed. The newer PDFs and their source documents stay.</p><ul class="confirm-list">${selected()
+              .map(
+                (f) => `<li><b>${f.name}</b><small>${f.old} 2026</small></li>`,
+              )
+              .join(
+                "",
+              )}</ul><p>We’ll check again and keep any file that has changed or is now in use.</p><p class="warning">Links shared outside this brain may stop working. You can’t undo this.</p>`,
+            cancel + btn("remove", `Remove ${count(n, "file")}`, "btn danger"),
+          );
+        }
+        if (action === "remove") {
+          const list = selected(),
+            protectedFile = scenario === "race" ? list.shift() : null;
+          if (protectedFile)
+            used.unshift({ ...protectedFile, use: "Draft · Spring update" });
+          files = files.filter((f) => !selection.has(f.id));
+          selection.clear();
+          scenario = "normal";
+          finish(
+            `${count(list.length, "file")} removed${protectedFile ? ", 1 kept" : ""}`,
+            `${list.length ? `<ul>${list.map((f) => `<li>${oldCopy(f)}</li>`).join("")}</ul>` : ""}${protectedFile ? `<p><b>Kept ${oldCopy(protectedFile)}.</b> A new draft, Spring update, now links to it.</p>` : ""}<p>All newer files were kept.</p>`,
+          );
+        }
+        if (action === "uses")
+          popup(
+            "Where these files are used",
+            `<p>These links still open the older files. Cleanup leaves both the files and the links alone.</p>${used.map((f) => `<div class="detail">${nameBlock(f, "PDF · " + f.old + " 2026")}<div class="uses">${icon("link")}${f.use}</div></div>`).join("")}`,
+            btn("close", "Done", "btn primary"),
+          );
+        if (action === "attempts")
+          popup(
+            "Failed attempts",
+            `<p>No file was created. Unchanged, unused entries can be cleared automatically after 30 days.</p>${failed.map((a, j) => `<div class="detail"><b>${a.name}</b><p>${a.kind} · ${a.when} 2026 · ${a.reason}</p><div class="actions">${btn("retry:" + j, "Retry")}${btn("clear:" + j, "Remove entry", "text")}</div></div>`).join("")}`,
+          );
+        if (action === "retry" || action === "clear") {
+          const retry = action === "retry";
+          popup(
+            retry ? "Try again?" : "Remove this empty entry?",
+            `<h3>${failed[i].name}</h3><p>${retry ? "This starts a new generation using the original input. It may use your brain’s paid credits." : "The original input stays. You won’t be able to retry from this entry after removing it."}</p>`,
+            btn("attempts", "Back") +
+              btn(
+                (retry ? "queue:" : "forget:") + i,
+                retry ? "Queue retry" : "Remove entry",
+                retry ? "btn primary" : "btn danger",
+              ),
+          );
+        }
+        if (action === "queue" || action === "forget") {
+          const [a] = failed.splice(i, 1);
+          finish(
+            action === "queue" ? "Retry queued" : "Empty entry removed",
+            `<p>${a.name} · ${action === "queue" ? "The new attempt has not finished yet." : "The original input was kept."}</p>`,
+          );
+        }
+      });
+      reset("normal");
+    </script>
+  </body>
+</html>

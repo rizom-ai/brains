@@ -273,7 +273,8 @@ Pages in Brain:
   - **Groups**: named sets of people, such as Board, to share records with at once. Create a group, add people with an active account and remove them again. Whoever is in a group reads every record shared with it. Deleting a group ends that access for all its members. Its records keep the group's name, so a new group with the same name receives them.
   - **Invitations**: **Add a person** invites someone as Admin or Trusted. Pending and past invitations are listed, with **Resend** and **Cancel**. With **Automatic** delivery the brain sends the link itself; with **Manual** delivery, copy the link the invitation shows, send it yourself and choose **Confirm delivered**.
   - **Access activity**: the access audit log.
-- **Cleanup** (Admin, under **Operations**): filter by reason to review earlier renders, failed placeholders and superseded notes, documents, decisions and insights. Open **Newer render** to compare files. The list does not change or delete anything. Separately, the brain removes unused, untouched generation placeholders 30 days after failure. It keeps older failures it cannot verify, edited entries, uploads and finished work whose publication failed. Rendering a new version can remove unused earlier files. Saved drafts, published posts and chat attachments keep the files they reference. The brain cannot check links shared outside it.
+- **Cleanup** (Admin, under **Operations**): choose **Compare** to open an older generated file and the newer one that stays. Select older copies on this page, then **Review removal**. Check the names and dates before confirming permanent removal. The brain checks again and keeps files that changed or are now in use. **See where used** shows readable references without rewriting them. The brain cannot check links shared outside it.
+- **Review attempts** shows verified empty entries from failed generations. You can remove one now or leave it for automatic cleanup 30 days after failure if it stays unused and untouched. **Retry** is available for your own recent Studio refinements when the full request can be verified. Review the current sources and confirm before starting another generation. Uploads, edited entries, unverified failures, failed publications, submitted work and saved history stay out of Cleanup.
 - **History** (Trusted): what happened over the last week. Repeated saves of one entry read once, and a run of the same change reads as one line.
 
 ### <a name="account"></a>Account
@@ -423,13 +424,27 @@ Under **Featured on the overview**, choose a published work, published answer, t
 
 The dashboard is the brain's public card, at `/` on a brain without a site and at `/dashboard` on one with the `site` bundle. It shows only public data. A signed-in person who opens it goes to Studio instead; **?view=public** shows the public card from Studio's identity menu.
 
-The overview introduces the Brain in its owner’s words. Visitors can open **Knowledge**, **Network** and **Skills** from the illustrated branches or the menu when those records are available. In **Knowledge**, **Follow a word** shows matching excerpts from different kinds of public records. **About & connect** includes contact routes and system status. Visitors can read published answers and edit example questions without starting a conversation. When `plugins.dashboard.ask` is on and Ask is served, opening **Ask** starts the embedded guest chat.
+The overview introduces the Brain in its owner’s words. Visitors can open **Knowledge**, **Network** and **Skills** from the illustrated branches or the menu when those records are available. In **Knowledge**, **Follow a word** shows matching excerpts from different kinds of public records. **About & connect** includes contact routes, system status and, with the `wishlist` add-on, the [wishes](#wishes) asked for most. Visitors can read published answers and edit example questions without starting a conversation. When `plugins.dashboard.ask` is on and Ask is served, opening **Ask** starts the embedded guest chat.
 
 In **Knowledge**, choose a topic to highlight its entries on the terrain map. **On this map** links to public readings in that topic. **Further reading** shows other records that mention the topic by name.
 
 **Network** distinguishes approved connections from pending review and sightings through peers. A connected Brain’s profile can show a public skill alongside a reading from this Brain, with the word they have in common highlighted in both excerpts.
 
 When Ask is available, visitors can start with a reading or choose **Use in Ask** on a skill example. They can edit the draft, copy it or keep reading. **Open Ask** takes the question to chat for review, without sending it. If automatic transfer is unavailable, copy and paste the draft instead.
+
+## <a name="wishes"></a>Wishes
+
+A wish records something the brain was asked for and cannot do, such as sending text messages when no tool for it is installed. It needs the `wishlist` add-on (`add: [wishlist]` in [`brain.yaml`](../packages/brain-cli/docs/brain-yaml-reference.md)); no bundle includes it.
+
+**Making a wish.** Ask the brain for something it cannot do. It says so and proposes to save a wish, which waits for approval like any other entry the brain proposes. Something your account may not do is not a wish: the brain explains the limit instead. By default only an admin's request can become a wish, because creating one takes the same permission as other entries without a rule of their own. To open it to Trusted people, set `create`, `update` and `publish` to `trusted` under `permissions.entityActions.wish`: a wish is saved as Public, which takes the right to publish. Visitors cannot make one.
+
+**The same wish again.** When a new wish asks for what an earlier one does, even in other words, the brain raises that wish's **Requested** count instead of adding a second. A declined or finished wish counts on as well.
+
+**What it holds.** A title, a description of what was asked, a status (`new`, `planned`, `in-progress`, `done` or `declined`), a priority (`low` to `critical`; a new wish is `medium`) and the number of times it was asked for.
+
+**Who sees it.** Trusted people and admins find wishes in the **Library** and can ask the brain to list them. Visitors see **Top Wishes** on the [public dashboard](#the-public-dashboard), under **About & connect**: the ten wishes asked for most, the latest updated first among equals, each with its title and the number of requests. Declined wishes are left out, and the description, status and priority are not shown. The website, search and Guest Ask leave wishes out. Because visitors read the title, keep names and private details out of it.
+
+**Acting on a wish.** An admin opens it in the Library and changes its status or priority. To decline one, set the status to `declined` and, if you like, give a **Declined Reason**. It then leaves the public dashboard. To remove one, delete it. The status is a record only: it starts no work and tells nobody.
 
 ## Related docs
 

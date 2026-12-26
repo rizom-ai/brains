@@ -85,6 +85,50 @@ describe("failed generation retention", () => {
       options: generationFailure ? { generationFailure: true } : {},
     });
   }
+  test("manual review waives only the clock and refuses stale proof, new links, chats and edits", async () => {
+    const service = ctx.entityService;
+    const id = "early-empty";
+    const request = {
+      entityType: "test",
+      id,
+      visibilityScope: "restricted",
+    } as const;
+    await allocate(id);
+    await fail(id);
+    expect(await service.expireGenerationStubs(noChat)).toBe(0);
+    expect(
+      await service.reviewArtifact(
+        { ...request, visibilityScope: "public" },
+        noChat,
+      ),
+    ).toBeNull();
+    expect(await service.reviewArtifact(request, async () => true)).toBeNull();
+    const review = await service.reviewArtifact(request, noChat);
+    if (review?.kind !== "failed")
+      throw new Error("expected a verified failure");
+    const remove = (proof: string): Promise<boolean> =>
+      service.deleteEntity({
+        entityType: "test",
+        id,
+        options: { reviewedStub: proof },
+      });
+    expect(await remove("wrong")).toBe(false);
+    await allocate("draft", { content: `link to ${id}`, tracked: false });
+    expect(await remove(review.proof)).toBe(false);
+    await service.deleteEntity({ entityType: "test", id: "draft" });
+    expect(await remove(review.proof)).toBe(true);
+    setSystemTime(now + 1);
+    await allocate(id);
+    await fail(id);
+    expect(await remove(review.proof)).toBe(false);
+    const retry = await service.reviewArtifact(request, noChat);
+    if (retry?.kind !== "failed") throw new Error("expected new proof");
+    await service.updateEntity({
+      entity: { ...(await read(id)), content: "Hand-edited" },
+    });
+    expect(await remove(retry.proof)).toBe(false);
+    expect(await service.reviewArtifact(request, noChat)).toBeNull();
+  });
   test("starts at failure, not allocation, and deletes through the export journal", async () => {
     const service = ctx.entityService;
     await allocate("late");
@@ -132,6 +176,21 @@ describe("failed generation retention", () => {
     await allocate("render", { status: "pending" });
     await fail("render");
     setSystemTime(now + month);
+    for (const id of [
+      "unfinished",
+      "imported",
+      "publication",
+      "empty-publication",
+      "upload",
+      "authored",
+      "group-stub",
+    ])
+      expect(
+        await ctx.entityService.reviewArtifact(
+          { id, entityType: "test", visibilityScope: "restricted" },
+          noChat,
+        ),
+      ).toBeNull();
     const checked: string[] = [];
     expect(
       await ctx.entityService.expireGenerationStubs(async (id) => {
@@ -180,6 +239,12 @@ describe("failed generation retention", () => {
       type: "test:generation",
       data: { entityId: "retrying" },
     });
+    expect(
+      await ctx.entityService.reviewArtifact(
+        { entityType: "test", id: "retrying", visibilityScope: "restricted" },
+        async () => false,
+      ),
+    ).toBeNull();
     setSystemTime(now + month);
     const checked: string[] = [];
     await expect(

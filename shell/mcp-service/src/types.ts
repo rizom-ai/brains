@@ -47,6 +47,8 @@ export interface ToolContext {
   /** In-process only: agent proposals and their replays must use the peer
    * message approval gate. Never supplied by a model or direct tool client. */
   peerMessageReview?: true;
+  /** In-process only: a confirmed retry may replace only this exact failure. */
+  reviewedFailure?: { entityType: string; id: string; proof: string };
   /** What the call may read and show: the caller's permission level, or a
    *  shared place's when that is lower. Tools that read/write entities use this
    *  to derive the content-visibility scope they are allowed to see. */

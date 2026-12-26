@@ -28,6 +28,7 @@ import {
   StudioWorkspaceLoadRecovery,
 } from "./studio-workspace-load";
 import { ConfirmDialog } from "@brains/app-ui-react";
+import { STUDIO_CLEANUP_WORKSPACE_ID } from "../../src/cleanup-contract";
 import { studioPrincipalId } from "./ui-utils";
 import {
   StudioChatDraftStore,
@@ -141,6 +142,7 @@ const LazySharedRecords = lazy(() =>
     return { default: module.SharedRecords };
   }),
 );
+const LazyCleanup = lazy(() => import("./studio-cleanup"));
 const LazyConnections = lazy(() => import("./studio-connections"));
 const LazyModels = lazy(() => import("./studio-models"));
 const LazyAppearance = lazy(() => import("./studio-appearance"));
@@ -783,6 +785,7 @@ export function App(): ReactElement {
     activeWorkspace?.rendererName === STUDIO_APPEARANCE_RENDERER;
   const shared = activeWorkspace?.rendererName === STUDIO_SHARED_RENDERER;
   const projects = activeWorkspace?.rendererName === "StudioProjects";
+  const cleanup = activeWorkspace?.id === STUDIO_CLEANUP_WORKSPACE_ID;
   const publishedType =
     activeWorkspace?.rendererName === STUDIO_PUBLISHED_RENDERER
       ? activeWorkspace.entityTypes[0]
@@ -790,6 +793,7 @@ export function App(): ReactElement {
   if (
     (activeAccount ||
       projects ||
+      cleanup ||
       shared ||
       publishedType ||
       connections ||
@@ -840,6 +844,8 @@ export function App(): ReactElement {
                 entityType={publishedType}
                 label={activeWorkspace.label}
               />
+            ) : cleanup ? (
+              <LazyCleanup basePath={studioBasePath} />
             ) : shared ? (
               <LazySharedRecords />
             ) : appearance ? (

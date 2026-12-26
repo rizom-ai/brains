@@ -119,6 +119,80 @@ describe("the generate-from-sources contract", () => {
     expect(services.getLastEnqueuedJob()).toBeUndefined();
   });
 
+  it("does not let a Studio retry replace a failed entry without the store's private proof", async () => {
+    const existing = {
+      ...note("loose-thought", "Old"),
+      entityType: "refined-note",
+      metadata: { status: "failed" },
+    };
+    const get = services.entityService.getEntity.bind(services.entityService);
+    const request = { prompt: "Shorter" };
+    const asked = await ask(request);
+    if (asked.status !== "confirm") throw new Error("No confirmation");
+    Object.assign(services.entityService, {
+      getEntity: async (query: { entityType: string; id: string }) =>
+        query.entityType === "refined-note" ? existing : get(query),
+    });
+    const result = await ask({ ...request, approval: asked.approval });
+    expect(result.status).toBe("refused");
+    expect(services.getLastEnqueuedJob()).toBeUndefined();
+  });
+
+  it.each(["current", "stale", "missing"] as const)(
+    "only queues a retry against the exact reviewed allocation (%s)",
+    async (state) => {
+      const id = "loose-thought";
+      const failed = {
+        ...note(id, "Attempt"),
+        entityType: "refined-note",
+        metadata: { status: "failed" },
+      };
+      const get = services.entityService.getEntity.bind(services.entityService);
+      const deletes: unknown[] = [];
+      Object.assign(services.entityService, {
+        getEntity: async (query: Parameters<typeof get>[0]) =>
+          query.entityType === "refined-note"
+            ? state === "missing"
+              ? null
+              : failed
+            : get(query),
+        reviewArtifact: async () => ({
+          kind: "failed",
+          entity: failed,
+          failedAt: 100,
+          proof: "current",
+          revision: "revision",
+        }),
+        deleteEntity: async (request: unknown) => {
+          deletes.push(request);
+          return true;
+        },
+      });
+      const request = {
+        prompt: "Shorter",
+        reviewedFailure: { id, proof: state },
+      };
+      const asked = await ask(request);
+      if (asked.status !== "confirm") throw new Error("No confirmation");
+      expect(deletes).toEqual([]);
+      const result = await ask({ ...request, approval: asked.approval });
+      if (state === "current") {
+        expect(result.status).toBe("queued");
+        expect(deletes).toMatchObject([
+          {
+            entityType: "refined-note",
+            id,
+            options: { reviewedStub: "current" },
+          },
+        ]);
+      } else {
+        expect(result.status).toBe("refused");
+        expect(deletes).toEqual([]);
+        expect(services.getLastEnqueuedJob()).toBeUndefined();
+      }
+    },
+  );
+
   it("queues the generation once the approval is sent back", async () => {
     const asked = await ask({ prompt: "Focus on the budget" });
     if (asked.status !== "confirm") throw new Error("No confirmation");
