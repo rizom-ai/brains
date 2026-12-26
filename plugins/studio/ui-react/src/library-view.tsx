@@ -13,6 +13,7 @@ import type {
   LibraryViewRow,
 } from "../../src/library-view-contract";
 import { ApiError } from "./api";
+import { studioKeys } from "./queries";
 import type { EntryLifecycle } from "./lifecycle-actions";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
 import {
@@ -69,15 +70,16 @@ export function LibraryView(props: ViewProps): ReactElement {
   const { workspaceId, entityType, query, mode } = props;
   const data = useQuery({
     queryKey: [
-      "studio",
+      ...studioKeys.entities(entityType),
       "library-view",
       principal,
       workspaceId,
-      entityType,
       query,
       mode,
     ],
     gcTime: 0,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
     retry: false,
     queryFn: ({ signal }) => {
       if (!principal || principal !== studioPrincipalId())
@@ -125,7 +127,7 @@ function Presentation({
   const [selected, setSelected] = useState<string>();
   const controls = {
     renderHead: false,
-    components: { ...STUDIO_OPERATOR_COMPONENTS, compactMatrix: phone },
+    components: STUDIO_OPERATOR_COMPONENTS,
     onOpenEntity: (type: string, id: string): void => open(id, type),
     onAction: async (): Promise<never> => {
       throw new Error("Library view is read-only");
@@ -144,6 +146,10 @@ function Presentation({
         <h2>By status</h2>
         <OperatorViewRenderer
           {...controls}
+          components={{
+            ...controls.components,
+            compactMatrix: phone && block.columns !== 1,
+          }}
           data={{ view: { blocks: [block] } }}
         />
         {lifecycle.states.map(({ id, label }) => {

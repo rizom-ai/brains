@@ -33,6 +33,15 @@ it("pages long columns independently", () => {
   const { cells } = boardPresentation("task", states, [...many, ...rows], {
     open: 100,
   });
+  const phone = boardPresentation(
+    "task",
+    states,
+    [...many, ...rows],
+    { open: 100 },
+    true,
+  );
+  expect(phone.columns).toBe(1);
+  expect(phone.cells[0]?.label).toBe("To do · 122");
   expect(cells[0]?.items).toHaveLength(22);
   expect(cells[1]?.items[0]?.id).toBe("a");
 });

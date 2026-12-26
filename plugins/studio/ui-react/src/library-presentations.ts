@@ -12,16 +12,30 @@ export function boardPresentation(
   offsets: Readonly<Record<string, number>>,
   compact = false,
 ): Matrix {
+  // The compact renderer's filter badges count rendered cards. Once a column
+  // spans pages, stack the columns with their complete totals instead.
+  const stacked =
+    compact &&
+    states.some(
+      (state) =>
+        rows.filter((row) => row.status === state.id).length > columnSize,
+    );
   return {
     type: "matrix",
     id: "library-status",
-    columns: states.length === 2 ? 2 : states.length === 3 ? 3 : 4,
+    columns: stacked
+      ? 1
+      : states.length === 2
+        ? 2
+        : states.length === 3
+          ? 3
+          : 4,
     cells: states.map(({ id, label }) => {
       const inState = rows.filter((r) => r.status === id);
       const start = offsets[id] ?? 0;
       return {
         id,
-        label: compact ? label : `${label} · ${inState.length}`,
+        label: compact && !stacked ? label : `${label} · ${inState.length}`,
         empty: "No entries.",
         items: inState.slice(start, start + columnSize).map((r) => ({
           id: r.id,

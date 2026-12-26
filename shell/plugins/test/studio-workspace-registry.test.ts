@@ -79,6 +79,7 @@ describe("StudioWorkspaceRegistry", () => {
       (await registry.listDescriptors(actor))[0]?.lifecycle?.libraryViews,
     ).toEqual(lifecycle.libraryViews);
     expect(await registry.listAttention(actor)).toEqual([]);
+    expect(await registry.listPaletteActions(actor)).toEqual([]);
     expect(await registry.listForAgent(actor)).toEqual([]);
     expect(registry.withdraw("fixture")).toBe(true);
     expect(await registry.listDescriptors(actor)).toEqual([]);

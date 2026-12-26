@@ -1,4 +1,4 @@
-import { expect, it } from "bun:test";
+import { expect, it, spyOn } from "bun:test";
 import { z } from "@brains/utils/zod";
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import { authServiceOf } from "@brains/auth-service";
@@ -198,6 +198,53 @@ it("keeps the Library selection across views without granting workspace or recor
     expect((await admin.view("action-item", agenda.id, "board")).status).toBe(
       404,
     );
+    const opportunityList = ordinary.parse(
+      await (
+        await admin.get("hierarchy?type=opportunity&scope=collection")
+      ).json(),
+    );
+    expect(dates.map((row) => row.id)).toEqual(
+      opportunityList.entities.map((row) => row.id),
+    );
+    for (const extra of [
+      "&project=other",
+      "&presentation=calendar",
+      "&offset=20",
+      "&sort=bogus",
+    ])
+      expect((await member.get(filtered + extra)).status).toBe(400);
+    const original = store.queryEntityHierarchy.bind(store);
+    const pages = spyOn(store, "queryEntityHierarchy");
+    const load = (): Promise<Response> =>
+      member.view("action-item", board.id, "board");
+    try {
+      pages.mockImplementation(async (request) => ({
+        ...(await original(request)),
+        totalEntities: 501,
+      }));
+      expect((await load()).status).toBe(422);
+      pages.mockImplementation((request) =>
+        original({ ...request, offset: 0 }),
+      );
+      expect((await load()).status).toBe(409);
+      pages.mockImplementation(async (request) => ({
+        ...(await original({ ...request, offset: 0 })),
+        offset: request.offset ?? 0,
+      }));
+      expect((await load()).status).toBe(409);
+      const registry = shell.getStudioWorkspaceRegistry();
+      const provider = registry.get(board.id);
+      if (!provider) throw new Error("Missing Board");
+      pages.mockImplementation(async (request) => {
+        const page = await original(request);
+        registry.withdraw(provider.pluginId, board.id);
+        return page;
+      });
+      expect((await load()).status).toBe(404);
+      expect((await load()).status).toBe(404);
+    } finally {
+      pages.mockRestore();
+    }
   } finally {
     await app.stop();
     await dir.cleanup();
