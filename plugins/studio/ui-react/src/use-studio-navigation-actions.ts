@@ -1,3 +1,4 @@
+import { isRecord } from "@brains/utils/is-record";
 import type { RuntimeOperatorLaunchIntent } from "@brains/sdk/internal/service-runtime";
 import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import { useCallback } from "react";
@@ -50,6 +51,9 @@ export interface PendingOpenState {
   pathname: string;
   save: SaveState;
 }
+
+/** Asks for the editor where an entry has a page of its own. */
+export const EDIT_TEXT = "edit=text";
 
 export interface StudioNavigationActionsInput {
   history: RouterHistory;
@@ -119,14 +123,21 @@ export function useStudioNavigationActions(
     (nextEntityType: string, id: string): void => {
       const pathname = studioEntityPath(studioBasePath, nextEntityType, id);
       pendingOpenState.current = { pathname, save: { kind: "idle" } };
-      history.push(pathname, {
+      // From the entry's own page, the editor is where its text is written.
+      const own = workspaces.some(
+        (workspace) =>
+          workspace.opens?.entityType === nextEntityType &&
+          studioWorkspacePath(studioBasePath, workspace.id) ===
+            window.location.pathname,
+      );
+      history.push(own ? `${pathname}?${EDIT_TEXT}` : pathname, {
         studioCollectionPath: studioCollectionPath(
           studioBasePath,
           nextEntityType,
         ),
       });
     },
-    [studioBasePath, history],
+    [studioBasePath, history, workspaces],
   );
 
   const captureInboxAsNote = useCallback(
@@ -443,6 +454,20 @@ export function useStudioNavigationActions(
       canonicalUrlQuery?: StudioWorkspaceQuery,
     ): void => {
       const workspace = workspaces.find((entry) => entry.id === workspaceId);
+      // Back from an entry leads to where it was opened, not to the list its
+      // page happens to have.
+      const { opens } = workspace ?? {};
+      const state: unknown = history.location.state;
+      if (
+        opens &&
+        query[opens.queryKey] === undefined &&
+        new URLSearchParams(routeSearch).has(opens.queryKey) &&
+        isRecord(state) &&
+        typeof state["studioCollectionPath"] === "string"
+      ) {
+        history.push(state["studioCollectionPath"]);
+        return;
+      }
       let urlSearch = workspace?.urlQuery === true ? routeSearch : undefined;
       if (workspace?.urlQuery === true && canonicalUrlQuery !== undefined) {
         const pathname = studioWorkspacePath(studioBasePath, workspaceId);

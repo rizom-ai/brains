@@ -76,6 +76,8 @@ describe("an entry as Chat beside it reads it", () => {
       source: true,
     });
     expect(answer).toEqual({
+      entityType: "post",
+      entityId: "commons",
       title: "The Commons",
       typeLabel: "post",
       markdown: post.content,

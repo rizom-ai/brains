@@ -1268,6 +1268,7 @@ export {
   type StudioWorkspaceActor,
   type StudioWorkspaceAttentionProvider,
   type StudioWorkspaceAlias,
+  type StudioWorkspaceOpens,
   type StudioWorkspaceDescriptor,
   type StudioWorkspaceRegistration,
   type StudioWorkspaceRegistrationResult,

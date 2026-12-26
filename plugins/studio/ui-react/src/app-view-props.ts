@@ -1,5 +1,6 @@
 import type { DraftRecovery } from "./use-draft-recovery";
 import type { AskSelection } from "./ask-panel-model";
+import type { OpenRecord } from "./studio-open-record";
 import type { StudioCommentsState } from "./use-entry-comments";
 import type { RoomNote } from "./room-note";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
@@ -136,6 +137,8 @@ export interface StudioAskState {
   draftStore: StudioChatDraftStore;
   open: boolean;
   setOpen: (open: boolean) => void;
+  /** Told what is open on a page that is not the editor, or that nothing is. */
+  setRecord: (record: OpenRecord | null) => void;
   /** The passage selected in the body, which Ask is then about. */
   selection: AskSelection | null;
   setSelection: (selection: AskSelection | null) => void;

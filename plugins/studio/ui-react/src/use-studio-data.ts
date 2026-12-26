@@ -7,7 +7,11 @@ import type { StudioCollectionQuery } from "../../src/collection-query";
 import { STUDIO_ACCOUNT_WORKSPACE_RENDERER } from "../../src/account-workspace";
 import { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
 import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
-import { type AgentTarget, type StudioWorkspaceInfo } from "./api";
+import {
+  type AgentTarget,
+  type EntityDetail,
+  type StudioWorkspaceInfo,
+} from "./api";
 import { visibleFieldValues } from "./entity-fields";
 import { withEntryAccess } from "./entry-access";
 import { creationIdPath } from "./editor-workflow";
@@ -115,6 +119,8 @@ export interface StudioData {
     Error,
     DeleteEntityInput
   >;
+  /** The open entry as the brain has it now, which may be newer than the editor's. */
+  storedEntity: EntityDetail | undefined;
   declarativeWorkspaceActionMutation: UseMutationResult<
     unknown,
     Error,
@@ -243,7 +249,7 @@ export function useStudioData(input: StudioDataInput): StudioData {
         : null,
     ),
   );
-  useQuery({
+  const openEntityQuery = useQuery({
     ...entityDetailQueryOptions(api, entityType ?? "", activeEntityId ?? ""),
     enabled: entityType !== null && activeEntityId !== null,
   });
@@ -265,6 +271,7 @@ export function useStudioData(input: StudioDataInput): StudioData {
       ? workspaceResponse.data
       : null;
   return {
+    storedEntity: openEntityQuery.data,
     navigationQuery,
     types,
     groupings,

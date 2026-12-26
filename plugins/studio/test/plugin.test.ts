@@ -110,6 +110,7 @@ describe("studio plugin", () => {
       "GET /studio/api/comments exact",
       "GET /studio/api/comment-news exact",
       "POST /studio/api/comments exact",
+      "GET /studio/api/changes exact",
       "GET /studio/api/shared-records exact",
       "POST /studio/api/shared-search exact",
       "POST /studio/api/shared-chat exact",

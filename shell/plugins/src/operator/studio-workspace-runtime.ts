@@ -611,6 +611,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     ...(definition.query ? { urlQuery: true } : {}),
     ...(input.aliases ? { aliases: input.aliases } : {}),
     ...(lifecycle ? { lifecycle } : {}),
+    ...(definition.opens ? { opens: definition.opens } : {}),
     ...(definition.section ? { section: definition.section } : {}),
     ...paletteActionsOf(definition.actions),
     entityTypes: listEntityTypes

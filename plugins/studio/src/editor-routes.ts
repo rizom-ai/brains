@@ -33,6 +33,7 @@ import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runti
 import { jsonResponse } from "./editor-response";
 import { studioRouteGuards } from "./editor-route-guard";
 import { commentsRoutes } from "./comments-routes";
+import { changeRoutes } from "./change-routes";
 import { roomsRoutes } from "./rooms-routes";
 import { sharingRoutes } from "./sharing-routes";
 import { readStudioAssetManifest, serveStudioAsset } from "./studio-assets";
@@ -340,6 +341,9 @@ export function createEditorRoutes(
       roomPlan: options.roomPlan,
     }),
     ...commentsRoutes({ api, getContext }),
+    ...(options.changes
+      ? changeRoutes({ api, getContext, feed: options.changes })
+      : []),
     ...sharingRoutes({
       api,
       getContext,

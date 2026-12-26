@@ -460,6 +460,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     planAction,
   ],
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
+  opens: { entityType: ACTION_ITEM_ENTITY_TYPE, queryKey: "card" },
   // The agent reads and works the Board through action-board_list and _act.
   agent: false,
   view: ({ data }) => ({
@@ -657,7 +658,7 @@ function cardLinks(id: string, source: BoardCard["source"]): CardLink[] {
     ...(id.length <= LINKABLE_ID_LENGTH
       ? [
           {
-            label: "Open in editor",
+            label: "Edit text",
             target: {
               catalog: boardSources,
               entityType: ACTION_ITEM_ENTITY_TYPE,

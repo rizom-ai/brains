@@ -60,6 +60,7 @@
 + studio|handler|DELETE|/studio/api/entities|exact|true
 + studio|handler|GET|/chat|exact|true
 + studio|handler|GET|/studio/api/agents|exact|true
++ studio|handler|GET|/studio/api/changes|exact|true
 + studio|handler|GET|/studio/api/collection-members|exact|true
 + studio|handler|GET|/studio/api/comment-news|exact|true
 + studio|handler|GET|/studio/api/comments|exact|true

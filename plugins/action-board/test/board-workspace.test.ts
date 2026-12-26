@@ -403,7 +403,7 @@ describe("the Board workspace", () => {
     expect(open).toContain('"label":"Mark done"');
     expect(open).toContain('"label":"Drop"');
     expect(open).toContain('"id":"card-links"');
-    expect(open).toContain('"label":"Open in editor"');
+    expect(open).toContain('"label":"Edit text"');
     expect(open).toContain('"entityType":"summary"');
     expect(open).not.toContain("# Action item");
     // Each note reads as its own line, without the stored list marker.
@@ -521,7 +521,7 @@ describe("the Board workspace", () => {
     expect(card?.metadata).toContain("Board");
     expect(card?.metadata).toContain("Alex Morgan");
     const links = JSON.stringify(card?.links);
-    expect(links).toContain('"label":"Open in editor"');
+    expect(links).toContain('"label":"Edit text"');
     expect(links).not.toContain("Inbox source");
     expect(links).not.toContain("Conversation summary");
   });

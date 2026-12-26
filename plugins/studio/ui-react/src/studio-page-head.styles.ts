@@ -311,6 +311,9 @@ export const headStyles: Record<
     fontWeight: 600,
   },
   action: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
     position: "relative",
     zIndex: 4,
     marginLeft: "auto",

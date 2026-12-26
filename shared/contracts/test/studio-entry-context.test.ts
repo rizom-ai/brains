@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { studioEntryAttachment } from "../src/studio-entry-context";
 
 const entry = {
+  entityType: "note",
+  entityId: "lantern-night",
   title: "Lantern night",
   typeLabel: "note",
   markdown: "The lanterns go out at eleven.",
@@ -9,6 +11,13 @@ const entry = {
 };
 
 describe("an entry as a turn is given it", () => {
+  it("says how tools name it, so the brain can act on it and not only talk", () => {
+    const { content } = studioEntryAttachment(entry, { intro: "Open entry." });
+    expect(content).toContain(
+      'Tools name it by {"entityType":"note","entityId":"lantern-night"}.',
+    );
+  });
+
   it("says nothing of comments where there are none", () => {
     const { content } = studioEntryAttachment(entry, { intro: "Open entry." });
     expect(content).toEndWith("--- END ENTRY ---");

@@ -141,6 +141,7 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/comments exact",
       "GET /studio/api/comment-news exact",
       "POST /studio/api/comments exact",
+      "GET /studio/api/changes exact",
       "GET /studio/api/shared-records exact",
       "POST /studio/api/shared-search exact",
       "POST /studio/api/shared-chat exact",
@@ -251,9 +252,10 @@ describe("the Studio package's registered surface", () => {
         contribute: expected,
         withdraw: expected,
         jobProgress: expected,
-        created: expected,
-        updated: expected,
-        deleted: expected,
+        // Home's activity, and the pages that are open.
+        created: expected * 2,
+        updated: expected * 2,
+        deleted: expected * 2,
       });
     }
   });

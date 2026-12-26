@@ -75,12 +75,15 @@ function expectedAnswer(name: string, answer: unknown): unknown {
       }),
     })
     .parse(
-      // An empty Done column no longer claims a time the board never kept.
+      // An empty Done column no longer claims a time the board never kept, and
+      // the editor is where a card's text is written, no longer its other page.
       JSON.parse(
-        JSON.stringify(answer).replaceAll(
-          "Nothing finished in the last 14 days.",
-          "Nothing finished yet.",
-        ),
+        JSON.stringify(answer)
+          .replaceAll(
+            "Nothing finished in the last 14 days.",
+            "Nothing finished yet.",
+          )
+          .replaceAll('"Open in editor"', '"Edit text"'),
       ),
     );
   Object.assign(expected.view.primaryAction.input, {

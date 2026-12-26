@@ -78,6 +78,8 @@ export async function studioEntryContext(
           })) ?? [],
         );
   return {
+    entityType: request.entityType,
+    entityId: request.entityId,
     ...(comments.length > 0 && { comments }),
     title: entityDisplayTitle(context, entity) ?? entity.id,
     typeLabel: entityTypeLabels(request.entityType, {

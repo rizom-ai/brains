@@ -171,9 +171,12 @@ function DetailBlock(
   const open = block.open?.forId === requested ? block.open : undefined;
   const pending = requested !== undefined && open === undefined;
 
+  // Another item takes the focus. The open one read again does not: whoever
+  // is typing beside it keeps their place.
+  const openId = open?.forId;
   useEffect(() => {
-    if (open) headingRef.current?.focus();
-  }, [open]);
+    if (openId !== undefined) headingRef.current?.focus();
+  }, [openId]);
 
   const openItem = (itemId: string): void => {
     onQueryChange({ ...query, [block.queryKey]: itemId });

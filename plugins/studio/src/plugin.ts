@@ -16,6 +16,7 @@ import {
 } from "@brains/contracts";
 import { StudioPush } from "./studio-push";
 import { createSharedChat } from "./shared-chat";
+import { ChangeFeed } from "./change-feed";
 import type { SharedChatHandler } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import { studioEntryContext } from "./entry-context";
@@ -23,6 +24,10 @@ import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   studioOverviewContributionRegisterContract,
   studioOverviewContributionUnregisterContract,
+  type EntityChangePayload,
+  entityCreatedChannel,
+  entityDeletedChannel,
+  entityUpdatedChannel,
   serviceRuntime,
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
@@ -171,6 +176,7 @@ function entityBacklink(entityType: string, entityId: string): string {
 
 /** What Studio holds once set up, which its editor routes are built from. */
 interface StudioState {
+  readonly changes: ChangeFeed;
   readonly assignments: RoomAssignments;
   readonly roomPreferences: RoomPreferences | undefined;
   readonly roomPlan: RoomPlan | undefined;
@@ -417,6 +423,25 @@ const studioService = defineServicePlugin(
         overviewRegistry,
         entityDisplay,
       );
+      // Raised by whichever process wrote; heard here, where pages are served.
+      const changes = new ChangeFeed();
+      const told = ({
+        payload: { entityType, entityId },
+      }: {
+        payload: EntityChangePayload;
+      }): void => changes.tell({ entityType, entityId });
+      runtime.listen(entityCreatedChannel, told, { mode: "observe" });
+      runtime.listen(entityUpdatedChannel, told, { mode: "observe" });
+      runtime.listen(
+        entityDeletedChannel,
+        ({ payload: { entityType, entityId, entity } }) =>
+          changes.tell({
+            entityType,
+            entityId,
+            deletedAt: entity?.visibility ?? "restricted",
+          }),
+        { mode: "observe" },
+      );
       runtime.answer(
         consoleJumpDestinationsContract,
         async ({ request: { permissionLevel } }) =>
@@ -506,6 +531,7 @@ const studioService = defineServicePlugin(
       });
 
       return {
+        changes,
         context,
         push,
         sharedChat,
@@ -549,6 +575,7 @@ export function createStudioPackage(): ServicePackageDefinition<
         routePath: config.routePath,
         defaultNoteVisibility: config.defaultNoteVisibility,
         getContext: () => state.context,
+        changes: state.changes,
         sharedChat: state.sharedChat,
         assignments: state.assignments,
         roomPreferences: state.roomPreferences,
