@@ -162,6 +162,12 @@ function archiveView(
 
 // A workspace can omit the metadata field and use the default, "status".
 const lifecycle: EntityLifecycleInput = {
+  entityType: "reading",
+  libraryViews: {
+    version: 1,
+    board: true,
+    calendar: { field: "returnBy", label: "Return date" },
+  },
   initial: "open",
   states: [
     { id: "open", label: "Open" },

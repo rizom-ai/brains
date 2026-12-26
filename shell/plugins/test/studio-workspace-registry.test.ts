@@ -30,6 +30,66 @@ const host = {
 };
 
 describe("StudioWorkspaceRegistry", () => {
+  it("discovers one authorized Library provider per lifecycle and removes it with the plugin", async () => {
+    const registry = new StudioWorkspaceRegistry();
+    const actor = {
+      interfaceType: "studio",
+      userId: "usr_viewer",
+      actor: { kind: "user", userId: "usr_viewer" },
+      userPermissionLevel: "admin",
+      visibilityScope: "restricted",
+      isAnchor: true,
+    } as const;
+    const lifecycle = {
+      entityType: "story",
+      field: "status",
+      initial: "draft",
+      states: [
+        { id: "draft", label: "Draft" },
+        { id: "ready", label: "Ready" },
+      ],
+      steps: [
+        { action: "finish", label: "Finish", from: ["draft"], to: "ready" },
+      ],
+      libraryViews: { version: 1, board: true } as const,
+    };
+    expect(() =>
+      registry.register({ ...workspace("fixture:unbound"), lifecycle }),
+    ).toThrow("Library");
+    const input = {
+      ...workspace("fixture:stories"),
+      libraryProvider: async (): Promise<void> => {},
+      permission: "admin" as const,
+      lifecycle,
+    };
+    expect(() =>
+      registry.register({
+        ...input,
+        lifecycle: { ...lifecycle, entityType: undefined },
+      }),
+    ).toThrow();
+    registry.register(input);
+    expect(() =>
+      registry.register({ ...input, id: "fixture:duplicate" }),
+    ).toThrow("already registered");
+    expect(
+      await registry.listDescriptors({
+        ...actor,
+        userPermissionLevel: "trusted",
+        visibilityScope: "shared",
+      }),
+    ).toEqual([]);
+    expect(
+      (await registry.listDescriptors(actor))[0]?.lifecycle?.libraryViews,
+    ).toEqual(lifecycle.libraryViews);
+    expect(await registry.listAttention(actor)).toEqual([]);
+    expect(await registry.listPaletteActions(actor)).toEqual([]);
+    expect(await registry.listForAgent(actor)).toEqual([]);
+    expect(registry.withdraw("fixture")).toBe(true);
+    expect(await registry.listDescriptors(actor)).toEqual([]);
+    expect(registry.register(input).id).toBe(input.id);
+  });
+
   it("keeps a workspace without a host, served at no URL", () => {
     const registry = new StudioWorkspaceRegistry();
     registry.register(workspace("fixture:tasks"));

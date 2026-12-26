@@ -1,4 +1,4 @@
-import type { ActorRef } from "@brains/contracts";
+import type { ActorRef, EntitySharingTarget } from "@brains/contracts";
 import type { OperatorConversation } from "../operator/operator-context-contract";
 import type { ContentVisibility } from "@brains/entity-service";
 import type { UserPermissionLevel } from "@brains/templates";
@@ -38,6 +38,20 @@ export type StudioWorkspaceEntityTypesResolver = (
 export type StudioWorkspaceAccessHandler = (
   actor: StudioWorkspaceActor,
 ) => boolean | Promise<boolean>;
+/** A one-shot read of the current Library selection. The host owns paging,
+ * filters and projection; the provider supplies its own caller's reach. */
+export type LibrarySelectionRead = (
+  entityType: string,
+  view: {
+    readonly visibilityScope: ContentVisibility;
+    readonly keptTargets?: readonly EntitySharingTarget[];
+  },
+) => Promise<void>;
+export type LibraryProvider = (
+  actor: StudioWorkspaceActor,
+  read: LibrarySelectionRead,
+  signal: AbortSignal,
+) => Promise<void>;
 export type StudioWorkspaceDataProvider = (
   actor: StudioWorkspaceActor,
   query?: unknown,
@@ -285,6 +299,7 @@ type StudioWorkspaceRegistrationSchema = z.ZodObject<{
   lifecycle: z.ZodOptional<EntityLifecycleSchema>;
   opens: z.ZodOptional<StudioWorkspaceOpensSchema>;
   section: z.ZodOptional<z.ZodEnum<{ [K in StudioSection]: K }>>;
+  libraryProvider: z.ZodOptional<z.ZodCustom<LibraryProvider, LibraryProvider>>;
   accessHandler: z.ZodCustom<
     StudioWorkspaceAccessHandler,
     StudioWorkspaceAccessHandler
@@ -344,6 +359,9 @@ export const studioWorkspaceRegistrationSchema: StudioWorkspaceRegistrationSchem
     lifecycle: entityLifecycleSchema.optional(),
     opens: studioWorkspaceOpensSchema.optional(),
     section: z.enum(STUDIO_SECTIONS).optional(),
+    libraryProvider: z
+      .custom<LibraryProvider>((value) => typeof value === "function")
+      .optional(),
     accessHandler: z.custom<StudioWorkspaceAccessHandler>(
       (value) => typeof value === "function",
       { message: "Expected Studio workspace access handler function" },

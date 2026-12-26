@@ -704,6 +704,14 @@ export async function registerBoardWorkspace(
         boardWorkspace.bind(bindingContext, {
           // A card links to whatever its source is: a summary or an Inbox item's entity.
           listEntityTypes: () => context.entityService.getEntityTypes(),
+          loadLibrary: async ({ caller, read }) => {
+            if (!caller)
+              throw new Error("The board requires a signed-in member");
+            await read(
+              ACTION_ITEM_ENTITY_TYPE,
+              (await context.cardReach(caller)).view,
+            );
+          },
           load: async ({ caller, query }) => {
             if (!caller)
               throw new Error("The board requires a signed-in member");

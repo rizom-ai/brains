@@ -489,7 +489,10 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     takeAction,
     planAction,
   ],
-  lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
+  lifecycle: {
+    ...ACTION_ITEM_LIFECYCLE_INPUT,
+    libraryViews: { version: 1, board: true },
+  },
   opens: { entityType: ACTION_ITEM_ENTITY_TYPE, queryKey: "card" },
   // The agent reads and works the Board through action-board_list and _act.
   agent: false,

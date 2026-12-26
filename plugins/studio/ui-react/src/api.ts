@@ -136,6 +136,12 @@ import type {
   TypeSchema,
 } from "./api-types";
 import { ApiError, apiErrorPayload } from "./api-errors";
+import {
+  libraryViewResult,
+  type LibraryViewMode,
+  type LibraryPage,
+  libraryPageSize,
+} from "../../src/library-view-contract";
 
 /**
  * Typed client for the Studio editor API served by plugins/studio.
@@ -468,10 +474,10 @@ export class StudioApi {
     );
   }
 
-  async fetchEntities(
+  private hierarchyParams(
     entityType: string,
-    query: StudioCollectionQuery = studioCollectionQuerySchema.parse({}),
-  ): Promise<EntityPage> {
+    query: StudioCollectionQuery,
+  ): URLSearchParams {
     const page = studioCollectionQuerySchema.parse(query);
     const params = new URLSearchParams({
       type: entityType,
@@ -484,6 +490,39 @@ export class StudioApi {
     if (page.visibility !== "all") params.set("visibility", page.visibility);
     if (page.status) params.set("status", page.status);
     if (page.sort !== "updated-desc") params.set("sort", page.sort);
+    return params;
+  }
+
+  async fetchLibraryView(
+    entityType: string,
+    query: StudioCollectionQuery,
+    libraryView: string,
+    presentation: LibraryViewMode,
+    expectedUserId: string,
+    signal: AbortSignal,
+  ): Promise<LibraryPage> {
+    const params = this.hierarchyParams(entityType, {
+      ...query,
+      limit: libraryPageSize,
+    });
+    params.set("libraryView", libraryView);
+    params.set("presentation", presentation);
+    const data = await this.requestJson<unknown>(
+      this.path(`hierarchy?${params.toString()}`),
+      {
+        signal,
+        cache: "no-store",
+        headers: { "X-Studio-Principal": expectedUserId },
+      },
+    );
+    return libraryViewResult.parse(data);
+  }
+
+  async fetchEntities(
+    entityType: string,
+    query: StudioCollectionQuery = studioCollectionQuerySchema.parse({}),
+  ): Promise<EntityPage> {
+    const params = this.hierarchyParams(entityType, query);
     return this.requestJson<EntityPage>(
       this.path(`hierarchy?${params.toString()}`),
     );

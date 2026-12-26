@@ -600,6 +600,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     return { kind: "launch", url: new URL(destination.data.url).href };
   }
   const listEntityTypes = executor.listEntityTypes;
+  const loadLibrary = executor.loadLibrary;
 
   return {
     id: input.runtimeWorkspaceId,
@@ -641,6 +642,19 @@ export function createDeclarativeStudioWorkspaceRegistration<
             ...(definition.opens ? [definition.opens.entityType] : []),
           ]),
         ],
+    ...(loadLibrary && {
+      libraryProvider: (actor, read, signal): Promise<void> =>
+        asOperator(actor, () =>
+          reported(signal, async () => {
+            if (!(await admitted(actor, signal)))
+              throw new Error("Library unavailable");
+            await loadLibrary({
+              ...(await contextFor(actor, signal, undefined)),
+              read,
+            });
+          }),
+        ),
+    }),
     accessHandler: (actor) =>
       asOperator(actor, () =>
         reported(undefined, () => admitted(actor, input.runtimeSignal)),

@@ -9,6 +9,8 @@ import { isRawEntityType } from "./config";
 import { STUDIO_THUMBNAIL_WIDTH } from "./studio-thumbnail";
 import { entryAccessFields } from "./access-fields";
 import { getTypeCapabilities } from "./editor-access";
+import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { readLibraryView } from "./library-view";
 import { splitEntityContent } from "./editor-content";
 import { type StudioRequestAccess } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
@@ -309,6 +311,7 @@ export async function handleGetEntityHierarchy(
   context: StudioContext,
   request: Request,
   access: StudioRequestAccess,
+  registry?: StudioWorkspaceRegistry,
   memberCounts?: MemberCounts,
 ): Promise<Response> {
   const params = new URL(request.url).searchParams;
@@ -381,6 +384,19 @@ export async function handleGetEntityHierarchy(
     )) ?? null;
   try {
     const contained = await containedTypeOf(context, entityType, access);
+    if (params.has("libraryView") || params.has("presentation")) {
+      if (contained !== undefined)
+        return jsonResponse({ error: "View unavailable" }, 404);
+      return await readLibraryView(
+        context,
+        registry,
+        access,
+        request,
+        entityType,
+        base,
+        query.data,
+      );
+    }
     if (contained !== undefined) {
       const page = await containerPage(context, {
         container: entityType,
