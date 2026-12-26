@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- [#2041](https://github.com/rizom-ai/brains/pull/2041) [`f94daa9`](https://github.com/rizom-ai/brains/commit/f94daa943c04f49ae34409c1b0a64203064183d0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Return to the same Library position, document passage, Inbox message and filtered Conversations list in Studio. Home counts each summary once and identifies temporarily stale conversations. Chat and entries open faster, conversation pins are easier to tap, and editor sidebars have distinct accessible names.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1242
+  - @brains/app-ui-react@0.2.0-alpha.1242
+  - @brains/brand-rizom@0.2.0-alpha.1242
+  - @brains/console-theme@0.2.0-alpha.1242
+  - @brains/contracts@0.2.0-alpha.1242
+  - @brains/document@0.2.0-alpha.1242
+  - @brains/installable@0.2.0-alpha.1242
+  - @brains/operator-view-react@0.2.0-alpha.1242
+  - @brains/utils@0.2.0-alpha.1242
+
 ## 0.2.0-alpha.1241
 
 ### Patch Changes
