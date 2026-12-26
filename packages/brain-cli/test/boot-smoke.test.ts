@@ -105,6 +105,9 @@ describe("built binary boot smoke", () => {
         "plugins:",
         "  onboarding:",
         "    enabled: false",
+        // Misspelled: reported by name, and the brain still starts.
+        "  directory-snyc:",
+        "    syncInterval: 5",
         "",
       ].join("\n"),
     );
@@ -129,6 +132,12 @@ describe("built binary boot smoke", () => {
       expect(outcome.listening, `boot log tail:\n${tail}`).toBe(true);
       expect(outcome.log).not.toContain("snapshot provider is not bound");
       expect(outcome.log).not.toContain("failed to start");
+      // Once, not again from each process of the brain.
+      const misspelled = outcome.log
+        .split("\n")
+        .filter((line) => line.includes('names "directory-snyc"'));
+      expect(misspelled).toHaveLength(1);
+      expect(misspelled[0]).toContain('Did you mean "directory-sync"?');
 
       const response = await fetch(`http://localhost:${productionPort}/`);
       expect(await response.text()).not.toBe("Internal Server Error");

@@ -56,7 +56,7 @@ import { startWorkerHeartbeat } from "../src/lib/process-supervisor";
 import { startPeriodicCollection } from "../src/lib/periodic-collection";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { withProcessRole } from "@brains/utils/logger";
+import { ConsoleLogger, withProcessRole } from "@brains/utils/logger";
 
 setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
   // Data, cache and dist paths default relative to the process, and the
@@ -109,7 +109,16 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
     overrides,
   );
 
-  const config = resolve(definition, process.env, effectiveOverrides);
+  // What brain.yaml gets wrong is logged once per start: by the migrate child,
+  // or by a boot in place. Web and worker read the same file right after, and
+  // a one-off command starts nothing.
+  const reportsSettings = !flags.childRole && flags.mode !== "register-only";
+  const config = resolve(
+    definition,
+    process.env,
+    effectiveOverrides,
+    reportsSettings ? ConsoleLogger.getInstance() : undefined,
+  );
 
   if (flags.operation === "migrate") {
     const app = App.create(config);

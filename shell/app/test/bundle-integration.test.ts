@@ -163,6 +163,52 @@ preset: core
     ]);
   });
 
+  test("warns about plugin settings naming no capability, with the near name, and still boots", () => {
+    const configs: PluginConfig[] = [];
+    const definition = defineBrain({
+      name: "test",
+      version: "1.0.0",
+      capabilities: [
+        ["directory-sync", trackingFactory("directory-sync", configs), {}],
+        ["analytics", trackingFactory("analytics"), {}],
+      ],
+      interfaces: [["chat", trackingFactory("chat"), (): PluginConfig => ({})]],
+      bundles: [defineBundle({ id: "core", members: ["directory-sync"] })],
+    });
+    const warnings: string[] = [];
+    const logger = {
+      ...createMockLogger(),
+      warn: (message: string): void => {
+        warnings.push(message);
+      },
+    };
+
+    const config = resolve(
+      definition,
+      {},
+      parseInstanceOverrides(`brain: brain
+bundles: [core]
+add: [analytcs]
+plugins:
+  directory-sync: { interval: 5 }
+  directory-snyc: { interval: 9 }
+  analytics: { site: x }
+  chat: { room: y }
+  playbook: { on: true }
+`),
+      logger,
+    );
+
+    expect(pluginIds(config)).toEqual(["directory-sync"]);
+    expect(configs).toEqual([{ interval: 5 }]);
+    // A known capability the bundles leave out is not a mistake.
+    expect(warnings).toEqual([
+      'brain.yaml add names "analytcs", which is not a capability or interface of this brain; it is ignored. Did you mean "analytics"?',
+      'brain.yaml plugins names "directory-snyc", which is not a capability or interface of this brain; it is ignored. Did you mean "directory-sync"?',
+      'brain.yaml plugins names "playbook", which is not a capability or interface of this brain; it is ignored. Known: analytics, chat, directory-sync',
+    ]);
+  });
+
   test("requires explicit selection when a definition declares bundles", () => {
     const definition = defineBrain({
       name: "test",

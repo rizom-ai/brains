@@ -5,6 +5,7 @@ import {
 } from "@brains/plugins";
 import { ensureArray } from "@brains/utils/array";
 import { type Logger } from "@brains/utils/logger";
+import { knownNameHint } from "@brains/utils/string-utils";
 import type { BrainDefinition, BrainEnvironment } from "./brain-definition";
 import type { BrainDefinition as DeclarativeBrainDefinition } from "@brains/sdk";
 import {
@@ -339,11 +340,11 @@ function assertBundleContract(
 }
 
 /**
- * Name, in the log, each brain.yaml `add` or `remove` entry that names no
- * capability or interface of this brain: the resolver ignores it, so a typo
- * or a capability a release folded away would otherwise go unnoticed. It is
- * not refused, so a deployed brain that names a retired capability still
- * boots.
+ * Name, in the log, each brain.yaml `add` or `remove` entry and each key under
+ * `plugins` that names no capability or interface of this brain: the resolver
+ * ignores it, so a typo or a capability a release folded away would otherwise
+ * go unnoticed. It is not refused, so a deployed brain that names a retired
+ * capability still boots.
  */
 function warnUnknownSelections(
   definition: BrainDefinition,
@@ -356,11 +357,16 @@ function warnUnknownSelections(
     ...definition.interfaces.map(([id]) => id),
   ];
   const catalog = new Set(known);
-  for (const list of ["add", "remove"] as const) {
-    for (const member of overrides?.[list] ?? []) {
+  const named = {
+    add: overrides?.add ?? [],
+    remove: overrides?.remove ?? [],
+    plugins: Object.keys(overrides?.plugins ?? {}),
+  };
+  for (const [setting, members] of Object.entries(named)) {
+    for (const member of members) {
       if (catalog.has(member)) continue;
       logger.warn(
-        `brain.yaml ${list} names "${member}", which is not a capability or interface of this brain; it is ignored. Known: ${[...new Set(known)].sort().join(", ")}`,
+        `brain.yaml ${setting} names "${member}", which is not a capability or interface of this brain; it is ignored. ${knownNameHint(member, known)}`,
       );
     }
   }
