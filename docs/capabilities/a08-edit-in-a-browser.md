@@ -1,5 +1,6 @@
 ---
 id: A8
+# Reviewed at alpha.1240: the weekly report is a separate editable draft before save.
 # Reviewed at alpha.1218: three Markdown types use Studio editing and groupings.
 # Reviewed at alpha.1214: proposals use the editable Board form.
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.

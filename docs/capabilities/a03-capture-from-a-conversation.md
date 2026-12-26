@@ -1,5 +1,6 @@
 ---
 id: A3
+# Reviewed at alpha.1240: project checks do not capture room conversations.
 # Reviewed at alpha.1218: saving a review is separate from automatic pickup.
 # Reviewed at alpha.1214: private commitment reviews require submission before tracking.
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.

@@ -1,5 +1,6 @@
 ---
 id: A53
+# Reviewed at alpha.1240: workflow suggestions use current decisions and explicit card sources.
 # Reviewed at alpha.1218: a saved review is not itself a decision.
 # Reviewed at alpha.1214: project follow-through excludes superseded decisions.
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.
