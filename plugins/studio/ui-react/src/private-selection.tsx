@@ -119,6 +119,7 @@ export function PrivateSelection({
     queryKey: ["studio", "private-selection", principal, session, id],
     gcTime: 0,
     staleTime: 0,
+    refetchOnWindowFocus: true,
     retry: false,
     enabled: Boolean(principal),
     queryFn: ({ signal }) =>
