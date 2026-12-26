@@ -1,5 +1,19 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies [[`540757e`](https://github.com/rizom-ai/brains/commit/540757ebbfbb3093d1f0e598672fd66251bab0dd)]:
+  - @brains/dashboard@0.2.0-alpha.1245
+  - @brains/sdk@0.2.0-alpha.1245
+  - @rizom/brain-ui@0.2.0-alpha.1245
+  - @brains/action-items@0.2.0-alpha.1245
+  - @brains/content-formatters@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+  - @brains/conversation-service@0.2.0-alpha.1245
+
 ## 0.2.0-alpha.1244
 
 ### Patch Changes

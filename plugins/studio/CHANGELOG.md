@@ -1,5 +1,20 @@
 # @brains/studio
 
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1245
+  - @brains/app-ui-react@0.2.0-alpha.1245
+  - @brains/brand-rizom@0.2.0-alpha.1245
+  - @brains/console-theme@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/document@0.2.0-alpha.1245
+  - @brains/installable@0.2.0-alpha.1245
+  - @brains/operator-view-react@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+
 ## 0.2.0-alpha.1244
 
 ### Patch Changes
