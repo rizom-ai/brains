@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- [#2047](https://github.com/rizom-ai/brains/pull/2047) [`bbf7281`](https://github.com/rizom-ai/brains/commit/bbf7281984406392616e5fc58bf056e32e05ef43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Switch between List and Board in the Library for action items and opportunities. Browse opportunity deadlines by month without creating events, and find entries without deadlines alongside the calendar. The existing Board and Opportunity agenda keep their actions.
+
 ## 0.2.0-alpha.1251
 
 ### Patch Changes

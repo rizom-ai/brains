@@ -1,5 +1,29 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- [#2047](https://github.com/rizom-ai/brains/pull/2047) [`bbf7281`](https://github.com/rizom-ai/brains/commit/bbf7281984406392616e5fc58bf056e32e05ef43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Switch between List and Board in the Library for action items and opportunities. Browse opportunity deadlines by month without creating events, and find entries without deadlines alongside the calendar. The existing Board and Opportunity agenda keep their actions.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1252
+  - @brains/content-formatters@0.2.0-alpha.1252
+  - @brains/contracts@0.2.0-alpha.1252
+  - @brains/operation-context@0.2.0-alpha.1252
+  - @brains/site-composition@0.2.0-alpha.1252
+  - @brains/utils@0.2.0-alpha.1252
+  - @brains/ai-service@0.2.0-alpha.1252
+  - @brains/content-service@0.2.0-alpha.1252
+  - @brains/conversation-service@0.2.0-alpha.1252
+  - @brains/entity-service@0.2.0-alpha.1252
+  - @brains/identity-service@0.2.0-alpha.1252
+  - @brains/job-queue@0.2.0-alpha.1252
+  - @brains/mcp-service@0.2.0-alpha.1252
+  - @brains/messaging-service@0.2.0-alpha.1252
+  - @brains/recurring-checks@0.2.0-alpha.1252
+  - @brains/runtime-state@0.2.0-alpha.1252
+  - @brains/templates@0.2.0-alpha.1252
+
 ## 0.2.0-alpha.1251
 
 ### Patch Changes
