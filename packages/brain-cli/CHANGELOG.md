@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1241
+
+### Patch Changes
+
+- [#2037](https://github.com/rizom-ai/brains/pull/2037) [`23b5a0c`](https://github.com/rizom-ai/brains/commit/23b5a0c34f0be1caf24c94ff1d3f455d17ebb825) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat has one For you list of what waits for you: questions, mentions, approvals, commitments and topic news. Each stays until you answer it or mark it done, also after newer messages, and the Inbox shows the same list. A room's search and pins are icons beside its name, and one Ask privately button replaces Propose decision, Meeting mode, Commitments, Team review and Assignments. Topic watches and regular questions are in the room's details, and your preferences are in your account.
+
+- [#2030](https://github.com/rizom-ai/brains/pull/2030) [`17c6141`](https://github.com/rizom-ai/brains/commit/17c6141be736a6197dc35fb27ea87842439df72a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities loads again when a record holds a long text. One next step of more than 500 characters used to keep the whole page from opening; long titles, next steps, amounts, reasons and link names are now shortened where they are listed, and **Open** shows them in full.
+
+- [#2033](https://github.com/rizom-ai/brains/pull/2033) [`3bfbfda`](https://github.com/rizom-ai/brains/commit/3bfbfda5af1345f06aa10c23b86b1960b8fbbd22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Prepare private project briefings while Studio is closed. Review deadline risks, prerequisite chains, project memory and shared milestones, draft playbooks for current events, and start private analysis from an assignment you coordinate.
+
+- [#2034](https://github.com/rizom-ai/brains/pull/2034) [`d6dcf2b`](https://github.com/rizom-ai/brains/commit/d6dcf2b12a12d15a9e931a9833d026edc8ea98b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that is asked in a seminar is now told that its answer is for publication: every message of a seminar says that the answer may appear in public, in full and with its sources. A seminar can be published with the answers it holds, as before.
+
 ## 0.2.0-alpha.1240
 
 ### Patch Changes

@@ -17,7 +17,8 @@ import { useNoteDrafts } from "./studio-note-drafts";
 import { isRecord } from "@brains/utils/is-record";
 import { noteAudienceLabel } from "./studio-home-model";
 import { usePhoneLayout } from "./use-phone-layout";
-import { ForYouButton } from "./for-you-button";
+import { ForYou } from "./for-you";
+import { studioPrincipalId } from "./ui-utils";
 import { phoneInbox } from "./studio-inbox";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
@@ -223,12 +224,10 @@ export function StudioWorkspacePane(
               ),
             }
           : {})}
-        {...((personal !== undefined ||
-          declarativeHead.primaryAction !== undefined ||
+        {...((declarativeHead.primaryAction !== undefined ||
           (detail?.record !== undefined && activeWorkspaceId !== null)) && {
           action: (
             <>
-              {personal && <ForYouButton apiPath={personal} />}
               {declarativeHead.primaryAction &&
                 (activeWorkspaceId === "action-board:board" &&
                 declarativeHead.primaryAction.actionId === "create" ? (
@@ -259,6 +258,7 @@ export function StudioWorkspacePane(
           ),
         })}
       />
+      {personal && <ForYou key={studioPrincipalId()} apiPath={personal} />}
       {inbox?.summary}
       {activeWorkspaceId === "action-board:board" && (
         <VisuallyHidden.Root asChild>
