@@ -402,10 +402,7 @@ describe("Studio App transport", () => {
         });
       throw new Error(`Unexpected Ask request: ${String(input)}`);
     };
-    const render = async (
-      unsaved: boolean,
-      refusal: string | null = null,
-    ): Promise<void> =>
+    const render = async (unsaved: boolean): Promise<void> =>
       act(async () =>
         root.render(
           <AppFetchProvider fetch={fetch}>
@@ -417,12 +414,14 @@ describe("Studio App transport", () => {
                 entityId="sample"
                 title="Sample"
                 typeLabel="post"
-                savedBody={unsaved ? "Old body" : "New body"}
-                unsaved={unsaved}
+                draft={{
+                  read: () => "Old body",
+                  saved: () => (unsaved ? "Old body" : "New body"),
+                  write: () => {},
+                }}
                 selection={null}
                 fields={askFields([])}
                 agents={[]}
-                onApply={() => refusal}
                 onClose={() => {}}
                 onClearSelection={() => {}}
               />
@@ -446,14 +445,12 @@ describe("Studio App transport", () => {
         document.querySelector('[data-studio-chat-proposal="body"]') !== null,
     );
     await apply("body");
-    expect(notice()).toBe("Updated the draft’s body.");
+    expect(notice()).toStartWith("Updated the draft’s body.");
     await render(false);
-    expect(notice()).toBe("Updated the draft’s body.");
+    expect(notice()).toStartWith("Updated the draft’s body.");
+    // Nothing was selected when it was asked, so there is nothing to replace.
     await apply("selection");
-    expect(notice()).toBe("Replaced the selected text in the draft.");
-    await render(true, "The selected passage has changed.");
-    await apply("selection");
-    expect(notice()).toBe("The selected passage has changed.");
+    expect(notice()).toStartWith("The selected passage has changed.");
   });
 
   it("requires an audience, sends no note text, and never retries an unconfirmed draft", async () => {

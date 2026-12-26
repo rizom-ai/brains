@@ -6,7 +6,8 @@ import { panelColumnsStyles as panels } from "./operator-panel-columns.styles";
 
 export function OperatorColumns(props: {
   primary: ReactNode;
-  aside: ReactNode;
+  /** None while the rail has made way for something else. */
+  aside: ReactNode | undefined;
   density: "compact" | "comfortable";
   /** Children supply their own section spacing and supporting separators. */
   joined?: boolean;
@@ -16,8 +17,12 @@ export function OperatorColumns(props: {
   const panelLayout = props.presentation === "panels";
   const Aside = panelLayout ? "aside" : "div";
   const root = stylex.props(
-    panelLayout ? panels.root : s.columns,
-    !panelLayout && compact && s.compactColumns,
+    panelLayout
+      ? panels.root
+      : props.aside === undefined
+        ? s.region
+        : s.columns,
+    !panelLayout && compact && props.aside !== undefined && s.compactColumns,
   );
   const primary = stylex.props(
     s.region,
@@ -40,9 +45,11 @@ export function OperatorColumns(props: {
       <div {...primary} data-column="primary">
         {props.primary}
       </div>
-      <Aside {...aside} data-column="aside">
-        {props.aside}
-      </Aside>
+      {props.aside !== undefined && (
+        <Aside {...aside} data-column="aside">
+          {props.aside}
+        </Aside>
+      )}
     </div>
   );
 }

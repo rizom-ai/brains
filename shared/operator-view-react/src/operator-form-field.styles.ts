@@ -12,6 +12,8 @@ export const formFieldStyles: Record<
 > = stylex.create({
   label: {
     display: "grid",
+    // Beside a field with a hint, a field keeps its own height.
+    alignContent: "start",
     gap: 5,
     minWidth: 0,
     // As a field's label reads on any Studio page, in a sheet too.

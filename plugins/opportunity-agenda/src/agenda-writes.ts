@@ -13,7 +13,7 @@ import {
   OPPORTUNITY_LIFECYCLE,
   statusLabel,
 } from "./agenda-schemas";
-import type { decideByAction } from "./agenda-actions";
+import type { decideByAction, rewordAction } from "./agenda-actions";
 import {
   doneAction,
   passAction,
@@ -21,11 +21,17 @@ import {
   type AgendaHandlers,
 } from "./agenda-actions";
 
+import {
+  opportunityBody,
+  opportunityWordsHash,
+  withOpportunityBody,
+} from "./suggestion-basis";
+
 /** The agenda's moves and edits on a record, as the caller. */
 export function agendaWritesOf(
   service: AgendaEntityService,
   now: () => Date,
-): Pick<AgendaHandlers, "move" | "done" | "decideBy"> {
+): Pick<AgendaHandlers, "move" | "done" | "decideBy" | "reword"> {
   /** The record a change is for, as it stands; refused when gone or moved on. */
   const current = async (
     caller: OperatorCaller | null,
@@ -186,7 +192,37 @@ export function agendaWritesOf(
       ),
     );
 
-  return { move, done, decideBy };
+  const reword = async (
+    caller: OperatorCaller | null,
+    input: z.output<typeof rewordAction.input>,
+  ): Promise<Record<string, never>> => {
+    const { entity } = await current(caller, input);
+    const form = service.getEntityReadForm(OPPORTUNITY);
+    const before = {
+      content: entity.content,
+      metadata: { title: String(entity.metadata["title"] ?? "") },
+    };
+    if (opportunityWordsHash(before, form) !== input.wordsRevision) {
+      throw new SdkError("conflict", {
+        publicMessage:
+          "Someone else changed this text since you opened it, so it was not saved. Keep a copy of yours, then press Cancel to see theirs.",
+      });
+    }
+    const text = input.text ?? opportunityBody(entity.content, form);
+    return write(
+      {
+        ...entity,
+        content: withOpportunityBody(entity.content, form, text),
+      },
+      {
+        ...entity.metadata,
+        title: input.title?.replace(/\s+/g, " ") ?? before.metadata.title,
+      },
+      (issues) => refusal(doneAction.name, issues),
+    );
+  };
+
+  return { move, done, decideBy, reword };
 }
 
 /** What the record rules refused, in a sentence for the person who moved it. */

@@ -7,6 +7,7 @@ export const detailStyles: Record<
   | "pane"
   | "heading"
   | "back"
+  | "close"
   | "compactHeading"
   | "compactBody"
   | "hostedBackWrap"
@@ -77,6 +78,34 @@ export const detailStyles: Record<
     fontFamily: "var(--console-ui)",
     fontSize: 12,
     color: "var(--console-accent-text)",
+    cursor: "pointer",
+    ":focus-visible": {
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
+      outlineOffset: 2,
+    },
+  },
+  // Where the list keeps its place beside it, what is open closes itself.
+  close: {
+    display: {
+      default: "inline-flex",
+      "@media (max-width: 900px)": "none",
+      "@container operator (max-width: 900px)": "none",
+    },
+    alignItems: "center",
+    float: "right",
+    minHeight: 32,
+    marginLeft: 16,
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    fontFamily: "var(--console-ui)",
+    fontSize: 12,
+    color: {
+      default: "var(--console-text-muted)",
+      ":hover": "var(--console-text)",
+    },
     cursor: "pointer",
     ":focus-visible": {
       outlineWidth: 2,

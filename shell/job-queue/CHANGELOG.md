@@ -1,5 +1,39 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- Updated dependencies [[`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540)]:
+  - @brains/contracts@0.2.0-alpha.1250
+  - @brains/operation-context@0.2.0-alpha.1250
+  - @brains/mcp-service@0.2.0-alpha.1250
+  - @brains/db@0.2.0-alpha.1250
+  - @brains/utils@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1249
+  - @brains/operation-context@0.2.0-alpha.1249
+  - @brains/mcp-service@0.2.0-alpha.1249
+  - @brains/db@0.2.0-alpha.1249
+  - @brains/utils@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- [#2046](https://github.com/rizom-ai/brains/pull/2046) [`e15463e`](https://github.com/rizom-ai/brains/commit/e15463eebf0c6ab220ba76f1ca5b7c1bb1eadf22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Stop renewing a job's lease when its queue closes, even if the handler ignored shutdown. Let an in-flight renewal finish before closing the database and leave the abandoned attempt for recovery.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1248
+  - @brains/db@0.2.0-alpha.1248
+  - @brains/operation-context@0.2.0-alpha.1248
+  - @brains/utils@0.2.0-alpha.1248
+  - @brains/mcp-service@0.2.0-alpha.1248
+
 ## 0.2.0-alpha.1247
 
 ### Patch Changes

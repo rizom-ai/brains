@@ -277,6 +277,10 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/comments", { cookie, method: "POST", body: {} }),
     },
     {
+      routePath: "/studio/api/changes",
+      request: (cookie) => request("/studio/api/changes", { cookie }),
+    },
+    {
       routePath: "/studio/api/cleanup",
       request: (cookie) => request("/studio/api/cleanup", { cookie }),
     },

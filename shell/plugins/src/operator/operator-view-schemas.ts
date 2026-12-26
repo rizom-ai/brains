@@ -163,6 +163,8 @@ const monthBlockSchema = z
     month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
     /** The day to mark as today, where the view's reader is. */
     today: z.iso.date().optional(),
+    /** The day a narrow month lists the events of, until its reader picks one. */
+    chosen: z.iso.date().optional(),
     items: z
       .array(
         z
@@ -578,7 +580,7 @@ const actionFormFieldSchema = z
   .strict();
 const actionFormSchema = z
   .object({
-    presentation: z.enum(["inline", "disclosure"]).optional(),
+    presentation: z.enum(["inline", "disclosure", "in-place"]).optional(),
     submitLabel: labelSchema.optional(),
     fields: z.record(identifierSchema, actionFormFieldSchema),
   })
@@ -828,6 +830,22 @@ const studioCardBlockSchema = z
     },
   );
 
+/* The composition every operator surface wants: a column of work beside a rail
+   of standing facts. Regions hold panels and cards, one level deep. */
+const studioColumnsBlockSchema = z
+  .object({
+    type: z.literal("columns"),
+    id: identifierSchema,
+    primary: z
+      .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
+      // As many as a month's six weeks have days, each a section of its own.
+      .max(50),
+    aside: z
+      .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
+      .max(12),
+  })
+  .strict();
+
 const studioDetailBlockSchema = z
   .object({
     type: z.literal("detail"),
@@ -839,6 +857,7 @@ const studioDetailBlockSchema = z
       studioListBlockSchema,
       studioTableBlockSchema,
       studioMatrixBlockSchema,
+      studioColumnsBlockSchema,
     ]),
     open: z
       .object({
@@ -863,21 +882,6 @@ const studioDetailBlockSchema = z
    not required to match: a paged or filtered collection can hold a selection
    whose row is not in the current window, and losing the reading pane because
    the operator turned a page would be worse than an unmarked list. */
-
-/* The composition every operator surface wants: a column of work beside a rail
-   of standing facts. Regions hold panels and cards, one level deep. */
-const studioColumnsBlockSchema = z
-  .object({
-    type: z.literal("columns"),
-    id: identifierSchema,
-    primary: z
-      .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
-      .max(20),
-    aside: z
-      .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
-      .max(12),
-  })
-  .strict();
 
 const studioViewSourceSchema = z
   .object({

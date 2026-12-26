@@ -4,6 +4,7 @@ import type {
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   StudioSection,
   StudioWorkspaceAlias,
+  StudioWorkspaceOpens,
 } from "../contracts/studio-workspace-contracts";
 
 export {
@@ -15,6 +16,7 @@ export {
   type StudioWorkspaceActor,
   type StudioWorkspaceAttentionProvider,
   type StudioWorkspaceAlias,
+  type StudioWorkspaceOpens,
   type StudioWorkspaceRegistration,
   type StudioWorkspaceRegistrationResult,
   type StudioWorkspaceUnregistration,
@@ -47,6 +49,8 @@ export interface StudioWorkspaceDescriptor {
   permission: UserPermissionLevel;
   urlQuery?: true | undefined;
   aliases?: readonly StudioWorkspaceAlias[] | undefined;
+  /** The kind of entry this is the page for. */
+  opens?: StudioWorkspaceOpens | undefined;
   entityTypes: string[];
   /** The covered entity types' states and the steps between them. */
   lifecycle?: EntityLifecycle | undefined;

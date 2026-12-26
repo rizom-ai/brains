@@ -290,6 +290,11 @@ export const OperatorRendererHostContext: Context<OperatorRendererHost> =
 export const OpenDetailContext: Context<((itemId: string) => void) | null> =
   createContext<((itemId: string) => void) | null>(null);
 
+/** The row that is open beside the collection, for a list deep in its sections. */
+export const OpenItemContext: Context<string | undefined> = createContext<
+  string | undefined
+>(undefined);
+
 /**
  * A query link changes the workspace's own query, which the renderer holds,
  * so the handler comes from it rather than through every collection. Without

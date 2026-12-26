@@ -43,6 +43,8 @@ const site = defineStudioWorkspace({
   keywords: ["  Website preview  "],
   description: "Not a search term",
   permission: "trusted",
+  opens: { entityType: "page", queryKey: "page" },
+  query: z.object({ page: z.string().optional() }),
   data: z.object({}),
   actions: [buildPreview, buildProduction, invite],
   view: () => ({ blocks: [] }),
@@ -79,6 +81,10 @@ async function registered(): Promise<StudioWorkspaceRegistration> {
   if (!workspace) throw new Error("No workspace registered");
   return workspace;
 }
+
+it("says of the page of a kind of entry that it shows that kind, so it follows its changes", async () => {
+  expect((await registered()).entityTypes).toEqual(["page"]);
+});
 
 describe("palette actions", () => {
   it("registers the actions a workspace offers to ⌘K, and only those", async () => {

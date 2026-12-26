@@ -1,5 +1,44 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- Updated dependencies [[`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540)]:
+  - @brains/contracts@0.2.0-alpha.1250
+  - @brains/operation-context@0.2.0-alpha.1250
+  - @brains/job-queue@0.2.0-alpha.1250
+  - @brains/messaging-service@0.2.0-alpha.1250
+  - @brains/assets@0.2.0-alpha.1250
+  - @brains/db@0.2.0-alpha.1250
+  - @brains/utils@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1249
+  - @brains/operation-context@0.2.0-alpha.1249
+  - @brains/job-queue@0.2.0-alpha.1249
+  - @brains/messaging-service@0.2.0-alpha.1249
+  - @brains/assets@0.2.0-alpha.1249
+  - @brains/db@0.2.0-alpha.1249
+  - @brains/utils@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- Updated dependencies [[`e15463e`](https://github.com/rizom-ai/brains/commit/e15463eebf0c6ab220ba76f1ca5b7c1bb1eadf22)]:
+  - @brains/job-queue@0.2.0-alpha.1248
+  - @brains/assets@0.2.0-alpha.1248
+  - @brains/contracts@0.2.0-alpha.1248
+  - @brains/db@0.2.0-alpha.1248
+  - @brains/operation-context@0.2.0-alpha.1248
+  - @brains/utils@0.2.0-alpha.1248
+  - @brains/messaging-service@0.2.0-alpha.1248
+
 ## 0.2.0-alpha.1247
 
 ### Patch Changes

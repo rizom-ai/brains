@@ -60,6 +60,44 @@ const main = z
     ),
   );
 
+const textBlock = z.object({ id: z.literal("card-text"), text: z.string() });
+const labelled = z.looseObject({ label: z.string() });
+const openBlocks = z.array(z.looseObject({ id: z.string().optional() }));
+
+/**
+ * A card has one page: the list no longer leads to the editor beside it, and
+ * an open card's text is edited where it stands, its moves under it.
+ */
+function inOnePage(key: string, value: unknown): unknown {
+  if (key === "links" && Array.isArray(value)) {
+    return value.filter(
+      (link) => labelled.parse(link).label !== "Open in editor",
+    );
+  }
+  const blocks = openBlocks.safeParse(value);
+  if (key === "blocks" && blocks.success) {
+    const moves = blocks.data.filter(({ id }) => id === "card-moves");
+    if (blocks.data.some(({ id }) => id === "card-facts")) {
+      return blocks.data
+        .filter(({ id }) => id !== "card-moves")
+        .flatMap((block) =>
+          block.id === "card-facts" ? [...moves, block] : [block],
+        );
+    }
+  }
+  const text = textBlock.safeParse(value);
+  return text.success
+    ? {
+        type: "action",
+        id: "card-words",
+        actionId: "reword",
+        label: "Edit text",
+        input: expect.objectContaining({ text: text.data.text }),
+        form: expect.objectContaining({ presentation: "in-place" }),
+      }
+    : value;
+}
+
 /** The captured New card form predates note and project handoffs. Pin the new
  * bindings for a blank draft on this restricted Board; keep all historical
  * controls, tool responses and stored rows in the comparison. */
@@ -90,6 +128,7 @@ function expectedAnswer(name: string, answer: unknown): unknown {
           "Nothing finished in the last 14 days.",
           "Nothing finished yet.",
         ),
+        inOnePage,
       ),
     );
   // A Trusted member following that URL cannot read an Admin Inbox preview.

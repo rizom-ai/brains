@@ -65,7 +65,7 @@ describe("reading the calendar", () => {
     const { events } = await list({ from: "2027-03-15", to: "2027-03-16" });
     expect(events).toEqual([
       {
-        id: "brain:standup-2027-03-08:2027-03-15T08:30:00.000Z",
+        occurrence: "brain:standup-2027-03-08:2027-03-15T08:30:00.000Z",
         calendar: "Test Brain",
         kind: "brain",
         event: "standup-2027-03-08",
@@ -79,7 +79,7 @@ describe("reading the calendar", () => {
         cancelled: false,
       },
       {
-        id: "brain:kickoff-2027-03-15:2027-03-15T09:00:00.000Z",
+        occurrence: "brain:kickoff-2027-03-15:2027-03-15T09:00:00.000Z",
         calendar: "Test Brain",
         kind: "brain",
         event: "kickoff-2027-03-15",

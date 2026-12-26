@@ -103,6 +103,17 @@ suites:
           clientId: fixture-import
           clientSecret: eval-placeholder-import
           redirectUri: https://brain.example/linkedin/oauth/callback
+  # Personal with the calendar add-on, which no bundle carries.
+  calendar:
+    extends: personal
+    inheritTags: false
+    add: [calendar]
+    tags: [recipe-calendar]
+    plugins:
+      directory-sync:
+        seedContentPath: eval-content/recipes/calendar
+      calendar:
+        timezone: Europe/Amsterdam
   # Professional with the agent network, the lexicon registry and saved pages: the seed peer brains,
   # on .example hosts, and the pages links are saved from, which the eval
   # process answers itself from shell/ai-evaluation/src/eval-pages.

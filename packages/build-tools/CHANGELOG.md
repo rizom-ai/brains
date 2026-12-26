@@ -1,5 +1,17 @@
 # @brains/build-tools
 
+## 0.2.0-alpha.1250
+
+No changes in this release.
+
+## 0.2.0-alpha.1249
+
+No changes in this release.
+
+## 0.2.0-alpha.1248
+
+No changes in this release.
+
 ## 0.2.0-alpha.1247
 
 No changes in this release.

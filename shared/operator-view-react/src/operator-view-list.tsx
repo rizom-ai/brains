@@ -26,6 +26,7 @@ import { useContext, useState, type DragEvent, type ReactElement } from "react";
 import {
   OperatorRendererHostContext,
   OpenDetailContext,
+  OpenItemContext,
 } from "./operator-view-host";
 import { OperatorLink } from "./operator-view-links";
 import { Actions } from "./operator-view-actions";
@@ -267,11 +268,11 @@ export function ListBlock(props: {
   onAction: (action: RuntimeOperatorActionControl) => Promise<unknown>;
   onOpenEntity: (entityType: string, id: string) => void;
   onLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
-  openId?: string | undefined;
 }): ReactElement {
   const [activeFilter, setActiveFilter] = useState(
     props.block.filter?.defaultValue ?? "all",
   );
+  const openItem = useContext(OpenItemContext);
   const allValue = props.block.filter?.allValue ?? "all";
   const items = props.block.items.filter(
     (item) =>
@@ -341,7 +342,7 @@ export function ListBlock(props: {
           onAction={props.onAction}
           onOpenEntity={props.onOpenEntity}
           onLaunch={props.onLaunch}
-          openId={props.openId}
+          openId={openItem}
         />
       )}
     </div>

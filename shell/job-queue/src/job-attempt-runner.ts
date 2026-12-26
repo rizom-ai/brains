@@ -62,7 +62,8 @@ export class WorkerShutdownError extends Error {
 /** A job's run: its result, or handed back to the queue at shutdown. */
 export type ProcessOutcome =
   | (JobResult & { alreadyReported?: boolean })
-  | { jobId: string; type: string; status: "released" };
+  | { jobId: string; type: string; status: "released" }
+  | { jobId: string; type: string; status: "abandoned" };
 
 export interface JobAttemptRunnerDeps {
   jobQueueService: IJobQueueService;
@@ -111,6 +112,7 @@ export class JobAttemptRunner {
 
     return startHeartbeatLoop({
       intervalMs: this.config.attemptHeartbeatIntervalMs,
+      signal: this.jobQueueService.closeSignal,
       beat: () =>
         this.jobQueueService.renewAttemptLease(
           job.id,
@@ -235,6 +237,13 @@ export class JobAttemptRunner {
     handler: JobHandler,
     attemptId: string,
   ): Promise<ProcessOutcome> {
+    // A handler may outlive the worker's shutdown grace. Once the queue
+    // closes, leave its claim for recovery rather than writing a late result.
+    const abandoned = {
+      jobId: job.id,
+      type: job.type,
+      status: "abandoned",
+    } as const;
     const controller = new AbortController();
     this.jobControllers.set(job.id, controller);
     const stopAttemptHeartbeat = this.startAttemptHeartbeat(job, controller);
@@ -258,6 +267,7 @@ export class JobAttemptRunner {
         controller,
       );
       await stopHeartbeat();
+      if (this.jobQueueService.closeSignal?.aborted) return abandoned;
       return await this.settleReturned(
         job,
         handler,
@@ -268,6 +278,7 @@ export class JobAttemptRunner {
     } catch (error) {
       const processError = toError(error);
       await stopHeartbeat();
+      if (this.jobQueueService.closeSignal?.aborted) return abandoned;
       return await this.settleThrown(
         job,
         handler,

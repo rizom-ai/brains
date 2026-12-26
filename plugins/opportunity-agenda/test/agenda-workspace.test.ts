@@ -532,10 +532,24 @@ const viewSchema = z.looseObject({
     .optional(),
   blocks: z.array(
     z.looseObject({
-      type: z.literal("columns"),
-      id: z.string(),
-      primary: z.array(blockSchema),
-      aside: z.array(blockSchema),
+      type: z.literal("detail"),
+      queryKey: z.string(),
+      master: z.looseObject({
+        type: z.literal("columns"),
+        id: z.string(),
+        primary: z.array(blockSchema),
+        aside: z.array(blockSchema),
+      }),
+      open: z
+        .looseObject({
+          forId: z.string(),
+          title: z.string(),
+          record: z
+            .object({ entityType: z.string(), id: z.string() })
+            .optional(),
+          blocks: z.array(blockSchema),
+        })
+        .optional(),
     }),
   ),
 });
@@ -550,11 +564,34 @@ async function view(
     .parse(await registration.dataProvider(ada, query)).view;
 }
 
-function columns(agenda: View): View["blocks"][number] {
+function detail(agenda: View): View["blocks"][number] {
   const [body] = agenda.blocks;
   if (!body) throw new Error("The agenda has no body");
   return body;
 }
+
+function columns(agenda: View): View["blocks"][number]["master"] {
+  return detail(agenda).master;
+}
+
+type Opened = NonNullable<View["blocks"][number]["open"]>;
+
+/** What is open beside the list, in the walk or by itself. */
+async function pane(
+  registration: StudioWorkspaceRegistration,
+  query: Record<string, string>,
+): Promise<Opened> {
+  const { open } = detail(await view(registration, query));
+  if (!open) throw new Error("Nothing is open");
+  return open;
+}
+
+/** Where the walk stands: "1 of 4". */
+const position = (open: Opened): unknown =>
+  open.blocks.find((block) => block.id === "triage-position")?.["state"];
+
+const textOf = (open: Opened, id: string): unknown =>
+  open.blocks.find((block) => block.id === id)?.["text"];
 
 function card(blocks: readonly unknown[], id: string): Card {
   const found = blocks
@@ -564,9 +601,13 @@ function card(blocks: readonly unknown[], id: string): Card {
   return found.data;
 }
 
-function inner<T>(owner: Card, type: string, schema: z.ZodType<T>): T {
+function inner<T>(
+  owner: Pick<Card, "blocks">,
+  type: string,
+  schema: z.ZodType<T>,
+): T {
   const found = owner.blocks.find((block) => block.type === type);
-  if (!found) throw new Error(`${owner.id} has no ${type}`);
+  if (!found) throw new Error(`No ${type} here`);
   return schema.parse(found);
 }
 
@@ -585,7 +626,7 @@ function empty(owner: Card): string {
   return inner(owner, "list", listSchema).empty;
 }
 
-function links(owner: Card): z.output<typeof linkSchema>[] {
+function links(owner: Pick<Card, "blocks">): z.output<typeof linkSchema>[] {
   return owner.blocks
     .filter((block) => block.type === "links")
     .flatMap(
@@ -731,7 +772,7 @@ describe("the opportunity agenda", () => {
       ]);
     });
 
-    it("leads each row with its next step, then the record and the toned date, then one action, More and Open last", async () => {
+    it("leads each row with its next step, then the record and the toned date, then one action and More; its title opens it", async () => {
       const { registration } = await opened();
       const items = rows(await section(registration, "act-now"));
       const civic = row(items, "civic-challenge");
@@ -747,8 +788,11 @@ describe("the opportunity agenda", () => {
       expect(labels(civic)[0]).toBe("Done…");
       expect(civic.links?.map((link) => link.label)).toEqual([
         "from Late entries welcome",
-        "Open",
       ]);
+      expect(civic["link"]).toEqual({
+        kind: "query",
+        query: { opportunity: "civic-challenge", triage: null },
+      });
 
       const northwind = row(items, "northwind");
       expect(northwind.badges).toEqual([
@@ -1007,7 +1051,7 @@ describe("the opportunity agenda", () => {
       );
       expect(JSON.stringify(actNow)).not.toContain("Suggested");
       expect(actNow.description).toBeUndefined();
-      const walk = await section(due.registration, "triage", {
+      const walk = await pane(due.registration, {
         triage: "aster-seed",
       });
       expect(JSON.stringify(walk.blocks)).toContain(
@@ -1020,7 +1064,10 @@ describe("the opportunity agenda", () => {
       expect(links(await section(registration, "decide"))).toEqual([
         {
           label: "Start triage",
-          target: { kind: "query", query: { triage: "okf" } },
+          target: {
+            kind: "query",
+            query: { triage: "okf", opportunity: null },
+          },
         },
       ]);
     });
@@ -1034,14 +1081,15 @@ describe("the opportunity agenda", () => {
   });
 
   describe("the triage walk", () => {
-    it("shows one watch record at a time in place of the sections, the overview beside it", async () => {
+    it("opens one watch record at a time beside the sections, as any record opens", async () => {
       const { registration } = await opened();
-      const body = columns(await view(registration, { triage: "okf" }));
-      expect(body.primary.map((block) => block.id)).toEqual(["triage"]);
-      expect(body.aside.map((block) => block.id)).toContain("reach");
-      const focus = card(body.primary, "triage");
-      expect(focus.label).toBe("Open Knowledge Fellowship 2027");
-      expect(focus.metadata).toEqual(["Decide · 1 of 4"]);
+      const body = detail(await view(registration, { triage: "okf" }));
+      expect(body.queryKey).toBe("triage");
+      expect(body.master.primary.map((block) => block.id)).toContain("decide");
+      const focus = await pane(registration, { triage: "okf" });
+      expect(focus.forId).toBe("okf");
+      expect(focus.title).toBe("Open Knowledge Fellowship 2027");
+      expect(position(focus)).toBe("1 of 4");
       const text = JSON.stringify(focus.blocks);
       expect(text).toContain(
         "A year's funding for one person building open tools.",
@@ -1066,69 +1114,70 @@ describe("the opportunity agenda", () => {
           },
         ]),
       );
+      // The same record by itself: the walk adds only its own two parts.
+      const alone = await pane(registration, { opportunity: "okf" });
+      expect(
+        focus.blocks.filter(
+          (block) =>
+            block.id !== "triage-position" && block.id !== "triage-links",
+        ),
+      ).toEqual(alone.blocks);
     });
 
     it("shows why it may fit and the suggested call with its reason, when one is prepared", async () => {
       const { registration } = await opened();
-      const focus = await section(registration, "triage", {
-        triage: "climate",
-      });
-      const fit = focus.blocks.find((block) => block.id === "triage-body");
-      expect(fit).toMatchObject({
+      const focus = await pane(registration, { triage: "climate" });
+      expect(
+        focus.blocks.find((block) => block.id === "record-fit"),
+      ).toMatchObject({
         type: "text",
         label: "Why it may fit",
         text: "The programme funds open climate data tools.",
       });
-      const call = focus.blocks.find(
-        (block) => block.id === "triage-suggestion",
-      );
-      expect(call).toMatchObject({
+      expect(
+        focus.blocks.find((block) => block.id === "record-suggestion"),
+      ).toMatchObject({
         type: "notice",
         title: "Suggested call: go for it",
         text: "Matches the commons work; the deadline leaves time.",
         tone: "good",
       });
-      const pass = await section(registration, "triage", {
-        triage: "us-grant",
-      });
+      const pass = await pane(registration, { triage: "us-grant" });
       expect(
-        pass.blocks.find((block) => block.id === "triage-suggestion"),
+        pass.blocks.find((block) => block.id === "record-suggestion"),
       ).toMatchObject({ title: "Suggested call: pass", tone: "error" });
-      // Without a suggestion, the body says why it may fit, and no call shows.
-      const okf = await section(registration, "triage", { triage: "okf" });
-      expect(
-        okf.blocks.find((block) => block.id === "triage-body"),
-      ).toMatchObject({
-        label: "Why it may fit",
-        text: "A year's funding for one person building open tools.",
-      });
-      expect(
-        okf.blocks.find((block) => block.id === "triage-suggestion"),
-      ).toBeUndefined();
+      // Without a suggestion no call shows.
+      const okf = await pane(registration, { triage: "okf" });
+      expect(textOf(okf, "record-fit")).toBeUndefined();
+      expect(textOf(okf, "record-suggestion")).toBeUndefined();
     });
 
     it("goes on to the next record once one is decided", async () => {
       const { registration } = await opened();
       await act(registration, "pursue", { ...record("okf"), from: "watch" });
-      const focus = await section(registration, "triage", { triage: "okf" });
-      expect(focus.label).toBe("Climate tech accelerator, spring batch");
-      expect(focus.metadata).toEqual(["Decide · 1 of 3"]);
+      const focus = await pane(registration, { triage: "okf" });
+      // Asked for the one just decided, it shows the next, and Ask with it.
+      expect(focus.forId).toBe("okf");
+      expect(focus.record).toEqual({
+        entityType: "opportunity",
+        id: "climate",
+      });
+      expect(focus.title).toBe("Climate tech accelerator, spring batch");
+      expect(position(focus)).toBe("1 of 3");
       await act(registration, "pass", {
         ...record("climate"),
         from: "watch",
         reason: "Equity terms",
       });
-      expect(
-        (await section(registration, "triage", { triage: "climate" })).label,
-      ).toBe("US digital public goods grant");
+      expect((await pane(registration, { triage: "climate" })).title).toBe(
+        "US digital public goods grant",
+      );
     });
 
     it("ends the walk after the last record, offering the skipped ones again", async () => {
       const { registration } = await opened();
-      const last = await section(registration, "triage", {
-        triage: "aster-seed",
-      });
-      expect(last.metadata).toEqual(["Decide · 4 of 4"]);
+      const last = await pane(registration, { triage: "aster-seed" });
+      expect(position(last)).toBe("4 of 4");
       expect(links(last)).toContainEqual({
         label: "Skip for now",
         target: { kind: "query", query: { triage: null } },
@@ -1137,11 +1186,9 @@ describe("the opportunity agenda", () => {
         ...record("aster-seed"),
         from: "watch",
       });
-      const end = await section(registration, "triage", {
-        triage: "aster-seed",
-      });
-      expect(end.label).toBe("End of the walk");
-      expect(end.metadata).toEqual(["3 still to decide"]);
+      const end = await pane(registration, { triage: "aster-seed" });
+      expect(end.title).toBe("End of the walk");
+      expect(textOf(end, "triage-end")).toBe("3 still to decide.");
       expect(links(end)).toEqual([
         {
           label: "Start again",
@@ -1160,16 +1207,127 @@ describe("the opportunity agenda", () => {
         ...record("us-grant"),
         from: "watch",
       });
-      const done = await section(registration, "triage", {
-        triage: "us-grant",
-      });
-      expect(done.label).toBe("Nothing left to decide");
+      const done = await pane(registration, { triage: "us-grant" });
+      expect(done.title).toBe("Nothing left to decide");
       expect(links(done)).toEqual([
         {
           label: "Back to the agenda",
           target: { kind: "query", query: { triage: null } },
         },
       ]);
+    });
+  });
+
+  describe("an opportunity's own page", () => {
+    const words = async (
+      registration: StudioWorkspaceRegistration,
+      id: string,
+    ): Promise<z.output<typeof actionSchema>> =>
+      inner(
+        await pane(registration, { opportunity: id }),
+        "action",
+        actionSchema,
+      );
+
+    it("is where Studio opens one, beside the list", async () => {
+      const { registration } = await opened();
+      expect(registration.opens).toEqual({
+        entityType: "opportunity",
+        queryKey: "opportunity",
+      });
+      const open = await pane(registration, { opportunity: "commons-fund" });
+      expect(open.record).toEqual({
+        entityType: "opportunity",
+        id: "commons-fund",
+      });
+      expect(links(open).map(({ label }) => label)).toContain("Open in editor");
+    });
+
+    it("says where it stands and what comes with that, whatever its status", async () => {
+      const { registration } = await opened();
+      const facts = async (id: string): Promise<Record<string, unknown>> => {
+        const open = await pane(registration, { opportunity: id });
+        const { items } = inner(
+          open,
+          "key-values",
+          z.object({
+            items: z.array(
+              z.looseObject({ label: z.string(), value: z.unknown() }),
+            ),
+          }),
+        );
+        return Object.fromEntries(
+          items.map(({ label, value }) => [label, value]),
+        );
+      };
+      expect(await facts("archive-call")).toMatchObject({
+        Status: "Submitted",
+        "Decision by": "1 Dec 2026 · 10 days late",
+      });
+      expect(await facts("civic-challenge")).toMatchObject({
+        "Next step": "Ask whether a late entry is accepted",
+      });
+      expect(await facts("p7")).toMatchObject({
+        Status: "Passed",
+        "Passed because": "Not before 2027",
+      });
+      // A passed record keeps its page, without a move.
+      expect(
+        (await pane(registration, { opportunity: "p7" })).blocks.map(
+          ({ type }) => type,
+        ),
+      ).not.toContain("actions");
+    });
+
+    it("changes the text where it stands, and leaves the rest of the record", async () => {
+      const { registration, service } = await opened();
+      const before = await stored(service, "okf");
+      if (!before) throw new Error("No okf record");
+      const { input, form } = await words(registration, "okf");
+      expect(form).toMatchObject({ presentation: "in-place" });
+      expect(input).toMatchObject({
+        title: "Open Knowledge Fellowship 2027",
+        text: "A year's funding for one person building open tools.",
+      });
+      // A move by someone else in the meantime is no change to the text.
+      await act(registration, "pursue", { ...record("okf"), from: "watch" });
+      await act(registration, "reword", {
+        ...input,
+        title: "Open Knowledge Fellowship",
+        text: "A year's pay for one maker of open tools.\n\nAsk about travel.",
+      });
+      expect(await stored(service, "okf")).toEqual({
+        ...before,
+        title: "Open Knowledge Fellowship",
+        status: "in",
+      });
+      expect((await words(registration, "okf")).input).toMatchObject({
+        text: "A year's pay for one maker of open tools.\n\nAsk about travel.",
+      });
+    });
+
+    it("does not write over what someone else wrote meanwhile", async () => {
+      const { registration } = await opened();
+      const { input } = await words(registration, "okf");
+      await act(registration, "reword", { ...input, text: "Theirs." });
+      expect(
+        await refused(registration, "reword", { ...input, text: "Mine." }),
+      ).toMatchObject({
+        code: "conflict",
+        publicMessage: expect.stringContaining("Someone else changed this"),
+      });
+      expect((await words(registration, "okf")).input).toMatchObject({
+        text: "Theirs.",
+      });
+    });
+
+    it("says so when the opportunity is gone", async () => {
+      const { registration } = await opened();
+      const open = await pane(registration, { opportunity: "never-was" });
+      expect(open.record).toBeUndefined();
+      expect(textOf(open, "record-gone")).toBe(
+        "This opportunity is no longer here.",
+      );
     });
   });
 
@@ -1607,9 +1765,11 @@ describe("the opportunity agenda", () => {
     expect(
       rows(await section(registration, "passed", { show: "passed" })),
     ).toHaveLength(1);
-    expect(
-      (await section(registration, "triage", { triage: "lead" })).label,
-    ).toStartWith("Payroll relief");
+    for (const query of [{ triage: "lead" }, { opportunity: "gone" }]) {
+      const open = await pane(registration, query);
+      expect(open.title).toStartWith("Payroll relief");
+      expect(open.title.length).toBeLessThanOrEqual(160);
+    }
   });
 
   it("offers to add an opportunity in chat, where its create route runs", async () => {
@@ -1665,6 +1825,59 @@ describe("the agent's agenda tools", () => {
         next: { total: 1, rows: [{ id: "call-b", status: "in" }] },
       },
     });
+  });
+
+  it("reads one record whole and rewords it, in the version it read", async () => {
+    const agenda = await opened(
+      [
+        {
+          id: "fund-a",
+          body: "Pays for open tools.",
+          metadata: { title: "Fund A", status: "watch" },
+        },
+      ],
+      [],
+    );
+    const { list, act } = await agenda.tools();
+    const read = z
+      .object({
+        data: z.object({
+          open: z.object({ text: z.string(), wordsRevision: z.string() }),
+        }),
+      })
+      .parse(await list.handler({ opportunity: "fund-a" }, adaInChat));
+    expect(read.data.open.text).toBe("Pays for open tools.");
+
+    const reword = (text: string): ReturnType<typeof act.handler> =>
+      act.handler(
+        {
+          action: "reword",
+          items: [
+            {
+              ...record("fund-a"),
+              wordsRevision: read.data.open.wordsRevision,
+              text,
+            },
+          ],
+        },
+        adaInChat,
+      );
+    expect(await reword("Pays for tools and travel.")).toMatchObject({
+      success: true,
+      data: { done: 1 },
+    });
+    expect(await reword("Written on the old text.")).toMatchObject({
+      data: { failed: 1 },
+    });
+    expect(
+      (
+        await agenda.service.getEntity({
+          entityType: "opportunity",
+          id: "fund-a",
+          visibilityScope: "restricted",
+        })
+      )?.content,
+    ).toContain("Pays for tools and travel.");
   });
 
   it("goes for one record at once, and passes several on one confirmation", async () => {

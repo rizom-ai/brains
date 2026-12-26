@@ -27,6 +27,7 @@ import {
   StaticAllTabs,
   OperatorRendererHostContext,
   OpenDetailContext,
+  OpenItemContext,
 } from "./operator-view-host";
 import type { OperatorViewQuery, RuntimeBlock } from "./operator-view-host";
 import { OperatorActionButton, Actions } from "./operator-view-actions";
@@ -171,9 +172,16 @@ function DetailBlock(
   const open = block.open?.forId === requested ? block.open : undefined;
   const pending = requested !== undefined && open === undefined;
 
+  // What is shown, which a page may choose for what was asked: the next one,
+  // once the one asked for is dealt with.
+  const openId = open?.record?.id ?? open?.forId;
+  const markedId = openId ?? requested;
+
+  // Another item takes the focus. The open one read again does not: whoever
+  // is typing beside it keeps their place.
   useEffect(() => {
-    if (open) headingRef.current?.focus();
-  }, [open]);
+    if (openId !== undefined) headingRef.current?.focus();
+  }, [openId]);
 
   const openItem = (itemId: string): void => {
     onQueryChange({ ...query, [block.queryKey]: itemId });
@@ -224,7 +232,12 @@ function DetailBlock(
         onAction={props.onAction}
         onOpenEntity={props.onOpenEntity}
         onLaunch={props.onLaunch}
-        openId={requested}
+      />
+    ) : block.master.type === "columns" ? (
+      <ColumnsBlock
+        block={block.master}
+        alone={requested !== undefined}
+        {...handlers}
       />
     ) : block.master.type === "matrix" ? (
       <MatrixBlock
@@ -232,7 +245,7 @@ function DetailBlock(
         onAction={props.onAction}
         onOpenEntity={props.onOpenEntity}
         onLaunch={props.onLaunch}
-        openId={requested}
+        openId={markedId}
       />
     ) : (
       <TableBlock
@@ -242,7 +255,7 @@ function DetailBlock(
         onLaunch={props.onLaunch}
         query={query}
         onQueryChange={onQueryChange}
-        openId={requested}
+        openId={markedId}
       />
     );
 
@@ -261,7 +274,9 @@ function DetailBlock(
         aria-label="Items"
       >
         <OpenDetailContext.Provider value={openItem}>
-          {master}
+          <OpenItemContext.Provider value={markedId}>
+            {master}
+          </OpenItemContext.Provider>
         </OpenDetailContext.Provider>
       </section>
       {/* The reading pane exists only once something is asked for, so a
@@ -272,6 +287,14 @@ function DetailBlock(
           {...stylex.props(detail.pane)}
           aria-label={open ? open.title : "Detail"}
         >
+          <button
+            type="button"
+            {...stylex.props(detail.close)}
+            data-detail-close=""
+            onClick={closeItem}
+          >
+            Close
+          </button>
           {open ? (
             <>
               {/* Where the host's bar carries the way back, a phone does not
@@ -300,6 +323,8 @@ function DetailBlock(
                 {open.title}
               </h2>
               <div
+                // Another item is another form, whatever was typed in this one.
+                key={openId}
                 {...stylex.props(detail.body, compact && detail.compactBody)}
               >
                 {open.blocks.map((panel, index) => (
@@ -411,9 +436,14 @@ function CardBlock(
  * and cards; the host owns the ratio and the narrow-viewport stacking.
  */
 function ColumnsBlock(
-  props: BlockProps<Extract<RuntimeStudioOperatorBlock, { type: "columns" }>>,
+  props: BlockProps<
+    Extract<RuntimeStudioOperatorBlock, { type: "columns" }>
+  > & {
+    /** The work without its rail, which made way for what is open beside it. */
+    alone?: boolean;
+  },
 ): ReactElement {
-  const { block, ...handlers } = props;
+  const { alone, block, ...handlers } = props;
   const { components } = useContext(OperatorRendererHostContext);
   const region = (
     entries: readonly RuntimeStudioOperatorRegionBlock[],
@@ -445,7 +475,9 @@ function ColumnsBlock(
       density={components.density}
       joined={components.density === "comfortable"}
       primary={region(block.primary)}
-      aside={region(block.aside)}
+      aside={
+        alone || block.aside.length === 0 ? undefined : region(block.aside)
+      }
     />
   );
 }

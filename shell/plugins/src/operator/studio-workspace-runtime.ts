@@ -611,6 +611,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     ...(definition.query ? { urlQuery: true } : {}),
     ...(input.aliases ? { aliases: input.aliases } : {}),
     ...(lifecycle ? { lifecycle } : {}),
+    ...(definition.opens ? { opens: definition.opens } : {}),
     ...(definition.section ? { section: definition.section } : {}),
     ...paletteActionsOf(definition.actions),
     entityTypes: listEntityTypes
@@ -633,7 +634,13 @@ export function createDeclarativeStudioWorkspaceRegistration<
               return parsed.data;
             }),
           )
-      : (definition.entities ?? []).map((entity) => entity.type),
+      : [
+          ...new Set([
+            ...(definition.entities ?? []).map((entity) => entity.type),
+            // The page of a kind of entry shows it, so follows its changes.
+            ...(definition.opens ? [definition.opens.entityType] : []),
+          ]),
+        ],
     accessHandler: (actor) =>
       asOperator(actor, () =>
         reported(undefined, () => admitted(actor, input.runtimeSignal)),

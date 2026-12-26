@@ -97,6 +97,7 @@ export {
 export {
   chatApprovalResponsePartSchema,
   chatApprovalResponseSchema,
+  chatEditingSchema,
   chatFilePartSchema,
   chatMessageRequestSchema,
   chatMessageSchema,
@@ -106,6 +107,7 @@ export {
   chatUploadResponseSchema,
   type ChatApprovalResponse,
   type ChatApprovalResponsePart,
+  type ChatEditing,
   type ChatFilePart,
   type ChatMessage,
   type ChatMessageRequest,
