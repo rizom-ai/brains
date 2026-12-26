@@ -14,8 +14,14 @@ import {
 import type { AppConfig, AppConfigInput, DeploymentConfigInput } from "./types";
 import {
   getPluginConfigOverrides,
+  type BrainYaml,
   type InstanceOverrides,
 } from "./instance-overrides";
+import {
+  permissionEntityTypes,
+  warnUnknownFields,
+  warnUnusedSelections,
+} from "./brain-yaml-report";
 import type { SitePackage } from "./site-package";
 import { resolveAIConfig } from "./ai-config";
 import { resolveHostDefaults } from "./host-defaults";
@@ -54,6 +60,9 @@ export { isScopedPackageRef };
  * @param definition - The brain model (what the brain IS)
  * @param env - The deployment environment (secrets)
  * @param overrides - Instance overrides from brain.yaml (optional)
+ * @param logger - Where to say what is skipped or ignored (optional)
+ * @param written - brain.yaml as its author wrote it, when `overrides` holds
+ *   more than that; what it gets wrong is named, never what was added
  * @returns A fully resolved AppConfig ready for handleCLI() or App.create()
  */
 
@@ -338,43 +347,19 @@ function assertBundleContract(
   );
 }
 
-/**
- * Name, in the log, each brain.yaml `add` or `remove` entry that names no
- * capability or interface of this brain: the resolver ignores it, so a typo
- * or a capability a release folded away would otherwise go unnoticed. It is
- * not refused, so a deployed brain that names a retired capability still
- * boots.
- */
-function warnUnknownSelections(
-  definition: BrainDefinition,
-  overrides: Omit<InstanceOverrides, "brain"> | undefined,
-  logger: Logger | undefined,
-): void {
-  if (!logger) return;
-  const known = [
-    ...definition.capabilities.map(([id]) => id),
-    ...definition.interfaces.map(([id]) => id),
-  ];
-  const catalog = new Set(known);
-  for (const list of ["add", "remove"] as const) {
-    for (const member of overrides?.[list] ?? []) {
-      if (catalog.has(member)) continue;
-      logger.warn(
-        `brain.yaml ${list} names "${member}", which is not a capability or interface of this brain; it is ignored. Known: ${[...new Set(known)].sort().join(", ")}`,
-      );
-    }
-  }
-}
-
 function resolveRuntimeDefinition(
   definition: BrainDefinition,
   env: BrainEnvironment,
   overrides?: Omit<InstanceOverrides, "brain">,
   logger?: Logger,
+  written: BrainYaml = { overrides: overrides ?? {}, unknownFields: [] },
 ): AppConfig {
   assertBundleContract(definition, overrides);
   const selection = resolveBrainSelection(definition, overrides);
-  warnUnknownSelections(definition, overrides, logger);
+  if (logger) {
+    warnUnusedSelections(definition, selection, written, logger);
+    warnUnknownFields(written, logger);
+  }
   const activeIds = selection.activeIds;
   const bundlePermissions = resolveBundlePermissionConfig(
     selection.bundleDefinitions,
@@ -488,6 +473,7 @@ function resolveRuntimeDefinition(
       preview: overrides?.http?.preview ?? siteBuilderEnabled,
     },
     ...buildRuntimeOverrides(env, overrides),
+    permissionEntityTypes: permissionEntityTypes(written.overrides),
   };
 
   // Merge any extra config (escape hatch)
@@ -510,9 +496,16 @@ export function resolve(
   env: BrainEnvironment,
   overrides?: Omit<InstanceOverrides, "brain">,
   logger?: Logger,
+  written?: BrainYaml,
 ): AppConfig {
   const runtimeDefinition = isDeclarativeBrainDefinition(definition)
     ? normalizeDeclarativeBrainDefinition(definition)
     : definition;
-  return resolveRuntimeDefinition(runtimeDefinition, env, overrides, logger);
+  return resolveRuntimeDefinition(
+    runtimeDefinition,
+    env,
+    overrides,
+    logger,
+    written,
+  );
 }

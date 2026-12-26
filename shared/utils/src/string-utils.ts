@@ -430,6 +430,17 @@ export function closestName(
 }
 
 /**
+ * What to tell someone whose `name` is none of `known`: the near one it was
+ * probably meant to be, else every one there is.
+ */
+export function knownNameHint(name: string, known: readonly string[]): string {
+  const near = closestName(name, known);
+  return near
+    ? `Did you mean "${near}"?`
+    : `Known: ${[...new Set(known)].sort().join(", ")}`;
+}
+
+/**
  * What people call an entry type: the label the brain's site gives it
  * ("Field note" for posts), else its name in words; a note is a "Note".
  * Every surface that names a type, Library or Publishing, names it so.

@@ -105,6 +105,9 @@ describe("built binary boot smoke", () => {
         "plugins:",
         "  onboarding:",
         "    enabled: false",
+        // Misspelled: reported by name, and the brain still starts.
+        "  directory-snyc:",
+        "    syncInterval: 5",
         "",
       ].join("\n"),
     );
@@ -129,6 +132,12 @@ describe("built binary boot smoke", () => {
       expect(outcome.listening, `boot log tail:\n${tail}`).toBe(true);
       expect(outcome.log).not.toContain("snapshot provider is not bound");
       expect(outcome.log).not.toContain("failed to start");
+      // Once, not again from each process of the brain.
+      const misspelled = outcome.log
+        .split("\n")
+        .filter((line) => line.includes('names "directory-snyc"'));
+      expect(misspelled).toHaveLength(1);
+      expect(misspelled[0]).toContain('Did you mean "directory-sync"?');
 
       const response = await fetch(`http://localhost:${productionPort}/`);
       expect(await response.text()).not.toBe("Internal Server Error");
@@ -267,8 +276,14 @@ describe("built binary boot smoke", () => {
           "bundles:",
           "  - core",
           "plugins:",
-          "  onboarding:",
-          "    enabled: false",
+          // The first exists but no selected bundle has it.
+          "  analytics:",
+          "    cloudflare: {}",
+          "site:",
+          "  varient: wide",
+          "permissions:",
+          "  entityActions:",
+          "    notee: { create: trusted }",
           "",
         ].join("\n"),
       );
@@ -292,6 +307,19 @@ describe("built binary boot smoke", () => {
       const output = `${startup.stdout}${startup.stderr}`;
 
       expect(startup.exitCode, output).toBe(0);
+      // Each named once, and nothing else about brain.yaml.
+      const reported = output
+        .split("\n")
+        .filter((line) => line.includes("brain.yaml "));
+      expect(reported).toEqual([
+        expect.stringContaining('plugins names "analytics", which exists but'),
+        expect.stringContaining(
+          'site names "varient", which is not a setting there; it is ignored. Did you mean "variant"?',
+        ),
+        expect.stringContaining(
+          'permissions.entityActions names "notee", which is not an entity type of this brain; it is ignored. Did you mean "note"?',
+        ),
+      ]);
       expect(output).toContain("A2A interface registered in tool-only mode");
       expect(output).not.toContain("Production server listening");
       expect(output).not.toContain(

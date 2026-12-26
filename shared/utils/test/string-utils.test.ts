@@ -12,6 +12,7 @@ import {
   escapeXml,
   escapeRegExp,
   closestName,
+  knownNameHint,
   pluralizeLabel,
   toDisplayName,
   normalizeTag,
@@ -385,6 +386,17 @@ describe("closestName", () => {
   it("finds nothing farther than the distance", () => {
     expect(closestName("cli", ["startup-check", "child"])).toBeUndefined();
     expect(closestName("abc", ["abcdef"], 2)).toBeUndefined();
+  });
+});
+
+describe("knownNameHint", () => {
+  it("suggests the near name, else lists every one once", () => {
+    expect(knownNameHint("tokn", ["tool", "token"])).toBe(
+      'Did you mean "token"?',
+    );
+    expect(knownNameHint("retired", ["tool", "chat", "tool"])).toBe(
+      "Known: chat, tool",
+    );
   });
 });
 
