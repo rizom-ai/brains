@@ -99,12 +99,7 @@ for (const width of [1440, 768, 390]) {
       expect(sections.length).toBe(3);
       for (const heading of sections) {
         const font = window.getComputedStyle(heading);
-        // Happy DOM resolves the hosted font alias only once.
-        expect(font.fontFamily).toBe(
-          heading.matches("[data-comfortable] header")
-            ? "var(--console-ui)"
-            : "Arial",
-        );
+        expect(font.fontFamily).toBe("Arial");
         expect(font.fontSize).toBe("14px");
         expect(font.fontWeight).toBe("650");
       }

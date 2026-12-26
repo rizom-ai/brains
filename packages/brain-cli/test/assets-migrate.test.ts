@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -23,13 +23,15 @@ import {
   mainEraFixture,
   PNG,
   removeFixtures,
-  sampleWalPeak,
-  stopWalSamplers,
   stopped,
   walBytes,
 } from "./helpers/binary-asset-fixture";
-import { IMAGE_ASSET_KIND } from "../src/lib/binary-asset-kinds";
+import {
+  BINARY_ASSET_KINDS,
+  IMAGE_ASSET_KIND,
+} from "../src/lib/binary-asset-kinds";
 import { planBinaryAssetMigration } from "../src/lib/binary-asset-migration-plan";
+import { runBinaryAssetMigration } from "../src/lib/binary-asset-migration-run";
 
 afterEach(removeFixtures);
 
@@ -595,10 +597,9 @@ describe("assets:migrate", () => {
 });
 
 describe("assets:migrate write-ahead log", () => {
-  afterEach(stopWalSamplers);
-
-  // The run takes about 1 s locally and passed 5 s on a loaded CI runner;
-  // 30 s leaves that runner room without hiding a hang.
+  // The work is long by nature: fewer or smaller rows stay under the limit
+  // even when FTS5 folds segments on its own. It takes about a second
+  // alone; 30 s leaves a loaded machine room without hiding a hang.
   it("keeps the log within one row's work while it runs, full-text compaction included", async () => {
     // High-entropy images, each indexed for full-text search as inline
     // storage indexed it: its data URL tokenized whole. Enough rows that
@@ -624,14 +625,22 @@ describe("assets:migrate write-ahead log", () => {
       client.close();
     }
     const largestRow = Math.max(...rows.map(([, content]) => content.length));
-    const sampler = sampleWalPeak(path);
+    // The run collects garbage around every row to hold memory down, which
+    // is most of its time and nothing the log's size depends on.
+    const collect = spyOn(Bun, "gc").mockImplementation(() => 0);
+    // SQLite reuses the log's file from its start and never shrinks it until
+    // the run closes, so its size after the last row is the largest it had.
+    let peak = 0;
 
     const result = await runAssetsMigrate(
       "/",
       { database: path, manifest: join(dirname(path), "manifest.json") },
       stopped,
-    );
-    const peak = await sampler.stop();
+      async (connection, entries) => {
+        await runBinaryAssetMigration(connection, BINARY_ASSET_KINDS, entries);
+        peak = await walBytes(path);
+      },
+    ).finally(() => collect.mockRestore());
 
     expect(result.success).toBe(true);
     // The automatic checkpoint threshold (1,000 pages of 4 KiB) plus one

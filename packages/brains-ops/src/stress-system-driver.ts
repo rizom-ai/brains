@@ -32,11 +32,7 @@ import {
   stressEntityCountsSchema,
   type StressEntityCounts,
 } from "./stress-health-monitor";
-import {
-  applyDirectorySyncStressPhase,
-  listProbeFiles,
-  removeProbeFiles,
-} from "./stress-probes";
+import type { StressProbeFiles } from "./stress-probes";
 
 export const requiredEnvironmentSchema: z.ZodObject<{
   HCLOUD_TOKEN: z.ZodString;
@@ -103,6 +99,7 @@ interface SystemDriverOptions {
   environment: z.infer<typeof requiredEnvironmentSchema>;
   fetchImpl: FetchLike;
   commandRunner: StressCommandRunner;
+  probeFiles: StressProbeFiles;
   logger: (message: string) => void;
   now: () => Date;
   sleep: (milliseconds: number) => Promise<void>;
@@ -182,7 +179,7 @@ export class SystemDirectorySyncStressDriver implements DirectorySyncStressDrive
       this.#options.environment.CONTENT_REPO_ADMIN_TOKEN,
     );
     this.#checkout = checkout;
-    if ((await listProbeFiles(checkout.dir)).length > 0) {
+    if ((await this.#options.probeFiles.list(checkout.dir)).length > 0) {
       throw new Error("Directory-sync stress probes already exist");
     }
 
@@ -257,7 +254,7 @@ export class SystemDirectorySyncStressDriver implements DirectorySyncStressDrive
       );
     }
 
-    await applyDirectorySyncStressPhase(checkout.dir, phase);
+    await this.#options.probeFiles.apply(checkout.dir, phase);
     await checkout.commitAll(`test(directory-sync): stress ${phase.id}`);
     await checkout.pushMainWithRebase();
     const pushedAt = this.#options.now().getTime();
@@ -365,13 +362,15 @@ export class SystemDirectorySyncStressDriver implements DirectorySyncStressDrive
 
     try {
       await checkout.sync(true);
-      const removed = await removeProbeFiles(checkout.dir);
+      const removed = await this.#options.probeFiles.remove(checkout.dir);
       if (removed > 0) {
         await checkout.commitAll("test(directory-sync): remove stress probes");
         await checkout.pushMainWithRebase();
       }
 
-      const probesRemaining = (await listProbeFiles(checkout.dir)).length;
+      const probesRemaining = (
+        await this.#options.probeFiles.list(checkout.dir)
+      ).length;
       this.#monitor.markGateEnd();
       const finalSnapshot = await this.#monitor.waitForEntityBaseline(
         baseline.notes,
@@ -420,7 +419,8 @@ export class SystemDirectorySyncStressDriver implements DirectorySyncStressDrive
     } catch (error) {
       return {
         success: false,
-        probesRemaining: (await listProbeFiles(checkout.dir)).length,
+        probesRemaining: (await this.#options.probeFiles.list(checkout.dir))
+          .length,
         error: getErrorMessage(error),
       };
     }

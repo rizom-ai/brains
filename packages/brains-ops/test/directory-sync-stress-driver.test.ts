@@ -15,7 +15,11 @@ import {
   type StressCommandResult,
   type StressCommandRunner,
 } from "../src/directory-sync-stress-system";
-import { listProbeFiles } from "../src/stress-probes";
+import {
+  listProbeFiles,
+  stressProbeFiles,
+  type StressProbeFiles,
+} from "../src/stress-probes";
 
 interface CommandCall {
   command: string;
@@ -118,7 +122,9 @@ class ScriptedStressSystem {
   // sleep() call time would let event-loop scheduling decide which loop gets
   // the settle window's virtual time. Instead sleepers park with a wake time
   // and a single advancer wakes them in wake-time order, pausing while any
-  // scripted fetch or command is in flight so I/O takes zero virtual time.
+  // scripted fetch or command, or any work on the probe files, is in flight so
+  // I/O takes zero virtual time. Otherwise a slow disk would let the monitors
+  // sample on and on while the run writes its probes.
   private sleepers: Array<{
     wakeAt: number;
     seq: number;
@@ -127,6 +133,7 @@ class ScriptedStressSystem {
   private sleeperSeq = 0;
   private advancing = false;
   private inflight = 0;
+  private idle: (() => void) | undefined;
 
   sleep = (milliseconds: number): Promise<void> => {
     return new Promise<void>((resolve) => {
@@ -145,8 +152,13 @@ class ScriptedStressSystem {
     try {
       while (this.sleepers.length > 0) {
         // Let every runnable continuation execute and park before time moves.
-        await Bun.sleep(0);
-        if (this.inflight > 0) continue;
+        await new Promise((resolve) => setImmediate(resolve));
+        if (this.inflight > 0) {
+          await new Promise<void>((resolve) => {
+            this.idle = resolve;
+          });
+          continue;
+        }
         const next = this.sleepers.reduce((a, b) =>
           b.wakeAt < a.wakeAt || (b.wakeAt === a.wakeAt && b.seq < a.seq)
             ? b
@@ -165,13 +177,25 @@ class ScriptedStressSystem {
     input: string | URL | Request,
     init?: RequestInit,
   ): Promise<Response> => {
+    return this.outsideTime(() => this.fetchScripted(input, init));
+  };
+
+  readonly probeFiles: StressProbeFiles = {
+    apply: (...args) => this.outsideTime(() => stressProbeFiles.apply(...args)),
+    list: (...args) => this.outsideTime(() => stressProbeFiles.list(...args)),
+    remove: (...args) =>
+      this.outsideTime(() => stressProbeFiles.remove(...args)),
+  };
+
+  private async outsideTime<T>(work: () => Promise<T>): Promise<T> {
     this.inflight += 1;
     try {
-      return await this.fetchScripted(input, init);
+      return await work();
     } finally {
       this.inflight -= 1;
+      if (this.inflight === 0) this.idle?.();
     }
-  };
+  }
 
   private fetchScripted = async (
     input: string | URL | Request,
@@ -270,12 +294,9 @@ class ScriptedStressSystem {
     args: readonly string[],
     commandOptions?: StressCommandOptions,
   ): Promise<StressCommandResult> => {
-    this.inflight += 1;
-    try {
-      return await this.runScriptedCommand(command, args, commandOptions);
-    } finally {
-      this.inflight -= 1;
-    }
+    return this.outsideTime(() =>
+      this.runScriptedCommand(command, args, commandOptions),
+    );
   };
 
   private runScriptedCommand = async (
@@ -414,6 +435,7 @@ async function runScriptedProfile(
     env: environment,
     fetchImpl: system.fetchImpl,
     commandRunner: system.commandRunner,
+    probeFiles: system.probeFiles,
     now: system.now,
     sleep: system.sleep,
     logger() {},
@@ -696,6 +718,7 @@ describe("deployed directory-sync stress driver", () => {
         env: environment,
         fetchImpl: system.fetchImpl,
         commandRunner: system.commandRunner,
+        probeFiles: system.probeFiles,
         now: system.now,
         sleep: system.sleep,
         logger() {},
@@ -727,6 +750,7 @@ discord:
         env: environment,
         fetchImpl: system.fetchImpl,
         commandRunner: system.commandRunner,
+        probeFiles: system.probeFiles,
         now: system.now,
         sleep: system.sleep,
         logger() {},
@@ -756,6 +780,7 @@ discord:
       env: environment,
       fetchImpl: system.fetchImpl,
       commandRunner: system.commandRunner,
+      probeFiles: system.probeFiles,
       now: system.now,
       sleep: system.sleep,
       logger() {},
@@ -801,6 +826,7 @@ discord:
         env: environment,
         fetchImpl: system.fetchImpl,
         commandRunner: system.commandRunner,
+        probeFiles: system.probeFiles,
         now: system.now,
         sleep: system.sleep,
         logger() {},
