@@ -4,6 +4,7 @@ import { systemFieldStyles } from "./studio-system-fields.styles";
 import { Button } from "@brains/app-ui-react";
 import {
   useLayoutEffect,
+  useState,
   useRef,
   type MouseEvent,
   type ReactElement,
@@ -62,6 +63,11 @@ import { hierarchyStyles as hierarchy } from "./studio-hierarchy.styles";
 import type { StudioAppViewProps } from "./app-view-props";
 import type { StudioAppModel } from "./studio-app-model";
 import { PageTextsStatus } from "./section-reference";
+import { LibraryView, PresentationSwitch } from "./library-view";
+const libraryMode = z.object({
+  provider: z.string(),
+  mode: z.enum(["list", "board", "calendar"]),
+});
 
 function useLibraryPosition(
   loading: boolean,
@@ -130,6 +136,29 @@ export function StudioLibraryPane(
     onConfirmed: props.onRefineConfirmed,
   });
   const picking = refine.picked.length > 0;
+  const provider = props.workspaces.find(
+    (w) =>
+      w.lifecycle?.libraryViews && w.lifecycle.entityType === props.entityType,
+  );
+  const views = provider?.lifecycle?.libraryViews;
+  const visit = historyEntry();
+  const [selection, setSelection] = useState(
+    () =>
+      tabPlace(visit ? `library-mode:${visit}` : undefined, libraryMode).saved,
+  );
+  const mode =
+    selection &&
+    selection.provider === provider?.id &&
+    views &&
+    !picking &&
+    (selection.mode !== "calendar" || views.calendar)
+      ? selection.mode
+      : "list";
+  const listing = mode === "list";
+  useLayoutEffect(() => {
+    if (!visit || !selection || selection.provider !== provider?.id) return;
+    tabPlace(`library-mode:${visit}`, libraryMode).save(selection);
+  }, [visit, selection, provider?.id]);
   const [density, setDensity] = useDensityPreference();
   // Only rows with an excerpt or a cover have anything to leave out.
   const compactable = entitySchema.fields.some(
@@ -251,15 +280,25 @@ export function StudioLibraryPane(
         onNavigate={props.selectFolder}
       />
       {props.pageTexts && <PageTextsStatus pageTexts={props.pageTexts} />}
+      {views && !picking && (
+        <PresentationSwitch
+          mode={mode}
+          calendar={Boolean(views.calendar)}
+          onChange={(next) =>
+            setSelection({ provider: provider.id, mode: next })
+          }
+        />
+      )}
       {!entitySchema.isSingleton && (
         <StudioCollectionControls
           kind={hierarchyKind}
           query={props.collectionQuery}
           fields={entitySchema.fields}
           total={entityTotal}
-          {...(phonePage && { phonePage: page, collectionLabel })}
+          {...(listing && phonePage && { phonePage: page, collectionLabel })}
           onChange={props.onCollectionQueryChange}
-          {...(compactable && { density, onDensityChange: setDensity })}
+          {...(listing &&
+            compactable && { density, onDensityChange: setDensity })}
         />
       )}
       {!entityListLoading && (
@@ -277,15 +316,32 @@ export function StudioLibraryPane(
           <span>{entityTotal}</span>
         </div>
       )}
-      {!phonePage && !entitySchema.isSingleton && entityTotal > 0 && (
-        <StudioCollectionPager {...page} />
-      )}
-      {entityListLoading && (
+      {!listing &&
+        provider?.lifecycle &&
+        props.entityType &&
+        !props.readError && (
+          <LibraryView
+            key={JSON.stringify([provider.id, mode, props.collectionQuery])}
+            workspaceId={provider.id}
+            lifecycle={provider.lifecycle}
+            entityType={props.entityType}
+            mode={mode}
+            query={props.collectionQuery}
+            phone={phone}
+            open={props.openEntity}
+          />
+        )}
+      {listing &&
+        !phonePage &&
+        !entitySchema.isSingleton &&
+        entityTotal > 0 && <StudioCollectionPager {...page} />}
+      {listing && entityListLoading && (
         <StudioStatus className={editorClass("", library.empty)}>
           Loading entries…
         </StudioStatus>
       )}
-      {!entityListLoading &&
+      {listing &&
+        !entityListLoading &&
         (entities ?? []).map((entity, index) => (
           <LibraryRow
             key={entity.id}
@@ -299,7 +355,8 @@ export function StudioLibraryPane(
             covers={covers}
           />
         ))}
-      {!props.readError &&
+      {listing &&
+        !props.readError &&
         !entityListLoading &&
         entities?.length === 0 &&
         props.folders.length === 0 && (

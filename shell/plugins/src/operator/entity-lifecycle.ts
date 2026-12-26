@@ -70,10 +70,32 @@ export const entityLifecycleStepSchema: EntityLifecycleStepSchema = z.object({
   asks: z.string().trim().min(1).max(400).optional(),
 });
 
+/** Read-only Library presentations of this lifecycle. Not an action or agent grant. */
+const libraryViews: z.ZodObject<
+  {
+    version: z.ZodLiteral<1>;
+    board: z.ZodLiteral<true>;
+    calendar: z.ZodOptional<
+      z.ZodObject<{ field: z.ZodString; label: z.ZodString }, z.core.$strict>
+    >;
+  },
+  z.core.$strict
+> = z.strictObject({
+  version: z.literal(1),
+  board: z.literal(true),
+  calendar: z
+    .strictObject({
+      field: z.string().regex(/^[a-z][a-zA-Z0-9]{0,63}$/),
+      label: z.string().trim().min(1).max(40),
+    })
+    .optional(),
+});
+
 export type EntityLifecycleSchema = z.ZodObject<
   {
     field: z.ZodDefault<z.ZodString>;
     entityType: z.ZodOptional<z.ZodString>;
+    libraryViews: z.ZodOptional<typeof libraryViews>;
     initial: z.ZodString;
     states: z.ZodArray<EntityLifecycleStateSchema>;
     steps: z.ZodArray<EntityLifecycleStepSchema>;
@@ -82,21 +104,29 @@ export type EntityLifecycleSchema = z.ZodObject<
 >;
 
 /** Parse a workspace's lifecycle declaration and apply its defaults. */
-export const entityLifecycleSchema: EntityLifecycleSchema = z.object({
-  /** The metadata field holding the entry's state. */
-  field: z.string().trim().min(1).default("status"),
-  /**
-   * The one entity type the lifecycle governs. Left out, it governs every
-   * type the workspace's entities name; a workspace that links any type
-   * names it.
-   */
-  entityType: z.string().trim().min(1).optional(),
-  /** The state of an entry whose field is empty. */
-  initial: stateIdSchema,
-  /** In path order; asides sit off the path. */
-  states: z.array(entityLifecycleStateSchema).min(2).max(12),
-  steps: z.array(entityLifecycleStepSchema).min(1).max(24),
-});
+export const entityLifecycleSchema: EntityLifecycleSchema = z
+  .object({
+    /** The metadata field holding the entry's state. */
+    field: z.string().trim().min(1).default("status"),
+    /**
+     * The one entity type the lifecycle governs. Left out, it governs every
+     * type the workspace's entities name; a workspace that links any type
+     * names it.
+     */
+    entityType: z.string().trim().min(1).optional(),
+    /** The state of an entry whose field is empty. */
+    libraryViews: libraryViews.optional(),
+    initial: stateIdSchema,
+    /** In path order; asides sit off the path. */
+    states: z.array(entityLifecycleStateSchema).min(2).max(12),
+    steps: z.array(entityLifecycleStepSchema).min(1).max(24),
+  })
+  .refine(
+    (value) =>
+      !value.libraryViews ||
+      (Boolean(value.entityType) && value.field === "status"),
+    "Library views require one explicit entity type and a status lifecycle",
+  );
 
 /** Parsed lifecycle, including runtime defaults. */
 export type EntityLifecycle = z.output<typeof entityLifecycleSchema>;

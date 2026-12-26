@@ -26,7 +26,10 @@ import type {
   OperatorSchema,
 } from "./operator-context-contract";
 import type { StudioWorkspaceView } from "./operator-view-contract";
-import type { StudioWorkspaceOpens } from "../contracts/studio-workspace-contracts";
+import type {
+  LibrarySelectionRead,
+  StudioWorkspaceOpens,
+} from "../contracts/studio-workspace-contracts";
 import type { AnyReadDefinition } from "./read-definition-contract";
 import type {
   DashboardDigest,
@@ -283,6 +286,11 @@ export interface StudioWorkspaceDefinition<
           readonly reading: OperatorReading;
         },
       ) => z.input<TDataSchema> | Promise<z.input<TDataSchema>>;
+      readonly loadLibrary?: (
+        context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
+          readonly read: LibrarySelectionRead;
+        },
+      ) => Promise<void>;
       readonly listEntityTypes?:
         | ((
             context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
@@ -337,6 +345,11 @@ interface StudioWorkspaceExecutor<
       readonly reading: OperatorReading;
     },
   ) => z.input<TDefinition["data"]> | Promise<z.input<TDefinition["data"]>>;
+  readonly loadLibrary?: (
+    context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
+      readonly read: LibrarySelectionRead;
+    },
+  ) => Promise<void>;
   readonly listEntityTypes?:
     | ((
         context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
@@ -518,6 +531,13 @@ export function defineStudioWorkspace<
     actions: freeze(definition.actions),
     bind(_context, input) {
       if (
+        Boolean(workspace.lifecycle?.libraryViews) !==
+        Boolean(input.loadLibrary)
+      )
+        throw new Error(
+          `Studio workspace "${workspace.id}" must bind its declared Library views`,
+        );
+      if (
         (workspace.entityCatalog !== undefined) !==
         (input.listEntityTypes !== undefined)
       ) {
@@ -554,6 +574,7 @@ export function defineStudioWorkspace<
         [studioWorkspaceExecutor]: Object.freeze({
           ...(input.authorize ? { authorize: input.authorize } : {}),
           load: input.load,
+          ...(input.loadLibrary && { loadLibrary: input.loadLibrary }),
           ...(input.listEntityTypes
             ? { listEntityTypes: input.listEntityTypes }
             : {}),

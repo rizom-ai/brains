@@ -24,6 +24,7 @@ export interface StoredStudioWorkspace extends Omit<
   keywords?: readonly string[];
   permission: UserPermissionLevel;
   entityTypes: NonNullable<StudioWorkspaceRegistration["entityTypes"]>;
+  libraryProvider?: StudioWorkspaceRegistration["libraryProvider"];
   accessHandler: StudioWorkspaceRegistration["accessHandler"];
   dataProvider: StudioWorkspaceRegistration["dataProvider"];
   actionHandler?: StudioWorkspaceRegistration["actionHandler"];
@@ -124,6 +125,9 @@ export class StudioWorkspaceRegistry {
 
   register(input: StudioWorkspaceRegistration): StoredStudioWorkspace {
     const parsed = studioWorkspaceRegistrationSchema.parse(input);
+    const libraryProvider = parsed.libraryProvider;
+    if (Boolean(parsed.lifecycle?.libraryViews) !== Boolean(libraryProvider))
+      throw new Error("Library views require a matching provider");
     if (
       this.host &&
       parsed.pluginId !== this.host.pluginId &&
@@ -154,6 +158,19 @@ export class StudioWorkspaceRegistry {
     if (duplicateRequested || requestedIds.some((id) => occupiedIds.has(id))) {
       throw new SdkError("conflict", {
         publicMessage: `Studio workspace id or alias already registered: ${duplicateRequested ?? requestedIds.find((id) => occupiedIds.has(id)) ?? parsed.id}`,
+      });
+    }
+    const viewType =
+      parsed.lifecycle?.libraryViews && parsed.lifecycle.entityType;
+    if (
+      viewType &&
+      Array.from(this.workspaces.values()).some(
+        ({ lifecycle }) =>
+          lifecycle?.libraryViews && lifecycle.entityType === viewType,
+      )
+    ) {
+      throw new SdkError("conflict", {
+        publicMessage: `Library views already registered for ${viewType}`,
       });
     }
     const sourceEntityTypes = parsed.entityTypes;
@@ -190,6 +207,14 @@ export class StudioWorkspaceRegistry {
         meetsFloor(actor, parsed.permission)
           ? parsed.accessHandler(actor)
           : false,
+      ...(libraryProvider && {
+        libraryProvider: async (actor, read, signal): Promise<void> => {
+          assertFloor(parsed.id, actor, parsed.permission);
+          if (!(await parsed.accessHandler(actor)))
+            throw new Error("Library unavailable");
+          return libraryProvider(actor, read, signal);
+        },
+      }),
       dataProvider: async (actor, query, signal): Promise<unknown> => {
         assertFloor(parsed.id, actor, parsed.permission);
         return parsed.dataProvider(actor, query, signal);

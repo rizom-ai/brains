@@ -894,7 +894,14 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
     decideByAction,
     rewordAction,
   ],
-  lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
+  lifecycle: {
+    ...OPPORTUNITY_LIFECYCLE_INPUT,
+    libraryViews: {
+      version: 1,
+      board: true,
+      calendar: { field: "deadline", label: "Deadline" },
+    },
+  },
   opens: { entityType: OPPORTUNITY, queryKey: "opportunity" },
   ask: workspaceAskOf(agendaRead, (query) => {
     const { lens, show } = query.get(agendaQuerySchema);
