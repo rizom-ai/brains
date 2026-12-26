@@ -264,6 +264,31 @@ describe("an event's page", () => {
     });
   });
 
+  it("takes changes made at the same moment, each on top of the other", async () => {
+    await act("details", { event: KICKOFF, cancelled: true });
+    const answers = await Promise.all([
+      act("reschedule", { event: KICKOFF, date: "2027-03-12" }),
+      act("details", { event: KICKOFF, location: "Room 2", cancelled: false }),
+      act("reword", {
+        event: KICKOFF,
+        wordsRevision: (await read())["wordsRevision"],
+        title: "Project kickoff",
+      }),
+    ]);
+    expect(answers.map(({ data }) => data)).toMatchObject([
+      { done: 1 },
+      { done: 1 },
+      { done: 1 },
+    ]);
+    const { metadata } = await stored();
+    expect(metadata).toMatchObject({
+      title: "Project kickoff",
+      start: expect.stringContaining("2027-03-12"),
+      location: "Room 2",
+    });
+    expect(metadata).not.toHaveProperty("cancelled");
+  });
+
   it("is not saved over what someone else changed meanwhile", async () => {
     const before = await form();
     await act("reschedule", { event: KICKOFF, date: "2027-03-12" });

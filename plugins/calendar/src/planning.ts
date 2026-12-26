@@ -256,12 +256,34 @@ export function noEvent(id: string): never {
   return refuse(`No event has the id ${id}: read calendar_list for the ids.`);
 }
 
-/** The event a change is for, as it stands; refused when it is not there. */
-export async function eventToChange(
+/** How often a change starts again before it is said that it did not go in. */
+const TRIES = 5;
+
+/**
+ * Changes an event as it stands. When something else changed it in between,
+ * the change is made again to what is there now, so neither is lost.
+ */
+export async function changeEvent(
   entities: EventAccess,
   id: string,
-): Promise<EntityOf<typeof eventEntity>> {
-  return (await entities.get(eventEntity, id)) ?? noEvent(id);
+  change: (event: EntityOf<typeof eventEntity>) => {
+    metadata: EventMetadata;
+    content?: string;
+  },
+  tries: number = TRIES,
+): Promise<z.output<PlannedOutput>> {
+  const event = (await entities.get(eventEntity, id)) ?? noEvent(id);
+  const next = change(event);
+  try {
+    await entities.update(eventEntity, event, next);
+  } catch (error) {
+    const again =
+      error instanceof SdkError && error.code === "conflict" && tries > 1;
+    if (!again) throw error;
+    return changeEvent(entities, id, change, tries - 1);
+  }
+  const { start, end } = next.metadata;
+  return { id: event.id, start, ...(end ? { end } : {}) };
 }
 
 /** Move an event the brain keeps, as its caller may. */
@@ -270,9 +292,7 @@ export async function rescheduleEvent(
   input: z.output<RescheduleInput>,
   calendarZone: string,
 ): Promise<z.output<PlannedOutput>> {
-  const event = await eventToChange(entities, input.event);
-  const metadata = rescheduled(event.metadata, input, calendarZone);
-  await entities.update(eventEntity, event, { metadata });
-  const { start, end } = metadata;
-  return { id: event.id, start, ...(end ? { end } : {}) };
+  return changeEvent(entities, input.event, ({ metadata }) => ({
+    metadata: rescheduled(metadata, input, calendarZone),
+  }));
 }

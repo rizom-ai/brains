@@ -6,13 +6,12 @@ import {
 } from "@brains/sdk/services";
 import { SdkError } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { eventEntity } from "./entity/event-entity";
 import { eventMetadataSchema, type EventMetadata } from "./entity/schema";
 import { isRecurrenceRule } from "./occurrences";
 import { revisionOf, wordsRevisionOf } from "./opened-event";
 import {
   clockTime,
-  eventToChange,
+  changeEvent,
   plannedOutput,
   refuse,
   timesOf,
@@ -161,10 +160,6 @@ function withDetails(metadata: EventMetadata, changes: Details): EventMetadata {
   );
 }
 
-function plannedOf(id: string, { start, end }: EventMetadata): Planned {
-  return { id, start, ...(end ? { end } : {}) };
-}
-
 function changedMeanwhile(what: string): never {
   throw new SdkError("conflict", {
     publicMessage: `Someone else changed this ${what} since you opened it, so it was not saved. Keep a copy of yours, then press Cancel to see theirs.`,
@@ -176,19 +171,18 @@ export async function rewordEvent(
   entities: EventAccess,
   input: z.output<RewordInput>,
 ): Promise<Planned> {
-  const event = await eventToChange(entities, input.event);
-  if (wordsRevisionOf(event) !== input.wordsRevision) {
-    changedMeanwhile("text");
-  }
-  const metadata = {
-    ...event.metadata,
-    title: input.title ?? event.metadata.title,
-  };
-  await entities.update(eventEntity, event, {
-    metadata,
-    ...(input.notes === undefined ? {} : { content: input.notes.trim() }),
+  return changeEvent(entities, input.event, (event) => {
+    if (wordsRevisionOf(event) !== input.wordsRevision) {
+      changedMeanwhile("text");
+    }
+    return {
+      metadata: {
+        ...event.metadata,
+        title: input.title ?? event.metadata.title,
+      },
+      ...(input.notes === undefined ? {} : { content: input.notes.trim() }),
+    };
   });
-  return plannedOf(event.id, metadata);
 }
 
 /** Changes the details named and leaves everything else as it was. */
@@ -196,10 +190,9 @@ export async function changeDetails(
   entities: EventAccess,
   { event: id, ...changes }: z.output<DetailsInput>,
 ): Promise<Planned> {
-  const event = await eventToChange(entities, id);
-  const metadata = withDetails(event.metadata, changes);
-  await entities.update(eventEntity, event, { metadata });
-  return plannedOf(event.id, metadata);
+  return changeEvent(entities, id, ({ metadata }) => ({
+    metadata: withDetails(metadata, changes),
+  }));
 }
 
 /** A form's field as it was left: nothing when empty. */
@@ -224,9 +217,6 @@ export async function editEvent(
   input: z.output<EditInput>,
   calendarZone: string,
 ): Promise<Planned> {
-  const event = await eventToChange(entities, input.event);
-  if (revisionOf(event) !== input.revision) changedMeanwhile("event");
-  const { excludedDates, cancelled } = event.metadata;
   const zone = filled(input.timezone);
   if (zone && !isTimeZone(zone)) {
     refuse("The time zone is a name such as Europe/Amsterdam.");
@@ -253,26 +243,28 @@ export async function editEvent(
     },
     calendarZone,
   );
-  const metadata = withDetails(
-    {
-      title: input.title,
-      start,
-      end,
-      allDay,
-      timezone,
-      excludedDates,
-      cancelled,
-    },
-    {
-      location: input.location,
-      url: input.url,
-      recurrence: input.recurrence,
-      dateLabel: input.dateLabel,
-    },
-  );
-  await entities.update(eventEntity, event, {
-    metadata,
-    content: input.notes?.trim() ?? "",
+  return changeEvent(entities, input.event, (event) => {
+    if (revisionOf(event) !== input.revision) changedMeanwhile("event");
+    const { excludedDates, cancelled } = event.metadata;
+    return {
+      metadata: withDetails(
+        {
+          title: input.title,
+          start,
+          end,
+          allDay,
+          timezone,
+          excludedDates,
+          cancelled,
+        },
+        {
+          location: input.location,
+          url: input.url,
+          recurrence: input.recurrence,
+          dateLabel: input.dateLabel,
+        },
+      ),
+      content: input.notes?.trim() ?? "",
+    };
   });
-  return plannedOf(event.id, metadata);
 }
