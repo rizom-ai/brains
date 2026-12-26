@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import { studioPageQuerySchema } from "./studio-page-context";
 import {
   chatIdSchema,
   chatRelativeUrlSchema,
@@ -118,17 +119,29 @@ export const chatEditingSchema: Strict<{
 
 export type ChatEditing = z.output<typeof chatEditingSchema>;
 
+/**
+ * The page a question is about, as it stands: its filters. Without it, as in
+ * Chat itself, the question is about the whole page.
+ */
+export const chatViewingSchema: Strict<{
+  query: typeof studioPageQuerySchema;
+}> = z.strictObject({ query: studioPageQuerySchema });
+
+export type ChatViewing = z.output<typeof chatViewingSchema>;
+
 export const chatMessageRequestSchema: Strict<{
   id: z.ZodOptional<z.ZodString>;
   messages: z.ZodArray<typeof chatMessageSchema>;
   trigger: z.ZodOptional<z.ZodString>;
   editing: z.ZodOptional<typeof chatEditingSchema>;
+  viewing: z.ZodOptional<typeof chatViewingSchema>;
 }> = z
   .object({
     id: chatIdSchema.optional(),
     messages: z.array(chatMessageSchema).min(1).max(200),
     trigger: z.string().trim().min(1).max(64).optional(),
     editing: chatEditingSchema.optional(),
+    viewing: chatViewingSchema.optional(),
   })
   .strict();
 

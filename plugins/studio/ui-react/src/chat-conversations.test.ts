@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   conversationEntry,
   conversationNote,
+  conversationSubject,
   groupConversations,
   pickUpNext,
 } from "./chat-conversations";
@@ -140,6 +141,33 @@ describe("what a conversation's row says under its title", () => {
       kind: "time",
       text: "20 Jun",
     });
+  });
+});
+
+describe("what a conversation is about", () => {
+  it("leads back to the entry or the page it was asked beside", () => {
+    const about = (
+      sourceId: string,
+      itemId: string,
+      titleSeed: string,
+    ): ReturnType<typeof conversationSubject> =>
+      conversationSubject(
+        session("a", "2026-07-11T12:00:00.000Z", {
+          sourceId,
+          itemId,
+          titleSeed,
+        }),
+        "/studio",
+      );
+    expect(about("studio-page", "action-board:board", "Board")).toEqual({
+      title: "Board",
+      href: "/studio/workspaces/action-board%3Aboard",
+    });
+    expect(about("studio-entry", "post:urban", "Urban")).toEqual({
+      title: "Urban",
+      href: "/studio/entities/post/urban",
+    });
+    expect(about("unified-inbox", "inbox-1", "A message")).toBeNull();
   });
 });
 

@@ -101,16 +101,6 @@ import { StudioChatReviewDialog } from "./studio-chat-review-dialog";
 import { StudioChatHistoryState } from "./studio-chat-history-state";
 import { UncitedLookup, uncitedLookup } from "./studio-chat-uncited-lookup";
 
-/** Studio's address for an entry, under its base path. */
-function entryHref(
-  studioBasePath: string,
-  entityType: string,
-  entityId: string,
-): string {
-  const base = studioBasePath === "/" ? "" : studioBasePath.replace(/\/+$/, "");
-  return `${base}/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`;
-}
-
 export interface StudioChatWorkspaceProps {
   libraryNavigation?: LibraryNavigation;
   apiPath?: string | undefined;
@@ -822,9 +812,7 @@ export function StudioChatWorkspace(
                     jump={jump}
                     uploads={sentFiles}
                     progress={stream?.progress ?? []}
-                    entryHref={(entityType, entityId) =>
-                      entryHref(props.studioBasePath, entityType, entityId)
-                    }
+                    studioBasePath={props.studioBasePath}
                     onOpenEntry={(href) => props.navigate(href)}
                     onAccount={() =>
                       props.selectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID)

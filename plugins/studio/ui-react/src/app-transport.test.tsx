@@ -125,6 +125,12 @@ afterEach(async () => {
   restoreGlobals();
 });
 
+const SAMPLE = {
+  kind: "entry",
+  entityType: "post",
+  entityId: "sample",
+} as const;
+
 describe("System Properties disclosure", () => {
   it("names the writing and the Markdown, and keeps both keyboard-focusable", async () => {
     await act(async () =>
@@ -341,8 +347,7 @@ describe("Studio App transport", () => {
               <StudioAskPanel
                 chatApiPath="/api/chat"
                 draftStore={draftStore}
-                entityType="post"
-                entityId="sample"
+                subject={SAMPLE}
                 title="Sample"
                 typeLabel="post"
                 draft={{

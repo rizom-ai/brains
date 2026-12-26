@@ -27,6 +27,7 @@ import type {
 } from "./operator-context-contract";
 import type { StudioWorkspaceView } from "./operator-view-contract";
 import type { StudioWorkspaceOpens } from "../contracts/studio-workspace-contracts";
+import type { AnyReadDefinition } from "./read-definition-contract";
 import type {
   DashboardDigest,
   DashboardOperatorView,
@@ -176,6 +177,23 @@ export function defineDashboardWidget<
   return Object.freeze(widget);
 }
 
+/**
+ * What the brain reads to answer about a page: one of the package's own
+ * reads, and the input for what the page shows at its URL state.
+ */
+export interface StudioWorkspaceAsk {
+  readonly read: AnyReadDefinition;
+  input(query: OperatorQueryReader): Readonly<Record<string, unknown>>;
+}
+
+/** A page's {@link StudioWorkspaceAsk}, its input held to what the read takes. */
+export function workspaceAskOf<TRead extends AnyReadDefinition>(
+  read: TRead,
+  input: (query: OperatorQueryReader) => z.input<TRead["input"]>,
+): StudioWorkspaceAsk {
+  return Object.freeze({ read, input });
+}
+
 export interface StudioWorkspaceDefinition<
   TId extends string = string,
   TDataSchema extends OperatorSchema = OperatorSchema,
@@ -206,6 +224,11 @@ export interface StudioWorkspaceDefinition<
    * opened from, so it has one page; its text is still edited in the editor.
    */
   readonly opens?: StudioWorkspaceOpens | undefined;
+  /**
+   * What the brain reads for a question about this page. Studio then offers
+   * Ask on it, about everything it shows and at the filters it stands on.
+   */
+  readonly ask?: StudioWorkspaceAsk | undefined;
   /**
    * The Studio section the workspace belongs to; Brain when none is named.
    * Studio fixes the sections, so a plugin places its page in one of them.

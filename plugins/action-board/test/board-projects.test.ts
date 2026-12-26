@@ -15,6 +15,7 @@ import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import {
   actionItemAdapter,
+  actionItemRevision,
   actionItemSchema,
   type ActionItemEntity,
   type ActionItemMetadata,
@@ -250,12 +251,14 @@ describe("projects on the Board", () => {
     const plan = async (
       id: string,
       dependsOn: string[],
+      // As the Board lists it; a project's own page names the stored version.
+      versionOf: (card: ActionItemEntity) => string = actionItemRevision,
     ): Promise<{ actionId: string; input: Record<string, unknown> }> => ({
       actionId: "plan",
       input: {
         id,
         project: "Hub",
-        revision: (await read(id)).contentHash,
+        revision: versionOf(await read(id)),
         commitment: true,
         dependsOn,
         milestone: "",
@@ -271,6 +274,9 @@ describe("projects on the Board", () => {
     ).rejects.toThrow();
     await expect(run(await plan("a", ["e"]), niels)).rejects.toThrow();
     expect(await run(action, niels)).toEqual({});
+    expect(
+      await run(await plan("a", ["b"], (card) => card.contentHash), niels),
+    ).toEqual({});
     expect((await read("a")).metadata).toMatchObject({
       commitment: true,
       dependsOn: ["b"],

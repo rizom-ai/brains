@@ -136,6 +136,42 @@ const studioWorkspaceOpensSchema: StudioWorkspaceOpensSchema = z.strictObject({
 /** The kind of entry a workspace is the page for, and the query field that names one. */
 export type StudioWorkspaceOpens = z.output<typeof studioWorkspaceOpensSchema>;
 
+/** The read a page shows, as the brain calls it, for the page's URL state. */
+export interface StudioWorkspaceReading {
+  readonly tool: string;
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
+/** What the brain reads to answer about a page, and who may have it read. */
+export interface StudioWorkspaceAskSurface {
+  readonly permission: UserPermissionLevel;
+  reading(query: unknown): StudioWorkspaceReading;
+}
+
+type StudioWorkspaceAskSurfaceSchema = z.ZodObject<
+  {
+    permission: z.ZodEnum<{
+      public: "public";
+      trusted: "trusted";
+      admin: "admin";
+    }>;
+    reading: z.ZodCustom<
+      StudioWorkspaceAskSurface["reading"],
+      StudioWorkspaceAskSurface["reading"]
+    >;
+  },
+  z.core.$strict
+>;
+
+const studioWorkspaceAskSurfaceSchema: StudioWorkspaceAskSurfaceSchema =
+  z.strictObject({
+    permission: z.enum(["public", "trusted", "admin"]),
+    reading: z.custom<StudioWorkspaceAskSurface["reading"]>(
+      (value) => typeof value === "function",
+      { message: "Expected Studio workspace reading function" },
+    ),
+  });
+
 /** One retired workspace id and the stable query state of its replacement. */
 export type StudioWorkspaceAlias = z.output<typeof studioWorkspaceAliasSchema>;
 
@@ -284,6 +320,7 @@ type StudioWorkspaceRegistrationSchema = z.ZodObject<{
   >;
   lifecycle: z.ZodOptional<EntityLifecycleSchema>;
   opens: z.ZodOptional<StudioWorkspaceOpensSchema>;
+  ask: z.ZodOptional<StudioWorkspaceAskSurfaceSchema>;
   section: z.ZodOptional<z.ZodEnum<{ [K in StudioSection]: K }>>;
   accessHandler: z.ZodCustom<
     StudioWorkspaceAccessHandler,
@@ -343,6 +380,7 @@ export const studioWorkspaceRegistrationSchema: StudioWorkspaceRegistrationSchem
       .default([]),
     lifecycle: entityLifecycleSchema.optional(),
     opens: studioWorkspaceOpensSchema.optional(),
+    ask: studioWorkspaceAskSurfaceSchema.optional(),
     section: z.enum(STUDIO_SECTIONS).optional(),
     accessHandler: z.custom<StudioWorkspaceAccessHandler>(
       (value) => typeof value === "function",

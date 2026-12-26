@@ -11,6 +11,7 @@ import {
   STUDIO_INTERACTION_ID,
   consoleJumpDestinationsContract,
   studioEntryContextContract,
+  studioPageContextContract,
   commentOpenThreadsContract,
   studioApprovalRequested,
 } from "@brains/contracts";
@@ -471,6 +472,16 @@ const studioService = defineServicePlugin(
             return answer.status === "answered" ? answer.data.threads : [];
           },
         ),
+      );
+      // Chat beside a page asks what the brain reads for it.
+      runtime.answer(
+        studioPageContextContract,
+        async ({ request }) =>
+          workspaceRegistry.readingOf(
+            request.page,
+            request.level,
+            request.query,
+          ) ?? null,
       );
       runtime.answer(
         studioOverviewContributionRegisterContract,

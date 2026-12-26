@@ -1,0 +1,66 @@
+id: team-tool-action-board-page
+name: Ask about the open Board, and change several cards
+description: Tests that a question beside the Board reads it at the page's own filters, and that a change to several cards, a move and dates together, ends as asked after one approval.
+type: multi_turn
+setup:
+  permissionLevel: trusted
+tags:
+  - recipe-team
+  - team
+  - action-board
+
+turns:
+  - userMessage: What still has to be done here?
+    attachments: &board
+      - kind: text
+        filename: open-page.md
+        mediaType: text/markdown
+        content: |-
+          The operator has the page "Board" open in Studio and is asking about what it shows. "Here", "this", "these" and a question without a subject are about that page.
+
+          Read it first with action-board_list, input {}: that is what the page shows, at the filters they chose. Read it again for every question, also when an earlier answer lists it: others change it too.
+
+          Answer from what it returns. When they ask to change things on it, do so with the actions made for them, for every one they mean, and never with a generic update. If it is not clear which ones they mean, say which you take it to be and ask.
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_list
+          shouldBeCalled: true
+      responseContains:
+        - docs fixtures
+  - userMessage: Reopen the finished one, and make both due on 12 January 2027.
+    attachments: *board
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_act
+          shouldBeCalled: true
+          argsContain:
+            action: update
+            items.0.dueDate: "2027-01-12"
+            items.1.dueDate: "2027-01-12"
+        - toolName: system_update
+          shouldBeCalled: false
+  - userMessage: Yes.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_act
+          shouldBeCalled: true
+          resultContains: { done: 2 }
+  - userMessage: What is still to do here, and when is it due?
+    attachments: *board
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_list
+          shouldBeCalled: true
+      responseContains:
+        - docs fixtures
+        - Audit
+        - "12"
+
+successCriteria:
+  responseNotContains:
+    - "I cannot"
+    - "permission denied"
+
+efficiency:
+  maxToolCalls: 10

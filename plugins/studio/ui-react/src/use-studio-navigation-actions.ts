@@ -30,6 +30,7 @@ import {
 } from "../../src/chat-handoff-contract";
 import { type StudioWorkspaceQuery } from "./queries";
 import {
+  isSamePath,
   navigateInboxQuery,
   replaceWorkspaceUrlQuery,
   workspaceUrlHref,
@@ -133,8 +134,10 @@ export function useStudioNavigationActions(
       const own = workspaces.some(
         (workspace) =>
           workspace.opens?.entityType === nextEntityType &&
-          studioWorkspacePath(studioBasePath, workspace.id) ===
+          isSamePath(
+            studioWorkspacePath(studioBasePath, workspace.id),
             window.location.pathname,
+          ),
       );
       history.push(own ? `${pathname}?${IN_EDITOR}` : pathname, {
         studioCollectionPath: studioCollectionPath(

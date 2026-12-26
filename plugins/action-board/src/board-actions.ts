@@ -239,6 +239,14 @@ export const boardDrop: BoardStep<"drop"> = defineAction({
   output: moveResultSchema,
 });
 
+/** The columns of the Board; a dropped card is on none. */
+const boardStatusSchema: z.ZodEnum<{
+  open: "open";
+  doing: "doing";
+  blocked: "blocked";
+  done: "done";
+}> = z.enum(["open", "doing", "blocked", "done"]);
+
 const projectValue = z
   .string()
   .max(160)
@@ -250,6 +258,7 @@ export const updateInput: z.ZodObject<{
   revision: z.ZodString;
   assigneeId: z.ZodOptional<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodISODate>;
+  status: z.ZodOptional<typeof boardStatusSchema>;
 }> = z.object({
   project: projectValue.optional(),
   previousProject: projectValue.optional(),
@@ -257,9 +266,14 @@ export const updateInput: z.ZodObject<{
   revision: z
     .string()
     .min(1)
-    .describe("Copy open.revision from the card details."),
+    .describe("Copy the card's revision, as listed. Moving the card keeps it."),
   assigneeId: z.string().trim().min(1).max(200).optional(),
   dueDate: z.iso.date().optional(),
+  status: boardStatusSchema
+    .optional()
+    .describe(
+      "The column it moves to in the same change, whenever they also ask to move, start, block, finish or reopen it (open is To do).",
+    ),
 });
 
 export const boardUpdate: ActionDefinition<
@@ -269,7 +283,7 @@ export const boardUpdate: ActionDefinition<
 > = defineAction({
   name: "update",
   description:
-    "For a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or confirmed project membership. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. To mark a card done use system_transition with finish instead. Open the card first for id and revision. Giving the current owner until a date is a deadline change, not reassignment. Send only id, revision and dueDate: the existing owner stays even if not listed in members. Only for a requested reassignment: if `you` is absent for 'assign to me', or a new owner is missing from members, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
+    "For a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or confirmed project membership. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. When a card is also to move, add its new status here, so that one approval covers all of it. To only move a card, or mark it done, use system_transition instead. Take id and revision from the list. Giving the current owner until a date is a deadline change, not reassignment. Send only id, revision and dueDate: the existing owner stays even if not listed in members. Only for a requested reassignment: if `you` is absent for 'assign to me', or a new owner is missing from members, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
   permission: "trusted",
   confirmation: { kind: "prepared" },
   input: updateInput,
@@ -416,6 +430,7 @@ export const createInProject: ActionDefinition<
 
 export const readInput: z.ZodObject<{
   project: z.ZodOptional<z.ZodString>;
+  assigned: z.ZodOptional<z.ZodLiteral<"me">>;
   status: z.ZodOptional<
     z.ZodEnum<{
       open: "open";
@@ -431,6 +446,10 @@ export const readInput: z.ZodObject<{
     .describe(
       "Only for a known project value. Never infer it from a title or channel. Omit to find a card across the Board.",
     ),
+  assigned: z
+    .literal("me")
+    .optional()
+    .describe("Only the cards assigned to the caller."),
   status: z
     .enum(["open", "doing", "blocked", "done"])
     .optional()
@@ -440,13 +459,17 @@ export const readInput: z.ZodObject<{
     .optional()
     .describe("A card's id, to read its text and notes as well."),
 });
+/** A card as it is listed, with the version a change of it names. */
+const listedCardSchema: z.ZodObject<
+  (typeof cardSchema)["shape"] & { revision: z.ZodString }
+> = z.object({ ...cardSchema.shape, revision: z.string() });
 export const readOutput: z.ZodObject<{
-  cards: z.ZodArray<typeof cardSchema>;
+  cards: z.ZodArray<typeof listedCardSchema>;
   members: z.ZodArray<typeof memberSchema>;
   you: z.ZodOptional<z.ZodString>;
   open: z.ZodOptional<typeof openCardSchema>;
 }> = z.object({
-  cards: z.array(cardSchema),
+  cards: z.array(listedCardSchema),
   /** Who a card can be assigned to: the brain's members. */
   members: z.array(memberSchema),
   /** The caller's own member id, when they are a member. */
@@ -460,7 +483,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "List Board action items (id, status, assignees, due date), assignable members and `you` (your member id). For moves and adding notes use the listed id and status directly without a second read. For details pass only `card` with the exact cards[].id. Read its own date, text, notes and revision from `open`. If a filter misses the card, list once without filters. Open each blocked card before prioritizing blocked work; never guess dependencies from titles.",
+    "List Board action items (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Open each blocked card before prioritizing blocked work; never guess dependencies from titles.",
   permission: "trusted",
   input: readInput,
   output: readOutput,

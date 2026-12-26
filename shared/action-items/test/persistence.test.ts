@@ -25,6 +25,7 @@ import {
   actionItemTitle,
   actionItemWordsHash,
   trackInboxItem,
+  actionItemRevision,
   updateActionItemPlan,
   withdrawActionItem,
 } from "../src";
@@ -167,6 +168,61 @@ describe("updating a card's owner and deadline", () => {
     });
     expect(actionItemBody(after.content)).toBe(actionItemBody(before.content));
     expect(await withdrawActionItem(deps, ID)).toEqual({ status: "kept" });
+  });
+
+  it("moves and dates a card in one change, or not at all", async () => {
+    const entityService = await brain();
+    const deps = { entityService, visibilityScope: "shared" } as const;
+    const before = await stored(entityService);
+    const change = {
+      id: ID,
+      revision: actionItemRevision(before),
+      dueDate: "2027-01-12",
+      move: { from: "open", to: "doing" },
+    } as const;
+    await updateActionItemPlan(deps, change);
+    const after = await stored(entityService);
+    expect(after.metadata).toMatchObject({
+      status: "doing",
+      dueDate: "2027-01-12",
+    });
+    expect(actionItemBody(after.content)).toBe(actionItemBody(before.content));
+    expect(await updateActionItemPlan(deps, change)).toMatchObject({
+      status: "conflict",
+    });
+    expect((await stored(entityService)).metadata.status).toBe("doing");
+  });
+
+  it("dates a card that was moved since, and none that says something else", async () => {
+    const entityService = await brain();
+    const deps = { entityService, visibilityScope: "shared" } as const;
+    const before = await stored(entityService);
+    const change = {
+      id: ID,
+      revision: actionItemRevision(before),
+      dueDate: "2027-01-12",
+    };
+    await moveActionItem(deps, { id: ID, from: "open", to: "doing" });
+    // Named in full, it is that very card and no moved one.
+    expect(
+      await updateActionItemPlan(deps, {
+        ...change,
+        revision: before.contentHash,
+      }),
+    ).toMatchObject({ status: "conflict" });
+    expect(await updateActionItemPlan(deps, change)).toMatchObject({
+      status: "written",
+    });
+    const after = await stored(entityService);
+    expect(after.metadata).toMatchObject({
+      status: "doing",
+      dueDate: "2027-01-12",
+    });
+    const next = { ...change, revision: actionItemRevision(after) };
+    await addActionItemNote(deps, { id: ID, text: "Call tomorrow" });
+    expect(await updateActionItemPlan(deps, next)).toMatchObject({
+      status: "conflict",
+    });
   });
 
   it("rejects a stale approval and keeps project, notes and owner on a deadline-only edit", async () => {

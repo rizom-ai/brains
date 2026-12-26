@@ -41,6 +41,10 @@
     "./studio-entry-context": {
       "types": "./src/studio-entry-context.ts",
       "default": "./src/studio-entry-context.ts"
+    },
+    "./studio-page-context": {
+      "types": "./src/studio-page-context.ts",
+      "default": "./src/studio-page-context.ts"
     }
   },
   "main": "./src/index.ts",

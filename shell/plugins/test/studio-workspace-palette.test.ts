@@ -2,10 +2,12 @@ import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
 import { createMockShell } from "../src/test/mock-shell";
 import {
+  defineRead,
   defineServicePlugin,
   defineStudioWorkspace,
   defineWorkspaceAction,
   instantiatePluginPackageDefinition,
+  workspaceAskOf,
   type StudioWorkspaceRegistration,
 } from "../src";
 import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
@@ -37,6 +39,18 @@ const buildProduction = defineWorkspaceAction({
   output: z.object({}),
 });
 
+const pages = defineRead({
+  name: "list",
+  description: "The pages.",
+  permission: "trusted",
+  input: z.object({ section: z.string().max(10).optional() }),
+  output: z.object({}),
+});
+const siteQuery = z.object({
+  page: z.string().optional(),
+  section: z.string().optional(),
+});
+
 const site = defineStudioWorkspace({
   id: "site",
   label: "Site",
@@ -44,7 +58,10 @@ const site = defineStudioWorkspace({
   description: "Not a search term",
   permission: "trusted",
   opens: { entityType: "page", queryKey: "page" },
-  query: z.object({ page: z.string().optional() }),
+  query: siteQuery,
+  ask: workspaceAskOf(pages, (query) => ({
+    section: query.get(siteQuery).section,
+  })),
   data: z.object({}),
   actions: [buildPreview, buildProduction, invite],
   view: () => ({ blocks: [] }),
@@ -84,6 +101,17 @@ async function registered(): Promise<StudioWorkspaceRegistration> {
 
 it("says of the page of a kind of entry that it shows that kind, so it follows its changes", async () => {
   expect((await registered()).entityTypes).toEqual(["page"]);
+});
+
+it("gives the read the brain answers from, for the filters the page stands on", async () => {
+  const { ask } = await registered();
+  expect(ask?.permission).toBe("trusted");
+  expect(ask?.reading({ section: "news", page: "one" })).toEqual({
+    tool: "fixture-site_list",
+    input: { section: "news" },
+  });
+  expect(ask?.reading({})).toEqual({ tool: "fixture-site_list", input: {} });
+  expect(() => ask?.reading({ section: "far too long" })).toThrow();
 });
 
 describe("palette actions", () => {

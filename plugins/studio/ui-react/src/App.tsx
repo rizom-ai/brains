@@ -92,7 +92,7 @@ import type { BodyMode } from "./body-editor";
 import { getStudioRouterBasePath } from "./studio-router";
 import { type FieldAssistState } from "./entity-fields";
 import type { AskSelection } from "./ask-panel-model";
-import type { OpenRecord } from "./app-view-props";
+import type { OpenPage, OpenRecord } from "./app-view-props";
 import { useLiveEntry, useLiveStudio } from "./use-live-studio";
 import type { CommentPassage } from "@brains/contracts";
 import { useStudioComments } from "./use-entry-comments";
@@ -436,8 +436,9 @@ export function App(): ReactElement {
       ? `${editor.mode.entity.entityType}:${editor.mode.entity.id}`
       : null;
   // What is open on any other page, such as a card on the Board.
-  const [openRecord, setOpenRecord] = useState<OpenRecord | null>(null);
-  const somethingOpen = openEntryKey !== null || openRecord !== null;
+  // With nothing open there, the page itself when the brain can read it.
+  const [beside, setBeside] = useState<OpenRecord | OpenPage | null>(null);
+  const somethingOpen = openEntryKey !== null || beside !== null;
   useEffect(() => {
     setAskSelection(null);
   }, [openEntryKey]);
@@ -549,7 +550,7 @@ export function App(): ReactElement {
   // The bar's Ask: about the open entry where it can be asked about,
   // otherwise a new conversation with the brain.
   const askableEntry =
-    openRecord !== null ||
+    beside !== null ||
     (editor.mode.kind === "edit" &&
       types?.find((type) => type.entityType === entityType)?.capabilities
         .canRead === true);
@@ -780,7 +781,9 @@ export function App(): ReactElement {
               ...(openEntryKey ? { key: openEntryKey } : {}),
               canPublish: openType.capabilities.canPublish,
             }
-          : null
+          : beside && "page" in beside
+            ? { typeLabel: "page" }
+            : null
       }
       onCommand={runPaletteCommand}
     />
@@ -1126,7 +1129,7 @@ export function App(): ReactElement {
                 draftStore: chatDraftStore,
                 open: askOpen,
                 setOpen: setAskOpen,
-                setRecord: setOpenRecord,
+                setBeside,
                 selection: askSelection,
                 setSelection: setAskSelection,
                 ...(askRoomId && { roomId: askRoomId }),

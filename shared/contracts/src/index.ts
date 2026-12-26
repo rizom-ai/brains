@@ -745,6 +745,11 @@ export {
   type StudioEntryContext,
 } from "./studio-entry-context";
 export {
+  STUDIO_PAGE_CONTEXT_SOURCE,
+  studioPageContextContract,
+  type StudioPageContext,
+} from "./studio-page-context";
+export {
   topicSourceTypesContract,
   type TopicSourceTypesResponse,
 } from "./topic-source-types";
