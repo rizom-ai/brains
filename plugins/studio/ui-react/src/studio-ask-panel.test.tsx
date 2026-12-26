@@ -5,6 +5,7 @@ import { deferred, type Deferred } from "@brains/utils/deferred";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
+import { z } from "@brains/utils/zod";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
@@ -32,6 +33,19 @@ let asked: string[];
 /** What the conversation holds, and what a question adds to it. */
 let messages: Record<string, unknown>[];
 let answer: (() => Record<string, unknown>) | undefined;
+/** What was asked last in another window, in place of the question here. */
+let elsewhere: string | undefined;
+
+function questionOf(body: string): string {
+  const { messages: sent } = z
+    .object({
+      messages: z.array(
+        z.object({ parts: z.array(z.object({ text: z.string().optional() })) }),
+      ),
+    })
+    .parse(JSON.parse(body));
+  return sent[0]?.parts[0]?.text ?? "";
+}
 
 const fetch: AppFetch = async (input, init) => {
   const { pathname } = new URL(String(input), "http://brain.test");
@@ -63,7 +77,16 @@ const fetch: AppFetch = async (input, init) => {
     return Response.json({ messages });
   if (pathname === "/api/chat" && init?.method === "POST") {
     asked.push(String(init.body));
-    if (answer) messages = [...messages, answer()];
+    if (answer)
+      messages = [
+        ...messages,
+        {
+          id: `q${messages.length}`,
+          role: "user",
+          content: elsewhere ?? questionOf(String(init.body)),
+        },
+        answer(),
+      ];
     return new Response('data: {"type":"finish"}\n\n', {
       headers: { "Content-Type": "text/event-stream" },
     });
@@ -85,6 +108,7 @@ beforeEach(() => {
   asked = [];
   messages = [];
   answer = undefined;
+  elsewhere = undefined;
   refuses = true;
   held = undefined;
 });
@@ -449,6 +473,15 @@ describe("a change this brain was asked to make", () => {
     expect(button("Apply to title")).toBeTruthy();
     answers(EDIT, { fromBrains: ["atlas.example"] });
     await ask("Use their time.");
+    expect(writes).toBe(0);
+    expect(button("Apply to body")).toBeTruthy();
+  });
+
+  it("leaves to its own window what was asked there", async () => {
+    await open();
+    elsewhere = "Make it ten.";
+    answers(EDIT);
+    await ask("What do you think?");
     expect(writes).toBe(0);
     expect(button("Apply to body")).toBeTruthy();
   });

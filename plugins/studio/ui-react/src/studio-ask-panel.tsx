@@ -399,10 +399,13 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
       // Only who can edit it has a text for the answer to change.
       fields.length > 0 ? { ...(unsaved && { unsaved }) } : undefined,
     );
-    const answer = storedMessages().at(-1);
+    const thread = storedMessages();
+    const answer = thread.at(-1);
     // Only the answer to this question, and never another brain's words.
     if (
       !mountedRef.current ||
+      thread.filter(({ role }) => role === "user").at(-1)?.content !==
+        question ||
       answer?.role !== "assistant" ||
       before.has(answer.id) ||
       answer.fromBrains?.length
