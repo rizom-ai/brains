@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1251
+
+### Patch Changes
+
+- [#2049](https://github.com/rizom-ai/brains/pull/2049) [`ba614a4`](https://github.com/rizom-ai/brains/commit/ba614a491da1d0cae7d1155ca048335cf542b19e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start Inbox notes as Restricted and keep subjects and summaries out of handoff URLs. Show the Board audience before tracking. Offer browser recovery on Home, prevent stale editor link selections, and let people save a Chat reply as a note or unpublished post after choosing its audience.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1251
+  - @brains/app-ui-react@0.2.0-alpha.1251
+  - @brains/brand-rizom@0.2.0-alpha.1251
+  - @brains/console-theme@0.2.0-alpha.1251
+  - @brains/contracts@0.2.0-alpha.1251
+  - @brains/document@0.2.0-alpha.1251
+  - @brains/installable@0.2.0-alpha.1251
+  - @brains/operator-view-react@0.2.0-alpha.1251
+  - @brains/utils@0.2.0-alpha.1251
+
 ## 0.2.0-alpha.1250
 
 ### Patch Changes
