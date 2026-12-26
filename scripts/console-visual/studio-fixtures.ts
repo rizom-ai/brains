@@ -553,7 +553,7 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "studio:appearance",
-      label: "Appearance",
+      label: "Dashboard appearance",
       section: "brain",
       pluginId: "studio",
       rendererName: "StudioAppearance",

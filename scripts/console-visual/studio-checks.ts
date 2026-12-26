@@ -330,9 +330,12 @@ export async function verifyStudioProfileNavigation(
           (input) => input.value === "Unsaved profile name",
         ),
     );
+    // From one of its sections the menu leads back to the whole Account.
+    const whole = new URL(originalUrl);
+    whole.searchParams.delete("section");
     if (
       !preserved ||
-      (await page.evaluate<string>("location.href")) !== originalUrl
+      (await page.evaluate<string>("location.href")) !== whole.href
     )
       throw new Error("Same-page Account navigation reset profile edits");
     return;

@@ -46,6 +46,12 @@ import type {
   TypeSchema,
 } from "./api";
 
+/** Opens a workspace, at the part of it the query names. */
+export type SelectWorkspace = (
+  workspaceId: string,
+  query?: StudioWorkspaceQuery,
+) => void;
+
 export interface PendingOpenState {
   pathname: string;
   save: SaveState;
@@ -83,7 +89,7 @@ export interface StudioNavigationActions {
   openWorkspaceLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
   selectEntityType: (entityType: string) => void;
   changeEntityPage: (offset: number) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
   selectFolder: (prefix: EntityIdPath | null) => void;
   /** Open a new entry, filled from the starter named, if any. */
   startCreate: (starter?: string) => void;
@@ -360,11 +366,14 @@ export function useStudioNavigationActions(
   );
 
   const selectWorkspace = useCallback(
-    (workspaceId: string): void => {
+    (workspaceId: string, query: StudioWorkspaceQuery = {}): void => {
       history.push(
         workspaceId === STUDIO_CHAT_WORKSPACE_ID
           ? studioChatWorkspacePath(studioBasePath)
-          : studioWorkspacePath(studioBasePath, workspaceId),
+          : workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, workspaceId),
+              query,
+            ),
       );
       window.scrollTo({ top: 0, left: 0 });
     },

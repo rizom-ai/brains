@@ -16,6 +16,7 @@ import {
 } from "./studio-navigation-parts";
 import {
   STUDIO_APPEARANCE_ID,
+  STUDIO_CAPABILITIES_ID,
   STUDIO_MODELS_ID,
 } from "../../src/account-workspace";
 import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
@@ -105,39 +106,51 @@ export function sectionHasList(
   return LEAF_AREAS.includes(area);
 }
 
+/** Brain's pages by what a person comes to do, so none is only "the rest". */
 const BRAIN_GROUPS = [
   "Identity",
   "Intelligence",
-  "Appearance",
-  "Access & visitors",
-  "Operations",
+  "Site & dashboard",
+  "People & access",
+  "Services",
+  "Upkeep",
 ] as const;
 type BrainGroup = (typeof BRAIN_GROUPS)[number];
 
 function brainWorkspaceGroup(id: string): BrainGroup {
   switch (id) {
     case STUDIO_MODELS_ID:
+    case STUDIO_CAPABILITIES_ID:
       return "Intelligence";
     case STUDIO_APPEARANCE_ID:
-      return "Appearance";
+      return "Site & dashboard";
     case "admin:administration":
     case "web-chat:guest-chat":
-      return "Access & visitors";
+      return "People & access";
+    case "public-spend:spending":
+    case "studio:capacity":
+    case "studio:cleanup":
+    case "studio:history":
+      return "Upkeep";
+    // What the brain is connected to, where a plugin's own page belongs too.
     default:
-      return "Operations";
+      return "Services";
   }
 }
 
 function brainTypeGroup(id: string): BrainGroup {
   if (id === "profile") return "Identity";
   if (id === "site-info" || id === "siteInfo" || id === "settings")
-    return "Appearance";
+    return "Site & dashboard";
+  // Peer brains, beside the people who may use this one.
+  if (id === "agent") return "People & access";
+  if (id === "grouping-definitions") return "Intelligence";
   const group = SYSTEM_TYPE_GROUPS.find((item) =>
     item.types.some((type) => type === id),
   );
   return group?.label === "Intelligence" || group?.label === "Identity"
     ? group.label
-    : "Operations";
+    : "Upkeep";
 }
 
 const CONTENT_ORDER = [
@@ -216,7 +229,7 @@ export function deriveNavigationModel(
   const publishWorkspaces = inSection("publish");
   const brain = inSection("brain");
   // Chat has a dedicated project browser. Do not offer a second, generic
-  // creation form under Operations that asks people to choose a storage ID.
+  // creation form under Brain that asks people to choose a storage ID.
   const system = types.filter(
     (info) =>
       info.classification === "system" &&
@@ -234,14 +247,9 @@ export function deriveNavigationModel(
     const groupTypes = system.filter(
       (type) => brainTypeGroup(type.entityType) === label,
     );
-    const workspaces = brain
-      .filter((page) => brainWorkspaceGroup(page.id) === label)
-      .map((page) =>
-        // Distinguish Dashboard appearance from the website's own settings.
-        page.id === STUDIO_APPEARANCE_ID && groupTypes.length
-          ? { ...page, label: "Dashboard appearance" }
-          : page,
-      );
+    const workspaces = brain.filter(
+      (page) => brainWorkspaceGroup(page.id) === label,
+    );
     return {
       label,
       types: groupTypes,

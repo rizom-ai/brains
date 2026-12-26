@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import type { SelectWorkspace } from "./use-studio-navigation-actions";
 import { tabBarStyles } from "./studio-tab-bar.styles";
 import { libraryStyles as library } from "./studio-library.styles";
 import { Button, useAppFetch, useFollowTail } from "@brains/app-ui-react";
@@ -136,7 +137,7 @@ export interface StudioChatWorkspaceProps {
     options?: { preserveWork?: boolean; state?: Record<string, unknown> },
   ) => void;
   selectEntityType: (entityType: string) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
 }
 
 export function StudioChatWorkspace(

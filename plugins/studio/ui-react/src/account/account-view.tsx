@@ -24,7 +24,8 @@ import { useTabletLayout } from "../use-phone-layout";
 import { AccountAiToolsSection } from "./account-ai-tools";
 import { AccountClient } from "./account-api";
 import { AccountDriveSection } from "./account-drive";
-import { initials } from "./account-format";
+import { channelName, initials } from "./account-format";
+import { ACCOUNT_PANELS } from "./account-panels";
 import { AccountNote, AccountSection } from "./account-primitives";
 import { useAccountPush } from "./account-push";
 import {
@@ -129,6 +130,14 @@ export function AccountApp({
       : []),
     ...(bootstrap.davUrl ? [{ id: "account-drive", title: "Drive" }] : []),
   ];
+  // What is linked here, by name, each kind once.
+  const connected = [
+    ...new Set([
+      ...(account?.connectedChannels.map(({ type }) => channelName(type)) ??
+        []),
+      ...(account?.pluginSettings.map((item) => item.title) ?? []),
+    ]),
+  ];
   const panels = [
     {
       query: "profile",
@@ -161,22 +170,15 @@ export function AccountApp({
       value: themeLabels[climate],
     },
     {
-      query: "security",
+      ...ACCOUNT_PANELS.security,
       id: "account-sign-in",
-      icon: "security",
-      label: "Security",
-      hint: "Passkeys and sessions",
+      hint: "Passkeys, sessions, brains",
       value: undefined,
     },
     {
-      query: "identities",
+      ...ACCOUNT_PANELS.identities,
       id: "account-identities",
-      icon: "identities",
-      label: "Connected accounts",
-      hint: [
-        "Linked identities",
-        ...(account?.pluginSettings.map((item) => item.title) ?? []),
-      ].join(" · "),
+      hint: connected.length ? connected.join(" · ") : "None linked yet",
       value: undefined,
     },
     ...(bootstrap.sections ?? []).map(
@@ -193,10 +195,8 @@ export function AccountApp({
     ...(apps.length
       ? [
           {
-            query: "apps",
+            ...ACCOUNT_PANELS.apps,
             id: "account-apps",
-            icon: "apps",
-            label: "Apps & devices",
             hint: apps.map((item) => item.title).join(" · "),
             value: undefined,
           } as const,

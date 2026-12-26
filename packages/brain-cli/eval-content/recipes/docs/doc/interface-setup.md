@@ -182,7 +182,7 @@ The `web-chat` interface serves guest chat at `/ask`: site visitors ask question
 
 1. **Operator:** check the HTTPS site address, the chat bundle and whether `plugins.web-chat.guest` is blocked. To keep guest chat off even with a budget, configure `guest: false` under `plugins.web-chat` and apply the configuration. Don't change a shared budget just to block one feature.
 2. **Admin:** inspect **Brain → Spending**. Only with authorization, use **Set budget** to review and confirm a monthly amount and an optional daily ceiling in USD. A daily ceiling of zero means **no daily cap**, not zero spending. The site and preview draw on the same budget.
-3. **Verify:** check **Brain → Access & visitors → Visitor questions** for readiness and activity. While the index loads, the Brain may not be ready to answer. Open `/ask` signed out without sending a question. With no budget the normal guest route redirects to Studio Chat or returns `404` without Studio. With an exhausted budget the page can still load. A page load does not prove a paid answer works.
+3. **Verify:** check **Brain → People & access → Visitor questions** for readiness and activity. While the index loads, the Brain may not be ready to answer. Open `/ask` signed out without sending a question. With no budget the normal guest route redirects to Studio Chat or returns `404` without Studio. With an exhausted budget the page can still load. A page load does not prove a paid answer works.
 
 Each answer holds a fixed cap on the brain's budget while it runs, and is charged what it measurably cost, or the cap when the cost cannot be measured. Once the brain's budget for the month (or its daily ceiling) is used, guest questions are refused until it starts over or the budget is raised. Per-visitor and site-wide rate limits apply as well.
 
@@ -208,7 +208,7 @@ Offers last up to ten minutes and reviews up to two. Review and replies are reco
 
 ### The guest monitor
 
-**Brain → Access & visitors → Visitor questions** in Studio is also the monitor: whether guest chat is on, the brain's budget and what it has spent this month, questions and measured cost today, questions screened out by reason, answers given unscreened because screening failed, and the recent questions. An Admin can save a recent question as a note.
+**Brain → People & access → Visitor questions** in Studio is also the monitor: whether guest chat is on, the brain's budget and what it has spent this month, questions and measured cost today, questions screened out by reason, answers given unscreened because screening failed, and the recent questions. An Admin can save a recent question as a note.
 
 See the [web chat README](https://github.com/rizom-ai/brains/blob/main/interfaces/web-chat/README.md) for the guest API, origins, and page composition.
 
@@ -396,7 +396,7 @@ MATRIX_PASSWORD=...
 
 With the brain's own homeserver (below), leave `MATRIX_PASSWORD` out: the brain provides it. Without encryption keys of its own, as on someone else's homeserver, the bot logs in with its password once and keeps its session and sync position in runtime state, so a restart resumes that session. When the brain holds the bot's keys, on its own homeserver with `BRAIN_ENCRYPTION_KEY` set, each start signs the bot in again as a fresh chat device, confirms that device with the bot's keys and removes the devices of earlier starts. Matrix shows no cards: approvals arrive as text and are answered by typing yes or no. Files work as on Discord: people granted `trusted` or `admin` can send text files, images and PDFs, and generated images and PDFs arrive as Matrix files. In an encrypted chat, files are encrypted both ways. The bot joins a direct invite while `allowDMs` is on. It joins any other room when a person of this brain with `trusted` or `admin` access invites it, or the bot of a peer brain whose domain this brain trusts at `trusted`. Alone with one person it answers every message; once more people are in the room or invited, only a mention or a reply to it.
 
-The `matrix` channel delivers on its own: invitations and notifications to a `matrix:` recipient open or reuse the bot's direct room with that person. A secret, such as a setup link, goes only to a room where nobody but the bot and that person is joined or invited; if the recorded room no longer qualifies, the bot opens and records a fresh one. A brain has one notification default, which `brain init` sets to the setup email. An admin can change it in **Studio → Brain → Notifications**, choosing Matrix there to send notifications to a Matrix user instead, or name a Matrix user in the configuration:
+The `matrix` channel delivers on its own: invitations and notifications to a `matrix:` recipient open or reuse the bot's direct room with that person. A secret, such as a setup link, goes only to a room where nobody but the bot and that person is joined or invited; if the recorded room no longer qualifies, the bot opens and records a fresh one. A brain has one notification default, which `brain init` sets to the setup email. An admin can change it in **Studio → Brain → Alerts**, choosing Matrix there to send notifications to a Matrix user instead, or name a Matrix user in the configuration:
 
 ```yaml
 plugins:
@@ -535,7 +535,7 @@ Until 0.3.0 each is also read under its former name, `SETUP_EMAIL_TO`, `SETUP_EM
 
 All three may stay unset. Without `apiKey` or `from` the brain logs a warning and sends no mail: it logs the setup link instead, and invitations are shared as manual links.
 
-An admin can send notifications somewhere else without changing `MAIL_TO`: in **Studio → Brain → Notifications**, set an address, send a test alert, or go back to the configured one. The address set there wins over `defaultRecipient` until it is removed, and it is kept in the brain's runtime state, so a restart keeps it.
+An admin can send notifications somewhere else without changing `MAIL_TO`: in **Studio → Brain → Alerts**, set an address, send a test alert, or go back to the configured one. The address set there wins over `defaultRecipient` until it is removed, and it is kept in the brain's runtime state, so a restart keeps it.
 
 Every message goes out under the brain's own name, from its anchor profile, before the `from` address: a brain named The Fourth sends as `The Fourth <brain@example.com>`. A name written in `from` is used only while the brain has none.
 

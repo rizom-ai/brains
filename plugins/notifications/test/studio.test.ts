@@ -90,9 +90,9 @@ async function fixture(
   await harness.installPlugin(plugin);
   await harness.finalizeRegistration();
   const workspace = workspaces.find(
-    (registered) => registered.label === "Notifications",
+    (registered) => registered.label === "Alerts",
   );
-  if (!workspace) throw new Error("No Notifications workspace");
+  if (!workspace) throw new Error("No Alerts workspace");
   return {
     workspace,
     sent,
@@ -125,7 +125,7 @@ describe("where alerts go, in Studio", () => {
     const { workspace } = await fixture();
 
     expect(workspace).toMatchObject({
-      label: "Notifications",
+      label: "Alerts",
       section: "brain",
       permission: "admin",
     });

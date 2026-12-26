@@ -55,7 +55,7 @@ You can get reminders for your own Chat approval requests. Admins also get remin
 
 On supported devices, a **1** on the Studio icon means at least one reminder arrived since your last visit. It isn’t an unread count. Some devices show a dot instead. The badge clears when you return to Studio, without marking anything done. The preview hides the details. Tap it to open Chat or Inbox and review the request. Tapping never approves anything.
 
-Notifications stay on in this browser for up to a year, even when your session expires. You still need to sign in to see the details. Select **Turn off** or sign out to stop them. To disconnect a different browser, go to **Sign-in & sessions** and select **End** beside it, even if it’s listed as notifications only.
+Notifications stay on in this browser for up to a year, even when your session expires. You still need to sign in to see the details. Select **Turn off** or sign out to stop them. To disconnect a different browser, go to **Your account → Security** and select **End** beside it, even if it’s listed as notifications only.
 
 ## <a name="the-five-sections"></a>The five sections
 
@@ -244,17 +244,18 @@ Attach files with **+** or paste them, up to 24 MB each. Images show in the conv
 
 Chat opens your own conversations. Reloading **Conversations** in the same tab keeps its search, filters and page. Studio keeps these navigation details in tab storage for your account, not in a shared link. Signing out clears them.
 
-Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
+Admins monitor [Guest Ask](#guest-ask) separately in **Brain → People & access → Visitor questions**.
 
 ### <a name="brain"></a>Brain
 
 Brain holds shared settings and activity, not your personal account. Expand a category to browse without leaving the current page. Only available destinations appear. If a category has just one destination, select it directly. Counts marked **needs you** or **need you** identify pending work, not the number of entries in a collection.
 
 - **Identity**: **Anchor Profile** (who the brain speaks for), **Brain Character** (its role and purpose) and **Style Guide** (its voice and visual rules).
-- **Intelligence**: Models, prompts, skills, playbooks and SWOT assessments.
-- **Appearance**: the public Dashboard and the site's own records, such as site info and settings.
-- **Access & visitors**: Administration (people, invitations and access activity) and Visitor questions.
-- **Operations**: shared connections, capabilities, sync, spending, history and [peer brains](./agent-discovery.md). **Groupings** defines groups (such as Clients or Projects) every content type can carry. Only admins can edit it.
+- **Intelligence**: Models, Capabilities (delegated automation), prompts, skills, playbooks and SWOT assessments. **Groupings** defines groups (such as Clients or Projects) every content type can carry. Only admins can edit it.
+- **Site & dashboard**: Dashboard appearance and the site's own records, such as site info and settings.
+- **People & access**: Administration (people, invitations and access activity), Visitor questions and Agents, the [peer brains](./agent-discovery.md) this one knows.
+- **Services**: Connections, Content sync, Alerts (where the brain sends its own alerts) and pages other plugins add.
+- **Upkeep**: Spending, Capacity, Cleanup and History.
 
 Pages in Brain:
 
@@ -273,17 +274,17 @@ Pages in Brain:
   - **Groups**: named sets of people, such as Board, to share records with at once. Create a group, add people with an active account and remove them again. Whoever is in a group reads every record shared with it. Deleting a group ends that access for all its members. Its records keep the group's name, so a new group with the same name receives them.
   - **Invitations**: **Add a person** invites someone as Admin or Trusted. Pending and past invitations are listed, with **Resend** and **Cancel**. With **Automatic** delivery the brain sends the link itself; with **Manual** delivery, copy the link the invitation shows, send it yourself and choose **Confirm delivered**.
   - **Access activity**: the access audit log.
-- **Cleanup** (Admin, under **Operations**): filter by reason to review earlier renders, failed placeholders and superseded notes, documents, decisions and insights. Open **Newer render** to compare files. The list does not change or delete anything. Separately, the brain removes unused, untouched generation placeholders 30 days after failure. It keeps older failures it cannot verify, edited entries, uploads and finished work whose publication failed. Rendering a new version can remove unused earlier files. Saved drafts, published posts and chat attachments keep the files they reference. The brain cannot check links shared outside it.
+- **Cleanup** (Admin, under **Upkeep**): filter by reason to review earlier renders, failed placeholders and superseded notes, documents, decisions and insights. Open **Newer render** to compare files. The list does not change or delete anything. Separately, the brain removes unused, untouched generation placeholders 30 days after failure. It keeps older failures it cannot verify, edited entries, uploads and finished work whose publication failed. Rendering a new version can remove unused earlier files. Saved drafts, published posts and chat attachments keep the files they reference. The brain cannot check links shared outside it.
 - **History** (Trusted): what happened over the last week. Repeated saves of one entry read once, and a run of the same change reads as one line.
 
 ### <a name="account"></a>Account
 
-Tap your initial → **Your account**. Check your name, role and Brain before making changes. Phones and tablets show the settings list first. Select a row, then use Back to return to the list. On larger screens the list stays beside the form. Switching sections keeps unfinished edits while Account stays open.
+Tap your initial → **Your account**, or go straight to **Security**, **Connected accounts** or **Apps & devices** from the same menu. Check your name, role and Brain before making changes. Phones and tablets show the settings list first. Select a row, then use Back to return to the list. On larger screens the list stays beside the form. Switching sections keeps unfinished edits while Account stays open.
 
 - **Profile**: your name and role. On a brain whose Anchor profile names you, the name follows that profile, with **Edit Anchor Profile →**.
 - **Notifications**: see whether reminders are on for this Brain on this device. Only shown when supported.
 - **Appearance**: choose System, Light or Dark for Studio and Dashboard on this device. This does not change the public website.
-- **Security**: your passkeys and active sessions.
+- **Security**: your passkeys, active sessions and linked brains.
 - **Connected accounts**: linked identities and personal plugin settings, such as your mailbox.
 - **Matrix**: on a brain with its own Matrix server, your Matrix account, your recovery key, new devices waiting for approval, and your Matrix accounts elsewhere: the one on a brain you linked comes along by itself, others you link here.
 - **Apps & devices**: installation, **AI tools** for the MCP address, and **Drive** for app passwords. Only available options appear. See [The Drive and Obsidian](./drive-and-obsidian.md).
@@ -409,13 +410,13 @@ The agent never sees an item's original text in the Inbox, only what the list sh
 
 Visitors use `/ask` or a site's Ask box. **Setting a budget in Brain → Spending can let visitors spend it.** There is no separate guest switch in Studio. Check [guest access and spending](./interface-setup.md#switching-guest-chat-on) before changing the shared budget. The operator can block guest chat independently.
 
-**Brain → Access & visitors → Visitor questions** shows readiness, usage, recent questions, screening and costs. **Save as note** keeps a visitor's question as a note. The `ask-content` entry supplies welcome copy and suggested questions.
+**Brain → People & access → Visitor questions** shows readiness, usage, recent questions, screening and costs. **Save as note** keeps a visitor's question as a note. The `ask-content` entry supplies welcome copy and suggested questions.
 
 ## <a name="the-public-dashboard"></a>The public dashboard
 
 The public Dashboard uses your website’s colors and fonts across the overview, readings and both maps. Without a site theme, it uses Rizom’s design. Studio always uses Rizom’s design.
 
-On a brain with a Dashboard, admins can open **Brain → Appearance** to preview its content. Write an introduction of up to 280 characters and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
+On a brain with a Dashboard, admins can open **Brain → Dashboard appearance** to preview its content. Write an introduction of up to 280 characters and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
 
 Under **Featured on the overview**, choose a published work, published answer, topic, skill or connected Brain to feature, or leave the selection on **Automatic**. The picker only offers records available to visitors. If a selection stops being public, the dashboard falls back to an available record.
 
