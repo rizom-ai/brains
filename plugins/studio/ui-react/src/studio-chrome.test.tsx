@@ -100,6 +100,9 @@ describe("Studio's top bar", () => {
     expect(light?.getAttribute("aria-pressed")).toBe("true");
     expect(dark?.getAttribute("aria-pressed")).toBe("false");
 
+    // The bar keeps hearing about the climate however long it stays open: an
+    // earlier happy-dom lost its MutationObservers to the garbage collector.
+    Bun.gc(true);
     await act(async () => dark?.click());
     expect(document.documentElement.getAttribute("data-climate")).toBe(
       "instrument",

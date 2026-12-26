@@ -3,6 +3,19 @@ import { join } from "node:path";
 
 import type { DirectorySyncStressPhase } from "./directory-sync-stress";
 
+/** How a run edits the probe files in its content checkout. */
+export interface StressProbeFiles {
+  apply(checkoutDir: string, phase: DirectorySyncStressPhase): Promise<void>;
+  list(checkoutDir: string): Promise<string[]>;
+  remove(checkoutDir: string): Promise<number>;
+}
+
+export const stressProbeFiles: StressProbeFiles = {
+  apply: applyDirectorySyncStressPhase,
+  list: listProbeFiles,
+  remove: removeProbeFiles,
+};
+
 export async function applyDirectorySyncStressPhase(
   checkoutDir: string,
   phase: DirectorySyncStressPhase,
