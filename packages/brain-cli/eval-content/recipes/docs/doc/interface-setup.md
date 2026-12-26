@@ -310,7 +310,7 @@ Create a Discord application and bot in the [Discord Developer Portal](https://d
 
 #### Studio-managed bot
 
-On a new web-enabled scaffold, the operator supplies a stable `BRAIN_ENCRYPTION_KEY` (at least 32 characters of high-entropy secret material). Keep this key outside the content repository and back it up separately from the runtime database. On an existing installation also enable `plugins.chat.ownerDiscord: true` and restart. This requires the `chat` interface, Studio and authentication. It does not install code.
+On a new web-enabled scaffold, the operator supplies a stable `BRAIN_ENCRYPTION_KEY` (at least 32 characters of high-entropy secret material). Keep this key outside the content repository and back it up separately from the runtime database. It also protects the bot's Matrix keys: a brain that loses it can no longer take part in the encrypted room it shares with a trusted peer brain, and Matrix cannot turn that encryption off. On an existing installation also enable `plugins.chat.ownerDiscord: true` and restart. This requires the `chat` interface, Studio and authentication. It does not install code.
 
 1. As an admin, open **Studio → Brain → Connections → Add connection** and choose **Discord**. Give the connection a recognizable name. Use HTTPS or local loopback. Enter the bot token here, never in conversation.
 2. Add one to twenty text or announcement channel IDs. Use Discord's Developer Mode to copy IDs. DMs and background link capture start off. Mentions and threaded replies start on. `spaces` can still record messages independently of replies. **Team channel IDs** are the channels [only your team can read](#what-the-brain-shows-in-a-shared-place); in the others the brain uses public content only.

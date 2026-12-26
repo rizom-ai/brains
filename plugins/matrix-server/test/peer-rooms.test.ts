@@ -25,6 +25,8 @@ const jsonBody = z.record(z.string(), z.unknown());
 function fakeHomeserver(
   options: {
     joinStatus?: number;
+    /** Refuses an invite, with the peer's bot in the room this way. */
+    inviteRefusedTo?: "join" | "ban";
     /** The devices with encryption keys, by user, as they are now. */
     devices?: Record<string, string[]>;
   } = {},
@@ -80,6 +82,12 @@ function fakeHomeserver(
         { errcode: "M_FORBIDDEN" },
         { status: options.joinStatus },
       );
+    }
+    if (path.endsWith("/invite") && options.inviteRefusedTo) {
+      return Response.json({ errcode: "M_FORBIDDEN" }, { status: 403 });
+    }
+    if (path.includes("/state/m.room.member/")) {
+      return Response.json({ membership: options.inviteRefusedTo });
     }
     if (path === "/createRoom") {
       const roomId = `!peer${aliases.size + 1}:${SERVER}`;
@@ -171,6 +179,25 @@ describe("rooms for trusted peers", () => {
       },
       JOIN_PEER_ROOM,
     ]);
+  });
+
+  it("goes on to join the peer's room when the peer's bot is in this one already", async () => {
+    const server = fakeHomeserver({ inviteRefusedTo: "join" });
+    const rooms = peerRooms(server);
+    await rooms.trusted(PEER);
+    server.calls.splice(0);
+
+    await rooms.trusted(PEER);
+
+    expect(server.calls.at(-1)).toEqual(JOIN_PEER_ROOM);
+  });
+
+  it("does not take another refused invite for a peer that is in the room", async () => {
+    const server = fakeHomeserver({ inviteRefusedTo: "ban" });
+    const rooms = peerRooms(server);
+    await rooms.trusted(PEER);
+
+    await expect(rooms.trusted(PEER)).rejects.toThrow("refused to invite");
   });
 
   it("joins the room the peer keeps for this brain, whichever brain granted trust first", async () => {

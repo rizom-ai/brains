@@ -20,6 +20,7 @@ export interface PeerRoomsOptions {
 }
 
 const roomIdSchema = z.object({ room_id: z.string().min(1) });
+const memberSchema = z.object({ membership: z.string() });
 /** The devices that can read encrypted messages, by user. */
 const deviceKeysSchema = z.object({
   device_keys: z
@@ -138,13 +139,32 @@ export class PeerRooms {
       `/rooms/${encodeURIComponent(existing)}/state/m.room.server_acl/`,
       acl,
     );
-    await this.request(
+    await this.invite(existing, peerBot);
+  }
+
+  /**
+   * Invites the peer's bot. The homeserver refuses (403) one that is in the
+   * room already, which is as good; any other refusal is an error.
+   */
+  private async invite(roomId: string, peerBot: string): Promise<void> {
+    const room = `/rooms/${encodeURIComponent(roomId)}`;
+    const invited = await this.request(
       "POST",
-      `/rooms/${encodeURIComponent(existing)}/invite`,
-      {
-        user_id: peerBot,
-      },
+      `${room}/invite`,
+      { user_id: peerBot },
+      [403],
     );
+    if (invited) return;
+    const member = memberSchema.safeParse(
+      await this.request(
+        "GET",
+        `${room}/state/m.room.member/${encodeURIComponent(peerBot)}`,
+        undefined,
+        [404],
+      ),
+    );
+    if (member.data?.membership !== "join")
+      throw new Error(`The homeserver refused to invite ${peerBot}: 403`);
   }
 
   /**
