@@ -1583,6 +1583,92 @@ describe("JobQueueWorker", () => {
       }
     });
 
+    it("lets an in-flight lease renewal finish before closing the database", async () => {
+      const database = await createTestJobQueueDatabase();
+      const service = JobQueueService.createFresh(
+        database.config,
+        createSilentLogger(),
+      );
+      const writer = createClient({ url: database.url });
+      try {
+        service.registerHandler("shell:embedding", createMockHandler());
+        const id = await service.enqueue({
+          type: "shell:embedding",
+          data: { id: "entity-123", content: "test" },
+          options: {
+            source: "test",
+            metadata: { operationType: "data_processing" },
+          },
+        });
+        const job = await service.dequeue();
+        if (!job?.attemptId) throw new Error("Expected a claimed job");
+        const transaction = await writer.transaction("write");
+        try {
+          const renewal = service.renewAttemptLease(id, job.attemptId, 30_000);
+          service.close();
+          await transaction.commit();
+          expect(await renewal).toBe(true);
+          expect(
+            await service.renewAttemptLease(id, job.attemptId, 30_000),
+          ).toBe(false);
+        } finally {
+          transaction.close();
+        }
+      } finally {
+        writer.close();
+        service.close();
+        await database.cleanup();
+      }
+    });
+
+    it("stops renewing a stuck attempt when the queue closes after shutdown", async () => {
+      const queue = await shutdownQueue();
+      const handler = createMockHandler();
+      const pending = Promise.withResolvers<{ success: true }>();
+      handler.process.mockImplementationOnce(() => pending.promise);
+      queue.service.registerHandler("shell:embedding", handler);
+      const renew = spyOn(queue.service, "renewAttemptLease");
+      const complete = spyOn(queue.service, "complete");
+      const release = spyOn(queue.service, "release");
+      const onUnhealthy = mock(() => {});
+      try {
+        await queue.enqueue();
+        worker = shutdownWorker(queue.service, {
+          attemptHeartbeatIntervalMs: 10,
+          onUnhealthy,
+        });
+        await worker.start();
+        await waitUntil(
+          () => renew.mock.calls.length > 0,
+          "a live lease renewal",
+        );
+        await worker.stop();
+        const afterDrain = renew.mock.calls.length;
+        await waitUntil(
+          () => renew.mock.calls.length > afterDrain,
+          "the live queue to retain the stuck attempt after worker shutdown",
+        );
+        expect(await renew.mock.results[afterDrain]?.value).toBe(true);
+        queue.service.close();
+        const stoppedAt = renew.mock.calls.length;
+        await Bun.sleep(50);
+        expect(renew.mock.calls.length).toBe(stoppedAt);
+        expect(onUnhealthy).not.toHaveBeenCalled();
+        pending.resolve({ success: true });
+        await waitUntil(
+          () => worker.getStats().activeJobs === 0,
+          "the late handler to settle",
+        );
+        expect(complete).not.toHaveBeenCalled();
+        expect(release).not.toHaveBeenCalled();
+        expect(worker.getStats().failedJobs).toBe(0);
+      } finally {
+        pending.resolve({ success: true });
+        if (worker.isWorkerRunning()) await worker.stop();
+        await queue.cleanup();
+      }
+    });
+
     it("leaves a job that ignores the interruption to be reclaimed once the worker is gone", async () => {
       const queue = await shutdownQueue();
       const handler = createMockHandler();
