@@ -28,6 +28,7 @@ import {
 } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { RELEASE_LINE_FILE, readReleaseLine } from "./lib/release-line";
 import { NOMINATION_FILE } from "./lib/stable-candidate";
 
 const repositoryRoot = process.cwd();
@@ -311,6 +312,42 @@ async function validateLanePlan(
         : { newVersion: release.newVersion }),
     })),
   );
+  if (preState === undefined) {
+    await assertPlanStaysOnReleaseLine(
+      plan.releases.filter(({ name }) => !privatePackages.has(name)),
+      pending,
+    );
+  }
+}
+
+/**
+ * Outside prerelease mode a merged changeset publishes as it is, so a `minor`
+ * would open the next line by itself. Refuse it until the stated line is
+ * raised. A line raised ahead of its first minor still lets patches through.
+ */
+async function assertPlanStaysOnReleaseLine(
+  releases: ReturnType<typeof assembleReleasePlan>["releases"],
+  pending: readonly PendingChangeset[],
+): Promise<void> {
+  const line = await readReleaseLine(repositoryRoot);
+  const leaving = releases
+    .filter(
+      ({ type, newVersion }) =>
+        type !== "none" && !Bun.semver.satisfies(newVersion, `<=${line}`),
+    )
+    .map(({ name, newVersion }) => `${name} ${newVersion}`)
+    .sort();
+  if (leaving.length > 0) {
+    // A release can follow another package's bump, so name what asked for one.
+    const asking = pending
+      .filter(({ releases: asked }) =>
+        asked.some(({ type }) => type === "minor" || type === "major"),
+      )
+      .map(({ fileName }) => `.changeset/${fileName}`);
+    throw new Error(
+      `These releases would leave the intended ${line} release line:\n${leaving.join("\n")}\nChangesets that ask for more than a patch: ${asking.join(", ") || "none"}\nUse a patch changeset. To open a new line on purpose, raise "line" in ${RELEASE_LINE_FILE} in the same pull request.`,
+    );
+  }
 }
 
 async function validateStableReleasePlan(

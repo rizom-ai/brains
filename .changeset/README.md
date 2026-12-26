@@ -20,6 +20,19 @@ only one lane; dependency propagation must also stay in that lane.
 `bun run changeset:check` validates both queues and their assembled release
 plans. CI runs this before either release pipeline versions packages.
 
+## The stable release line
+
+`.changeset/release-line.json` states the line stable releases stay on:
+`{ "line": "0.2" }` allows `0.2.x`. Outside prerelease mode
+`bun run changeset:check` refuses changesets that would publish a version
+beyond it, such as a `minor` that would publish `0.3.0`, and fails when the
+file is missing or invalid. The commit hook, CI and both release workflows run
+that check. While `.changeset/pre.json` exists the file is not read: every
+release is an alpha of the line already declared.
+
+To open the next line on purpose, raise `line` in the pull request that adds
+its first `minor` changeset. Patches still pass before that changeset lands.
+
 ## Release commands
 
 The workflows use lane-scoped commands:
