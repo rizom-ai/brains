@@ -50,6 +50,7 @@ function message(
         role: "user",
         displayName: name,
       },
+      userPermissionLevel: "trusted",
       source: { messageId: `discord-${position}` },
       spaceId: "discord:1466",
       ...(groupId ? { groupId } : {}),
@@ -173,6 +174,33 @@ describe("proposing comments while picking up a channel", () => {
     await pickUpChannel(commenting(), CONVERSATION, "job-1");
     expect(readInRoom).toEqual([false]);
     expect(await bookmark()).not.toHaveProperty("forget");
+  });
+
+  it("passes over a guest where guests can read, and the entry they link to", async () => {
+    const inOpenSpace = (one: Message, fromTeam: boolean): Message => ({
+      ...one,
+      metadata: {
+        ...one.metadata,
+        userPermissionLevel: "public",
+        source: { messageId: one.id, ...(fromTeam && { fromTeam }) },
+      },
+    });
+    said = [
+      inOpenSpace(message(1, "Noor", `The programme is here: ${LINK}`), true),
+      inOpenSpace(message(2, "Gina", `Better: ${LINK}-by-gina`), false),
+      inOpenSpace(message(3, "Tomas", remark.text), true),
+    ];
+
+    await pickUpChannel(commenting(), CONVERSATION, "job-1");
+
+    expect(extract.mock.calls[0]?.[0]).toMatchObject({
+      entry: { id: "lantern-night" },
+      fresh: [
+        expect.not.objectContaining({ guestWords: true }),
+        { position: 2, guestWords: true },
+        expect.not.objectContaining({ guestWords: true }),
+      ],
+    });
   });
 
   it("still knows the entry when the link is a few messages back", async () => {

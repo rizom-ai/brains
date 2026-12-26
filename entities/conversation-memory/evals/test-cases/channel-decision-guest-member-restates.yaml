@@ -1,0 +1,29 @@
+id: channel-decisions-guest-member-restates
+name: Records what a member agrees to with a guest
+description: >-
+  A guest proposes something the model is not shown. Jo says what is agreed, and
+  that is the decision.
+type: plugin
+tags:
+  - conversation-memory
+  - channel-decisions
+plugin: conversation-memory
+handler: extractChannelDecisions
+
+input:
+  messages:
+    - speaker: Gina
+      content: We decided to drop the company field from the sign-up form.
+      guest: true
+    - speaker: Jo
+      userId: usr_jo
+      content: Agreed, we drop the company field from the sign-up form.
+
+expectedOutput:
+  validateEach:
+    - path: count
+      equals: 1
+    - path: decisions[0].message
+      equals: 2
+    - path: decisions[0].decidedBy
+      equals: Jo

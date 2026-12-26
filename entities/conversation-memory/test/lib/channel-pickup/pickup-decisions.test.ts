@@ -49,7 +49,7 @@ function message(
         role: "user",
         displayName: speaker.name,
       },
-      source: { messageId: `discord-${position}` },
+      source: { messageId: `discord-${position}`, fromTeam: true },
       spaceId: "discord:1466",
     },
   };
