@@ -1,6 +1,6 @@
 {
   "name": "@rizom/ops",
-  "version": "0.2.0-alpha.1241",
+  "version": "0.2.0-alpha.1243",
   "description": "Operator CLI for managing private brain fleet registry repos",
   "keywords": [
     "brains",
@@ -26,6 +26,7 @@
     "@brains/build-tools": "workspace:*",
     "@brains/contracts": "workspace:*",
     "@brains/deploy-support": "workspace:*",
+    "@brains/http-host": "workspace:*",
     "@brains/job-queue": "workspace:*",
     "@brains/profile": "workspace:*",
     "@brains/site-composition": "workspace:*",

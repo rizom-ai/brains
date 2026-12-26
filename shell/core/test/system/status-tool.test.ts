@@ -61,7 +61,7 @@ describe("system_status tool", () => {
   it.each([
     ["a public caller", { userPermissionLevel: "public" as const }],
     ["a caller with no permission level", {}],
-  ])("gives %s health fields only", async (_label, level) => {
+  ])("tells %s whether the brain is ready, no more", async (_label, level) => {
     const tool = findTool("system_status");
     const result = await tool.handler({}, { ...toolContext, ...level });
 
@@ -69,17 +69,7 @@ describe("system_status tool", () => {
     if (!("success" in result) || !result.success) return;
 
     const data = z.record(z.string(), z.unknown()).parse(result.data);
-    expect(Object.keys(data).sort()).toEqual([
-      "backgroundWork",
-      "endpoints",
-      "uptime",
-      "version",
-    ]);
-    expect(data["version"]).toBe("1.0.0");
-    expect(data["uptime"]).toBe(42);
-    expect(data["backgroundWork"]).toEqual(
-      expect.objectContaining({ status: "operational" }),
-    );
+    expect(data).toEqual({ status: "ready", endpoints: [] });
   });
 
   it.each([

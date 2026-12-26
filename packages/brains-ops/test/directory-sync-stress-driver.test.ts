@@ -37,7 +37,7 @@ interface ScriptedSystemOptions {
   queueNeverAdvances?: boolean;
   /** Make `docker inspect` answer with something we cannot read. */
   unreadableContainerInspect?: boolean;
-  /** Make /health/operate answer 200 with a body of the wrong shape. */
+  /** Make the in-container /health/operate answer a body of the wrong shape. */
   malformedQueuePayload?: boolean;
   /** Make the in-container entity count print something we cannot read. */
   unreadableEntityCounts?: boolean;
@@ -228,14 +228,6 @@ class ScriptedStressSystem {
       return new Response("not found", { status: 404 });
     }
 
-    if (
-      this.options.malformedQueuePayload &&
-      url.pathname === "/health/operate" &&
-      init?.method === "GET"
-    ) {
-      return Response.json({ status: "ready", resources: { queue: {} } });
-    }
-
     const isPayloadPoll = init?.method !== "GET";
     if (isPayloadPoll) {
       this.healthPayloadCalls += 1;
@@ -245,11 +237,22 @@ class ScriptedStressSystem {
       }
     }
 
-    // The public payload: health fields only, no entity counts.
+    // What a caller without a session gets: no queue and no entity counts.
     return Response.json({
       status: "ready",
       operationalStatus: "operational",
-      app: { version: "0.2.0-alpha.253", uptime: 60, daemons: [] },
+      checks: [],
+      app: { version: "0.2.0-alpha.253", daemons: [] },
+    });
+  };
+
+  /** What /health/operate answers inside the container. */
+  private queueHealth(): unknown {
+    if (this.options.malformedQueuePayload)
+      return { status: "ready", resources: { queue: {} } };
+    return {
+      status: "ready",
+      operationalStatus: "operational",
       resources: {
         queue: {
           totals: { pending: 0, processing: 0 },
@@ -262,8 +265,8 @@ class ScriptedStressSystem {
           ],
         },
       },
-    });
-  };
+    };
+  }
 
   /** What the runtime's database holds: 7 notes and 34 others, plus probes. */
   private async entityCounts(): Promise<
@@ -397,6 +400,8 @@ class ScriptedStressSystem {
         remote[3] === "bun" &&
         remote[4] === "-e"
       ) {
+        if (remote[5]?.includes("/health/operate"))
+          return ok(JSON.stringify(this.queueHealth()));
         this.entityCountReads += 1;
         if (this.options.unreadableEntityCounts) {
           return ok("not json at all");

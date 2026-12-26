@@ -125,6 +125,31 @@ describe("ChannelCommentExtractor", () => {
     expect(prompt).toContain("11. Tomas Lund (p1): Is eleven right?");
   });
 
+  it("shows the model nothing a guest said, and proposes none of it", async () => {
+    const { extractor, generate } = extractorReturning([
+      {
+        says: "doubts it",
+        kind: "passage",
+        quote: "The lanterns go out at eleven",
+        messages: [12],
+      },
+    ]);
+    const before = { ...said(10, "guest", "It says ten."), guestWords: true };
+
+    const { comments } = await extractor.extract(
+      input([question, { ...answer, guestWords: true }], [before]),
+    );
+
+    expect(comments).toEqual([]);
+    const prompt: string = generate.mock.calls[0]?.[0].prompt;
+    expect(prompt).toContain("10. [not shown]");
+    expect(prompt).toContain("12. [not shown]");
+    expect(prompt).not.toContain("It says ten.");
+    expect(prompt).not.toContain("A guest");
+    expect(prompt).not.toContain("festival nights");
+    expect(prompt).not.toContain("Noor");
+  });
+
   it("proposes nothing on words the entry does not have", async () => {
     const { extractor } = extractorReturning([
       {

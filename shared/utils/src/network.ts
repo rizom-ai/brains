@@ -93,7 +93,38 @@ export function trustsForwardedHost(
   proxy: TrustedProxy,
 ): boolean {
   if (proxy !== "none") return isPrivatePeer(peer);
+  return isLoopbackPeer(peer);
+}
+
+/** A socket peer on this machine. */
+export function isLoopbackPeer(peer: string | undefined): boolean {
   return peerNetwork(peer) === "v4:127.0.0" || peer === "::1";
+}
+
+/** What a proxy adds when it passes a visitor's request on. */
+const FORWARDING_HEADERS = [
+  "forwarded",
+  "via",
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-forwarded-proto",
+  "x-real-ip",
+  "cf-connecting-ip",
+];
+
+/**
+ * Whether a request was made on this machine to its own address, as a deploy
+ * script inside the container makes it. A proxy on this machine also connects
+ * from loopback, but names itself in a header or keeps the visitor's Host.
+ */
+export function isOwnMachineRequest(
+  peer: string | undefined,
+  headers: Headers,
+): boolean {
+  if (!isLoopbackPeer(peer)) return false;
+  if (FORWARDING_HEADERS.some((name) => headers.has(name))) return false;
+  const host = headers.get("host")?.replace(/:\d+$/, "").toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
 
 /** The visitor's own address. Only a private peer, where the configured proxy
