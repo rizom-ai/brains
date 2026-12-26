@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- [#2052](https://github.com/rizom-ai/brains/pull/2052) [`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Browse a project's action items and opportunities in the Library without losing the project when switching views. Open a card on its project Board to act on it, then return to the same selection. Unavailable project links no longer open an unfiltered Board.
+
 ## 0.2.0-alpha.1253
 
 ### Patch Changes

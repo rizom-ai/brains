@@ -1,5 +1,29 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- [#2052](https://github.com/rizom-ai/brains/pull/2052) [`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Browse a project's action items and opportunities in the Library without losing the project when switching views. Open a card on its project Board to act on it, then return to the same selection. Unavailable project links no longer open an unfiltered Board.
+- Updated dependencies [[`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713)]:
+  - @brains/entity-service@0.2.0-alpha.1254
+  - @brains/ai-service@0.2.0-alpha.1254
+  - @brains/content-service@0.2.0-alpha.1254
+  - @brains/identity-service@0.2.0-alpha.1254
+  - @brains/atproto-contracts@0.2.0-alpha.1254
+  - @brains/content-formatters@0.2.0-alpha.1254
+  - @brains/contracts@0.2.0-alpha.1254
+  - @brains/operation-context@0.2.0-alpha.1254
+  - @brains/site-composition@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+  - @brains/conversation-service@0.2.0-alpha.1254
+  - @brains/job-queue@0.2.0-alpha.1254
+  - @brains/mcp-service@0.2.0-alpha.1254
+  - @brains/messaging-service@0.2.0-alpha.1254
+  - @brains/recurring-checks@0.2.0-alpha.1254
+  - @brains/runtime-state@0.2.0-alpha.1254
+  - @brains/templates@0.2.0-alpha.1254
+
 ## 0.2.0-alpha.1253
 
 ### Patch Changes

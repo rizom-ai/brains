@@ -1,5 +1,9 @@
 # @brains/theme-base
 
+## 0.2.0-alpha.1254
+
+No changes in this release.
+
 ## 0.2.0-alpha.1253
 
 No changes in this release.
