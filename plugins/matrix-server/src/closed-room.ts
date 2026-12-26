@@ -1,3 +1,8 @@
+/** What turns encryption on in a room. Matrix cannot turn it off again. */
+export const ENCRYPTED_ROOM: { algorithm: string } = {
+  algorithm: "m.megolm.v1.aes-sha2",
+};
+
 /**
  * How every room the brain makes begins: encrypted, by invitation, and
  * readable from the invitation on. Explicit, so a homeserver default cannot
@@ -11,7 +16,7 @@ export const CLOSED_ROOM_STATE: readonly {
   {
     type: "m.room.encryption",
     state_key: "",
-    content: { algorithm: "m.megolm.v1.aes-sha2" },
+    content: ENCRYPTED_ROOM,
   },
   {
     type: "m.room.join_rules",
