@@ -33,7 +33,7 @@ import {
   registerAll,
 } from "@brains/plugins/test";
 import { PermissionService } from "@brains/templates";
-import { createSilentLogger } from "@brains/test-utils";
+import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { studioPlugin } from "./studio-plugins";
 
@@ -445,7 +445,10 @@ describe("a group's record travels with its file", () => {
       expect((await second.stored(id)).groups).toEqual(["Board"]);
       const groupId = await second.group("Board", [member]);
       // Announced after the group is saved, never holding that up.
-      await Bun.sleep(50);
+      await waitUntil(
+        async () => (await second.grants(groupId)).length > 0,
+        "the group to be given its note",
+      );
       expect(await second.grants(groupId)).toEqual([id]);
       expect(await second.opens(id, member)).toBe(true);
       expect(await second.opens(id, outsider)).toBe(false);

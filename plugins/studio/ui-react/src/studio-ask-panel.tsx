@@ -138,6 +138,8 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
   // The selection being uploaded; sending waits until it is attached.
   const [uploadingText, setUploadingText] = useState<string | null>(null);
   const uploading = uploadingText !== null;
+  // The selection that could not be attached: only the reader tries it again.
+  const [failedText, setFailedText] = useState<string | null>(null);
   const mountedRef = useRef(false);
   const adoptedSessionRef = useRef<string | null>(null);
   const attachedRef = useRef<{ text: string; upload: ChatUploadResponse }>(
@@ -241,17 +243,20 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     // Uploads belong to the conversation's draft, so wait until it is open.
     if (!sessionId) return;
     if (!selectionText) {
+      setFailedText(null);
       if (selectionAttached)
         setUploads((current) => current.filter((u) => !isSelectionUpload(u)));
       return;
     }
     const attached = attachedRef.current;
     if (attached?.text === selectionText) {
+      setFailedText(null);
       if (!selectionAttached)
         setUploads((current) => [...current, attached.upload]);
       return;
     }
-    if (uploadingText === selectionText) return;
+    if (uploadingText === selectionText || failedText === selectionText) return;
+    setFailedText(null);
     setUploadingText(selectionText);
     chatClient
       .upload(
@@ -269,8 +274,11 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
         ]);
       })
       .catch(() => {
-        if (mountedRef.current)
-          setNotice("The selection could not be attached.");
+        if (!mountedRef.current || latestSelectionRef.current !== selectionText)
+          return;
+        setFailedText(selectionText);
+        // The passage before this one must not go along with the question.
+        setUploads((existing) => existing.filter((u) => !isSelectionUpload(u)));
       })
       .finally(() => {
         if (mountedRef.current)
@@ -284,6 +292,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     selectionText,
     selectionAttached,
     uploadingText,
+    failedText,
     setUploads,
   ]);
 
@@ -445,10 +454,14 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     })),
   ].sort((a, b) => (a.at && b.at ? a.at.localeCompare(b.at) : 0));
 
+  // A connected brain is sent the passage itself, so it misses nothing.
+  const selectionFailed =
+    !who && failedText !== null && failedText === selectionText;
+
   // The newest answer stays in view as it arrives, unless the reader scrolled up.
   const { ref: threadRef, onScroll: onThreadScroll } = useFollowTail({
     resetKey: sessionId,
-    contentKey: `${turns.length}:${stream?.text.length ?? -1}:${peerTurns.filter((t) => t.answer !== undefined || t.error !== undefined).length}:${notice ?? ""}`,
+    contentKey: `${turns.length}:${stream?.text.length ?? -1}:${peerTurns.filter((t) => t.answer !== undefined || t.error !== undefined).length}:${notice ?? ""}:${selectionFailed}`,
   });
 
   const about = props.selection
@@ -552,6 +565,19 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
         {props.unsaved && turns.length > 0 && (
           <p {...stylex.props(s.notice)}>
             Ask reads the saved version of this {props.typeLabel}.
+          </p>
+        )}
+        {selectionFailed && (
+          <p {...stylex.props(s.notice)} role="status">
+            The selection could not be attached.{" "}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setFailedText(null)}
+            >
+              Try again
+            </Button>
           </p>
         )}
         {(error ?? notice) && (

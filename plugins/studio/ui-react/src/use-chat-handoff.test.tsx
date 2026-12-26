@@ -168,4 +168,19 @@ describe("useChatHandoff", () => {
     expect(harness.opened).toHaveLength(2);
     expect(harness.navigations).toEqual(["context-1"]);
   });
+
+  it("does not repeat a failed handoff, or replace what was written since, on a rerender", async () => {
+    const harness = await renderHandoff(() =>
+      Promise.reject(new Error("Item is not readable")),
+    );
+    const key = studioChatDraftKey("/api/chat", null);
+
+    await harness.render();
+    harness.store.update(key, { text: "My own question" });
+    // Studio reads the handoff from the address on every render: a new object.
+    await harness.render({ handoff: { ...handoff } });
+
+    expect(harness.opened).toHaveLength(1);
+    expect(harness.store.read(key).text).toBe("My own question");
+  });
 });

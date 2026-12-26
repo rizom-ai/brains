@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { waitUntil } from "@brains/test-utils";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { QueryObserver, type QueryObserverResult } from "@tanstack/react-query";
 import type { FetchLike } from "@brains/utils/fetch-like";
@@ -327,11 +328,9 @@ describe("Studio workspace refresh", () => {
       workspaceQueryOptions(studioApi, "matrix"),
     );
     const stop = observer.subscribe(() => undefined);
-    await Bun.sleep(150);
+    await waitUntil(() => requests() > 3, "the workspace to be asked again");
     stop();
     client.clear();
-
-    expect(requests()).toBeGreaterThan(3);
   });
 
   it("asks once for a workspace that declares no refresh", async () => {
