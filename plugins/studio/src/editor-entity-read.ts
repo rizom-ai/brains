@@ -255,6 +255,11 @@ export async function handleGetEntities(
   if (!query.success) {
     return jsonResponse({ error: "Invalid entity page" }, 400);
   }
+  if (query.data.projectId !== undefined)
+    return jsonResponse(
+      { error: "Use the Library for project selections" },
+      400,
+    );
 
   const filter = {
     ...(await ownView(context, access)),
@@ -389,7 +394,10 @@ export async function handleGetEntityHierarchy(
     )) ?? null;
   try {
     const contained = await containedTypeOf(context, entityType, access);
+    let project;
     if (params.has("projectId")) {
+      if (request.headers.get("X-Studio-Principal") !== access.principal.userId)
+        return jsonResponse({ error: "Project selection unavailable" }, 404);
       const [id, ...extra] = params.getAll("projectId");
       if (
         !id ||
@@ -397,6 +405,7 @@ export async function handleGetEntityHierarchy(
         scope !== "collection" ||
         prefix ||
         contained !== undefined ||
+        params.getAll("scope").length !== 1 ||
         params.getAll("type").length !== 1
       )
         return jsonResponse({ error: "Invalid project selection" }, 400);
@@ -409,7 +418,11 @@ export async function handleGetEntityHierarchy(
         entityType,
       );
       if (membership instanceof Response) return membership;
-      base.membership = membership;
+      project = { id, ...membership };
+      base.membership = {
+        grouping: membership.grouping,
+        value: membership.value,
+      };
     }
     if (params.has("libraryView") || params.has("presentation")) {
       if (contained !== undefined)
@@ -477,6 +490,7 @@ export async function handleGetEntityHierarchy(
       prefix: page.prefix,
       folders: titled.folders,
       total: page.totalEntities,
+      ...(project && { project }),
       entities: page.entities.map(summaryOf(await countsOf(page.entities))),
       ...(titled.trail.some((title) => title !== null) && {
         trail: titled.trail,

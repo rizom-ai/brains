@@ -199,7 +199,14 @@ export interface DestinationPreview {
   fileLeaf: { start: number; end: number } | null;
 }
 
+export interface LibraryProject {
+  id: string;
+  title: string;
+  grouping: string;
+  value: string;
+}
 export interface EntityPage {
+  project?: LibraryProject;
   prefix?: EntityIdPath | null;
   folders?: EntityFolder[];
   entities: EntitySummary[];

@@ -756,6 +756,13 @@ export async function registerBoardWorkspace(
               (!definition.values || definition.values.includes(asked.project))
                 ? asked.project
                 : undefined;
+            if (
+              (asked.project && !project) ||
+              (asked.projectKey !== undefined && asked.projectKey !== grouping)
+            )
+              throw new Error(
+                "Project unavailable. Open the Board again from the project.",
+              );
             const hasBrief = Boolean(
               project &&
               grouping &&
@@ -774,6 +781,10 @@ export async function registerBoardWorkspace(
                 })
               ).some((brief) => brief.metadata["phase"] !== "archived"),
             );
+            if (asked.projectKey !== undefined && !hasBrief)
+              throw new Error(
+                "Project unavailable. Open the Board again from the project.",
+              );
             const options = grouping
               ? await projectOptions(context, grouping, view, project)
               : [];
@@ -809,14 +820,16 @@ export async function registerBoardWorkspace(
             const selected = asked.card;
             const track = await inboxPreview(context, caller, asked, view);
             const opened = selected
-              ? await context.entityService.getEntity(
-                  {
-                    entityType: ACTION_ITEM_ENTITY_TYPE,
-                    id: selected,
-                    ...view,
-                  },
-                  actionItemSchema,
-                )
+              ? inProject
+                ? inProject.find((item) => item.id === selected)
+                : await context.entityService.getEntity(
+                    {
+                      entityType: ACTION_ITEM_ENTITY_TYPE,
+                      id: selected,
+                      ...view,
+                    },
+                    actionItemSchema,
+                  )
               : null;
             return {
               members: everyone,

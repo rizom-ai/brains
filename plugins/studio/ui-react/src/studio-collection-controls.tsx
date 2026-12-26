@@ -390,6 +390,7 @@ export function StudioCollectionControls(props: {
               limit: props.query.limit,
               prefix: props.query.prefix,
               scope: props.query.scope,
+              projectId: props.query.projectId,
             }),
           );
         }}
@@ -448,31 +449,32 @@ export function StudioCollectionControls(props: {
           </NativeSelect>
         </label>
       </StudioCollectionBar>
-      {(props.query.prefix !== null || props.query.scope === "collection") && (
-        <div
-          role="group"
-          aria-label="Search scope"
-          className={editorClassName("", styles.scope)}
-        >
-          <span>Search</span>
-          <button
-            type="button"
-            aria-pressed={props.query.scope === "folder"}
-            className={editorClassName("", styles.scopeChoice)}
-            onClick={() => commit({ scope: "folder" })}
+      {props.query.projectId === undefined &&
+        (props.query.prefix !== null || props.query.scope === "collection") && (
+          <div
+            role="group"
+            aria-label="Search scope"
+            className={editorClassName("", styles.scope)}
           >
-            This {props.kind ?? "folder"}
-          </button>
-          <button
-            type="button"
-            aria-pressed={props.query.scope === "collection"}
-            className={editorClassName("", styles.scopeChoice)}
-            onClick={() => commit({ scope: "collection" })}
-          >
-            Whole collection
-          </button>
-        </div>
-      )}
+            <span>Search</span>
+            <button
+              type="button"
+              aria-pressed={props.query.scope === "folder"}
+              className={editorClassName("", styles.scopeChoice)}
+              onClick={() => commit({ scope: "folder" })}
+            >
+              This {props.kind ?? "folder"}
+            </button>
+            <button
+              type="button"
+              aria-pressed={props.query.scope === "collection"}
+              className={editorClassName("", styles.scopeChoice)}
+              onClick={() => commit({ scope: "collection" })}
+            >
+              Whole collection
+            </button>
+          </div>
+        )}
     </>
   );
 }

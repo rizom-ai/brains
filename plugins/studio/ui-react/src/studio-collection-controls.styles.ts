@@ -1,5 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 export const collectionControlStyles: Record<
+  | "projectScope"
+  | "projectLabel"
+  | "projectSelect"
   | "controls"
   | "phoneControls"
   | "phoneRow"
@@ -25,6 +28,22 @@ export const collectionControlStyles: Record<
   | "phoneOnly",
   stylex.StyleXStyles
 > = stylex.create({
+  projectScope: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: "6px 16px",
+    paddingBlock: 10,
+  },
+  projectLabel: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    maxWidth: "100%",
+    minWidth: 0,
+    fontSize: 13,
+  },
+  projectSelect: { minWidth: 0, maxWidth: "min(28rem, 100%)", flexShrink: 1 },
   scope: {
     display: "flex",
     alignItems: "center",

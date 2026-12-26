@@ -124,7 +124,11 @@ it("keeps the Library selection across views without granting workspace or recor
       agenda = descriptors.find(
         (w) => w.lifecycle?.entityType === "opportunity",
       );
-    expect(board?.lifecycle?.libraryViews).toEqual({ version: 1, board: true });
+    expect(board?.lifecycle?.libraryViews).toEqual({
+      version: 1,
+      board: true,
+      projectBoard: true,
+    });
     expect(agenda?.lifecycle?.libraryViews).toEqual({
       version: 1,
       board: true,

@@ -217,12 +217,24 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         `hierarchy?type=action-item&scope=collection&projectId=${encodeURIComponent(projectId)}${extra}`,
       );
     const selected = z.object({
+      project: z.object({
+        id: z.string(),
+        title: z.string(),
+        grouping: z.string(),
+        value: z.string(),
+      }),
       total: z.number(),
       entities: z.array(z.object({ id: z.string() })),
     });
     const list = selected.parse(
       await (await scoped(member, project, "&limit=1")).json(),
     );
+    expect(list.project).toEqual({
+      id: project,
+      title: "Tender",
+      grouping: "initiatives",
+      value,
+    });
     expect(list.total).toBe(1);
     expect(list.entities.map((e) => e.id)).toEqual([id]);
     const presentation = `&libraryView=${encodeURIComponent(board)}&presentation=board`;
@@ -244,6 +256,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     expect(
       (await scoped(member, project, "&projectId=" + otherId)).status,
     ).toBe(400);
+    expect((await scoped(member, project, "&scope=folder")).status).toBe(400);
     const agency = await request(
       admin,
       `hierarchy?type=opportunity&scope=collection&projectId=${project}&libraryView=opportunity-agenda%3Aopportunities&presentation=calendar`,
@@ -281,6 +294,15 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       `workspace?${new URLSearchParams({ id: board, project: value })}`,
     );
     expect(await filtered.text()).toContain("Review budget");
+    const openBoard = (projectValue: string, card: string): Promise<Response> =>
+      request(
+        member,
+        `workspace?${new URLSearchParams({ id: board, project: projectValue, projectKey: "initiatives", card })}`,
+      );
+    const openedBoard = await openBoard(value, id);
+    expect(openedBoard.status).toBe(200);
+    expect(await openedBoard.text()).toContain("Review budget");
+    expect((await openBoard("Tender", id)).ok).toBe(false);
     const memory = await request(
       member,
       `workspace?${new URLSearchParams({ id: "conversation-memory:memory", project: value, selected: "choose" })}`,

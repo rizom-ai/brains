@@ -23,7 +23,7 @@ export async function projectMembership(
   view: OwnView,
   id: string,
   entityType: string,
-): Promise<{ grouping: string; value: string } | Response> {
+): Promise<{ grouping: string; value: string; title: string } | Response> {
   const unavailable = (): Response =>
     jsonResponse({ error: "Project selection unavailable" }, 404);
   if (
@@ -40,7 +40,7 @@ export async function projectMembership(
   });
   if (!brief) return unavailable();
   const binding = projectFields
-    .pick({ grouping: true, value: true })
+    .pick({ grouping: true, value: true, title: true })
     .safeParse(groupMemberRow(context, brief).frontmatter);
   if (!binding.success || projectId(binding.data) !== id) return unavailable();
   const key = await configuredProjectGrouping(context);

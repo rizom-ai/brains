@@ -75,6 +75,8 @@ const libraryViews: z.ZodObject<
   {
     version: z.ZodLiteral<1>;
     board: z.ZodLiteral<true>;
+    /** Accepts the exact projectKey/project pair on the workspace’s own Board. */
+    projectBoard: z.ZodOptional<z.ZodLiteral<true>>;
     calendar: z.ZodOptional<
       z.ZodObject<{ field: z.ZodString; label: z.ZodString }, z.core.$strict>
     >;
@@ -83,6 +85,7 @@ const libraryViews: z.ZodObject<
 > = z.strictObject({
   version: z.literal(1),
   board: z.literal(true),
+  projectBoard: z.literal(true).optional(),
   calendar: z
     .strictObject({
       field: z.string().regex(/^[a-z][a-zA-Z0-9]{0,63}$/),

@@ -20,7 +20,11 @@ const Talk = lazy(async () => ({
   default: (await import("./studio-ask-beside")).StudioAskBeside,
 }));
 import { isRecord } from "@brains/utils/is-record";
-import { studioEntityPath, studioWorkspacePath } from "../../src/studio-paths";
+import {
+  studioCollectionPath,
+  studioEntityPath,
+  studioWorkspacePath,
+} from "../../src/studio-paths";
 import {
   ApiError,
   type StudioNavigation,
@@ -401,20 +405,27 @@ export default function ProjectHome({
         <p role="status">Loading projects…</p>
       ) : detail ? (
         page.data[0] ? (
-          <Project
-            key={talkKey}
-            talk={
-              chat
-                ? (): void => setTalking(showTalk ? undefined : talkKey)
-                : undefined
-            }
-            memory={navigation.workspaces.some(
-              (w) => w.id === "conversation-memory:memory",
-            )}
-            {...common}
-            {...page.data[0]}
-            detail
-          />
+          <>
+            <Project
+              key={talkKey}
+              talk={
+                chat
+                  ? (): void => setTalking(showTalk ? undefined : talkKey)
+                  : undefined
+              }
+              memory={navigation.workspaces.some(
+                (w) => w.id === "conversation-memory:memory",
+              )}
+              {...common}
+              {...page.data[0]}
+              detail
+            />
+            <ProjectKnowledge
+              navigation={navigation}
+              navigate={navigate}
+              id={page.data[0].brief.id}
+            />
+          </>
         ) : (
           <p role="status">This project is unavailable or archived.</p>
         )
@@ -464,6 +475,45 @@ export default function ProjectHome({
 type NewCard = NonNullable<
   StudioWorkspaceData["data"]["view"]["primaryAction"]
 >;
+
+function ProjectKnowledge({
+  navigation,
+  navigate,
+  id,
+}: {
+  navigation: StudioNavigation;
+  navigate: Navigate;
+  id: string;
+}): ReactElement | null {
+  const group = navigation.groupings.find(
+    (g) => g.key === navigation.projectGrouping,
+  );
+  const types = navigation.types.filter(
+    (type) =>
+      group?.types.includes(type.entityType) &&
+      navigation.workspaces.some(
+        (w) =>
+          w.lifecycle?.libraryViews &&
+          w.lifecycle.entityType === type.entityType,
+      ),
+  );
+  if (!types.length) return null;
+  return (
+    <nav aria-label="Project knowledge" className={css("", s.section)}>
+      <h2>Knowledge</h2>
+      {types.map((type) => (
+        <div key={type.entityType}>
+          <Link
+            navigate={navigate}
+            to={`${studioCollectionPath(getStudioRouterBasePath(), type.entityType)}?${new URLSearchParams({ scope: "collection", projectId: id })}`}
+          >
+            {type.label}
+          </Link>
+        </div>
+      ))}
+    </nav>
+  );
+}
 
 /** The Board's own New card for this project, and who will read the card. */
 function useNewCard(
