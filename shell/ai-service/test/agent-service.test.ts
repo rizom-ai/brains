@@ -539,6 +539,11 @@ describe("AgentService", () => {
       expect(response.text).toContain("knowledge base ready");
       expect(response.error).toBeUndefined();
       expect(response.usage.totalTokens).toBe(0);
+      // Studio keeps the question for another try only when the turn failed.
+      const studio = await service.chat("What comes first?", "studio-chat", {
+        interfaceType: "web-chat",
+      });
+      expect(studio.error).toContain("knowledge base ready");
       const peer = await service.chat("Check this claim", "peer-conversation", {
         interfaceType: "a2a",
       });

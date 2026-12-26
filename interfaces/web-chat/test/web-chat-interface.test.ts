@@ -2150,6 +2150,14 @@ describe("WebChatPlugin", () => {
       );
       expect(JSON.stringify(events)).not.toContain("Private provider failure");
       expect(events.some((event) => event.type === "finish")).toBe(false);
+      // What the agent said about the failure is the person's to read.
+      if (outcome === "reported-error")
+        expect(events).toContainEqual(
+          expect.objectContaining({
+            type: "text-delta",
+            delta: "Partial response",
+          }),
+        );
     });
   }
 
