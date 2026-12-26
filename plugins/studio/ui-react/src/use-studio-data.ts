@@ -193,7 +193,11 @@ export function useStudioData(input: StudioDataInput): StudioData {
     ),
     enabled: activeDeclarativeWorkspace,
   });
-  const workspaceResponse = workspaceQuery.data ?? null;
+  const workspaceResponse =
+    workspaceQuery.isError &&
+    workspaceRequestQuery["projectScope"] !== undefined
+      ? null
+      : (workspaceQuery.data ?? null);
   const workspaceData = workspaceResponse?.data ?? null;
   const workspaceError = workspaceQuery.error
     ? readErrorMessage(workspaceQuery.error)

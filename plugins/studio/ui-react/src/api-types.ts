@@ -67,6 +67,7 @@ export interface StudioNavigation {
 }
 
 export interface StudioWorkspaceData {
+  project?: LibraryProject;
   id: string;
   rendererName: "DeclarativeOperatorWorkspace";
   data: RuntimeStudioWorkspaceData;

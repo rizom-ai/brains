@@ -10,7 +10,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
   const app = createFullPresetApp(
     directory.dir,
     fullPresetYaml +
-      `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity]\n`,
+      `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity, calendar]\n`,
     (config) => ({
       ...config,
       shellConfig: {
@@ -478,6 +478,54 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         (row) => row.entityType === "action-item" && row.id !== id,
       )?.frontmatter,
     ).toMatchObject({ sourceEntityType: "decision", sourceEntityId: "choose" });
+    for (const [eventId, title, membership] of [
+      ["harbor-sound", "Harbor recording", value],
+      ["other-sound", "Other recording", "Tender"],
+    ] as const) {
+      await service.createEntityFromMarkdown({
+        input: {
+          id: eventId,
+          entityType: "event",
+          markdown: generateMarkdown(
+            {
+              title,
+              visibility: "shared",
+              start: "2027-03-15T10:00:00+01:00",
+              initiatives: [membership],
+            },
+            "Recording",
+          ),
+        },
+      });
+    }
+    const boardPage = (scope: string, chosen: string): Promise<Response> =>
+      request(
+        member,
+        `workspace?${new URLSearchParams({ id: board, projectScope: scope, project: chosen, projectKey: "initiatives" })}`,
+      );
+    expect((await boardPage(project, "Tender")).status).toBe(404);
+    expect(await (await boardPage(project, value)).json()).toMatchObject({
+      workspace: {
+        project: {
+          id: project,
+          grouping: "initiatives",
+          value,
+          title: "Tender",
+        },
+      },
+    });
+    const calendar = (projectScope?: string): Promise<Response> =>
+      request(
+        member,
+        `workspace?${new URLSearchParams({ id: "calendar:calendar", month: "2027-03", ...(projectScope && { projectScope }) })}`,
+      );
+    const allEvents = await (await calendar()).text();
+    expect(allEvents).toContain("Harbor recording");
+    expect(allEvents).toContain("Other recording");
+    const scopedEvents = await (await calendar(project)).text();
+    expect(scopedEvents).toContain("Harbor recording");
+    expect(scopedEvents).not.toContain("Other recording");
+    expect((await calendar(otherId)).status).toBe(404);
     // A previously valid URL is not a grant. Re-read the brief when reopening it.
     const changeBrief = async (
       patch: Record<string, string>,
@@ -510,6 +558,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       expect(changed.status, await changed.clone().text()).toBe(200);
     };
     await changeBrief({ visibility: "restricted" });
+    expect((await calendar(project)).status).toBe(404);
     expect((await scoped(member, project)).status).toBe(404);
     expect((await scoped(member, project, presentation)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(200);

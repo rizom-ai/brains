@@ -138,13 +138,19 @@ export const STUDIO_SECTIONS = [
 export type StudioSection = (typeof STUDIO_SECTIONS)[number];
 
 type StudioWorkspaceOpensSchema = z.ZodObject<
-  { entityType: z.ZodString; queryKey: z.ZodString },
+  {
+    entityType: z.ZodString;
+    queryKey: z.ZodString;
+    projectCalendar: z.ZodOptional<z.ZodLiteral<true>>;
+  },
   z.core.$strict
 >;
 
 const studioWorkspaceOpensSchema: StudioWorkspaceOpensSchema = z.strictObject({
   entityType: z.string().trim().min(1).max(100),
   queryKey: z.string().trim().min(1).max(60),
+  /** Offers a month/list view of the exact project membership supplied by Studio. */
+  projectCalendar: z.literal(true).optional(),
 });
 
 /** The kind of entry a workspace is the page for, and the query field that names one. */

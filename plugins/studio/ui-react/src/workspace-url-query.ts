@@ -11,9 +11,17 @@ export function initialWorkspaceUrlQuery(
 ): StudioWorkspaceQuery {
   if (workspace?.urlQuery !== true) return {};
   const query: Record<string, string> = {};
-  for (const [key, value] of new URLSearchParams(rawSearch)) {
+  const params = new URLSearchParams(rawSearch);
+  for (const [key, value] of params) {
     if (!TRANSIENT_WORKSPACE_QUERY_KEYS.has(key)) query[key] = value;
   }
+  if (
+    params.has("projectScope") &&
+    ["projectScope", "project", "projectKey"].some(
+      (key) => params.getAll(key).length > 1,
+    )
+  )
+    query["projectScope"] = "";
   return query;
 }
 

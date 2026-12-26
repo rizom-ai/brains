@@ -129,23 +129,43 @@ export function peopleOf(row: EntitySummary, field: string): string[] {
 }
 
 export type Progress = Record<
-  "take" | "todo" | "doing" | "done",
+  "take" | "todo" | "doing" | "blocked" | "done",
   EntitySummary[]
 >;
 export function projectProgress(rows: EntitySummary[]): Progress {
-  const progress: Progress = { take: [], todo: [], doing: [], done: [] };
+  const progress: Progress = {
+    take: [],
+    todo: [],
+    doing: [],
+    blocked: [],
+    done: [],
+  };
   for (const row of rows) {
     if (row.entityType !== "action-item") continue;
     const { status } = row.frontmatter;
-    if (status === "open")
-      (peopleOf(row, "assignedTo").length ? progress.todo : progress.take).push(
-        row,
-      );
-    else if (status === "doing" || status === "blocked")
-      progress.doing.push(row);
+    if (status === "open") {
+      progress.todo.push(row);
+      if (!peopleOf(row, "assignedTo").length) progress.take.push(row);
+    } else if (status === "doing" || status === "blocked")
+      progress[status].push(row);
     else if (status === "done") progress.done.push(row);
   }
   return progress;
+}
+
+/** Coordination keeps the source order of ongoing work, regardless of status. */
+export function activeCards(
+  rows: EntitySummary[],
+  progress: Progress,
+): EntitySummary[] {
+  const { take, todo, doing, blocked } = progress;
+  const unclaimed = new Set(take),
+    ongoing = new Set([...doing, ...blocked]);
+  return [
+    ...take,
+    ...todo.filter((card) => !unclaimed.has(card)),
+    ...rows.filter((card) => ongoing.has(card)),
+  ];
 }
 
 /** A step that changes who carries a project, as the server names it. */

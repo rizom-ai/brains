@@ -64,12 +64,14 @@ type TabSchema = z.ZodEnum<{ month: "month"; list: "list"; setup: "setup" }>;
 const tabSchema: TabSchema = z.enum(["month", "list", "setup"]);
 
 type CalendarQuerySchema = z.ZodObject<{
+  projectScope: z.ZodOptional<z.ZodString>;
   month: z.ZodOptional<z.ZodString>;
   view: z.ZodOptional<TabSchema>;
   event: z.ZodOptional<z.ZodString>;
   google: z.ZodOptional<OutcomeSchema>;
 }>;
 export const calendarQuerySchema: CalendarQuerySchema = z.object({
+  projectScope: z.string().min(1).max(1024).optional(),
   /** The month shown; this month when left out. */
   month: monthSchema.optional(),
   /** The part of the page shown; the month when left out. */
@@ -359,7 +361,11 @@ export const calendarWorkspace: ReturnType<
   section: "home",
   // The agent reads calendar_list and acts through calendar_act.
   agent: false,
-  opens: { entityType: EVENT_ENTITY_TYPE, queryKey: "event" },
+  opens: {
+    entityType: EVENT_ENTITY_TYPE,
+    queryKey: "event",
+    projectCalendar: true,
+  },
   ask: workspaceAskOf(calendarList, (query) => ({
     month: query.get(calendarQuerySchema).month ?? "this",
   })),

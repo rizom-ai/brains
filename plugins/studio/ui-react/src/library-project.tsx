@@ -36,6 +36,7 @@ export function projectBoard(
   const query = {
     project: project.value,
     projectKey: project.grouping,
+    projectScope: project.id,
     ...(card && { [workspace.opens.queryKey]: card }),
   };
   return {

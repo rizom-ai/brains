@@ -475,9 +475,13 @@ export function useStudioNavigationActions(
         query["projectKey"] !== undefined &&
         query["project"] !== new URLSearchParams(routeSearch).get("project")
       ) {
-        query = { ...query, projectKey: undefined };
+        query = { ...query, projectKey: undefined, projectScope: undefined };
         if (canonicalUrlQuery)
-          canonicalUrlQuery = { ...canonicalUrlQuery, projectKey: undefined };
+          canonicalUrlQuery = {
+            ...canonicalUrlQuery,
+            projectKey: undefined,
+            projectScope: undefined,
+          };
       }
       // Back from an entry leads to where it was opened, not to the list its
       // page happens to have.

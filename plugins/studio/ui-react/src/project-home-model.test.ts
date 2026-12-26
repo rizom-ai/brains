@@ -65,7 +65,7 @@ it("offers no card to take that names someone without an account", () => {
     row("free", "action-item", { status: "open", assignedTo: [] }),
   ]);
   expect(progress.take.map(({ id }) => id)).toEqual(["free"]);
-  expect(progress.todo.map(({ id }) => id)).toEqual(["named"]);
+  expect(progress.todo.map(({ id }) => id)).toEqual(["named", "free"]);
 });
 
 it("counts admitted cards beyond a page once and uses the exact saved value, never the title", async () => {
@@ -107,8 +107,10 @@ it("counts admitted cards beyond a page once and uses the exact saved value, nev
   expect(calls).toEqual([0, 100, 200]);
   const counts = projectProgress(members);
   expect(counts.take).toHaveLength(205);
-  expect(counts.todo.map((c) => c.id)).toEqual(["owned"]);
-  expect(counts.doing.map((c) => c.id)).toEqual(["doing", "blocked"]);
+  expect(counts.todo).toHaveLength(206);
+  expect(counts.todo.at(-1)?.id).toBe("owned");
+  expect(counts.doing.map((c) => c.id)).toEqual(["doing"]);
+  expect(counts.blocked.map((c) => c.id)).toEqual(["blocked"]);
   expect(counts.done).toHaveLength(1);
 });
 

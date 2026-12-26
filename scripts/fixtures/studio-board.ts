@@ -106,9 +106,11 @@ function boardContextFor(context: ServicePluginContext): BoardContext {
 }
 
 /** Seed action items, then read the production Board workspace. */
-export async function createBoardFixture(
-  now: number,
-): Promise<(query: Record<string, string>) => Promise<unknown>> {
+export async function createBoardFixture(now: number): Promise<{
+  load: (query: Record<string, string>) => Promise<unknown>;
+  lifecycle: unknown;
+  opens: unknown;
+}> {
   const shell = createMockShell();
   const { registered } = recordStudioWorkspaces(shell, {
     host: () => `/studio/workspaces/${BOARD_WORKSPACE_ID}`,
@@ -164,5 +166,9 @@ export async function createBoardFixture(
     visibilityScope: "restricted",
     isAnchor: false,
   };
-  return (query) => workspace.dataProvider(actor, query);
+  return {
+    load: (query) => workspace.dataProvider(actor, query),
+    lifecycle: workspace.lifecycle,
+    opens: workspace.opens,
+  };
 }

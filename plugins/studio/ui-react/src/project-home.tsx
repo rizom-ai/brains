@@ -31,6 +31,8 @@ import {
   type StudioWorkspaceData,
 } from "./api";
 import { Create } from "./chat-projects";
+import { ProjectViews } from "./project-views";
+import { workspaceUrlHref } from "./workspace-url-query";
 import { OpportunityReview } from "./opportunity-review";
 import { isPlainLinkClick } from "./link-click";
 import {
@@ -66,14 +68,19 @@ import { WorkDraft } from "./work-draft";
 import { TaskProposal } from "./task-proposal";
 const boardId = "action-board:board";
 const inboxId = "unified-inbox:inbox";
-const labels = { take: "to take", todo: "to do", doing: "doing", done: "done" };
+const labels = {
+  blocked: "blocked",
+  todo: "to do",
+  doing: "doing",
+  done: "done",
+};
 const colors = {
-  take: "var(--console-accent)",
+  blocked: "var(--console-accent)",
   todo: "var(--console-rule-strong)",
   doing: "var(--console-text)",
   done: "var(--console-ok)",
 };
-const order = ["take", "todo", "doing", "done"] as const;
+const order = ["todo", "doing", "blocked", "done"] as const;
 type Row = EntitySummary;
 type Navigate = (url: string) => void;
 interface Props {
@@ -147,7 +154,10 @@ function Bar({ counts }: { counts: Progress }): ReactElement {
       <span className={css("", s.small)}>
         {order
           .filter((key) => counts[key].length)
-          .map((key) => `${counts[key].length} ${labels[key]}`)
+          .map(
+            (key) =>
+              `${counts[key].length} ${labels[key]}${key === "todo" && counts.take.length ? ` (${counts.take.length} to take)` : ""}`,
+          )
           .join(" · ")}
       </span>
     </div>
@@ -264,7 +274,13 @@ export default function ProjectHome({
   const current =
     detail && !creating && !page.isError ? page.data?.[0]?.brief : undefined;
   const talkKey = JSON.stringify([principal, current?.id]);
-  const showTalk = !!current && talking === talkKey && !!chat;
+  const perspective = params.get("view") ?? "overview";
+  const conversation = perspective === "conversation";
+  const showTalk = !!current && (conversation || talking === talkKey) && !!chat;
+  const toggleTalk = (): void => {
+    if (conversation && current) navigate(projectUrl(current.id));
+    setTalking(showTalk ? undefined : talkKey);
+  };
   const carried =
     page.data?.filter(({ brief }) => peopleOf(brief, "carrier").length) ?? [];
   const free =
@@ -329,7 +345,7 @@ export default function ProjectHome({
               onClearSelection={() => undefined}
               fields={[]}
               agents={[]}
-              onClose={() => setTalking(undefined)}
+              onClose={toggleTalk}
               onOpenInChat={(room) => navigate(studioRoomPath(room))}
             />
           </Suspense>
@@ -406,10 +422,49 @@ export default function ProjectHome({
           <>
             <Project
               key={talkKey}
-              talk={
-                chat
-                  ? (): void => setTalking(showTalk ? undefined : talkKey)
-                  : undefined
+              talk={chat ? toggleTalk : undefined}
+              views={
+                current && (
+                  <ProjectViews
+                    selected={perspective}
+                    project={{
+                      id: current.id,
+                      title: entityTitle(current),
+                      grouping: grouping.key,
+                      value: text(current, "value"),
+                    }}
+                    chat={!!chat}
+                    workspaces={navigation.workspaces}
+                    admitted={grouping.types}
+                    select={(workspace, query) => {
+                      setTalking(undefined);
+                      navigate(
+                        workspaceUrlHref(
+                          studioWorkspacePath(
+                            getStudioRouterBasePath(),
+                            workspace,
+                          ),
+                          query ?? {},
+                        ),
+                      );
+                    }}
+                  />
+                )
+              }
+              content={
+                perspective === "overview" ? undefined : perspective ===
+                    "knowledge" ||
+                  (conversation && chat) ? (
+                  <ProjectKnowledge
+                    navigation={navigation}
+                    navigate={navigate}
+                    id={page.data[0].brief.id}
+                    rows={page.data[0].rows}
+                    conversation={conversation}
+                  />
+                ) : (
+                  <p role="alert">This project view is unavailable.</p>
+                )
               }
               memory={navigation.workspaces.some(
                 (w) => w.id === "conversation-memory:memory",
@@ -417,11 +472,6 @@ export default function ProjectHome({
               {...common}
               {...page.data[0]}
               detail
-            />
-            <ProjectKnowledge
-              navigation={navigation}
-              navigate={navigate}
-              id={page.data[0].brief.id}
             />
           </>
         ) : (
@@ -478,10 +528,14 @@ function ProjectKnowledge({
   navigation,
   navigate,
   id,
+  rows,
+  conversation,
 }: {
   navigation: StudioNavigation;
   navigate: Navigate;
   id: string;
+  rows: Row[];
+  conversation: boolean;
 }): ReactElement | null {
   const group = navigation.groupings.find(
     (g) => g.key === navigation.projectGrouping,
@@ -495,20 +549,44 @@ function ProjectKnowledge({
           w.lifecycle.entityType === type.entityType,
       ),
   );
-  if (!types.length) return null;
+  const records = rows.filter((row) =>
+    conversation
+      ? ["decision", "insight", "conversation"].includes(row.entityType)
+      : !types.some((t) => t.entityType === row.entityType),
+  );
   return (
     <nav aria-label="Project knowledge" className={css("", s.section)}>
-      <h2>Knowledge</h2>
-      {types.map((type) => (
-        <div key={type.entityType}>
-          <Link
-            navigate={navigate}
-            to={`${studioCollectionPath(getStudioRouterBasePath(), type.entityType)}?${new URLSearchParams({ scope: "collection", projectId: id })}`}
-          >
-            {type.label}
-          </Link>
+      <h2 className={css("", s.subheading)}>
+        {conversation ? "Decisions and insights" : "Knowledge"}
+      </h2>
+      {!conversation &&
+        types.map((type) => (
+          <div key={type.entityType}>
+            <Link
+              navigate={navigate}
+              to={`${studioCollectionPath(getStudioRouterBasePath(), type.entityType)}?${new URLSearchParams({ scope: "collection", projectId: id })}`}
+            >
+              {type.label} ·{" "}
+              {rows.filter((row) => row.entityType === type.entityType).length}
+            </Link>
+          </div>
+        ))}
+      {records.map((row) => (
+        <div key={JSON.stringify([row.entityType, row.id])}>
+          <Link navigate={navigate} to={entry(row)}>
+            {entityTitle(row)}
+          </Link>{" "}
+          · {row.entityType}
+          {overturned(row) ? " · Superseded" : ""}
         </div>
       ))}
+      {!records.length && (conversation || !types.length) && (
+        <p role="status">
+          {conversation
+            ? "No decisions or insights linked yet."
+            : "No linked entries yet."}
+        </p>
+      )}
     </nav>
   );
 }
@@ -570,6 +648,8 @@ function NewTask({
 }
 
 interface ProjectProps {
+  views?: ReactNode;
+  content?: ReactNode;
   talk?: (() => void) | undefined;
   memory?: boolean;
   brief: Row;
@@ -585,6 +665,8 @@ interface ProjectProps {
   navigate: Navigate;
 }
 function Project({
+  views,
+  content,
   talk,
   memory,
   brief,
@@ -612,7 +694,13 @@ function Project({
   const counts = projectProgress(rows);
   const money = rows.filter((row) => row.entityType === "opportunity");
   const next = projectNextStep(brief, rows);
-  const boardUrl = studioWorkspacePath(getStudioRouterBasePath(), boardId);
+  const boardUrl = (card?: string): string =>
+    workspaceUrlHref(studioWorkspacePath(getStudioRouterBasePath(), boardId), {
+      project,
+      projectScope: brief.id,
+      projectKey: text(brief, "grouping"),
+      card,
+    });
   const nameOf = (id: string): string => {
     const member = roster.find((m) => `user:${m.id}` === id);
     return member?.id === principal && member
@@ -798,7 +886,14 @@ function Project({
           {status}
         </div>
         <span>{next || "No next step yet"}</span>
-        <Bar counts={counts} />
+        <div className={css("", s.stack)}>
+          <Bar counts={counts} />
+          {board && (
+            <Link navigate={navigate} to={boardUrl()}>
+              Board
+            </Link>
+          )}
+        </div>
         <span className={css("", s.small)}>
           {money.length
             ? `${money.length} ${money.length === 1 ? "opportunity" : "opportunities"}`
@@ -807,7 +902,11 @@ function Project({
       </article>
     );
   const report = coordination(rows, new Date().toISOString().slice(0, 10));
-  const tasks = [...counts.todo, ...counts.doing];
+  const tasks = [
+    ...counts.todo.filter((card) => peopleOf(card, "assignedTo").length),
+    ...counts.doing,
+    ...counts.blocked,
+  ];
   const participants = new Set([
     ...(carrier ? [carrier] : []),
     ...rows.flatMap((row) => peopleOf(row, "assignedTo")),
@@ -820,11 +919,7 @@ function Project({
             <span className={css("", s.taskTitle)}>
               <Link
                 navigate={navigate}
-                to={
-                  board
-                    ? `${boardUrl}?${new URLSearchParams({ project, card: card.id })}`
-                    : entry(card)
-                }
+                to={board ? boardUrl(card.id) : entry(card)}
               >
                 {entityTitle(card)}
               </Link>
@@ -866,15 +961,6 @@ function Project({
           <Button variant="ghost" onClick={() => navigate(entry(brief))}>
             Open brief
           </Button>
-          {board && (
-            <Button
-              onClick={() =>
-                navigate(`${boardUrl}?${new URLSearchParams({ project })}`)
-              }
-            >
-              Board
-            </Button>
-          )}
         </div>
       </div>
       <p className={css("", s.intro)}>{text(brief, "goal")}</p>
@@ -883,211 +969,218 @@ function Project({
         {ownership}
       </div>
       {status}
-      <div className={css("", s.split)}>
-        <div>
-          <div className={css("", s.next)}>
-            <h2 className={css("", s.eyebrow)}>Next step</h2>
-            <div className={css("", s.step)}>{next || "No next step yet"}</div>
-          </div>
-          <details className={css("", s.section)}>
-            <summary>Project records & brief</summary>
-            <div className={css("", s.stack)}>
-              {rows
-                .filter((row) =>
-                  ["review", "assignment", "milestone"].includes(
-                    row.entityType,
-                  ),
-                )
-                .map((row) => (
-                  <div key={`${row.entityType}:${row.id}`}>
-                    <Link navigate={navigate} to={entry(row)}>
-                      {entityTitle(row)}
-                    </Link>{" "}
-                    · {row.entityType} · {text(row, "status")}{" "}
-                    {peopleOf(row, "owner").map(person)}
-                    {row.entityType === "assignment" && (
-                      <AssignmentHandoff record={row} />
-                    )}
-                  </div>
-                ))}
-              <WorkDraft
-                type="milestone"
-                label="New milestone"
-                brief={brief}
-                initial=""
-                body=""
-              />
-              <WorkDraft
-                type="assignment"
-                label="New assignment"
-                brief={brief}
-                initial=""
-                body=""
-              />
-              <WorkDraft
-                type="review"
-                label="New progress review"
-                brief={brief}
-                initial=""
-                body=""
-              />
-              {canCarry && <LivingBrief brief={brief} rows={rows} />}
+      {views}
+      {content ?? (
+        <div className={css("", s.split)}>
+          <div>
+            <div className={css("", s.next)}>
+              <h2 className={css("", s.eyebrow)}>Next step</h2>
+              <div className={css("", s.step)}>
+                {next || "No next step yet"}
+              </div>
             </div>
-          </details>
-          <ProjectPlan
-            rows={rows}
-            project={project}
-            boardInstalled={board}
-            open={(row) => navigate(entry(row))}
-          />
-          <details className={css("", s.section)}>
-            <summary>
-              Project health · {report.risks.length} cards to check
-            </summary>
-            <p className={css("", s.small)}>
-              Open cards per person, not capacity. Shared work counts for each
-              person. Dates use UTC.
-            </p>
-            <WorkOutlook
-              rows={rows}
-              link={(r) => (
-                <Link navigate={navigate} to={entry(r)}>
-                  {entityTitle(r)}
-                </Link>
-              )}
-            />
-            {[...report.load].map(([id, n]) => (
-              <div className={css("", s.spread, s.task)} key={id}>
-                {person(id)} <strong>{n}</strong>
-              </div>
-            ))}
-            <p>Unclaimed · {report.unclaimed}</p>
-            {report.risks.map(({ card, reasons }) => (
-              <div key={card.id} className={css("", s.task)}>
-                <Link navigate={navigate} to={entry(card)}>
-                  {entityTitle(card)}
-                </Link>{" "}
-                · {reasons.join(" · ")}
-              </div>
-            ))}
-            <h3 className={css("", s.eyebrow)}>Decision follow-through</h3>
-            {!report.decisions.length && <p>No current decisions here.</p>}
-            {report.decisions.map(({ decision, cards }) => (
-              <div key={decision.id} className={css("", s.task)}>
-                <Link navigate={navigate} to={entry(decision)}>
-                  {entityTitle(decision)}
-                </Link>
-                {cards.length ? (
-                  list(cards)
-                ) : (
-                  <p>No linked card visible in this project.</p>
-                )}
-                {newCard?.audience === "shared" &&
-                  linkableDecision(decision) && (
-                    <TaskProposal
-                      title={entityTitle(decision)}
-                      decision={decision.id}
-                      project={project}
-                    />
-                  )}
-              </div>
-            ))}
-          </details>
-          <section className={css("", s.section)}>
-            <div className={css("", s.headline)}>
-              <h2 className={css("", s.eyebrow)}>
-                To take · {counts.take.length}
-              </h2>
-              {newCard && (
-                <NewTask
-                  card={newCard}
-                  principal={principal}
-                  grouping={text(brief, "grouping")}
-                />
-              )}
-            </div>
-            {counts.take.length ? (
-              list(counts.take, true)
-            ) : (
-              <p className={css("", s.small)}>
-                Nothing waiting for someone to take it.
-              </p>
-            )}
-          </section>
-          <section className={css("", s.section)}>
-            <h2 className={css("", s.eyebrow)}>In progress · {tasks.length}</h2>
-            {tasks.length ? (
-              list(tasks)
-            ) : (
-              <p className={css("", s.small)}>No work in progress.</p>
-            )}
-          </section>
-          {!!counts.done.length && (
             <details className={css("", s.section)}>
-              <summary>Done · {counts.done.length}</summary>
-              {list(counts.done)}
-            </details>
-          )}
-        </div>
-        <aside className={css("", s.sidebar)}>
-          <Bar counts={counts} />
-          {[
-            { label: "Money", items: money },
-            {
-              label: "Decided",
-              items: rows.filter((row) => row.entityType === "decision"),
-            },
-            {
-              label: "Learned",
-              items: rows.filter((row) => row.entityType === "insight"),
-            },
-            {
-              label: "Notes and documents",
-              items: rows.filter((row) =>
-                ["note", "document"].includes(row.entityType),
-              ),
-            },
-          ].map(({ label, items }) => (
-            <section key={label}>
-              <h2 className={css("", s.eyebrow)}>{label}</h2>
-              {items.length ? (
-                items.map((item) => (
-                  <div
-                    key={`${item.entityType}:${item.id}`}
-                    className={css("", s.task)}
-                  >
-                    <Link
-                      navigate={navigate}
-                      to={
-                        memory &&
-                        ["decision", "insight"].includes(item.entityType)
-                          ? `${studioWorkspacePath(getStudioRouterBasePath(), "conversation-memory:memory")}?${new URLSearchParams({ project, selected: item.id, ...(overturned(item) && { standing: "all" }) })}`
-                          : entry(item)
-                      }
-                    >
-                      {overturned(item) ? (
-                        <>
-                          <s>{entityTitle(item)}</s> · Overturned
-                        </>
-                      ) : (
-                        entityTitle(item)
+              <summary>Project records & brief</summary>
+              <div className={css("", s.stack)}>
+                {rows
+                  .filter((row) =>
+                    ["review", "assignment", "milestone"].includes(
+                      row.entityType,
+                    ),
+                  )
+                  .map((row) => (
+                    <div key={`${row.entityType}:${row.id}`}>
+                      <Link navigate={navigate} to={entry(row)}>
+                        {entityTitle(row)}
+                      </Link>{" "}
+                      · {row.entityType} · {text(row, "status")}{" "}
+                      {peopleOf(row, "owner").map(person)}
+                      {row.entityType === "assignment" && (
+                        <AssignmentHandoff record={row} />
                       )}
-                    </Link>
-                  </div>
-                ))
+                    </div>
+                  ))}
+                <WorkDraft
+                  type="milestone"
+                  label="New milestone"
+                  brief={brief}
+                  initial=""
+                  body=""
+                />
+                <WorkDraft
+                  type="assignment"
+                  label="New assignment"
+                  brief={brief}
+                  initial=""
+                  body=""
+                />
+                <WorkDraft
+                  type="review"
+                  label="New progress review"
+                  brief={brief}
+                  initial=""
+                  body=""
+                />
+                {canCarry && <LivingBrief brief={brief} rows={rows} />}
+              </div>
+            </details>
+            <ProjectPlan
+              rows={rows}
+              project={project}
+              boardInstalled={board}
+              open={(row) => navigate(entry(row))}
+            />
+            <details className={css("", s.section)}>
+              <summary>
+                Project health · {report.risks.length} cards to check
+              </summary>
+              <p className={css("", s.small)}>
+                Open cards per person, not capacity. Shared work counts for each
+                person. Dates use UTC.
+              </p>
+              <WorkOutlook
+                rows={rows}
+                link={(r) => (
+                  <Link navigate={navigate} to={entry(r)}>
+                    {entityTitle(r)}
+                  </Link>
+                )}
+              />
+              {[...report.load].map(([id, n]) => (
+                <div className={css("", s.spread, s.task)} key={id}>
+                  {person(id)} <strong>{n}</strong>
+                </div>
+              ))}
+              <p>Unclaimed · {report.unclaimed}</p>
+              {report.risks.map(({ card, reasons }) => (
+                <div key={card.id} className={css("", s.task)}>
+                  <Link navigate={navigate} to={entry(card)}>
+                    {entityTitle(card)}
+                  </Link>{" "}
+                  · {reasons.join(" · ")}
+                </div>
+              ))}
+              <h3 className={css("", s.eyebrow)}>Decision follow-through</h3>
+              {!report.decisions.length && <p>No current decisions here.</p>}
+              {report.decisions.map(({ decision, cards }) => (
+                <div key={decision.id} className={css("", s.task)}>
+                  <Link navigate={navigate} to={entry(decision)}>
+                    {entityTitle(decision)}
+                  </Link>
+                  {cards.length ? (
+                    list(cards)
+                  ) : (
+                    <p>No linked card visible in this project.</p>
+                  )}
+                  {newCard?.audience === "shared" &&
+                    linkableDecision(decision) && (
+                      <TaskProposal
+                        title={entityTitle(decision)}
+                        decision={decision.id}
+                        project={project}
+                      />
+                    )}
+                </div>
+              ))}
+            </details>
+            <section className={css("", s.section)}>
+              <div className={css("", s.headline)}>
+                <h2 className={css("", s.eyebrow)}>
+                  To take · {counts.take.length}
+                </h2>
+                {newCard && (
+                  <NewTask
+                    card={newCard}
+                    principal={principal}
+                    grouping={text(brief, "grouping")}
+                  />
+                )}
+              </div>
+              {counts.take.length ? (
+                list(counts.take, true)
               ) : (
-                <p className={css("", s.small)}>None yet</p>
+                <p className={css("", s.small)}>
+                  Nothing waiting for someone to take it.
+                </p>
               )}
             </section>
-          ))}
-          <section className={css("", s.stack)}>
-            <h2 className={css("", s.eyebrow)}>People</h2>
-            <div className={css("", s.line)}>
-              {[...participants].map(person)}
-            </div>
-          </section>
-        </aside>
-      </div>
+            <section className={css("", s.section)}>
+              <h2 className={css("", s.eyebrow)}>
+                In progress · {tasks.length}
+              </h2>
+              {tasks.length ? (
+                list(tasks)
+              ) : (
+                <p className={css("", s.small)}>No work in progress.</p>
+              )}
+            </section>
+            {!!counts.done.length && (
+              <details className={css("", s.section)}>
+                <summary>Done · {counts.done.length}</summary>
+                {list(counts.done)}
+              </details>
+            )}
+          </div>
+          <aside className={css("", s.sidebar)}>
+            <Bar counts={counts} />
+            {[
+              { label: "Money", items: money },
+              {
+                label: "Decided",
+                items: rows.filter((row) => row.entityType === "decision"),
+              },
+              {
+                label: "Learned",
+                items: rows.filter((row) => row.entityType === "insight"),
+              },
+              {
+                label: "Notes and documents",
+                items: rows.filter((row) =>
+                  ["note", "document"].includes(row.entityType),
+                ),
+              },
+            ].map(({ label, items }) => (
+              <section key={label}>
+                <h2 className={css("", s.eyebrow)}>{label}</h2>
+                {items.length ? (
+                  items.map((item) => (
+                    <div
+                      key={`${item.entityType}:${item.id}`}
+                      className={css("", s.task)}
+                    >
+                      <Link
+                        navigate={navigate}
+                        to={
+                          memory &&
+                          ["decision", "insight"].includes(item.entityType)
+                            ? `${studioWorkspacePath(getStudioRouterBasePath(), "conversation-memory:memory")}?${new URLSearchParams({ project, selected: item.id, ...(overturned(item) && { standing: "all" }) })}`
+                            : entry(item)
+                        }
+                      >
+                        {overturned(item) ? (
+                          <>
+                            <s>{entityTitle(item)}</s> · Overturned
+                          </>
+                        ) : (
+                          entityTitle(item)
+                        )}
+                      </Link>
+                    </div>
+                  ))
+                ) : (
+                  <p className={css("", s.small)}>None yet</p>
+                )}
+              </section>
+            ))}
+            <section className={css("", s.stack)}>
+              <h2 className={css("", s.eyebrow)}>People</h2>
+              <div className={css("", s.line)}>
+                {[...participants].map(person)}
+              </div>
+            </section>
+          </aside>
+        </div>
+      )}
     </>
   );
 }
