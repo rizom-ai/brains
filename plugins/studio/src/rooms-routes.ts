@@ -1,6 +1,7 @@
 import { z } from "@brains/utils/zod";
 import { formatContentDispositionHeader } from "@brains/sdk/internal/interface-runtime";
 import {
+  type AuthPrincipal,
   roomAddContract,
   roomAddInputSchema,
   roomInvitationContract,
@@ -50,6 +51,8 @@ import {
   assignmentUpdateRequest,
 } from "./room-assignment-contract";
 import { roomNotes } from "./room-notes";
+import type { StudioRequestAccess } from "./editor-contracts";
+import { approvedHandoff } from "./assignment-origin";
 import type { ApiRoute } from "./editor-route-guard";
 import type { StudioContext } from "./studio-context";
 
@@ -80,7 +83,13 @@ export function roomsRoutes({
     schema: z.ZodType<T>,
     handle: (
       input: T,
-      caller: { request: Request; userId: string; personId: string },
+      caller: {
+        request: Request;
+        userId: string;
+        personId: string;
+        principal: AuthPrincipal;
+        access: StudioRequestAccess;
+      },
     ) => Promise<Response>,
   ): WebRouteDefinition =>
     api(
@@ -92,7 +101,13 @@ export function roomsRoutes({
         if (!input.success) return invalid();
         const { userId, personId } = access.principal;
         return input.data.expectedUserId === userId
-          ? handle(input.data, { request, userId, personId })
+          ? handle(input.data, {
+              request,
+              userId,
+              personId,
+              principal: access.principal,
+              access,
+            })
           : jsonResponse({ error: "Account changed" }, 403);
       },
     );
@@ -257,19 +272,27 @@ export function roomsRoutes({
     ownPost(
       "room-plan",
       z.strictObject({ expectedUserId, plan: planAction }),
-      async ({ plan }, { userId, personId }) => {
+      async ({ plan }, { userId, principal: owner }) => {
         if (!roomPlan)
           return jsonResponse({ error: "Private settings unavailable" }, 503);
+        const conflict = (): Response =>
+          jsonResponse({ error: "Refresh to check settings" }, 409);
+        if (["monitor", "unmonitor", "report"].includes(plan.kind)) {
+          const result = await roomPlan.change(owner, [], plan);
+          return result ? jsonResponse(result) : conflict();
+        }
         const rooms = await ask().request(roomsListContract, { userId });
-        if (rooms.status !== "answered") return answer(rooms);
-        const owner = { userId, personId };
+        if (rooms.status !== "answered")
+          return plan.kind === "read"
+            ? jsonResponse(await roomPlan.view(owner, []))
+            : answer(rooms);
         const result = await roomPlan.change(owner, rooms.data.rooms, plan);
         return result
           ? jsonResponse({
               ...result,
               assignments: await roomPlan.assignments(owner, rooms.data.rooms),
             })
-          : jsonResponse({ error: "Refresh to check settings" }, 409);
+          : conflict();
       },
     ),
     ownPost(
@@ -300,12 +323,18 @@ export function roomsRoutes({
     ownPost(
       "room-assignment",
       assignmentRequest,
-      async ({ roomId, assignment }, { userId, personId }) => {
+      async ({ roomId, assignment, origin }, { userId, personId, access }) => {
         const source = await ask().request(roomMissedContract, {
           userId,
           roomId,
         });
         if (source.status !== "answered") return answer(source);
+        if (
+          origin &&
+          (assignment.action !== "start" ||
+            !(await approvedHandoff(getContext(), access, origin)))
+        )
+          return jsonResponse({ error: "Review the assignment again" }, 409);
         const view = await assignments.request(
           JSON.stringify([personId, userId, roomId]),
           assignment,

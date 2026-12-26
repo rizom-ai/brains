@@ -46,6 +46,7 @@ import { createEditorRoutes } from "./editor-routes";
 import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
+import { projectFacts } from "./project-monitor-source";
 import { RoomVault } from "./room-vault";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
@@ -224,7 +225,21 @@ const studioService = defineServicePlugin(
         : undefined;
       const assignments = new RoomAssignments(vault);
       const roomPreferences = vault ? new RoomPreferences(vault) : undefined;
-      const roomPlan = vault ? new RoomPlan(vault) : undefined;
+      const roomPlan = vault
+        ? new RoomPlan(vault, (principal, id) =>
+            projectFacts(
+              context,
+              () =>
+                definitionSource?.getEffectiveSnapshot() ?? {
+                  groupings: {},
+                  issues: [],
+                  excludedTypes: [],
+                },
+              principal,
+              id,
+            ),
+          )
+        : undefined;
       if (vault && !runtime.executionOnly) {
         const sweep = (): void => {
           void assignments
