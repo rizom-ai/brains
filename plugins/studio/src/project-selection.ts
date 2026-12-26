@@ -40,9 +40,14 @@ export async function projectMembership(
   });
   if (!brief) return unavailable();
   const binding = projectFields
-    .pick({ grouping: true, value: true, title: true })
+    .pick({ grouping: true, value: true, title: true, phase: true })
     .safeParse(groupMemberRow(context, brief).frontmatter);
-  if (!binding.success || projectId(binding.data) !== id) return unavailable();
+  if (
+    !binding.success ||
+    binding.data.phase === "archived" ||
+    projectId(binding.data) !== id
+  )
+    return unavailable();
   const key = await configuredProjectGrouping(context);
   if (!key)
     return jsonResponse({ error: "Project configuration unavailable" }, 503);
@@ -61,5 +66,6 @@ export async function projectMembership(
     return unavailable();
   if (!(await context.entityService.ensureGroupingsReady()))
     return groupingsInitializing();
-  return binding.data;
+  const { grouping, value, title } = binding.data;
+  return { grouping, value, title };
 }

@@ -478,6 +478,44 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         (row) => row.entityType === "action-item" && row.id !== id,
       )?.frontmatter,
     ).toMatchObject({ sourceEntityType: "decision", sourceEntityId: "choose" });
+    // A previously valid URL is not a grant. Re-read the brief when reopening it.
+    const changeBrief = async (
+      patch: Record<string, string>,
+    ): Promise<void> => {
+      const current = z
+        .object({
+          entity: z.object({
+            contentHash: z.string(),
+            frontmatter: z.record(z.string(), z.unknown()),
+            body: z.string(),
+          }),
+        })
+        .parse(
+          await (
+            await request(admin, `entities?type=project&id=${project}`)
+          ).json(),
+        ).entity;
+      const changed = await request(
+        admin,
+        "entities",
+        {
+          entityType: "project",
+          id: project,
+          baseContentHash: current.contentHash,
+          body: current.body,
+          frontmatter: { ...current.frontmatter, ...patch },
+        },
+        "PUT",
+      );
+      expect(changed.status, await changed.clone().text()).toBe(200);
+    };
+    await changeBrief({ visibility: "restricted" });
+    expect((await scoped(member, project)).status).toBe(404);
+    expect((await scoped(member, project, presentation)).status).toBe(404);
+    expect((await scoped(admin, project, presentation)).status).toBe(200);
+    await changeBrief({ phase: "archived" });
+    expect((await scoped(admin, project)).status).toBe(404);
+    expect((await scoped(admin, project, presentation)).status).toBe(404);
   } finally {
     await app.stop();
     await directory.cleanup();

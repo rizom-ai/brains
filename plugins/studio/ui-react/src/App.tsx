@@ -873,16 +873,18 @@ export function App(): ReactElement {
             }
           >
             {projects && navigationQuery.data ? (
-              <LazyProjects
-                chat={
-                  askChatPath
-                    ? { apiPath: askChatPath, draftStore: chatDraftStore }
-                    : undefined
-                }
-                navigation={navigationQuery.data}
-                search={routeSearch}
-                navigate={(href) => router.history.push(href)}
-              />
+              <NoteDraftContext.Provider value={notes}>
+                <LazyProjects
+                  chat={
+                    askChatPath
+                      ? { apiPath: askChatPath, draftStore: chatDraftStore }
+                      : undefined
+                  }
+                  navigation={navigationQuery.data}
+                  search={routeSearch}
+                  navigate={(href) => router.history.push(href)}
+                />
+              </NoteDraftContext.Provider>
             ) : publishedType ? (
               <LazyPublishedShelf
                 key={publishedType}

@@ -1,10 +1,8 @@
 /** @jsxImportSource react */
 import { Button, NativeSelect } from "@brains/app-ui-react";
-import { OperatorActionButton } from "@brains/operator-view-react";
-import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
+import { NewCardAction } from "./studio-workspace-pane";
 import { runDeclarativeWorkspaceAction } from "./mutations";
 import { invalidateAfterWorkspaceAction } from "./queries";
-import { noteAudienceLabel } from "./studio-home-model";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   lazy,
@@ -541,19 +539,22 @@ function useNewCard(
 
 /** Render the real Board form, including audience and the server-bound project. */
 function NewTask({
-  card: { action, audience },
+  card: { action },
   principal,
+  grouping,
 }: {
+  grouping: string;
   card: { action: NewCard; audience: unknown };
   principal: string | undefined;
 }): ReactElement {
   const api = useStudioApi();
   const cache = useQueryClient();
   return (
-    <OperatorActionButton
+    <NewCardAction
       action={{ ...action, label: "+ New card" }}
-      components={STUDIO_OPERATOR_COMPONENTS}
-      formHint={noteAudienceLabel(audience) ?? undefined}
+      grouping={grouping}
+      inProjectPage
+      opened={false}
       onAction={async (request) => {
         if (!principal || principal !== studioPrincipalId())
           throw new Error("Sign in again before creating a card.");
@@ -997,7 +998,13 @@ function Project({
               <h2 className={css("", s.eyebrow)}>
                 To take · {counts.take.length}
               </h2>
-              {newCard && <NewTask card={newCard} principal={principal} />}
+              {newCard && (
+                <NewTask
+                  card={newCard}
+                  principal={principal}
+                  grouping={text(brief, "grouping")}
+                />
+              )}
             </div>
             {counts.take.length ? (
               list(counts.take, true)
