@@ -109,7 +109,7 @@ describe("the opportunity agenda's registered surface", () => {
         id: "opportunity-agenda:opportunities",
         label: "Opportunities",
         permission: "admin",
-        section: "home",
+        section: "library",
         pluginId: "opportunity-agenda",
       },
     ]);

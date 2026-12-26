@@ -31,6 +31,7 @@ import {
   type StudioWorkspaceData,
 } from "./api";
 import { Create } from "./chat-projects";
+import { GlobalShortcuts } from "./global-shortcuts";
 import { ProjectViews } from "./project-views";
 import { workspaceUrlHref } from "./workspace-url-query";
 import { OpportunityReview } from "./opportunity-review";
@@ -315,6 +316,7 @@ export default function ProjectHome({
         A running list of what we carry together. Pick a task or carry a
         project.
       </p>
+      <GlobalShortcuts workspaces={navigation.workspaces} navigate={navigate} />
       {!page.isError && page.data && page.data.length > 0 && (
         <Briefing
           projects={page.data.map(({ brief, rows }) => ({

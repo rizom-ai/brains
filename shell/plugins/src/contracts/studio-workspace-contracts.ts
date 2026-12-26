@@ -142,6 +142,7 @@ type StudioWorkspaceOpensSchema = z.ZodObject<
     entityType: z.ZodString;
     queryKey: z.ZodString;
     projectCalendar: z.ZodOptional<z.ZodLiteral<true>>;
+    globalShortcut: z.ZodOptional<z.ZodString>;
   },
   z.core.$strict
 >;
@@ -151,6 +152,8 @@ const studioWorkspaceOpensSchema: StudioWorkspaceOpensSchema = z.strictObject({
   queryKey: z.string().trim().min(1).max(60),
   /** Offers a month/list view of the exact project membership supplied by Studio. */
   projectCalendar: z.literal(true).optional(),
+  /** Label for a direct, unfiltered launch from Home and Projects. */
+  globalShortcut: z.string().trim().min(1).max(60).optional(),
 });
 
 /** The kind of entry a workspace is the page for, and the query field that names one. */

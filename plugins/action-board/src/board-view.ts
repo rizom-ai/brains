@@ -480,7 +480,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   description: "The team's action items, by where they stand.",
   priority: 15,
   permission: "trusted",
-  section: "home",
+  section: "library",
   entityCatalog: boardSources,
   query: boardQuerySchema,
   data: dataSchema,
@@ -499,7 +499,11 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     ...ACTION_ITEM_LIFECYCLE_INPUT,
     libraryViews: { version: 1, board: true, projectBoard: true },
   },
-  opens: { entityType: ACTION_ITEM_ENTITY_TYPE, queryKey: "card" },
+  opens: {
+    entityType: ACTION_ITEM_ENTITY_TYPE,
+    queryKey: "card",
+    globalShortcut: "Board",
+  },
   ask: workspaceAskOf(boardRead, (query) => {
     const { assigned, project } = query.get(boardQuerySchema);
     return {

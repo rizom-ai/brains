@@ -358,13 +358,14 @@ export const calendarWorkspace: ReturnType<
   keywords: ["Events", "Agenda", "Schedule", "iCal"],
   priority: 60,
   permission: "trusted",
-  section: "home",
+  section: "library",
   // The agent reads calendar_list and acts through calendar_act.
   agent: false,
   opens: {
     entityType: EVENT_ENTITY_TYPE,
     queryKey: "event",
     projectCalendar: true,
+    globalShortcut: "Calendar",
   },
   ask: workspaceAskOf(calendarList, (query) => ({
     month: query.get(calendarQuerySchema).month ?? "this",

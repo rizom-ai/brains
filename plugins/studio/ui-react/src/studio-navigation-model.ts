@@ -1,4 +1,22 @@
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
+import { studioWorkspacePath } from "../../src/studio-paths";
+
+/** An explicit global launch has no inherited project, card, search or month. */
+export function globalDestinations(
+  workspaces: readonly StudioWorkspaceInfo[],
+  base: string,
+  includeProjects = false,
+): { id: string; label: string; href: string }[] {
+  return workspaces.flatMap(({ id, opens, rendererName, label }) => {
+    const name =
+      includeProjects && rendererName === "StudioProjects"
+        ? label
+        : opens?.globalShortcut;
+    return name
+      ? [{ id, label: name, href: studioWorkspacePath(base, id) }]
+      : [];
+  });
+}
 import {
   STUDIO_MEDIA_PAGES,
   type GroupingNavigation,
@@ -225,7 +243,9 @@ export function deriveNavigationModel(
   const homeWorkspaces = inSection("home").filter(
     (workspace) => workspace !== overviewWorkspace,
   );
-  const libraryWorkspaces = inSection("library");
+  const libraryWorkspaces = inSection("library").map((w) =>
+    w.opens?.globalShortcut ? { ...w, label: w.opens.globalShortcut } : w,
+  );
   const publishWorkspaces = inSection("publish");
   const brain = inSection("brain");
   // Chat has a dedicated project browser. Do not offer a second, generic
