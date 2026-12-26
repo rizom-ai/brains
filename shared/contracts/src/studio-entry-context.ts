@@ -134,7 +134,11 @@ export const studioEntryContextResponseSchema: z.ZodNullable<
     typeLabel: z.string().min(1).max(100),
     /** The stored document, frontmatter included. */
     markdown: z.string(),
-    /** The text fields an answer may propose a value for, body included. */
+    /**
+     * The text fields an answer may propose a value for, body included. None
+     * where the entry has a page of its own: it is changed by that page's
+     * actions, which the brain has too, not by putting text in an editor.
+     */
     fields: z.array(studioEntryFieldSchema).max(40),
     /** The open threads of comments on it, never for a public asker. */
     comments: z
@@ -150,6 +154,10 @@ export type StudioEntryContext = z.output<
 
 /** The text an entry gives a turn, kept as an Inbox source's is. */
 const MAX_ENTRY_CHARACTERS = 50_000;
+
+/** What the brain is told of an entry its own actions change. */
+export const ENTRY_CHANGED_BY_ACTIONS =
+  "When someone asks to change it, change it with your tools instead of writing the new text in your answer.";
 
 /** An entry a conversation is about, framed for the model as reference. */
 export function studioEntryAttachment(

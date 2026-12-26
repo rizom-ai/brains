@@ -108,7 +108,7 @@ describe("an entry as Chat beside it reads it", () => {
     const answer = await studioEntryContext(
       studio,
       { entityType: "post", entityId: "commons", visibilityScope: "shared" },
-      undefined,
+      {},
       async (entry) => {
         asked.push(entry);
         return [
@@ -128,13 +128,24 @@ describe("an entry as Chat beside it reads it", () => {
     ]);
   });
 
+  test("offers no field to fill where the entry has a page of its own", async () => {
+    const { studio } = await context(post);
+    const answer = await studioEntryContext(
+      studio,
+      { entityType: "post", entityId: "commons", visibilityScope: "shared" },
+      { hasPage: true },
+    );
+    expect(answer?.title).toBe("The Commons");
+    expect(answer?.fields).toEqual([]);
+  });
+
   test("gives a public asker no comments, and asks for none", async () => {
     const { studio } = await context({ ...post, visibility: "public" });
     const asked: unknown[] = [];
     const answer = await studioEntryContext(
       studio,
       { entityType: "post", entityId: "commons", visibilityScope: "public" },
-      undefined,
+      {},
       async (entry) => {
         asked.push(entry);
         return [];

@@ -1,5 +1,35 @@
 # @brains/site-composition
 
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1247
+  - @brains/contracts@0.2.0-alpha.1247
+  - @brains/template-definitions@0.2.0-alpha.1247
+  - @brains/utils@0.2.0-alpha.1247
+
+## 0.2.0-alpha.1246
+
+### Patch Changes
+
+- Updated dependencies [[`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3)]:
+  - @brains/contracts@0.2.0-alpha.1246
+  - @brains/content-formatters@0.2.0-alpha.1246
+  - @brains/template-definitions@0.2.0-alpha.1246
+  - @brains/utils@0.2.0-alpha.1246
+
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/template-definitions@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+
 ## 0.2.0-alpha.1244
 
 ### Patch Changes

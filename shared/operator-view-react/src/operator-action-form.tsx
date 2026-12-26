@@ -24,6 +24,11 @@ export function actionFormInput(
     const value = data.get(field.name);
     if (typeof value !== "string") continue;
     if (!field.required && value === "") {
+      // Words cleared where they stood are to go, not to stay as they were.
+      if (action.form?.presentation === "in-place" && input[field.name]) {
+        input[field.name] = "";
+        continue;
+      }
       delete input[field.name];
       continue;
     }

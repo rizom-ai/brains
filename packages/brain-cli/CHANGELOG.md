@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- [#2043](https://github.com/rizom-ai/brains/pull/2043) [`07fa07c`](https://github.com/rizom-ai/brains/commit/07fa07c8fe2fc192b3ec9cfd7829cd73d66f71be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brain's menu in Studio groups its pages by what you come to do: Identity, Intelligence, Site & dashboard, People & access, Services and Upkeep. The brain's alert address is now under Alerts, and the public Dashboard's settings under Dashboard appearance, so neither shares a name with your own settings in Account. The account menu opens Security, Connected accounts and Apps & devices directly, and Account says what is linked.
+
+## 0.2.0-alpha.1246
+
+No changes in this release.
+
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- [#2038](https://github.com/rizom-ai/brains/pull/2038) [`540757e`](https://github.com/rizom-ai/brains/commit/540757ebbfbb3093d1f0e598672fd66251bab0dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public dashboard shows Top Wishes again, under About & connect: the ten wishes asked for most, with their titles and the number of requests. Declined wishes are left out and no longer take up places, so a wish asked for often is listed however long ago it was last updated. Visitors do not get a wish's status or priority. A brain without the `wishlist` add-on, or without wishes, shows no list.
+
 ## 0.2.0-alpha.1244
 
 ### Patch Changes

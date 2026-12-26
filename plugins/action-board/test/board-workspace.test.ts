@@ -361,7 +361,7 @@ describe("the Board workspace", () => {
     expect(column(view, "done")[0]?.badges).toBeUndefined();
   });
 
-  it("opens a card in place and links it to its editor and source summary", async () => {
+  it("opens a card in place, its one page, and links it to its source summary", async () => {
     const registration = await registered(
       await brain([{ id: "a", text: "Draft the checklist", status: "open" }]),
     );
@@ -372,7 +372,7 @@ describe("the Board workspace", () => {
     const links = JSON.stringify(card?.links);
     expect(links).toContain('"entityType":"summary"');
     expect(links).toContain('"id":"conv-1"');
-    expect(links).toContain('"entityType":"action-item"');
+    expect(links).not.toContain('"entityType":"action-item"');
   });
 
   it("shows an open card's facts, notes, moves, links and a note form, without repeating its title", async () => {
@@ -403,7 +403,7 @@ describe("the Board workspace", () => {
     expect(open).toContain('"label":"Mark done"');
     expect(open).toContain('"label":"Drop"');
     expect(open).toContain('"id":"card-links"');
-    expect(open).toContain('"label":"Edit text"');
+    expect(open).toContain('"label":"Open in editor"');
     expect(open).toContain('"entityType":"summary"');
     expect(open).not.toContain("# Action item");
     // Each note reads as its own line, without the stored list marker.
@@ -416,6 +416,61 @@ describe("the Board workspace", () => {
     expect(open).toContain("Sam Rivera");
     expect(open).toContain('"label":"Add a note"');
     expect(open).toContain('"control":"text"');
+  });
+
+  it("says so when the card asked for is gone", async () => {
+    const registration = await registered(
+      await brain([{ id: "a", text: "Draft the checklist", status: "open" }]),
+    );
+    const page = JSON.stringify(
+      await boardDetail(registration, { card: "never" }),
+    );
+    expect(page).toContain('"forId":"never"');
+    expect(page).toContain(
+      "This card is not here, or it is not yours to read.",
+    );
+  });
+
+  it("edits an open card's title and text where they stand", async () => {
+    const context = await brain([
+      { id: "c", text: "Book the venue", status: "doing", notes: "- Paid" },
+    ]);
+    const registration = await registered(context);
+    const words = async (): Promise<unknown> => {
+      const { open } = await boardDetail(registration, { card: "c" });
+      return open?.blocks.find(({ id }) => id === "card-words");
+    };
+    const shown = z
+      .looseObject({
+        actionId: z.literal("reword"),
+        input: z.looseObject({ wordsRevision: z.string() }),
+        form: z.looseObject({ presentation: z.literal("in-place") }),
+      })
+      .parse(await words());
+    if (!registration.actionHandler) throw new Error("Board has no actions");
+    const save = (text: string): Promise<unknown> =>
+      Promise.resolve(
+        registration.actionHandler?.(
+          {
+            actionId: "reword",
+            input: { ...shown.input, title: "Book the hall", text },
+          },
+          niels,
+        ),
+      );
+
+    expect(await save("For forty people.")).toEqual({});
+    expect(await words()).toMatchObject({
+      input: { id: "c", title: "Book the hall", text: "For forty people." },
+    });
+    // A second save against the same reading would undo words nobody saw.
+    await expect(save("For fifty people.")).rejects.toMatchObject({
+      code: "conflict",
+      publicMessage: expect.stringContaining("Someone else changed this text"),
+    });
+    expect(await words()).toMatchObject({
+      input: { text: "For forty people." },
+    });
   });
 
   it("offers to track an Inbox item that a follow-up links to", async () => {
@@ -520,10 +575,7 @@ describe("the Board workspace", () => {
     expect(card?.title).toBe("Order name badges");
     expect(card?.metadata).toContain("Board");
     expect(card?.metadata).toContain("Alex Morgan");
-    const links = JSON.stringify(card?.links);
-    expect(links).toContain('"label":"Edit text"');
-    expect(links).not.toContain("Inbox source");
-    expect(links).not.toContain("Conversation summary");
+    expect(card?.links ?? []).toEqual([]);
   });
 
   it("offers the brain's members to assign a new card to", async () => {

@@ -112,6 +112,7 @@ export const openCardSchema: z.ZodObject<{
   projects: z.ZodOptional<z.ZodArray<z.ZodString>>;
   id: z.ZodString;
   revision: z.ZodString;
+  wordsRevision: z.ZodString;
   title: z.ZodString;
   text: z.ZodOptional<z.ZodString>;
   status: typeof actionItemStatusSchema;
@@ -130,6 +131,8 @@ export const openCardSchema: z.ZodObject<{
 }> = z.object({
   id: z.string(),
   revision: z.string(),
+  /** The version of its title and text alone. */
+  wordsRevision: z.string(),
   projects: z.array(z.string()).optional(),
   title: z.string(),
   /** The card's own words, when they say more than its title. */
@@ -290,6 +293,37 @@ export const boardNote: ActionDefinition<
     "Did the user explicitly ask to record a note or comment on a card? Explaining why to move, close or reschedule a card is not a request for a note. A request to both move and leave a note counts. Advice, negations and hypothetical notes do not.",
   permission: "trusted",
   input: noteInput,
+  output: moveResultSchema,
+});
+
+/** The longest text a card's page edits; a longer one is for the editor. */
+export const CARD_TEXT_LENGTH = 20_000;
+export const rewordInput: z.ZodObject<{
+  id: z.ZodString;
+  wordsRevision: z.ZodString;
+  title: z.ZodOptional<z.ZodString>;
+  text: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  id: z.string().min(1).describe("The card's id."),
+  wordsRevision: z
+    .string()
+    .min(1)
+    .describe("Copy open.wordsRevision from the card details."),
+  title: z.string().trim().min(1).max(500).optional(),
+  text: z.string().max(CARD_TEXT_LENGTH).optional(),
+});
+export const boardReword: ActionDefinition<
+  "reword",
+  typeof rewordInput,
+  typeof moveResultSchema
+> = defineAction({
+  name: "reword",
+  description:
+    "Change a card's title or text. Open the card first for id, wordsRevision and its current words. Send only what changes; text replaces the whole text, so keep the parts that should stay. To add something without changing the text, use note.",
+  agentRequest:
+    "Did the user explicitly ask to change, correct or rewrite this card's title or text? A question about the wording, or a suggestion they have not accepted, is not a request.",
+  permission: "trusted",
+  input: rewordInput,
   output: moveResultSchema,
 });
 
@@ -467,6 +501,12 @@ export const noteAction: WorkspaceActionDefinition<
   typeof moveResultSchema
 > = workspaceActionOf(boardNote, { label: "Add a note" });
 
+export const rewordAction: WorkspaceActionDefinition<
+  "reword",
+  typeof rewordInput,
+  typeof moveResultSchema
+> = workspaceActionOf(boardReword, { label: "Edit text" });
+
 export const trackAction: WorkspaceActionDefinition<
   "track",
   typeof trackInput,
@@ -565,5 +605,6 @@ export type BoardAction =
   | StepAction
   | typeof dropAction
   | typeof noteAction
+  | typeof rewordAction
   | typeof trackAction
   | typeof createAction;

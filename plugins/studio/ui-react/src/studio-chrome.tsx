@@ -36,6 +36,11 @@ import { clearDrafts } from "./draft-store";
 import { clearTabPlaces } from "./tab-places";
 import { usePhoneBar } from "./phone-bar";
 import { StudioPhoneIcon } from "./studio-phone-icon";
+import { usePhoneLayout } from "./use-phone-layout";
+import { ACCOUNT_PANELS } from "./account/account-panels";
+import { workspaceUrlHref } from "./workspace-url-query";
+import { useStudioInstall } from "./studio-install";
+import type { SelectWorkspace } from "./use-studio-navigation-actions";
 
 function clearBrowserDrafts(principalId: string): void {
   clearTabPlaces(principalId);
@@ -153,7 +158,7 @@ export interface StudioChromeNavigation {
   activeWorkspaceId: string | null;
   workspaceBadges: Record<string, number>;
   selectEntityType: (entityType: string) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
   /** An entry is open: it has its own bar and way back, so no tab bar. */
   editing?: boolean | undefined;
 }
@@ -207,6 +212,24 @@ export function StudioChrome(props: {
         ) ?? null,
       )
     : null;
+  const install = useStudioInstall();
+  const hasApps = Boolean(
+    install ??
+    (rootAttribute("data-studio-mcp-url", "") ||
+      rootAttribute("data-studio-dav-url", "")),
+  );
+  const accountPanels = [
+    ACCOUNT_PANELS.security,
+    ACCOUNT_PANELS.identities,
+    ...(hasApps ? [ACCOUNT_PANELS.apps] : []),
+  ];
+  const openAccount = (section?: string): void => {
+    const query = section ? { section } : undefined;
+    if (props.navigation)
+      props.navigation.selectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID, query);
+    else navigate(workspaceUrlHref(accountHref, query ?? {}));
+  };
+  const phone = usePhoneLayout();
   const accountCurrent =
     props.navigation?.activeWorkspaceId === STUDIO_ACCOUNT_WORKSPACE_ID;
   // On a phone the open page puts its way back, name and action here.
@@ -584,12 +607,11 @@ export function StudioChrome(props: {
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => {
-                if (props.navigation) {
-                  if (!accountCurrent)
-                    props.navigation.selectWorkspace(
-                      STUDIO_ACCOUNT_WORKSPACE_ID,
-                    );
-                } else navigate(accountHref);
+                // From one of its parts this leads back to the whole.
+                const section = new URLSearchParams(window.location.search).has(
+                  "section",
+                );
+                if (!accountCurrent || section) openAccount();
               }}
             >
               <PersonIcon />
@@ -598,11 +620,23 @@ export function StudioChrome(props: {
                 →
               </span>
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={openStudioPalette}>
-              <SearchIcon />
-              Search and commands
-              <kbd className={navClass("", chrome.arrow, chrome.key)}>⌘K</kbd>
-            </DropdownMenuItem>
+            {accountPanels.map((panel) => (
+              <DropdownMenuItem
+                key={panel.query}
+                onSelect={() => openAccount(panel.query)}
+              >
+                <StudioPhoneIcon name={panel.icon} size={17} />
+                {panel.label}
+              </DropdownMenuItem>
+            ))}
+            {/* Where the page's own action takes Search out of the bar. */}
+            {phone && bar?.mode && (
+              <DropdownMenuItem onSelect={openStudioPalette}>
+                <SearchIcon />
+                Search and commands
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
             <div className={navClass("", chrome.appearance)}>
               <span className={navClass("", chrome.appearanceLabel)}>
                 <MoonIcon />

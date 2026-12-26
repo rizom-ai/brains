@@ -11,5 +11,6 @@ packages:
 bundles: [core, media]
 docs: [docs/entity-types-reference]
 maturity: Production
-checkedAt: 0.2.0-alpha.1226 # Uploads are not render versions and keep their extracted text. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
+# Uploaded documents are not older generated copies or empty attempts.
+checkedAt: 0.2.0-alpha.1242 # Uploads are not render versions and keep their extracted text. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
 ---

@@ -36,6 +36,12 @@ describe("the open entry as a turn's context", () => {
     );
   });
 
+  test("has an entry with a page of its own changed, not proposed", () => {
+    const { content } = entryContextAttachment({ ...entry, fields: [] });
+    expect(content).toContain("change it with your tools");
+    expect(content).not.toContain("proposal");
+  });
+
   test("keeps a long entry within bounds", () => {
     const attachment = entryContextAttachment({
       ...entry,

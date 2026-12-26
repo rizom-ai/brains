@@ -2,6 +2,10 @@
 
 `@brains/studio` provides an active-session operator shell, a Trusted-floor Home workspace, the self-service Account workspace, and Trusted entity browsing and editing while preserving entity-service conflict and pipeline semantics. Trusted and Admin sessions land in Home; Public-rank active sessions can enter the shell and use Account. Dedicated entity, assist, upload, and agent APIs remain Trusted; repository sync diagnostics and administration workspaces remain Admin-only.
 
+## Cleanup
+
+**Brain → Upkeep → Cleanup** is for admins. `GET /studio/api/cleanup` checks older generated documents and verified empty failures. `POST /studio/api/cleanup` accepts individual review tickets, never a filter or arbitrary entry IDs. Removal rechecks access, revisions, references and the private generation evidence. The entity transaction cannot lock conversations or jobs: both are checked again separately before removal. Eligible Studio refinements go through the normal generation approval as the original requester. See the [cleanup safeguards](../../docs/plans/studio-cleanup.md).
+
 ## Share a record with one person
 
 An Admin can open any saved content record, such as a note, refined note, post, link, Board card, opportunity, image, PDF or EPUB, choose **Share**, and grant **Can read** to an active account that cannot already read it by role. Private memory (summaries, decisions, insights, mail and drafts) and system records are never shared. In **Documents**, choose **Upload as → Restricted** before uploading a file for individual readers. **Public** makes the file readable by everyone, not just people you select.
@@ -116,7 +120,7 @@ Editor detail reads and mutation preparation use raw source. Image-looking membe
 
 ## Virtual collections
 
-**Brain → Structure → Groupings** edits one bodyless, always-shared `grouping-definitions` singleton. The Studio package installs that type as its own plugin, `grouping-definitions`, and registers its source after contributors finish registration. Groupings apply to all eligible content types by convention. Labels, cardinality, optional exact allowed values and optional type exclusions live in that document, not in `brain.yaml`:
+**Brain → Intelligence → Groupings** edits one bodyless, always-shared `grouping-definitions` singleton. The Studio package installs that type as its own plugin, `grouping-definitions`, and registers its source after contributors finish registration. Groupings apply to all eligible content types by convention. Labels, cardinality, optional exact allowed values and optional type exclusions live in that document, not in `brain.yaml`:
 
 ```yaml
 ---

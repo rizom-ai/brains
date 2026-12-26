@@ -27,6 +27,7 @@ import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
 import type { StudioWorkspaceQuery } from "./queries";
 import { StudioPageHead } from "./studio-page-head";
+import { headStyles } from "./studio-page-head.styles";
 import { WorkspaceRecordShare } from "./workspace-record-share";
 import { StudioAskToggle } from "./studio-ask-toggle";
 import { askStyles } from "./studio-ask-panel.styles";
@@ -289,7 +290,7 @@ export function StudioWorkspacePane(
           {...((declarativeHead.primaryAction !== undefined ||
             (detail?.record !== undefined && activeWorkspaceId !== null)) && {
             action: (
-              <>
+              <div {...stylex.props(headStyles.actions)}>
                 {declarativeHead.primaryAction &&
                   (activeWorkspaceId === "action-board:board" &&
                   declarativeHead.primaryAction.actionId === "create" ? (
@@ -316,7 +317,7 @@ export function StudioWorkspacePane(
                     record={detail.record}
                   />
                 )}
-              </>
+              </div>
             ),
           })}
         />

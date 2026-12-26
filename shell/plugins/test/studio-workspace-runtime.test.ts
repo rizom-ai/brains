@@ -1797,6 +1797,51 @@ describe("operator detail composition", () => {
     });
   });
 
+  it("opens an item beside a page of sections, but not beside another container", () => {
+    const opened = {
+      forId: "mail-1",
+      title: "Collaboration request",
+      blocks: [],
+    };
+    const section = {
+      type: "card" as const,
+      id: "now",
+      label: "Act now",
+      blocks: [masterList],
+    };
+    expect(
+      safeParseRuntimeStudioOperatorView(
+        detailView(opened, {
+          type: "columns",
+          id: "sections",
+          primary: [section],
+          aside: [{ type: "text", id: "facts", text: "Standing facts" }],
+        }),
+        { actions: [], permission: "trusted" },
+      ),
+    ).toMatchObject({
+      success: true,
+      data: {
+        blocks: [
+          {
+            master: {
+              type: "columns",
+              primary: [{ id: "now", blocks: [{ id: "inbox-items" }] }],
+              aside: [{ id: "facts" }],
+            },
+            open: { forId: "mail-1" },
+          },
+        ],
+      },
+    });
+    expect(
+      safeParseRuntimeStudioOperatorView(detailView(opened, section), {
+        actions: [],
+        permission: "trusted",
+      }).success,
+    ).toBe(false);
+  });
+
   it("normalizes an author detail link into a host detail target", () => {
     const result = safeParseRuntimeStudioOperatorView(detailView(undefined), {
       actions: [],

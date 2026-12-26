@@ -416,7 +416,7 @@ const studioService = defineServicePlugin(
       workspaceRegistry.register(createStudioHomeWorkspace(homeSources));
       workspaceRegistry.register(createStudioHistoryWorkspace(homeSources));
       workspaceRegistry.register(createStudioCapacityWorkspace(context));
-      workspaceRegistry.register(createStudioCleanupWorkspace(context));
+      workspaceRegistry.register(createStudioCleanupWorkspace());
       registerStudioOverviewActivity(
         context,
         runtime.listen,
@@ -459,7 +459,10 @@ const studioService = defineServicePlugin(
         studioEntryContext(
           context,
           request,
-          entityDisplay()?.[request.entityType]?.label,
+          {
+            label: entityDisplay()?.[request.entityType]?.label,
+            hasPage: workspaceRegistry.hasPageFor(request.entityType),
+          },
           async (entry) => {
             const answer = await runtime.messaging.request(
               commentOpenThreadsContract,

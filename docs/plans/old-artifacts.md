@@ -2,7 +2,7 @@
 
 ## Status
 
-**Phases 1–5 implemented in the worktree.** Cleanup is read-only. Successful renders retire unused versions, Refine keeps originals as history, local application notes stay frozen through the outcome and untouched failed generation placeholders expire after 30 days.
+**Phases 1–5 implemented.** The [Studio Cleanup follow-up](./studio-cleanup.md) replaces the initial read-only list with reviewed actions. Successful renders retire unused versions, Refine keeps originals as history, local application notes stay frozen through the outcome and untouched failed generation placeholders expire after 30 days.
 
 ## Original problem
 
@@ -43,14 +43,14 @@ Nothing old is found by default, and nothing sent is lost. Derived files and fai
 ## Flows
 
 - **Derived file** → rendered again → replaces the earlier render of the same source and attachment type. Branch: a saved draft or published post still points at the earlier file → that file is kept and the new one is added beside it. Rendering never rewrites published attachments.
-- **Failed generation** → review the placeholder in Cleanup. Branch: proven to be untouched and unused for at least 30 days after failure → removed.
+- **Failed generation** → review a verified empty attempt in Cleanup. Remove it explicitly, retry where available or leave it for automatic removal if still untouched and unused 30 days after failure.
 - **Superseded record** → marked superseded with a link to its replacement → left out of search and agent answers unless the question is about history → its page links to the current record.
 - **Sent thing** → its opportunity is marked submitted → its local application notes are read-only. Make a copy for edits. Branch: no opportunity → the recorded send date marks it.
 - **Refined note** → written from named notes → those notes are marked superseded by it in the same step.
 
 ## Phases
 
-1. **Cleanup list (implemented).** Admins can filter and page through earlier completed renders, recognizable failed placeholders and superseded decisions and insights. Only records visible to the viewer are compared. No changes to writes, retention, search or agent behavior.
+1. **Cleanup (implemented).** Admins can compare earlier completed renders, review verified empty attempts and confirm removal of eligible items. Only records visible to the viewer are compared. Preserved history stays in the library.
 2. **Renders replace (implemented).** After a successful save and any requested linking, compare strictly earlier completed versions of the same source, attachment type and visibility. Keep uploads, fixed-name files, owner descriptions and ambiguous older records. A chat check covers stored message text and attachment cards. The entity delete transaction checks both revisions, sharing, dependents and literal id mentions in other records at every visibility. A failed check leaves the older file in place. The chat database is separate, so that check is not atomic with deletion. Links outside the brain cannot be detected.
 3. **Supersession (implemented).** After the result is saved, Refine marks unchanged originals as history without rewriting incoming links. It requires source update and target create permission. An edit during generation stays current and is reported separately; the source updates are not one transaction. Studio opens the replacement when readable. Search and agent listings omit history unless `includeHistory` is requested. Direct reads, library browsing and Cleanup retain access. Existing hand-written banners are not migrated.
 4. **Frozen applications (implemented).** A local `note` or `refined-note` in `applications` stays frozen while any linked opportunity is `submitted`, `won` or `lost`. A heading reference covers the whole note. The opportunity add-on declares the policy; the store checks it in the transaction for edits, deletion, folds and renames. Studio shows read-only content. Default search and agent listings skip frozen entries. Direct reads and `includeHistory` still apply normal visibility. The freeze follows live references, not a snapshot: removing the last qualifying link, deleting its opportunity or disabling the add-on lifts it. Other brains, `sources`, and other entry types are out of scope.

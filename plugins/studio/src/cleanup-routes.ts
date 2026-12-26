@@ -1,0 +1,255 @@
+import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import { originalRefinement, retryRefine } from "./cleanup-retry";
+import {
+  cleanupActionSchema,
+  cleanupRetrySchema,
+  type CleanupResult,
+} from "./cleanup-contract";
+import {
+  cleanupPage,
+  inspectCandidate,
+  type Candidate,
+  type Removable,
+} from "./cleanup-workspace";
+import {
+  canPerformEntityAction,
+  recordStudioMutationAudit,
+  studioMutationOptions,
+} from "./editor-access";
+import type {
+  EditorRouteOptions,
+  StudioRequestAccess,
+} from "./editor-contracts";
+import { jsonResponse } from "./editor-response";
+import type { ApiRoute } from "./editor-route-guard";
+import type { StudioContext } from "./studio-context";
+
+interface Ticket {
+  candidate: Candidate;
+  owner: string;
+  expires: number;
+  version: string;
+  retry?: { jobId: string; approval: Record<string, unknown> };
+}
+
+function owner(access: StudioRequestAccess): string {
+  return JSON.stringify([
+    access.actor.userId,
+    access.principal.userId,
+    access.principal.personId,
+    access.visibilityScope,
+  ]);
+}
+
+function version(review: Removable): string {
+  return JSON.stringify([
+    review.kind,
+    review.entity.created,
+    review.revision,
+    review.kind === "failed"
+      ? review.proof
+      : [review.replacement.entity.created, review.replacement.revision],
+  ]);
+}
+
+async function remove(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  ticket: Ticket,
+): Promise<Omit<CleanupResult[number], "ticket">> {
+  const { candidate } = ticket;
+  const { entityType, id } = candidate;
+  if (!(await canPerformEntityAction(context, entityType, "delete", access)))
+    return { status: "kept", reason: "permission" };
+  const review = await inspectCandidate(context, access, candidate);
+  if (review?.kind === "used") return { status: "kept", reason: "used" };
+  if (!review || version(review) !== ticket.version)
+    return { status: "kept", reason: "changed" };
+  const removed = await context.entityService.deleteEntity({
+    entityType,
+    id,
+    options: {
+      ...studioMutationOptions(access),
+      expectedContentHash: review.entity.contentHash,
+      ...(review.kind === "failed"
+        ? { reviewedStub: review.proof }
+        : {
+            retireIfUnused: {
+              expectedRevision: review.revision,
+              created: Date.parse(review.entity.created),
+              replacementId: review.replacement.entity.id,
+              replacementRevision: review.replacement.revision,
+              replacementCreated: Date.parse(review.replacement.entity.created),
+            },
+          }),
+    },
+  });
+  return { status: removed ? "removed" : "kept" };
+}
+
+/** The browser can confirm only specific rows it was offered. Never accept
+ * client-supplied record ids, guards, revisions or a filter to delete by. */
+export function cleanupRoutes({
+  api,
+  getContext,
+  recordAuditEvent,
+}: {
+  api: ApiRoute;
+  getContext: () => StudioContext;
+  recordAuditEvent: EditorRouteOptions["recordAuditEvent"];
+}): WebRouteDefinition[] {
+  const tickets = new Map<string, Ticket>();
+  return [
+    api("GET", "cleanup", { level: "admin" }, async (request, access) => {
+      const offset = Number(new URL(request.url).searchParams.get("offset"));
+      if (!Number.isSafeInteger(offset) || offset < 0)
+        return jsonResponse({ error: "Invalid page" }, 400);
+      const now = Date.now();
+      for (const [id, ticket] of tickets)
+        if (ticket.expires <= now) tickets.delete(id);
+      try {
+        const page = await cleanupPage(
+          getContext(),
+          access,
+          offset,
+          request.signal,
+          (candidate, review) => {
+            const id = crypto.randomUUID();
+            if (tickets.size >= 2000) {
+              const oldest = tickets.keys().next().value;
+              if (oldest) tickets.delete(oldest);
+            }
+            tickets.set(id, {
+              candidate,
+              version: version(review),
+              owner: owner(access),
+              expires: now + 10 * 60_000,
+            });
+            return id;
+          },
+        );
+        const response = jsonResponse(page);
+        response.headers.set("Cache-Control", "private, no-store");
+        return response;
+      } catch {
+        // A failed scan may name a private record. Report an incomplete check without its details.
+        return jsonResponse(
+          { error: "We couldn’t check every file. Try again." },
+          503,
+        );
+      }
+    }),
+    api(
+      "POST",
+      "cleanup",
+      { level: "admin", sameOrigin: "json" },
+      async (request, access) => {
+        const raw: unknown = await request.json().catch(() => null);
+        const retry = cleanupRetrySchema.safeParse(raw);
+        if (retry.success) {
+          const { ticket: id, action } = retry.data;
+          const ticket = tickets.get(id);
+          const unavailable = (): Response =>
+            jsonResponse(
+              {
+                error:
+                  "This attempt can no longer be retried. Check the list again.",
+              },
+              409,
+            );
+          if (
+            ticket?.owner !== owner(access) ||
+            ticket.expires <= Date.now() ||
+            ticket.candidate.entityType !== "refined-note"
+          )
+            return unavailable();
+          const saved = ticket.retry;
+          if (action === "retry") {
+            if (!saved) return unavailable();
+            tickets.delete(id);
+          }
+          const context = getContext();
+          if (
+            !(await canPerformEntityAction(
+              context,
+              "refined-note",
+              "delete",
+              access,
+            ))
+          )
+            return unavailable();
+          const review = await inspectCandidate(
+            context,
+            access,
+            ticket.candidate,
+          );
+          if (review?.kind !== "failed" || version(review) !== ticket.version)
+            return unavailable();
+          const input = originalRefinement(
+            review,
+            access,
+            await context.recentRefinements(),
+          );
+          if (!input || (action === "retry" && saved?.jobId !== input.jobId))
+            return unavailable();
+          const result = await retryRefine(
+            context,
+            access,
+            input,
+            review,
+            action === "retry" ? saved?.approval : undefined,
+          );
+          if (action === "review-retry" && result?.status === "confirm") {
+            ticket.retry = { jobId: input.jobId, approval: result.approval };
+            return jsonResponse({
+              summary: result.summary,
+              preview: result.preview,
+            });
+          }
+          if (action === "retry" && result?.status === "queued")
+            return jsonResponse({ status: "queued" });
+          return unavailable();
+        }
+        const parsed = cleanupActionSchema.safeParse(raw);
+        if (!parsed.success)
+          return jsonResponse(
+            { error: "Confirm the selected entries first." },
+            400,
+          );
+        const selected = [];
+        for (const id of parsed.data.tickets) {
+          const ticket = tickets.get(id);
+          if (ticket?.owner !== owner(access) || ticket.expires <= Date.now())
+            return jsonResponse(
+              { error: "This review expired. Check the list again." },
+              409,
+            );
+          selected.push({ id, ticket });
+        }
+        // Claim the whole selection before the first await, including duplicate submissions.
+        for (const { id } of selected) tickets.delete(id);
+        const results: CleanupResult = [];
+        for (const { id, ticket } of selected) {
+          request.signal.throwIfAborted();
+          try {
+            const outcome = await remove(getContext(), access, ticket);
+            await recordStudioMutationAudit(
+              recordAuditEvent,
+              access,
+              "delete",
+              outcome.status === "removed" ? "allowed" : "denied",
+              ticket.candidate.entityType,
+              ticket.candidate.id,
+              "cleanup",
+            );
+            results.push({ ticket: id, ...outcome });
+          } catch {
+            // An audit or notification can fail after deletion. Don't claim the entry was kept or expose private diagnostics.
+            results.push({ ticket: id, status: "unknown" });
+          }
+        }
+        return jsonResponse(results);
+      },
+    ),
+  ];
+}

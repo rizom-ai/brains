@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import type { SelectWorkspace } from "./use-studio-navigation-actions";
 import { tabBarStyles } from "./studio-tab-bar.styles";
 import * as stylex from "@stylexjs/stylex";
 import { askStyles } from "./studio-ask-panel.styles";
@@ -112,7 +113,7 @@ export function StudioPrivateWorkspaceView(props: {
   workspaces: StudioWorkspaceInfo[];
   workspaceId: string;
   selectEntityType: (entityType: string) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
   children: ReactNode;
 }): ReactElement {
   const navigationCollapsed = useStudioNavigationCollapsed();

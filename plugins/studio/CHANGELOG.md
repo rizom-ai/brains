@@ -1,5 +1,55 @@
 # @brains/studio
 
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- [#2043](https://github.com/rizom-ai/brains/pull/2043) [`07fa07c`](https://github.com/rizom-ai/brains/commit/07fa07c8fe2fc192b3ec9cfd7829cd73d66f71be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brain's menu in Studio groups its pages by what you come to do: Identity, Intelligence, Site & dashboard, People & access, Services and Upkeep. The brain's alert address is now under Alerts, and the public Dashboard's settings under Dashboard appearance, so neither shares a name with your own settings in Account. The account menu opens Security, Connected accounts and Apps & devices directly, and Account says what is linked.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1247
+  - @brains/app-ui-react@0.2.0-alpha.1247
+  - @brains/brand-rizom@0.2.0-alpha.1247
+  - @brains/console-theme@0.2.0-alpha.1247
+  - @brains/contracts@0.2.0-alpha.1247
+  - @brains/document@0.2.0-alpha.1247
+  - @brains/installable@0.2.0-alpha.1247
+  - @brains/operator-view-react@0.2.0-alpha.1247
+  - @brains/utils@0.2.0-alpha.1247
+
+## 0.2.0-alpha.1246
+
+### Patch Changes
+
+- [#2044](https://github.com/rizom-ai/brains/pull/2044) [`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can compare older generated files in Studio → Brain → Operations → Cleanup, confirm removal of selected unused copies and see why other files are kept. Cleanup rechecks each file before removal and leaves draft and published links alone.
+
+  Remove verified empty generation attempts without waiting 30 days, or retry eligible recent Studio refinements after a fresh confirmation. Saved history and submitted work no longer appear in Cleanup.
+
+- Updated dependencies [[`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3)]:
+  - @brains/document@0.2.0-alpha.1246
+  - @brains/contracts@0.2.0-alpha.1246
+  - @brains/sdk@0.2.0-alpha.1246
+  - @brains/operator-view-react@0.2.0-alpha.1246
+  - @brains/app-ui-react@0.2.0-alpha.1246
+  - @brains/brand-rizom@0.2.0-alpha.1246
+  - @brains/console-theme@0.2.0-alpha.1246
+  - @brains/installable@0.2.0-alpha.1246
+  - @brains/utils@0.2.0-alpha.1246
+
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1245
+  - @brains/app-ui-react@0.2.0-alpha.1245
+  - @brains/brand-rizom@0.2.0-alpha.1245
+  - @brains/console-theme@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/document@0.2.0-alpha.1245
+  - @brains/installable@0.2.0-alpha.1245
+  - @brains/operator-view-react@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+
 ## 0.2.0-alpha.1244
 
 ### Patch Changes

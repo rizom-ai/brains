@@ -47,13 +47,19 @@ import type {
   TypeSchema,
 } from "./api";
 
+/** Opens a workspace, at the part of it the query names. */
+export type SelectWorkspace = (
+  workspaceId: string,
+  query?: StudioWorkspaceQuery,
+) => void;
+
 export interface PendingOpenState {
   pathname: string;
   save: SaveState;
 }
 
 /** Asks for the editor where an entry has a page of its own. */
-export const EDIT_TEXT = "edit=text";
+export const IN_EDITOR = "in=editor";
 
 export interface StudioNavigationActionsInput {
   history: RouterHistory;
@@ -87,7 +93,7 @@ export interface StudioNavigationActions {
   openWorkspaceLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
   selectEntityType: (entityType: string) => void;
   changeEntityPage: (offset: number) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
   selectFolder: (prefix: EntityIdPath | null) => void;
   /** Open a new entry, filled from the starter named, if any. */
   startCreate: (starter?: string) => void;
@@ -123,14 +129,14 @@ export function useStudioNavigationActions(
     (nextEntityType: string, id: string): void => {
       const pathname = studioEntityPath(studioBasePath, nextEntityType, id);
       pendingOpenState.current = { pathname, save: { kind: "idle" } };
-      // From the entry's own page, the editor is where its text is written.
+      // From the entry's own page, a link to it asks for the editor.
       const own = workspaces.some(
         (workspace) =>
           workspace.opens?.entityType === nextEntityType &&
           studioWorkspacePath(studioBasePath, workspace.id) ===
             window.location.pathname,
       );
-      history.push(own ? `${pathname}?${EDIT_TEXT}` : pathname, {
+      history.push(own ? `${pathname}?${IN_EDITOR}` : pathname, {
         studioCollectionPath: studioCollectionPath(
           studioBasePath,
           nextEntityType,
@@ -371,11 +377,14 @@ export function useStudioNavigationActions(
   );
 
   const selectWorkspace = useCallback(
-    (workspaceId: string): void => {
+    (workspaceId: string, query: StudioWorkspaceQuery = {}): void => {
       history.push(
         workspaceId === STUDIO_CHAT_WORKSPACE_ID
           ? studioChatWorkspacePath(studioBasePath)
-          : studioWorkspacePath(studioBasePath, workspaceId),
+          : workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, workspaceId),
+              query,
+            ),
       );
       window.scrollTo({ top: 0, left: 0 });
     },

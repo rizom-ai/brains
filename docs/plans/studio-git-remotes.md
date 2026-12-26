@@ -59,7 +59,7 @@ A branch or author setting alone does not fix a destination. Studio saves to sea
 
 ## 3. Choose a destination → test without publishing
 
-1. Open **Brain → Operations → Connections → Git** or follow the link from Content sync. Show the current branch, safe destination, last successful transfer and pending uploads.
+1. Open **Brain → Services → Connections → Git** or follow the link from Content sync. Show the current branch, safe destination, last successful transfer and pending uploads.
 2. Resolve the active browser session and apply §1 before showing choices or contacting a provider. Require same-origin mutations. Check again on callback, confirmation and execution. No chat, MCP, CLI or generic workspace action can redirect the remote.
 3. Choose a private GitHub `owner/name` or its canonical HTTPS `gitUrl` and a validated branch, default `main`. Apply the same list check to both forms. Reject credentials in URLs, redirects, unsafe refs, alternate push URLs and Git URL rewrites.
 4. **Connect GitHub** is the preferred flow when available. Bind a short-lived, single-use authorization to the brain, session, return address and settings revision. Verify the GitHub user’s authority and installation access server-side. Return an opaque selection, not a token. The callback alone cannot activate sync.

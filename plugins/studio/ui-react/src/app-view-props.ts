@@ -1,3 +1,4 @@
+import type { SelectWorkspace } from "./use-studio-navigation-actions";
 import type { DraftRecovery } from "./use-draft-recovery";
 import type { AskSelection } from "./ask-panel-model";
 import type { OpenRecord } from "./studio-open-record";
@@ -94,7 +95,7 @@ export interface StudioAppViewProps {
   setMobilePane: (pane: MobileEditorPane) => void;
   backToList: () => void;
   selectEntityType: (entityType: string) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
   changeEntityPage: (offset: number) => void;
   openWorkspaceEntity: (entityType: string, entityId: string) => void;
   openWorkspaceLaunch: (launch: RuntimeOperatorLaunchIntent) => void;

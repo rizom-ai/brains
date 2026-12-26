@@ -247,6 +247,13 @@ export class StudioWorkspaceRegistry {
     );
   }
 
+  /** Whether a page is the one page of this kind of entry. */
+  hasPageFor(entityType: string): boolean {
+    return [...this.workspaces.values()].some(
+      ({ opens }) => opens?.entityType === entityType,
+    );
+  }
+
   get(id: string): StoredStudioWorkspace | undefined {
     return this.workspaces.get(id);
   }

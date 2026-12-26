@@ -40,7 +40,12 @@ export async function studioEntryContext(
     entityId: string;
     visibilityScope: "public" | "shared" | "restricted";
   },
-  displayLabel?: string,
+  type: {
+    /** What the brain calls the kind, when not by its own name. */
+    label?: string | undefined;
+    /** Whether it has a page of its own, whose actions change it. */
+    hasPage?: boolean | undefined;
+  } = {},
   /** The open threads of comments on an entry; none where nothing keeps any. */
   openThreads?: (entry: {
     entityType: string;
@@ -83,9 +88,11 @@ export async function studioEntryContext(
     ...(comments.length > 0 && { comments }),
     title: entityDisplayTitle(context, entity) ?? entity.id,
     typeLabel: entityTypeLabels(request.entityType, {
-      ...(displayLabel ? { label: displayLabel } : {}),
+      ...(type.label ? { label: type.label } : {}),
     }).label.toLowerCase(),
     markdown: entity.content,
-    fields: [...fields, { name: "body", label: "Body" }].slice(0, 40),
+    fields: type.hasPage
+      ? []
+      : [...fields, { name: "body", label: "Body" }].slice(0, 40),
   };
 }

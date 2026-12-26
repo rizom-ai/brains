@@ -1,4 +1,11 @@
 import { entryNewsSchema, type EntryNews } from "../../src/change-contract";
+import {
+  cleanupPageSchema,
+  cleanupResultSchema,
+  cleanupRetryPreviewSchema,
+  type CleanupPage,
+  type CleanupResult,
+} from "../../src/cleanup-contract";
 import type { StudioMember } from "../../src/editor-contracts";
 import {
   studioPaletteSchema,
@@ -383,6 +390,46 @@ export class StudioApi {
 
   async fetchTypes(): Promise<EntityTypeInfo[]> {
     return (await this.fetchNavigation()).types;
+  }
+
+  async cleanupPage(offset: number, signal: AbortSignal): Promise<CleanupPage> {
+    return cleanupPageSchema.parse(
+      await this.requestJson<unknown>(this.path(`cleanup?offset=${offset}`), {
+        signal,
+        cache: "no-store",
+      }),
+    );
+  }
+
+  async reviewCleanupRetry(
+    ticket: string,
+  ): Promise<{ summary: string; preview: string }> {
+    return cleanupRetryPreviewSchema.parse(
+      await this.sendJson<unknown>(this.path("cleanup"), {
+        action: "review-retry",
+        ticket,
+      }),
+    );
+  }
+
+  async retryCleanup(ticket: string): Promise<void> {
+    z.object({ status: z.literal("queued") }).parse(
+      await this.sendJson<unknown>(this.path("cleanup"), {
+        action: "retry",
+        ticket,
+        confirmed: true,
+      }),
+    );
+  }
+
+  async removeCleanup(tickets: string[]): Promise<CleanupResult> {
+    return cleanupResultSchema.parse(
+      await this.sendJson<unknown>(this.path("cleanup"), {
+        action: "remove",
+        tickets,
+        confirmed: true,
+      }),
+    );
   }
 
   async fetchWorkspace(
