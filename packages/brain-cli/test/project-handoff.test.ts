@@ -59,6 +59,8 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
           method,
           headers: {
             cookie,
+            "X-Studio-Principal":
+              users.get(cookie === admin ? "admin" : "trusted") ?? "",
             origin: url.origin,
             "content-type": "application/json",
           },
@@ -180,6 +182,76 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       (row) => row.entityType === "action-item",
     )?.id;
     if (!id) throw new Error("Missing action item");
+    // The title is another project's exact value. Even with equal titles, a
+    // brief only identifies its own binding and never grants access to rows.
+    const otherBrief = await request(admin, "entities", {
+      entityType: "project",
+      frontmatter: {
+        title: "Tender",
+        goal: "Another application",
+        phase: "active",
+        grouping: "initiatives",
+        value: "Tender",
+        visibility: "restricted",
+      },
+    });
+    expect(otherBrief.status, await otherBrief.clone().text()).toBe(201);
+    const otherId = z
+      .object({ entityId: z.string() })
+      .parse(await otherBrief.json()).entityId;
+    const otherCard = await request(admin, "workspace", {
+      id: board,
+      action: {
+        actionId: "create",
+        input: { title: "Wrong project", project: "Tender" },
+      },
+    });
+    expect(otherCard.status, await otherCard.clone().text()).toBe(200);
+    const scoped = (
+      cookie: string,
+      projectId: string,
+      extra = "",
+    ): Promise<Response> =>
+      request(
+        cookie,
+        `hierarchy?type=action-item&scope=collection&projectId=${encodeURIComponent(projectId)}${extra}`,
+      );
+    const selected = z.object({
+      total: z.number(),
+      entities: z.array(z.object({ id: z.string() })),
+    });
+    const list = selected.parse(
+      await (await scoped(member, project, "&limit=1")).json(),
+    );
+    expect(list.total).toBe(1);
+    expect(list.entities.map((e) => e.id)).toEqual([id]);
+    const presentation = `&libraryView=${encodeURIComponent(board)}&presentation=board`;
+    const shown = await scoped(member, project, presentation);
+    expect(shown.status, await shown.clone().text()).toBe(200);
+    expect(await shown.json()).toMatchObject({
+      total: 1,
+      rows: [{ id, status: "open" }],
+    });
+    expect(
+      await (
+        await scoped(member, project, presentation + "&status=done")
+      ).json(),
+    ).toMatchObject({ total: 0, rows: [] });
+    expect((await scoped(member, otherId)).status).toBe(404);
+    expect((await scoped(member, otherId, presentation)).status).toBe(404);
+    expect((await scoped(member, "Tender")).status).toBe(404);
+    expect((await scoped(member, "")).status).toBe(400);
+    expect(
+      (await scoped(member, project, "&projectId=" + otherId)).status,
+    ).toBe(400);
+    const agency = await request(
+      admin,
+      `hierarchy?type=opportunity&scope=collection&projectId=${project}&libraryView=opportunity-agenda%3Aopportunities&presentation=calendar`,
+    );
+    expect(await agency.json()).toMatchObject({
+      total: 1,
+      rows: [{ id: "offer" }],
+    });
     const agenda = async (): Promise<string> => {
       const response = await request(
         admin,

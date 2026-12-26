@@ -144,6 +144,10 @@ const listOptionsSchema: z.ZodObject<{
 type ListOptions = z.input<typeof listOptionsSchema>;
 
 const hierarchyRequestSchema = z.object({
+  membership: queryGroupingMembersSchema
+    .pick({ grouping: true, value: true })
+    .strict()
+    .optional(),
   entityType: z.string().min(1),
   prefix: storedEntityIdPathSchema.nullable().optional(),
   includeDescendants: z.boolean().default(false),
@@ -161,6 +165,10 @@ const hierarchyRequestSchema = z.object({
 });
 
 const MAX_HIERARCHY_FOLDERS = 1000;
+
+function groupingMembership(array: SQL, value: string): SQL {
+  return sql`EXISTS (SELECT 1 FROM json_each(${array}) AS j WHERE j.type = 'text' AND j.value = ${value})`;
+}
 
 /** Case-insensitive substring match over stored content, used by every read. */
 function contentContainsCondition(term: string): SQL {
@@ -400,9 +408,7 @@ export class EntityQueries {
     const input = queryGroupingMembersSchema.parse(request);
     input.signal?.throwIfAborted();
     const { conditions, array } = this.groupingConditions(input);
-    conditions.push(
-      sql`EXISTS (SELECT 1 FROM json_each(${array}) AS j WHERE j.type = 'text' AND j.value = ${input.value})`,
-    );
+    conditions.push(groupingMembership(array, input.value));
     if (input.q?.trim()) conditions.push(contentContainsCondition(input.q));
     const where = and(...conditions);
     const counts = await this.db
@@ -481,17 +487,30 @@ export class EntityQueries {
       "grouping" | "entityTypes" | "visibilityScope" | "keptTargets"
     >,
   ): { conditions: SQL[]; array: SQL } {
-    const grouping = this.entityRegistry.getGrouping(input.grouping);
-    const admitted = new Set(input.entityTypes);
+    const { types, array } = this.groupingSource(
+      input.grouping,
+      input.entityTypes,
+    );
+    return {
+      conditions: [
+        inArray(entities.entityType, types),
+        ...readerConditions(input.visibilityScope, input.keptTargets, types),
+      ],
+      array,
+    };
+  }
+
+  private groupingSource(
+    key: string,
+    entityTypes: readonly string[],
+  ): { types: string[]; array: SQL } {
+    const grouping = this.entityRegistry.getGrouping(key);
+    const admitted = new Set(entityTypes);
     const types = grouping.types.filter((type) => admitted.has(type));
-    const conditions = [
-      inArray(entities.entityType, types),
-      ...readerConditions(input.visibilityScope, input.keptTargets, types),
-    ];
     const path = `$.${grouping.field}`;
     // Protect json_each itself: scalar strings extracted from JSON aren't JSON documents.
     const array = sql`CASE WHEN json_type(${entities.metadata}, ${path}) = 'array' THEN json_extract(${entities.metadata}, ${path}) ELSE '[]' END`;
-    return { conditions, array };
+    return { types, array };
   }
 
   /** Immediate folders are grouped in SQLite; only direct entries are paginated. */
@@ -517,6 +536,16 @@ export class EntityQueries {
     );
     if (filter?.currentOnly)
       conditions.push(currentEntities(this.entityRegistry, entityType));
+    if (input.membership) {
+      const { types, array } = this.groupingSource(input.membership.grouping, [
+        entityType,
+      ]);
+      conditions.push(
+        types.length
+          ? groupingMembership(array, input.membership.value)
+          : sql`false`,
+      );
+    }
     conditions.push(path.withinPrefix);
 
     const folders = input.includeDescendants

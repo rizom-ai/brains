@@ -12,7 +12,11 @@ import { getTypeCapabilities } from "./editor-access";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { readLibraryView } from "./library-view";
 import { splitEntityContent } from "./editor-content";
-import { type StudioRequestAccess } from "./editor-contracts";
+import type {
+  EditorRouteOptions,
+  StudioRequestAccess,
+} from "./editor-contracts";
+import { projectMembership } from "./project-selection";
 import { jsonResponse } from "./editor-response";
 import { otherBrainsDisclosure } from "./other-brains";
 import { sharingDisclosure } from "./record-sharing";
@@ -313,6 +317,7 @@ export async function handleGetEntityHierarchy(
   access: StudioRequestAccess,
   registry?: StudioWorkspaceRegistry,
   memberCounts?: MemberCounts,
+  getDefinitions?: EditorRouteOptions["getGroupingDefinitions"],
 ): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const entityType = params.get("type");
@@ -384,6 +389,28 @@ export async function handleGetEntityHierarchy(
     )) ?? null;
   try {
     const contained = await containedTypeOf(context, entityType, access);
+    if (params.has("projectId")) {
+      const [id, ...extra] = params.getAll("projectId");
+      if (
+        !id ||
+        extra.length ||
+        scope !== "collection" ||
+        prefix ||
+        contained !== undefined ||
+        params.getAll("type").length !== 1
+      )
+        return jsonResponse({ error: "Invalid project selection" }, 400);
+      const membership = await projectMembership(
+        context,
+        access,
+        getDefinitions,
+        view,
+        id,
+        entityType,
+      );
+      if (membership instanceof Response) return membership;
+      base.membership = membership;
+    }
     if (params.has("libraryView") || params.has("presentation")) {
       if (contained !== undefined)
         return jsonResponse({ error: "View unavailable" }, 404);
