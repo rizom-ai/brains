@@ -34,8 +34,14 @@ interface Said {
   withBrain?: boolean;
 }
 
-/** Jo is of the team. Gina is a guest, whom the space lets read as anyone. */
-function stored(said: Said[]): Message[] {
+/**
+ * How a message was stored: in a space guests can read, or in one only the
+ * team can, now or by a version that did not mark whose words it holds.
+ */
+type Space = "guests" | "team" | "team, unmarked";
+
+/** Jo is of the team. Gina has no account the brain knows. */
+function stored(said: Said[], space: Space): Message[] {
   return said.map(({ by, text, withBrain }, index) => ({
     id: `m${index + 1}`,
     conversationId: CONVERSATION,
@@ -43,7 +49,7 @@ function stored(said: Said[]): Message[] {
     content: text,
     timestamp: `2026-10-23T09:0${index + 1}:00.000Z`,
     metadata: {
-      userPermissionLevel: "trusted",
+      userPermissionLevel: space === "guests" ? "public" : "trusted",
       actor: {
         identity:
           by === "Jo"
@@ -55,7 +61,9 @@ function stored(said: Said[]): Message[] {
       },
       source: {
         messageId: `discord-${index + 1}`,
-        ...(by === "Jo" && { fromTeam: true }),
+        ...((space === "team" || (space === "guests" && by === "Jo")) && {
+          fromTeam: true,
+        }),
       },
       ...(!withBrain && { spaceId: "discord:1466" }),
     },
@@ -104,9 +112,9 @@ describe("picking up a space where guests write too", () => {
 
   async function pickUp(
     said: Said[],
-    contextSize = 10,
+    space: Space = "guests",
   ): ReturnType<typeof pickUpChannel> {
-    const messages = stored(said);
+    const messages = stored(said, space);
     const context = {
       ai: finding(
         messages.map((_, index) => index + 1),
@@ -134,7 +142,7 @@ describe("picking up a space where guests write too", () => {
       visibility: "shared",
       group: async () => undefined,
       members: async () => [{ id: "usr_jo", name: "Jo" }],
-      contextSize,
+      contextSize: 10,
     };
     return pickUpChannel(deps, CONVERSATION, "job-1");
   }
@@ -193,6 +201,30 @@ describe("picking up a space where guests write too", () => {
     expect(await recorded()).toBe("[]");
     expect(prompts).toEqual([]);
   });
+
+  it.each<Space>(["team", "team, unmarked"])(
+    "records what a colleague without a linked account says in a space only the team reads (%s)",
+    async (space) => {
+      const result = await pickUp(
+        [
+          { by: "Gina", text: "We decided to move the launch to Tuesday." },
+          { by: "Jo", text: "Yes." },
+        ],
+        space,
+      );
+
+      expect(result).toMatchObject({
+        decisions: expect.arrayContaining(["discord-1466-decision-1-1"]),
+      });
+      expect(await recorded()).toContain("ext_Gina");
+      prompts.forEach((prompt) => {
+        expect(prompt).toContain(
+          "1. Gina (p1): We decided to move the launch to Tuesday.",
+        );
+        expect(prompt).not.toContain("[not shown]");
+      });
+    },
+  );
 
   it("records what a member says alone", async () => {
     const result = await pickUp([

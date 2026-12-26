@@ -19,6 +19,9 @@ const MIRA = "@mira:brain.example.com";
 const STRANGER = "@sam:elsewhere.example";
 const DOOR = "@_door_discord_42:brain.example.com";
 
+/** The space the messages are in is not among the team's channels. */
+const GUESTS_READ = { teamChannels: ["channel-of-the-team"] };
+
 /** Accounts linked to people of the brain, by their platform id. */
 function link(
   people: Record<string, MockAuthPrincipal["permissionLevel"]>,
@@ -70,10 +73,29 @@ describe("whose words the chat interface stores", () => {
     await listen.handler(thread, message);
   }
 
-  it("goes by who someone is, not by what the space lets anyone do", async () => {
+  it.each([
+    ["the brain's spaces are the team's", { teamChannels: [] }],
+    ["the channel is listed as the team's", { teamChannels: ["channel-123"] }],
+  ])("counts everyone as the team while %s", async (_case, channels) => {
     link({ "user-789": "trusted", "user-public": "public" });
     const stored = storing("discord:channel-123");
-    await suite.harness.installPlugin(createPlugin({ teamChannels: [] }));
+    await suite.harness.installPlugin(createPlugin(channels));
+
+    await hear(createThread(), said("A member", "user-789"));
+    await hear(createThread(), said("Someone unknown", "user-guest"));
+    await hear(createThread(), said("A Public account", "user-public"));
+
+    expect(stored).toEqual([
+      ["A member", expect.objectContaining({ fromTeam: true })],
+      ["Someone unknown", expect.objectContaining({ fromTeam: true })],
+      ["A Public account", expect.objectContaining({ fromTeam: true })],
+    ]);
+  });
+
+  it("goes by who someone is in a space guests can read", async () => {
+    link({ "user-789": "trusted", "user-public": "public" });
+    const stored = storing("discord:channel-123");
+    await suite.harness.installPlugin(createPlugin(GUESTS_READ));
 
     await hear(createThread(), said("A member", "user-789"));
     await hear(createThread(), said("Someone unknown", "user-guest"));
@@ -124,7 +146,7 @@ describe("whose words the chat interface stores", () => {
 
   it("does not call a request the team's when it carries a guest's words", async () => {
     link({ "user-789": "trusted" });
-    await suite.harness.installPlugin(createPlugin({ teamChannels: [] }));
+    await suite.harness.installPlugin(createPlugin(GUESTS_READ));
     const mention = MockChatSdk.instances[0]?.handlers.mentions[0];
     if (!mention) throw new Error("No mention handler");
     const source = (): unknown =>

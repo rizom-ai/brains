@@ -12,7 +12,9 @@ import type { MemoryContext } from "../memory-context";
 import { channelCommentExtractionSchema } from "./comment-schema";
 import {
   actorOf,
+  citable,
   formatLines,
+  hiddenLinesNote,
   labelOf,
   singleDay,
   speakerKey,
@@ -54,7 +56,8 @@ export interface CommentExtractionResult {
 const ENTRY_SHOWN = 24_000;
 
 function speakersOf(messages: PositionedMessage[]): Map<string, Speaker> {
-  return messages.reduce((speakers, { message }) => {
+  return messages.reduce((speakers, { message, guestWords }) => {
+    if (guestWords) return speakers;
     const key = speakerKey(message);
     if (!speakers.has(key)) {
       speakers.set(key, {
@@ -91,7 +94,10 @@ New messages:
 ${formatLines(input.fresh, speakers, dated)}
 
 A message marked [with the brain] is a request to the brain or its answer;
-never cite one.
+never cite one.${hiddenLinesNote(
+    [...input.context, ...input.fresh],
+    "do not say\nsomething about the entry, there is no candidate",
+  )}
 
 Return under candidates everything in the new messages that is said about
 the entry, each with:
@@ -127,12 +133,8 @@ export class ChannelCommentExtractor {
   public async extract(
     input: CommentExtractionInput,
   ): Promise<CommentExtractionResult> {
-    // Only the new messages the brain was not part of can be cited.
-    const fresh = new Map(
-      input.fresh
-        .filter((entry) => !entry.withBrain)
-        .map((entry) => [entry.position, entry.message]),
-    );
+    // Neither what was said with the brain nor a guest's words can be cited.
+    const fresh = citable(input.fresh);
     if (fresh.size === 0) return { comments: [] };
     const speakers = speakersOf([...input.context, ...input.fresh]);
 

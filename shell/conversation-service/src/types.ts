@@ -160,9 +160,9 @@ export const conversationMessageSourceSchema: z.ZodObject<{
   channelName: z.string().optional(),
   threadId: z.string().optional(),
   /**
-   * Whether all of it is what team members said, by their own level when they
-   * said it. What the place lets anyone there do does not count. Absent when
-   * a guest said any of it, and when nobody looked.
+   * Whether all of it is what the team said: anyone's words in a place only
+   * the team reads, and elsewhere those of people who are of the team by their
+   * own level. Absent when a guest said any of it, and when nobody looked.
    */
   fromTeam: z.boolean().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),

@@ -548,9 +548,8 @@ export async function pickUpChannel(
             sameUse(item),
         );
   const key = batchKey(conversationId, groupId);
-  const context = positioned.filter(({ position }) => position < from);
   const fresh = positioned.filter(({ position }) => position >= from);
-  // A record is made only from what the team said.
+  // A record or a proposal is made only from what the team said.
   const heard = markGuestWords(positioned);
   const heardContext = heard.filter(({ position }) => position < from);
   const heardFresh = heard.filter(({ position }) => position >= from);
@@ -593,8 +592,8 @@ export async function pickUpChannel(
             ...(channelName ? { place: channelName } : {}),
             audience,
             about,
-            context,
-            fresh,
+            context: heardContext,
+            fresh: heardFresh,
           })
         : [];
     // Kept only to read what follows: what the next batch no longer reads
@@ -795,8 +794,8 @@ export async function pickUpChannel(
           ...(channelName ? { place: channelName } : {}),
           ...(group ? { audience: [...group.userIds] } : {}),
           ...(about ? { about } : {}),
-          context,
-          fresh,
+          context: heardContext,
+          fresh: heardFresh,
         })
       : [];
   const decisionCards = [

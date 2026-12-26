@@ -18,7 +18,7 @@ export interface MessageSourceInput {
   channelName?: string;
   messageId?: string;
   threadId?: string;
-  /** Whether all of it is what team members said, by their own level. */
+  /** Whether all of it is what the team said, and nothing a guest did. */
   fromTeam?: boolean;
   metadata?: Record<string, unknown>;
 }

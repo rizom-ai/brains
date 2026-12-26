@@ -66,6 +66,7 @@ import {
   audienceFor,
   readersFor,
   contentLevel,
+  onlyTeamReads,
   type Asker,
   type Place,
   type PlacedThread,
@@ -417,7 +418,7 @@ export class ChatTurnController {
               thread,
               channelName,
               event,
-              await this.fromTeam(platform, thread, [event.user]),
+              await this.fromTeam(platform, thread, place, [event.user]),
               identity.principal,
             ),
             ...(attachments.length > 0 ? { attachments } : {}),
@@ -473,6 +474,7 @@ export class ChatTurnController {
     }
 
     const identity = await this.identityOf(platform, thread, event.user);
+    const place = await this.deps.placeOf(thread);
 
     await this.deps.responseCoordinator.confirmApproval({
       thread,
@@ -488,14 +490,14 @@ export class ChatTurnController {
         userId: event.user.userId,
         permissionLevel: identity.permissionLevel,
       },
-      place: await this.deps.placeOf(thread),
+      place,
       isAnchor: identity.isAnchor,
       metadata: buildChatActionEventMetadata(
         platform,
         thread,
         await this.deps.channelNames.nameOf(thread),
         event,
-        await this.fromTeam(platform, thread, [event.user]),
+        await this.fromTeam(platform, thread, place, [event.user]),
         identity.principal,
       ),
     });
@@ -595,14 +597,17 @@ export class ChatTurnController {
   }
 
   /**
-   * Whether everything these people wrote is the team's own words. It goes by
-   * each one's own level, not by what the place lets anyone there do.
+   * Whether everything these people wrote there counts as the team's words.
+   * Where only the team reads, all of it does. Where guests read too, it goes
+   * by each one's own level, not by what the space lets anyone there do.
    */
   private async fromTeam(
     platform: ChatPlatform,
     thread: ChatThread,
+    place: Place,
     authors: Pick<Message["author"], "userId">[],
   ): Promise<boolean> {
+    if (onlyTeamReads(place)) return true;
     const known = await Promise.all(
       authors.map(({ userId }) => this.isTeammate(platform, thread, userId)),
     );
@@ -691,11 +696,11 @@ export class ChatTurnController {
       userId: message.author.userId,
       permissionLevel: userPermissionLevel,
     };
-    const fromTeam = await this.fromTeam(platform, thread, [
+    const place = await this.deps.placeOf(thread);
+    const fromTeam = await this.fromTeam(platform, thread, place, [
       message.author,
       ...(context?.skipped ?? []).map(({ author }) => author),
     ]);
-    const place = await this.deps.placeOf(thread);
     const agentInput = await this.deps.chatInputBuilder.build(
       platform,
       thread,
@@ -853,7 +858,7 @@ export class ChatTurnController {
         channelName,
         spaceThreadId,
         message,
-        await this.fromTeam(platform, thread, [message.author]),
+        await this.fromTeam(platform, thread, place, [message.author]),
         identity.principal,
         contentLevel(place, {
           userId: message.author.userId,

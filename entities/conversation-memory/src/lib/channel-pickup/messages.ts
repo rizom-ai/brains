@@ -97,18 +97,34 @@ export function labelOf(message: Message): string {
 }
 
 /**
+ * Whether a person's message counts as the team's. Where guests can read, it
+ * is stored at the public level and counts only when marked as the team's.
+ * One stored above that was said where only the team reads, or in a room
+ * kept for it: a message from before the mark still counts there.
+ */
+function isTeamWords(message: Message): boolean {
+  const { data } = conversationMessageMetadataSchema.safeParse(
+    message.metadata,
+  );
+  const level = data?.["userPermissionLevel"];
+  return (
+    data?.source?.fromTeam === true ||
+    data?.keptRoom === true ||
+    level === "trusted" ||
+    level === "admin"
+  );
+}
+
+/**
  * The messages with those marked that are not the team's own words: every
- * one not stored as a team member's, and each answer of the brain after one,
- * which can repeat it. An answer the messages open with may follow one that
+ * one that does not count as the team's, and each answer of the brain after
+ * one, which can repeat it. An answer the messages open with may follow one that
  * is not among them.
  */
 export function markGuestWords(
   messages: PositionedMessage[],
 ): PositionedMessage[] {
   const [first] = messages;
-  const fromTeam = ({ message }: PositionedMessage): boolean =>
-    conversationMessageMetadataSchema.safeParse(message.metadata).data?.source
-      ?.fromTeam === true;
   return messages.reduce<{
     marked: PositionedMessage[];
     guestSpoke: boolean;
@@ -116,7 +132,9 @@ export function markGuestWords(
   }>(
     ({ marked, guestSpoke, answersUnseen }, entry) => {
       const said = entry.message.role === "user";
-      const guestWords = said ? !fromTeam(entry) : guestSpoke || answersUnseen;
+      const guestWords = said
+        ? !isTeamWords(entry.message)
+        : guestSpoke || answersUnseen;
       return {
         marked: [...marked, guestWords ? { ...entry, guestWords } : entry],
         guestSpoke: guestSpoke || (said && guestWords),
@@ -141,14 +159,16 @@ export function citable(fresh: PositionedMessage[]): Map<number, Message> {
 }
 
 /** What a prompt says of the lines it does not show, when it has any. */
-export function hiddenLinesNote(messages: PositionedMessage[]): string {
+export function hiddenLinesNote(
+  messages: PositionedMessage[],
+  tooLittle = "do not say what was agreed\nor taken on, there is nothing to record",
+): string {
   return messages.some(({ guestWords }) => guestWords)
     ? `
 
 A line that reads ${NOT_SHOWN} was said by someone outside the team, or by the
 brain after them. Never cite one, and never guess what it said. When someone
-answers one, go by their own words alone: if those do not say what was agreed
-or taken on, there is nothing to record.`
+answers one, go by their own words alone: if those ${tooLittle}.`
     : "";
 }
 
