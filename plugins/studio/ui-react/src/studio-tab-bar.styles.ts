@@ -22,6 +22,7 @@ export const tabBarStyles: Record<
   | "option"
   | "optionLabel"
   | "optionActive"
+  | "optionLone"
   | "optionMark"
   | "optionCount"
   | "optionAttention",
@@ -191,6 +192,8 @@ export const tabBarStyles: Record<
     color: "var(--studio-on-selected, var(--console-text))",
     fontWeight: 600,
   },
+  // Reads as the group headings it stands among.
+  optionLone: { fontSize: 16, fontWeight: 600 },
   optionMark: {
     display: "grid",
     placeItems: "center",

@@ -148,7 +148,7 @@ function recipientFor(
  * Generic notification routing: delivers a notification to its recipient,
  * or else to the brain's default one, through the transport registered for
  * the recipient's channel type. The default is the address an admin set in
- * Studio under Brain → Notifications, else the configured one.
+ * Studio under Brain → Alerts, else the configured one.
  */
 const notificationsPackage: ServicePackageDefinition<
   typeof notificationsConfigSchema

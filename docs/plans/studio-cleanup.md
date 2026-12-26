@@ -4,7 +4,7 @@
 
 ## The change
 
-Replace the list of internal reasons with decisions. When I open **Brain → Operations → Cleanup**, I should know what I can remove, what I will keep and why. I shouldn't need to understand how the brain stores a document.
+Replace the list of internal reasons with decisions. When I open **Brain → Upkeep → Cleanup**, I should know what I can remove, what I will keep and why. I shouldn't need to understand how the brain stores a document.
 
 | What I see                                                    | What I can do                                                        | What stays                                                       |
 | ------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
