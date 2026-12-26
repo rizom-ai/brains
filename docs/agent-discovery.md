@@ -317,8 +317,9 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
     brains to what the call itself read. Each must be a contact of this brain;
     for one that is not, pass `another brain`. Only an Admin may say it of an
     entry that is public, because it takes the entry off the site.
-  - A seminar is held to be published, so the answers peers give to its
-    question do not mark it. What its question was asked with does.
+  - A brain that answers a seminar question answers for publication, and every
+    message it receives in a seminar says so. The answers peers give to a
+    seminar therefore do not mark it. What its question was asked with does.
   - **What it does not cover.**
     - Text a person types, pastes or quotes in a channel or a room.
     - The brain's own words two steps on. An answer that repeats an earlier
@@ -389,7 +390,8 @@ agent entity or approval lifecycle.
 A brain with the `seminar` capability holds seminars between its approved
 peers. `seminar_hold` puts one question to every approved peer at once, has
 them answer each other, and keeps each peer's turn verbatim, with its sources,
-as a draft `seminar` entity the owner reads and publishes. Each turn goes out
+as a draft `seminar` entity the owner reads and publishes. A brain that answers
+answers for publication, and each message tells it so. Each turn goes out
 through the A2A interface, so the same approval gate applies: only approved
 contacts take part. See
 [Seminars](./seminars.md).

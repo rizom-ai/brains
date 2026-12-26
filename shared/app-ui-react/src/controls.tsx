@@ -179,21 +179,25 @@ const styles = stylex.create({
   icon: {
     height: "36px",
     minHeight: "36px",
-    padding: 0,
+    paddingBlock: 0,
+    // The long form, as the base sets it: a short one loses to it.
+    paddingInline: 0,
     whiteSpace: "nowrap",
     width: "36px",
   },
   iconXs: {
     height: "28px",
     minHeight: "28px",
-    padding: 0,
+    paddingBlock: 0,
+    paddingInline: 0,
     whiteSpace: "nowrap",
     width: "28px",
   },
   iconSm: {
     height: "32px",
     minHeight: "32px",
-    padding: 0,
+    paddingBlock: 0,
+    paddingInline: 0,
     whiteSpace: "nowrap",
     width: "32px",
   },
@@ -201,7 +205,8 @@ const styles = stylex.create({
     height: "42px",
     minHeight: "42px",
     whiteSpace: "nowrap",
-    padding: 0,
+    paddingBlock: 0,
+    paddingInline: 0,
     width: "42px",
   },
   touchIcon: {

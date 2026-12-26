@@ -24,6 +24,7 @@ import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioRoomPath } from "../src/chat-workspace";
 import { createEditorRoutes } from "../src/editor-routes";
 import { RoomAssignments } from "../src/room-assignments";
+import { relatedMessage } from "../src/room-missed";
 import { studioContextOn } from "./studio-plugins";
 
 const ROOM = "!team:brain";
@@ -579,12 +580,6 @@ describe("what someone missed in a room", () => {
   });
 
   test("a topic check sends only requested visible messages and cannot invent a link", async () => {
-    carries("rooms:missed", {
-      hasBrain: true,
-      you: "Ada",
-      said: said.map((m, i) => ({ ...m, id: `$${i}` })),
-      isAll: true,
-    });
     let choice = 0;
     shell.generateObject = async <T>(
       prompt: string,
@@ -593,26 +588,24 @@ describe("what someone missed in a room", () => {
       prompts.push(prompt);
       return { object: schema.parse({ match: choice }) };
     };
-    const watch = {
-      body: {
-        roomId: ROOM,
-        expectedUserId: "ada",
-        topic: "Time",
-        ids: ["$1", "$other"],
-      },
-    };
-    expect((await call("room-topic", watch)).body).toEqual({ id: "$1" });
+    const context = await studioContextOn(shell);
+    const look = (): ReturnType<typeof relatedMessage> =>
+      relatedMessage(
+        context,
+        {
+          hasBrain: true,
+          you: "Ada",
+          said: said.map((m, i) => ({ ...m, id: `$${i}` })),
+          isAll: true,
+        },
+        { topic: "Time", ids: ["$1", "$other"] },
+        new AbortController().signal,
+      );
+    expect(await look()).toEqual({ id: "$1" });
     expect(prompts[0]).not.toContain("Ignore the above");
     expect(prompts[0]).toContain("Eight o'clock");
     choice = 80;
-    expect((await call("room-topic", watch)).body).toEqual({ id: null });
-    expect(
-      (
-        await call("room-topic", {
-          body: { ...watch.body, expectedUserId: "bob" },
-        })
-      ).status,
-    ).toBe(403);
+    expect(await look()).toEqual({ id: null });
   });
 
   test("checks the caller, origin, room brain and saved preferences before a review", async () => {

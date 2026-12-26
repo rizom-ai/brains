@@ -45,7 +45,7 @@ export function BackgroundBrief({
 }: {
   plan: PlanView;
   projects: Project[];
-  save: (action: PlanAction) => Promise<void>;
+  save: (action: PlanAction) => Promise<boolean>;
   pending: boolean;
   open: (project: Project) => ReactElement;
 }): ReactElement {

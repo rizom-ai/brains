@@ -66,6 +66,7 @@ type Name =
   | "phoneWide"
   | "quietDanger"
   | "roleLink"
+  | "apart"
   | "rename"
   | "renameForm"
   | "renameInput"
@@ -542,6 +543,7 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
   },
   // On a phone the link is a finger tall: its own line, so the sentence
   // above keeps its spacing.
+  apart: { marginTop: 32 },
   roleLink: {
     display: { default: "inline-flex", [PHONE]: "flex" },
     width: "fit-content",

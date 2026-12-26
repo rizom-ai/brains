@@ -1,7 +1,6 @@
-import { expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { RoomPlan } from "../src/room-plan";
 import { RoomVault } from "../src/room-vault";
-import { attention } from "../ui-react/src/room-attention";
 import type { AuthPrincipal, Room, RoomMissedView } from "@brains/contracts";
 import type { Rule } from "../src/room-plan-contract";
 const room: Room = {
@@ -68,6 +67,8 @@ it("prepares private editions without a room, rechecks access and lets stop win 
   });
   expect(report?.report?.week?.at).toBe(now + 1000);
   expect((await plan.view(p, [])).report).toBeUndefined();
+  expect(start.monitoring?.ready).toBeUndefined();
+  expect((await plan.view(p, [])).monitoring?.ready).toBe(now + 1000);
   denied = true;
   expect(
     await plan.change(p, [], { kind: "report", id }, now + 1002),
@@ -84,8 +85,7 @@ it("prepares private editions without a room, rechecks access and lets stop win 
   await slow.monitor(p, now + 1000000);
   expect((await plan.view(p, [])).monitoring).toBeUndefined();
 });
-function vault(): RoomVault {
-  const rows = new Map<string, string>();
+function vault(rows = new Map<string, string>()): RoomVault {
   return new RoomVault(
     {
       get: async (k): Promise<string | null> => rows.get(k) ?? null,
@@ -97,26 +97,67 @@ function vault(): RoomVault {
     { seal: (s): string => s, open: (s): string => s },
   );
 }
-it("collects fresh requests, omits muted and inaccessible rooms and never treats quoted text as an address", () => {
-  expect(attention([room], () => ({ mode: "mentions" }), [])[0]?.reason).toBe(
-    "Question",
-  );
-  expect(attention([room], () => ({ mode: "muted" }), [])).toEqual([]);
-  expect(
-    attention([{ ...room, access: "left" }], () => ({ mode: "all" }), []),
-  ).toEqual([]);
-  expect(
-    attention(
-      [
-        {
-          ...room,
-          recent: room.recent?.map((m) => ({ ...m, mentioned: false })),
-        },
-      ],
-      () => ({ mode: "mentions" }),
-      [],
-    ),
-  ).toEqual([]);
+const said = (
+  id: string,
+  sentAt: number,
+  mentioned: boolean,
+): NonNullable<Room["recent"]>[number] => ({
+  id,
+  from: "Bob",
+  sentAt,
+  preview: "Can you review Friday?",
+  mentioned,
+  fresh: false,
+});
+describe("what waits for someone", () => {
+  const read = { kind: "read" } as const;
+  const later = { ...room, recent: [said("9", 900, false)] };
+
+  it("is remembered when newer messages took its place, without its words", async () => {
+    const rows = new Map<string, string>();
+    const plan = new RoomPlan(vault(rows));
+    expect((await plan.change(owner, [room], read))?.asks).toEqual([
+      { roomId: room.id, id: "1", from: "Bob", sentAt: 100 },
+    ]);
+    const busy = { ...room, recent: [{ ...said("9", 900, true) }] };
+    expect(
+      (await plan.change(owner, [busy], read))?.asks.map(({ id }) => id),
+    ).toEqual(["9", "1"]);
+    expect([...rows.values()].join()).not.toContain("Friday");
+    // Looking changes no setting, so one made meanwhile still fits.
+    expect((await plan.change(owner, [busy], read))?.revision).toBe(0);
+  });
+
+  it("is over once it is answered, or its message is gone", async () => {
+    const plan = new RoomPlan(vault());
+    await plan.change(owner, [room], read);
+    const own = [{ id: "2", sentAt: 200, replyTo: "1" }];
+    expect(
+      (await plan.change(owner, [{ ...later, recent: [], own }], read))?.asks,
+    ).toEqual([]);
+    await plan.change(owner, [room], read);
+    const without = {
+      ...room,
+      recent: [said("9", 900, false), said("0", 1, false)],
+    };
+    expect((await plan.change(owner, [without], read))?.asks).toEqual([]);
+  });
+
+  it("stays off the list when marked done, whatever else changes, and can be put back", async () => {
+    const plan = new RoomPlan(vault());
+    const mark = (key: string, on = true): ReturnType<RoomPlan["change"]> =>
+      plan.change(owner, [room], { kind: "done", key, on });
+    await Promise.all([mark("a"), mark("b")]);
+    await plan.change(owner, [room], {
+      kind: "profile",
+      text: "x",
+      revision: 0,
+    });
+    expect(
+      [...((await plan.change(owner, [room], read))?.done ?? [])].sort(),
+    ).toEqual(["a", "b"]);
+    expect((await mark("a", false))?.done).toEqual(["b"]);
+  });
 });
 it("claims a watch once across hosts, never sends old text, and discards a match after stop", async () => {
   const store = vault(),
