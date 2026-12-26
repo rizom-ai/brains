@@ -508,7 +508,7 @@ The volume shares the server's disk: losing that disk loses the brain and the ba
 On a server with that volume, one encrypted recovery point goes to your bucket every night, between 01:00 and 03:00 UTC, while the brain keeps running. To switch it on:
 
 1. **Set up the bucket.** Lock objects for as long as you keep copies, for example 29 days, and expire them after 30. The server's key can delete whatever is not locked.
-2. **Make a backup key**, separate from `BRAIN_ENCRYPTION_KEY`, and keep both in your password manager: GitHub does not give a secret back, and without them no copy can be read.
+2. **Make a backup key**, separate from `BRAIN_ENCRYPTION_KEY`, and keep both in your password manager: GitHub does not give a secret back, and without them no copy can be read. A brain that loses `BRAIN_ENCRYPTION_KEY` can also no longer take part in an encrypted Matrix room it shares with a trusted peer brain.
 
    ```bash
    openssl rand -base64 32 | tr '+/' '-_' | tr -d =

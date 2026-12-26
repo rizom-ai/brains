@@ -310,7 +310,7 @@ Create a Discord application and bot in the [Discord Developer Portal](https://d
 
 #### Studio-managed bot
 
-On a new web-enabled scaffold, the operator supplies a stable `BRAIN_ENCRYPTION_KEY` (at least 32 characters of high-entropy secret material). Keep this key outside the content repository and back it up separately from the runtime database. On an existing installation also enable `plugins.chat.ownerDiscord: true` and restart. This requires the `chat` interface, Studio and authentication. It does not install code.
+On a new web-enabled scaffold, the operator supplies a stable `BRAIN_ENCRYPTION_KEY` (at least 32 characters of high-entropy secret material). Keep this key outside the content repository and back it up separately from the runtime database. It also protects the bot's Matrix keys: a brain that loses it can no longer take part in the encrypted room it shares with a trusted peer brain, and Matrix cannot turn that encryption off. On an existing installation also enable `plugins.chat.ownerDiscord: true` and restart. This requires the `chat` interface, Studio and authentication. It does not install code.
 
 1. As an admin, open **Studio → Brain → Connections → Add connection** and choose **Discord**. Give the connection a recognizable name. Use HTTPS or local loopback. Enter the bot token here, never in conversation.
 2. Add one to twenty text or announcement channel IDs. Use Discord's Developer Mode to copy IDs. DMs and background link capture start off. Mentions and threaded replies start on. `spaces` can still record messages independently of replies. **Team channel IDs** are the channels [only your team can read](#what-the-brain-shows-in-a-shared-place); in the others the brain uses public content only.
@@ -423,9 +423,11 @@ People sign in to the homeserver with their brain account, through the brain's [
 
 Someone who already has a Matrix id elsewhere is invited by that address. The invitation arrives as a DM over federation, and completing setup records the id as theirs, so no second account is created.
 
-For each peer brain trusted at `trusted`, the plugin keeps a room aliased by the peer's domain, open over federation only to this server and the peer's, and invites the peer's bot. Revoking the trust removes the peer's bot and closes the room to its server, keeping the history. The brain makes this room without encryption.
+For each peer brain trusted at `trusted`, the plugin keeps a room aliased by the peer's domain, open over federation only to this server and the peer's, and invites the peer's bot. Revoking the trust removes the peer's bot and closes the room to its server, keeping the history.
 
-The other rooms are made encrypted: the Everyone room, a group's room, the rooms and direct messages people open in Studio, and each person's chat with the brain. In an encrypted room the homeserver stores no readable messages, but the brain can still read them, as described next.
+That room is encrypted once both brains' bots hold keys, so once both brains have `BRAIN_ENCRYPTION_KEY` set. A bot without keys could no longer read or answer there, so until then the room stays unencrypted and works as before, and the log names the peer it waits for. The brain looks again every minute. A room made by an earlier version is turned over the same way: what was said before stays as it was, readable to the homeserver, and what follows is encrypted. Matrix cannot turn encryption off again, so a brain that loses its key afterwards can no longer take part in the room. Each brain does this for the room it keeps, so update both.
+
+The other rooms are encrypted from the start: the Everyone room, a group's room, the rooms and direct messages people open in Studio, and each person's chat with the brain. In an encrypted room the homeserver stores no readable messages, but the brain can still read them, as described next.
 
 **Know who can read and reach what.** Tell the people who use the homeserver both of these:
 

@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1241
+
+### Patch Changes
+
+- [#2033](https://github.com/rizom-ai/brains/pull/2033) [`3bfbfda`](https://github.com/rizom-ai/brains/commit/3bfbfda5af1345f06aa10c23b86b1960b8fbbd22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Prepare private project briefings while Studio is closed. Review deadline risks, prerequisite chains, project memory and shared milestones, draft playbooks for current events, and start private analysis from an assignment you coordinate.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1241
+  - @brains/app-ui-react@0.2.0-alpha.1241
+  - @brains/brand-rizom@0.2.0-alpha.1241
+  - @brains/console-theme@0.2.0-alpha.1241
+  - @brains/contracts@0.2.0-alpha.1241
+  - @brains/document@0.2.0-alpha.1241
+  - @brains/installable@0.2.0-alpha.1241
+  - @brains/operator-view-react@0.2.0-alpha.1241
+  - @brains/utils@0.2.0-alpha.1241
+
 ## 0.2.0-alpha.1240
 
 ### Patch Changes

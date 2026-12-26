@@ -174,6 +174,9 @@ const readMarkSchema = z.object({ event_id: z.string() });
 /** How often the brain tends the bot's devices: old ones out, the new one signed. */
 const BOT_DEVICES_ROUND_MS = 15_000;
 
+/** How often a peer's room that is not encrypted yet is looked at again. */
+const PEER_ROOMS_ROUND_MS = 60_000;
+
 /** The chat device of this start, with the bot's recovery key. */
 interface ChatEncryption {
   deviceId: string;
@@ -238,6 +241,8 @@ export interface MatrixServerDeps {
   fetch?: MatrixFetch | undefined;
   /** How long to wait before trying the bot's account again. */
   botRetryDelayMs?: number | undefined;
+  /** How often to see whether a peer's room can be encrypted by now. */
+  peerRoomsRoundMs?: number | undefined;
   /** Replaces the bot's direct message that carries a link. */
   sendMatrixMessage?:
     ((matrixUserId: string, body: string) => Promise<void>) | undefined;
@@ -561,6 +566,9 @@ export function createMatrixServerPackage(
               serverName: config.serverName,
               botUserId,
               botPassword: held.botPassword,
+              chatDeviceId: (): string | undefined =>
+                chatEncryption?.value?.deviceId,
+              logger: runtime.logger,
               ...(deps.fetch ? { fetch: deps.fetch } : {}),
             }),
         );
@@ -806,6 +814,37 @@ export function createMatrixServerPackage(
                 }),
               ),
             BOT_DEVICES_ROUND_MS,
+          ).unref();
+
+          // Rooms from before peers' rooms were encrypted, and those whose
+          // peer could not read an encrypted one when it was trusted.
+          const encryptPeerRooms = async (): Promise<void> => {
+            const rooms = await peerRooms;
+            if (!rooms) return;
+            const peers = (await runtime.auth()?.listA2APeerTrust()) ?? [];
+            await Promise.all(
+              peers
+                .filter(({ grantedLevel }) => grantedLevel === "trusted")
+                .map(({ domain }) =>
+                  rooms
+                    .encrypt(domain)
+                    .catch((error: unknown) =>
+                      runtime.logger.warn(
+                        "Could not see to the encryption of a peer's Matrix room",
+                        { error, domain },
+                      ),
+                    ),
+                ),
+            );
+          };
+          setInterval(
+            () =>
+              void encryptPeerRooms().catch((error: unknown) =>
+                runtime.logger.warn("Could not list the trusted peers", {
+                  error,
+                }),
+              ),
+            deps.peerRoomsRoundMs ?? PEER_ROOMS_ROUND_MS,
           ).unref();
 
           // The brain's device on each person's account sets up their keys
