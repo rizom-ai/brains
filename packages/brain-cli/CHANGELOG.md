@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- [#2035](https://github.com/rizom-ai/brains/pull/2035) [`1b169ca`](https://github.com/rizom-ai/brains/commit/1b169ca42efba79b8b08579626d3872f990dde60) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Matrix room a brain keeps with a trusted peer brain is now encrypted, like the other rooms the brain makes. Until now it was not. Encryption goes on once both brains' bots hold keys, which needs `BRAIN_ENCRYPTION_KEY` on both; until then the room goes on unencrypted as before, and the log names the peer it waits for. A room that exists already is turned over by itself within about a minute of both being ready. What was said there before stays readable as it was. Each brain does this for the room it keeps, so update both. Matrix cannot turn encryption off again: a brain that later loses its key can no longer take part in the room.
+
+  Trusting a peer again while its bot is still in the room now works. Until now the homeserver's refusal to invite it twice stopped the rest, so the brain did not join the room the peer keeps for it.
+
+- [#2041](https://github.com/rizom-ai/brains/pull/2041) [`f94daa9`](https://github.com/rizom-ai/brains/commit/f94daa943c04f49ae34409c1b0a64203064183d0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Return to the same Library position, document passage, Inbox message and filtered Conversations list in Studio. Home counts each summary once and identifies temporarily stale conversations. Chat and entries open faster, conversation pins are easier to tap, and editor sidebars have distinct accessible names.
+
 ## 0.2.0-alpha.1241
 
 ### Patch Changes
