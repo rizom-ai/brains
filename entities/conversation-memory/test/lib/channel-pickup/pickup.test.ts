@@ -79,7 +79,7 @@ function message(position: number, speaker: Speaker, content: string): Message {
         role: "user",
         displayName: nameOf(speaker),
       },
-      source: { messageId: `discord-${position}` },
+      source: { messageId: `discord-${position}`, fromTeam: true },
       spaceId: "discord:1466",
     },
   };
@@ -382,7 +382,10 @@ describe("picking up a channel's action items", () => {
     // An @mention the brain answered is stored by its own turn: no space id.
     const request: Message = {
       ...message(4, jo, "@brain add an action item: book the venue"),
-      metadata: { actor: message(4, jo, "").metadata["actor"] },
+      metadata: {
+        actor: message(4, jo, "").metadata["actor"],
+        source: { fromTeam: true },
+      },
     };
     const answer: Message = {
       ...message(5, jo, "Added the card."),

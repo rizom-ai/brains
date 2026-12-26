@@ -12,6 +12,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import {
   DEFAULT_TRUSTED_PROXY,
+  isOwnMachineRequest,
   trustsForwardedHost,
   visitorAddress,
   type TrustedProxy,
@@ -19,8 +20,11 @@ import {
 import { DEFAULT_MAX_BODY_BYTES, withinBodyLimit } from "./request-body-limit";
 import type { RouteToolExecutor } from "./route-tool-executor";
 import {
+  toOperatorRuntimeReadiness,
+  toPublicHealthInfo,
+  toPublicOperationalStatus,
   toPublicRuntimeReadiness,
-  type PublicHealthInfo,
+  type OperatorHealthInfo,
   type RuntimeReadiness,
 } from "@brains/plugins";
 import {
@@ -81,7 +85,9 @@ export interface ServerManagerOptions {
    */
   proxy?: TrustedProxy;
   /** Returns app metadata for operational diagnostics. */
-  getOperationalInfo?: () => Promise<PublicHealthInfo>;
+  getOperationalInfo?: () => Promise<OperatorHealthInfo>;
+  /** Whether a request carries an admin's session or access token. */
+  isOperator?: (request: Request) => Promise<boolean>;
   /** Returns dependency and resource state for readiness checks. */
   getReadinessData?: () => Promise<RuntimeReadiness>;
   /** Resolve finalized routes when the server starts. Invoked exactly once. */
@@ -443,7 +449,6 @@ export class ServerManager {
         c.json(
           {
             status: "alive",
-            uptime: Math.floor(process.uptime()),
             checkedAt: new Date().toISOString(),
           },
           200,
@@ -453,13 +458,15 @@ export class ServerManager {
         const readiness = await this.getReadinessData();
         this.logHealthProblems("/health/ready", readiness);
         return c.json(
-          toPublicRuntimeReadiness(readiness),
+          (await this.showsOperatorHealth(c.req.raw))
+            ? toOperatorRuntimeReadiness(readiness)
+            : toPublicRuntimeReadiness(readiness),
           readiness.status === "ready" ? 200 : 503,
         );
       });
       app.get("/health/operate", async (c) => {
         let readiness = await this.getReadinessData();
-        let info: PublicHealthInfo | undefined;
+        let info: OperatorHealthInfo | undefined;
         if (this.options.getOperationalInfo) {
           try {
             info = await this.options.getOperationalInfo();
@@ -480,10 +487,15 @@ export class ServerManager {
         }
         this.logHealthProblems("/health/operate", readiness);
         return c.json(
-          {
-            ...toPublicRuntimeReadiness(readiness),
-            ...(info && { app: info }),
-          },
+          (await this.showsOperatorHealth(c.req.raw))
+            ? {
+                ...toOperatorRuntimeReadiness(readiness),
+                ...(info && { app: info }),
+              }
+            : {
+                ...toPublicOperationalStatus(readiness),
+                ...(info && { app: toPublicHealthInfo(info) }),
+              },
           readiness.operationalStatus === "operational" ? 200 : 503,
         );
       });
@@ -556,9 +568,30 @@ export class ServerManager {
   // ─── Helpers ─────────────────────────────────────────────────────────────
 
   /**
-   * The health endpoints answer without a session, so they carry statuses
-   * only; the messages, details and circuit reasons they leave out go to the
-   * log. Logged when an endpoint's problems change, not on every probe.
+   * Whether a health answer carries the queue, memory and process figures: to
+   * a request made on this machine, as the predeploy backup reads the queue
+   * from inside the container, and to an admin. Accounts are read only for a
+   * request that brings a credential, and a failure there answers as to
+   * anyone, so a probe never depends on them.
+   */
+  private async showsOperatorHealth(request: Request): Promise<boolean> {
+    const peer = this.transport.get(request)?.remoteAddress;
+    if (isOwnMachineRequest(peer, request.headers)) return true;
+    if (!request.headers.has("cookie") && !request.headers.has("authorization"))
+      return false;
+    try {
+      return (await this.options.isOperator?.(request)) ?? false;
+    } catch (error) {
+      this.logger.warn("Could not read who asks for the brain's health", {
+        error: getErrorMessage(error),
+      });
+      return false;
+    }
+  }
+
+  /**
+   * The health answers carry statuses and figures only; the messages,
+   * details and circuit reasons they leave out go to the log. Logged when an endpoint's problems change, not on every probe.
    */
   private logHealthProblems(
     endpoint: string,

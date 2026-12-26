@@ -88,7 +88,7 @@ Check the audience before saving. On Team brains, a fresh Home tab and new Libra
 Below that are three bands:
 
 - **Needs you** lists what waits, each item with its next action, such as **Open inbox** or **Review invitations**. A Spending warning tells you if guest AI has reached a daily or monthly limit. A guest budget is optional. You don’t need one to write notes or use your own chat.
-- **Continue** brings back recent drafts and Chat conversations.
+- **Continue** brings back recent drafts and Chat conversations. If a refresh temporarily fails, Studio labels the earlier conversations and checks again. The Home tab counts each **Needs you** summary once, including the Inbox summary.
 - **Recently published** lists what went out.
 
 The brain's health is one line at the bottom, linking to History.
@@ -101,7 +101,7 @@ Other pages in Home:
 - **Opportunities** (Admin, with the `opportunity` add-on): an agenda of the open opportunities. **Act now** lists missed deadlines, deadlines within 14 days and overdue decisions, each led by its next step; **Next steps** lists what you are pursuing, soonest deadline first, and **Done…** asks what comes next; **Decide** lists the leads to judge, newest first, with **Go for it**, **Pass…** (which asks why) and **Start triage**, a walk through them one at a time; **Waiting on others** lists submissions, earliest decision first, flagging those with no decision date. A side overview counts records per status, sums what is in play per currency, notes records without an amount or deadline and lists the latest reasons for passing. A lens narrows it all to investments, grants and calls, or partners and clients.
 - **Calendar** (Trusted, with the `calendar` add-on): a month as a calendar with each event on its day. The same days as a list, and the calendar's setup, are behind their own tabs. Admins add events, follow other calendars, connect Google Calendar and find the addresses other calendars subscribe to. See [Calendar](./calendar.md).
 - **Comments** (Trusted, from `comments`): every open comment thread on an entry you can read, last said first, with the entry, the passage and what was last said; a row opens the entry. What others said since you last opened the page is marked **New** and counted beside the page's name. What the brain suggests to you from a conversation is marked **Suggested** and counted until you add or dismiss it at the entry. Home lists a suggestion, and an answer in a thread you take part in, under **Needs you**.
-- **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. Entries recorded since a member last looked are marked New.
+- **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. In a channel guests can read, only what team members say is recorded, not what [guests](interface-setup.md#what-the-brain-shows-in-a-shared-place) say. Entries recorded since a member last looked are marked New.
 
 ### <a name="library"></a>Library
 
@@ -109,6 +109,7 @@ Library keeps the same order on desktop and phone. **Your content** starts with 
 
 **Media** holds Documents and Images. Open **Insights** for Topics, Opportunities and References, and **Collections** for series and custom groups. **Library tools** contains pages supplied by plugins. Expand **More types** for other entries. Only destinations available to your account on this brain appear. For recent work, use **Continue** on Home or open Search.
 
+- Use Back to return to your place in a list. When you reopen the same saved version of a document in this tab, Studio remembers your reading position and cursor without opening the keyboard.
 - Search within a collection by title or content. Use **Filters** on a phone to change visibility or sort order. In a flat list, the count and page controls sit together. **Compact** hides excerpts and covers where available.
 - A collection type, such as a series or a topic, lists its members when opened, and its row says how many it holds ("12 posts").
 - **Images** is a grid of the brain's images, each marked when it has no alt text. Opening one shows its title and alt text to edit and the entries that use it. Images can be uploaded there.
@@ -241,7 +242,9 @@ Choose **Live activity** to see what others share. Presence, typing and read rec
 
 Attach files with **+** or paste them, up to 24 MB each. Images show in the conversation; select any other file to download it. A message that could not be sent stays with **Try again**.
 
-Chat opens your own conversations. Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
+Chat opens your own conversations. Reloading **Conversations** in the same tab keeps its search, filters and page. Studio keeps these navigation details in tab storage for your account, not in a shared link. Signing out clears them.
+
+Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
 
 ### <a name="brain"></a>Brain
 
@@ -375,7 +378,7 @@ Under **Your account → Profile**, **How the brain helps you** keeps what you w
 
 ## The Inbox
 
-The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address. After opening an item from the list, use browser Back to return to the same filters. On phones, tap **High priority** to show urgent items across the current source selection, not just the visible page. Tap it again to remove the priority filter, or **Clear** to remove all filters. An accent line marks urgent rows alongside their written priority. The source count and warnings distinguish an empty inbox from an unavailable source.
+The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address. After opening an item from the list, use browser Back to return to the same filters. Keyboard focus returns to the message if it is still in the list. On phones, tap **High priority** to show urgent items across the current source selection, not just the visible page. Tap it again to remove the priority filter, or **Clear** to remove all filters. An accent line marks urgent rows alongside their written priority. The source count and warnings distinguish an empty inbox from an unavailable source.
 
 Sources include:
 

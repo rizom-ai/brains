@@ -1,7 +1,7 @@
 {
   "name": "@brains/entity-placement",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1241",
+  "version": "0.2.0-alpha.1243",
   "dependencies": {
     "@brains/sdk": "workspace:*",
     "@brains/utils": "workspace:*"

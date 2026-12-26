@@ -118,6 +118,37 @@ async function renderSessions(
 }
 
 describe("useChatSessions", () => {
+  it("restores the filtered picker on reload, not on another visit or account", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "picker-owner");
+    document.body.append(host);
+    window.history.replaceState({ __TSR_key: "original" }, "");
+    const first = await renderSessions({ sessionId: "a" });
+    await act(async () => {
+      first.sessions().setConversationsOpen(true);
+      first.sessions().sessionControls.onSearch("autumn");
+      first.sessions().sessionControls.onView({
+        archived: true,
+        query: "autumn",
+        offset: 25,
+      });
+    });
+    window.dispatchEvent(new window.Event("pagehide"));
+    const again = await renderSessions({ sessionId: "a" });
+    expect(again.sessions().conversationsOpen).toBe(true);
+    expect(again.queries).toEqual([
+      { archived: true, query: "autumn", offset: 25 },
+    ]);
+    host.setAttribute("data-studio-principal-id", "other");
+    const other = await renderSessions({ sessionId: "a" });
+    expect(other.sessions().conversationsOpen).toBe(false);
+    expect(other.sessions().sessionControls.search).toBe("");
+    host.setAttribute("data-studio-principal-id", "picker-owner");
+    window.history.pushState({ __TSR_key: "fresh" }, "");
+    const fresh = await renderSessions({ sessionId: "a" });
+    expect(fresh.sessions().sessionControls.search).toBe("");
+  });
   it("keeps known conversations and the paging offset when one record is unavailable", async () => {
     const harness = await renderSessions({
       chatClient: {

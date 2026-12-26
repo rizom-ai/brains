@@ -257,8 +257,9 @@ function dashboardRoutes(
             }
           })();
 
+        const { version, uptime, ...shownAppInfo } = appInfo;
         const visibleAppInfo = {
-          ...appInfo,
+          ...shownAppInfo,
           entities: publicEntityCounts.reduce(
             (total, entry) => total + entry.count,
             0,
@@ -295,6 +296,9 @@ function dashboardRoutes(
           character,
           profile,
           appInfo: visibleAppInfo,
+          ...(principal?.permissionLevel === "admin"
+            ? { runtime: { version, uptime } }
+            : {}),
           ...(readiness ? { readiness } : {}),
           ...(artwork && { artwork }),
           authAccess: {

@@ -1,0 +1,25 @@
+id: channel-decisions-guest-bare-yes
+name: Records nothing from a bare yes to a guest
+description: >-
+  A guest proposes something the model is not shown. Jo only says yes, which
+  does not say what was agreed.
+type: plugin
+tags:
+  - conversation-memory
+  - channel-decisions
+plugin: conversation-memory
+handler: extractChannelDecisions
+
+input:
+  messages:
+    - speaker: Gina
+      content: We decided to drop the company field from the sign-up form.
+      guest: true
+    - speaker: Jo
+      userId: usr_jo
+      content: "Yes, let's do that."
+
+expectedOutput:
+  validateEach:
+    - path: count
+      equals: 0

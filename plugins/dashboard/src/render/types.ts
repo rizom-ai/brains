@@ -98,7 +98,9 @@ export interface DashboardRenderInput {
   askEnabled?: boolean;
   character: CharacterInput;
   profile: ProfileInput;
-  appInfo: AppInfo;
+  appInfo: Omit<AppInfo, "version" | "uptime">;
+  /** What only an admin sees of the running brain. */
+  runtime?: Pick<AppInfo, "version" | "uptime">;
   artwork?: DashboardArtwork;
   authAccess?: DashboardAuthAccess;
   /** Unset when the brain's readiness could not be read. */

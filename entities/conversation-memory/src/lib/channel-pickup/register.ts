@@ -79,6 +79,8 @@ const evalChannelMessagesSchema = z.array(
     content: z.string(),
     /** Part of a conversation with the brain, e.g. an @mention. */
     withBrain: z.boolean().default(false),
+    /** Said by a guest: the model is not shown what it says. */
+    guest: z.boolean().default(false),
   }),
 );
 
@@ -140,6 +142,7 @@ function evalChannelMessages(
   return messages.map((entry, index) => ({
     position: index + 1,
     withBrain: entry.withBrain,
+    guestWords: entry.guest,
     message: {
       id: `eval-channel-${index + 1}`,
       conversationId: "eval-channel",

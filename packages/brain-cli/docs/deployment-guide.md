@@ -500,7 +500,7 @@ The volume shares the server's disk: losing that disk loses the brain and the ba
 On a server with that volume, one encrypted recovery point goes to your bucket every night, between 01:00 and 03:00 UTC, while the brain keeps running. To switch it on:
 
 1. **Set up the bucket.** Lock objects for as long as you keep copies, for example 29 days, and expire them after 30. The server's key can delete whatever is not locked.
-2. **Make a backup key**, separate from `BRAIN_ENCRYPTION_KEY`, and keep both in your password manager: GitHub does not give a secret back, and without them no copy can be read.
+2. **Make a backup key**, separate from `BRAIN_ENCRYPTION_KEY`, and keep both in your password manager: GitHub does not give a secret back, and without them no copy can be read. A brain that loses `BRAIN_ENCRYPTION_KEY` can also no longer take part in an encrypted Matrix room it shares with a trusted peer brain.
 
    ```bash
    openssl rand -base64 32 | tr '+/' '-_' | tr -d =
@@ -707,7 +707,14 @@ The brain's HTTP host exposes three health surfaces:
 - `/health/operate` checks worker sessions, queue leases, projection circuits,
   daemons, and operational app metadata in addition to routing dependencies.
 
-These answer without a session, so each check shows only its name and status (`healthy`, `warning`, `degraded` or `unhealthy`). A `warning` asks for an operator's attention but leaves the answer at 200. The reason behind a check that is not healthy is in the brain's log (`kamal app logs`), written when an endpoint's problems change.
+These answer without a session, and tell a visitor no more than a status:
+
+- `/health/live` and `/health/ready` say whether the brain is alive and ready;
+- `/health/operate` adds the name and status of each check (`healthy`, `warning`, `degraded` or `unhealthy`) and of each daemon, and the brain's version. A deploy is verified by these from outside.
+
+`/health/ready` and `/health/operate` add the job queue, memory, process and worker figures for an admin's session, for the access token of an admin's MCP connection, and for a request made on the brain's own machine to its own address, such as `docker exec <container> curl http://127.0.0.1:8080/health/operate`. The backup before a deploy reads the queue that way. A proxy of your own on the same machine must therefore keep the visitor's `Host` or set `X-Forwarded-For`, or its visitors count as the machine itself.
+
+A `warning` asks for an operator's attention but leaves the answer at 200. The reason behind a check that is not healthy is in the brain's log (`kamal app logs`), written when an endpoint's problems change.
 
 Kamal uses `/health/ready` for zero-downtime rollout, so worker-only degradation
 does not replace a web-serving container. Configure the deployment's external

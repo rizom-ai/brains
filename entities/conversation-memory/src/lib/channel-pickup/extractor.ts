@@ -6,7 +6,9 @@ import { getErrorMessage } from "@brains/utils/error";
 import { CHANNEL_ACTION_ITEMS_TEMPLATE_NAME } from "../constants";
 import {
   actorOf,
+  citable,
   formatLines,
+  hiddenLinesNote,
   labelOf,
   singleDay,
   speakerKey,
@@ -131,7 +133,8 @@ function participantsOf(
   messages: PositionedMessage[],
   members: BrainMember[],
 ): Map<string, Participant> {
-  return messages.reduce((participants, { message }) => {
+  return messages.reduce((participants, { message, guestWords }) => {
+    if (guestWords) return participants;
     const key = speakerKey(message);
     if (!participants.has(key)) {
       const owner = speakerOwner(message, members);
@@ -183,7 +186,7 @@ ${formatCards(input.cards)}
 Members of the brain: ${input.members.map((member) => member.name).join(", ") || "(none)"}
 
 A message marked [with the brain] is a request to the brain or its answer;
-the brain acts on those itself, so never cite one.
+the brain acts on those itself, so never cite one.${hiddenLinesNote([...input.context, ...input.fresh])}
 
 An action item is concrete work someone commits to, is asked to do, or the
 group agrees needs doing; a report that someone will do something is one too,
@@ -234,9 +237,8 @@ export class ChannelActionItemExtractor {
   public async extract(
     input: ChannelActionItemExtractionInput,
   ): Promise<ChannelExtractionResult> {
-    if (input.fresh.length === 0) {
-      return { items: [], updates: [], withdrawals: [] };
-    }
+    const fresh = citable(input.fresh);
+    if (fresh.size === 0) return { items: [], updates: [], withdrawals: [] };
     const participants = participantsOf(
       [...input.context, ...input.fresh],
       input.members,
@@ -255,12 +257,6 @@ export class ChannelActionItemExtractor {
       );
       return member ? memberOwner(member) : undefined;
     };
-    // Only the new messages the brain was not part of can be cited.
-    const fresh = new Map(
-      input.fresh
-        .filter((entry) => !entry.withBrain)
-        .map((entry) => [entry.position, entry.message]),
-    );
     const cards = new Map(
       input.cards.map((card, index) => [`c${index + 1}`, card]),
     );
