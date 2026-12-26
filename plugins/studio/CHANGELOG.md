@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- [#2053](https://github.com/rizom-ai/brains/pull/2053) [`5b8dabe`](https://github.com/rizom-ai/brains/commit/5b8dabe3a5e315aca44851cdef7e030f232466d1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Move between a project's overview, private conversation, knowledge, Board and Calendar without losing its context. The Calendar shows only linked events. Project summaries now separate blocked work from work in progress, and show unclaimed cards as part of To do.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1255
+  - @brains/operator-view-react@0.2.0-alpha.1255
+  - @brains/app-ui-react@0.2.0-alpha.1255
+  - @brains/brand-rizom@0.2.0-alpha.1255
+  - @brains/console-theme@0.2.0-alpha.1255
+  - @brains/contracts@0.2.0-alpha.1255
+  - @brains/document@0.2.0-alpha.1255
+  - @brains/installable@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+
 ## 0.2.0-alpha.1254
 
 ### Patch Changes

@@ -1,5 +1,29 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- [#2053](https://github.com/rizom-ai/brains/pull/2053) [`5b8dabe`](https://github.com/rizom-ai/brains/commit/5b8dabe3a5e315aca44851cdef7e030f232466d1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Move between a project's overview, private conversation, knowledge, Board and Calendar without losing its context. The Calendar shows only linked events. Project summaries now separate blocked work from work in progress, and show unclaimed cards as part of To do.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1255
+  - @brains/content-formatters@0.2.0-alpha.1255
+  - @brains/contracts@0.2.0-alpha.1255
+  - @brains/operation-context@0.2.0-alpha.1255
+  - @brains/site-composition@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+  - @brains/ai-service@0.2.0-alpha.1255
+  - @brains/content-service@0.2.0-alpha.1255
+  - @brains/conversation-service@0.2.0-alpha.1255
+  - @brains/entity-service@0.2.0-alpha.1255
+  - @brains/identity-service@0.2.0-alpha.1255
+  - @brains/job-queue@0.2.0-alpha.1255
+  - @brains/mcp-service@0.2.0-alpha.1255
+  - @brains/messaging-service@0.2.0-alpha.1255
+  - @brains/recurring-checks@0.2.0-alpha.1255
+  - @brains/runtime-state@0.2.0-alpha.1255
+  - @brains/templates@0.2.0-alpha.1255
+
 ## 0.2.0-alpha.1254
 
 ### Patch Changes
