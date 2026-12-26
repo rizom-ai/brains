@@ -100,7 +100,6 @@ export function AssignmentHandoff({
                   key={`${room.id}:${data.entry.contentHash}`}
                   roomId={room.id}
                   room={room}
-                  close={close}
                   handoff={{
                     id: record.id,
                     hash: data.entry.contentHash,
@@ -112,11 +111,9 @@ export function AssignmentHandoff({
               )}
             </>
           )}
-          {!room && (
-            <Button size="sm" variant="ghost" onClick={close}>
-              Cancel handoff
-            </Button>
-          )}
+          <Button size="sm" variant="ghost" onClick={close}>
+            {room ? "Close" : "Cancel handoff"}
+          </Button>
         </>
       )}
     </div>

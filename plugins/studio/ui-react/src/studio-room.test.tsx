@@ -335,16 +335,20 @@ describe("a room in Studio", () => {
     document.body.setAttribute("data-studio-root", "");
     document.body.setAttribute("data-studio-principal-id", "ada");
     await show();
+    // Nothing is offered, or asked, until they want it.
+    expect(shown()).not.toContain("Catch me up");
+    expect(missed).toEqual([]);
+    await click("Ask privately");
     await click("Catch me up");
-    expect(missed).toEqual([{ roomId: ROOM.id }]);
+    expect(missed.at(-1)).toEqual({ roomId: ROOM.id });
     expect(shown()).toContain("Decided: noon.");
-    await click("Assignments");
+    await press('[aria-label="Close what you missed"]');
     expect(missed.at(-1)).toMatchObject({
       expectedUserId: "ada",
       assignment: { action: "check" },
     });
     await type("Draft a plan");
-    await click("Start assignment");
+    await click("Ask");
     expect(missed.at(-1)).toMatchObject({
       assignment: { action: "start", instruction: "Draft a plan" },
     });
@@ -353,6 +357,28 @@ describe("a room in Studio", () => {
       "Based on 1 message. Some messages were left out.",
     );
     expect(sent).toEqual([]);
+  });
+
+  it("keeps its tools beside its name, and finds and shows pins from there", async () => {
+    await show();
+    const tool = (label: string): HTMLButtonElement | null =>
+      document.querySelector(`header button[aria-label="${label}"]`);
+    await press('header button[aria-label="Search this room"]');
+    expect(document.querySelector('input[aria-label="Search room"]')).not.toBe(
+      null,
+    );
+    expect(tool("Search this room")?.getAttribute("aria-pressed")).toBe("true");
+    await press('header button[aria-label="Search this room"]');
+    expect(document.querySelector('input[aria-label="Search room"]')).toBe(
+      null,
+    );
+    await press('header button[aria-label="Pinned messages"]');
+    expect(shown()).toContain("Room pins");
+  });
+
+  it("does not offer to ask a brain that is not there", async () => {
+    await show({ ...ROOM, kind: "room", people: ROOM.people.slice(1) });
+    expect(shown()).not.toContain("Ask privately");
   });
 
   it("opens a distinct thread and sends its root; pin acknowledgements are not messages", async () => {
@@ -804,16 +830,6 @@ describe("a room in Studio", () => {
         ],
       },
     ]);
-    await act(async () => button("Mentions").click());
-    expect(shown()).toContain("Found you");
-    await act(async () =>
-      document
-        .querySelector<HTMLButtonElement>(
-          '[aria-label="Recent mentions"] button',
-        )
-        ?.click(),
-    );
-    expect(opened).toEqual([ROOM.id, "!other"]);
   });
 
   const click = async (label: string): Promise<void> => {

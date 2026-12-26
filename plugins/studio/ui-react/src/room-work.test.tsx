@@ -83,7 +83,7 @@ async function show(kind: "review" | "assignment"): Promise<void> {
             close={() => {}}
           />
         ) : (
-          <RoomAssignment roomId={ROOM.id} room={ROOM} close={() => {}} />
+          <RoomAssignment roomId={ROOM.id} room={ROOM} />
         )}
       </StudioApiProvider>,
     ),
@@ -149,22 +149,22 @@ describe("an update on an assignment", () => {
 
   it("is kept while the assignment finishes, and says that it did", async () => {
     await show("assignment");
-    await press("Review room update");
+    await press("Share with the room");
     const before = editor()?.value;
     expect(before).toContain("working");
     assignment = { ...assignment, state: "ready", result: "All set" };
     // The screen asks again every eight seconds.
     await untilShown(
-      () => shown().includes("The assignment is now ready"),
+      () => shown().includes("The answer is now ready"),
       "the screen to ask again",
       12_000,
     );
     expect(editor()?.value).toBe(before);
-    await press("Start again from the result");
+    await press("Start again from the answer");
     expect(editor()?.value).toContain("All set");
     await press("Post update to Everyone");
     expect(shared).toMatchObject([{ state: "ready" }]);
     expect(shared[0]?.text).toContain("All set");
-    expect(shown()).toContain("Open shared assignment");
+    expect(shown()).toContain("Open what you shared");
   }, 20_000);
 });

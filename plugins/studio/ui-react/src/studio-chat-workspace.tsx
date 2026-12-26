@@ -84,9 +84,8 @@ import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
 import { NewConversation } from "./new-conversation";
 import { readRooms } from "./room-focus";
-import { ForYouButton } from "./for-you-button";
+import { ForYou } from "./for-you";
 import { RoomList, RoomAlert } from "./room-list";
-import { RoomWatchProvider } from "./room-watch";
 import { roomStyles } from "./studio-rooms.styles";
 import { lazy, Suspense } from "react";
 const ChatProjects = lazy(() => import("./chat-projects"));
@@ -571,7 +570,9 @@ export function StudioChatWorkspace(
               onSelectWorkspace={props.selectWorkspace}
             />
           </aside>
-          <RoomWatchProvider key={principal} rooms={rooms} open={showRoom}>
+          <main
+            className={chatClass("studio-chat-workspace", chatLayout.frame)}
+          >
             <RoomAlert
               key={principal}
               rooms={rooms}
@@ -601,6 +602,16 @@ export function StudioChatWorkspace(
                 sessions={chatSessions.sessions}
                 above={
                   <>
+                    {principal && props.apiPath && rooms.length > 0 && (
+                      <ForYou
+                        key={principal}
+                        apiPath={props.apiPath}
+                        onOpened={() => {
+                          chatSessions.setConversationsOpen(false);
+                          closeDisclosures();
+                        }}
+                      />
+                    )}
                     {principal &&
                       props.types.some((t) => t.entityType === "project") && (
                         <>
@@ -649,9 +660,6 @@ export function StudioChatWorkspace(
                           )}
                         </>
                       )}
-                    {principal && props.apiPath && rooms.length > 0 && (
-                      <ForYouButton apiPath={props.apiPath} />
-                    )}
                     <RoomList
                       rooms={rooms}
                       invitations={roomsQuery.data?.invitations}
@@ -1131,7 +1139,7 @@ export function StudioChatWorkspace(
                 </section>
               )}
             </div>
-          </RoomWatchProvider>
+          </main>
         </div>
       </div>
     </StudioLinkNavigationProvider>

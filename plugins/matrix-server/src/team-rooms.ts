@@ -5,6 +5,7 @@ import {
 import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import {
   ROOM_FILE_MAX_BYTES,
+  ROOM_WINDOW,
   roomMarkSchema,
   type RoomMarkInput,
 } from "@brains/contracts";
@@ -132,8 +133,6 @@ export interface TeamRoomsDeps {
 }
 
 const EVERYONE = "Everyone";
-/** As many as the list counts as new. */
-const GLIMPSE_SIZE = 20;
 const PAGE_SIZE = 50;
 /** How far back what someone missed goes, in pages. */
 const MISSED_PAGES = 5;
@@ -161,7 +160,7 @@ export class TeamRooms {
     this.glimpses = new RoomGlimpses({
       isDoor: (id): boolean => deps.isDoor(id),
       read: async (matrixUserId, roomId): Promise<RoomMessage[]> =>
-        (await deps.devices.read({ matrixUserId, roomId, limit: GLIMPSE_SIZE }))
+        (await deps.devices.read({ matrixUserId, roomId, limit: ROOM_WINDOW }))
           .messages,
       readMark: (userId, roomId): Promise<string | undefined> =>
         deps.readMark.get(userId, roomId),
