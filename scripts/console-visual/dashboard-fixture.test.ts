@@ -24,6 +24,7 @@ const widgetIds = [
   "agent-discovery:skills",
   "knowledge-map:knowledge-map",
   "agent-discovery:agent-proximity",
+  "wishlist:top-wishes",
 ];
 
 function chatStatus(fixtureState: string | null): string | undefined {
