@@ -288,7 +288,7 @@ function onItsDays(
   return Array.from({ length: days + 1 }, (_, index) => {
     const day = iso(Date.parse(event.day) + index * DAY_MS);
     return {
-      id: `${event.id}@${day}`,
+      id: `${event.occurrence}@${day}`,
       day,
       title: event.title,
       ...(index === 0 && time ? { time } : {}),
@@ -682,7 +682,7 @@ export const calendarWorkspace: ReturnType<
                             id: `events-${day}`,
                             empty: "Nothing planned.",
                             items: events.map((event) => ({
-                              id: event.id,
+                              id: event.occurrence,
                               title: event.title,
                               ...(event.notes
                                 ? {

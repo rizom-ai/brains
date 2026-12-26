@@ -29,7 +29,7 @@ const DATE_LABEL_LENGTH = 80;
 const NOTES_LENGTH = 10_000;
 
 const ASKED_FOR =
-  "Did the user explicitly ask to change this event? A question about it, or a suggestion they have not accepted, is not a request.";
+  "Did the user ask for this change to the event, or say that its plan is now this? Telling the new plan is a request: it is off, it is on again, we meet elsewhere. A question about it, or a suggestion they have not accepted, is not.";
 
 type RewordInput = z.ZodObject<{
   event: z.ZodString;
