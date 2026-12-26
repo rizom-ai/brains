@@ -336,6 +336,16 @@ export interface Tool<TOutput = ToolResponse> {
    * is not offered the tool while it resolves false. Absent: always.
    */
   isAvailable?: (callerLevel: UserPermissionLevel) => Promise<boolean>;
+  /**
+   * What the agent is offered in this conversation as a turn starts, where
+   * that is narrower than the tool, such as no way to advance a guide that is
+   * not open. Undefined, or a failed read, offers the tool as it is. Offering
+   * is not leave to run: the handler validates the full input again.
+   */
+  turnView?: (turn: {
+    conversationId: string;
+    callerLevel: UserPermissionLevel;
+  }) => Promise<Pick<Tool, "description" | "inputSchema"> | undefined>;
   /** Defaults to Admin debug. Only the MCP chat and confirm adapters may use basic exposure. */
   directMcpExposure?: DirectMcpExposure;
   /** MCP protocol annotations advertised to external clients. Derived from sideEffects when omitted. */

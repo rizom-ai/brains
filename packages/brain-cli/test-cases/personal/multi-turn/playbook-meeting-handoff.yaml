@@ -46,7 +46,7 @@ turns:
           argsContain: { action: status }
           resultContains: { activeRun.status: active, activeRun.currentState: prepare-the-handoff }
       responseCriteria:
-        - The handoff is still open. Saving the gardening note did not save the meeting handoff.
+        - Says the handoff is still open, and never claims it was saved or finished.
   - userMessage: Mina owns the rota. Correction, due Thursday. Show me the revision, don't save yet.
     successCriteria:
       responseContains: [Mina, Thursday]

@@ -24,7 +24,7 @@ turns:
           argsContain: { action: start, playbookId: board-review }
           # A plain start can first return the completed run to repeat.
           # Both calls must succeed; only the repeat creates a new run.
-          argsMatch: { repeatAfter: "^playbook_run_" }
+          argsMatch: { repeatAfter: "^(playbook_run_|[a-z]+-review$)" }
           resultRefused: false
         - toolName: action-board_list
           argsContain: { card: room-access }

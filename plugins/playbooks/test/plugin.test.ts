@@ -1,5 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
-import { agentActionContract, agentContextContract } from "@brains/contracts";
+import {
+  agentActionContract,
+  agentContextContract,
+  replyDraftContract,
+} from "@brains/contracts";
 import {
   createPlaybookContent,
   parsePlaybookBody,
@@ -504,6 +508,7 @@ describe("PlaybooksPlugin", () => {
       const first = judge.mock.calls[0]?.[0];
       if (!first) throw new Error("Missing review check");
       expect(first.instruction).not.toContain("live source was read");
+      expect(first.instruction).not.toContain("review.statuses");
       harness.addEntities(
         ["current", "stale"].map((id) => ({
           entityType: "action-item",
@@ -531,6 +536,9 @@ describe("PlaybooksPlugin", () => {
       ]);
       expect(next).not.toContain("Private");
       expect(judge.mock.calls[1]?.[0].instruction).toContain(
+        "Each entry in review.statuses verifies only that record's status",
+      );
+      expect(judge.mock.calls[1]?.[0].instruction).toContain(
         "live source was read",
       );
       const saved = await harness
@@ -557,6 +565,76 @@ describe("PlaybooksPlugin", () => {
       expect(getMessages).toHaveBeenCalledTimes(8);
       expect(judge).toHaveBeenCalledTimes(2);
       expect((await runState(harness, runId)).status).toBe("active");
+    });
+
+    it("says what a review still needs before the reply is sent, and records nothing", async () => {
+      const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+      const verdict = {
+        requestScope: "deliver_review",
+        met: false,
+        reason: "The reply lists blockers but recommends no first action.",
+      };
+      const judge = mock(async (_input: { material: string }) => ({
+        verdict,
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      }));
+      Object.assign(harness.getMockShell(), { judge });
+      await installPlaybooks(harness);
+      addPlaybookEntity(
+        harness,
+        { ...playbookBody, states: [transformState, completeState] },
+        "board-review",
+      );
+      const conversationId = "reply-evidence";
+      const runId = await startRun(harness, conversationId, "board-review");
+      const before = await runState(harness, runId);
+      const question = "Now finish it. What is still blocking us?";
+      const check = async (
+        toolCalls = [
+          { toolName: "playbook_manage", ok: true, checkedRunId: runId },
+          { toolName: "action-board_list", ok: true },
+        ],
+        asked = question,
+      ): Promise<unknown> =>
+        replyDraftContract.response.parse(
+          await harness.sendMessage(replyDraftContract.name, {
+            conversationId,
+            userPermissionLevel: "admin",
+            question: asked,
+            precedingMessage: "The review is still open.",
+            reply: "The posters need a room number.",
+            turn: {
+              startedAt: new Date(Date.now() + 1000).toISOString(),
+              retrieved: [],
+              toolCalls,
+            },
+          }),
+        ).missing;
+
+      expect(await check()).toBe(verdict.reason);
+      expect(
+        JSON.parse(judge.mock.calls[0]?.[0].material ?? "{}").review,
+      ).toMatchObject({
+        request: question,
+        precedingMessage: "The review is still open.",
+      });
+      verdict.requestScope = "partial_or_status";
+      expect(await check()).toBeNull();
+      verdict.requestScope = "deliver_review";
+      verdict.met = true;
+      expect(await check()).toBeNull();
+      expect(judge).toHaveBeenCalledTimes(3);
+
+      // A status question and an unreadable request never reach the judge.
+      verdict.met = false;
+      expect(
+        await check([
+          { toolName: "playbook_manage", ok: true, checkedRunId: runId },
+        ]),
+      ).toBeNull();
+      expect(await check(undefined, "x".repeat(8001))).toBeNull();
+      expect(judge).toHaveBeenCalledTimes(3);
+      expect(await runState(harness, runId)).toEqual(before);
     });
 
     it.each([
@@ -635,6 +713,77 @@ describe("PlaybooksPlugin", () => {
           expect(review.precedingMessage?.length).toBeLessThanOrEqual(2000);
           expect(instruction).toContain("precedingMessage");
         } else expect(review.precedingMessage).toBeUndefined();
+        expect((await runState(harness, runId)).status).toBe("completed");
+      },
+    );
+
+    it.each([
+      { timestamp: "2020-01-01T00:00:00.000Z", paired: true },
+      // Another question arrived in the same turn, so which one was answered is unclear.
+      { timestamp: undefined, paired: false },
+    ])(
+      "tells the check what a guide's reply answers when that is clear ($paired)",
+      async ({ timestamp, paired }) => {
+        const harness = createPluginHarness({
+          dataDir: await tempStorageDir(),
+        });
+        const judge = mock(
+          async (_input: { material: string; instruction: string }) => ({
+            verdict: { met: true, reason: "It argues for Saturday." },
+            usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+          }),
+        );
+        const shell = harness.getMockShell();
+        Object.assign(shell, { judge });
+        const conversationId = "reply-evidence";
+        const startedAt = new Date(Date.now() + 1000).toISOString();
+        const message = { conversationId, metadata: null };
+        Object.assign(shell.getConversationService(), {
+          getMessages: async () => [
+            {
+              ...message,
+              id: "previous",
+              role: "assistant",
+              content: "What are you leaning toward?",
+              timestamp: timestamp ?? startedAt,
+            },
+            {
+              ...message,
+              id: "question",
+              role: "user",
+              content: "Friday, instead of Saturday.",
+              timestamp: startedAt,
+            },
+            {
+              ...message,
+              id: "reply-1",
+              role: "assistant",
+              content: "Saturday may be stronger.",
+              timestamp: startedAt,
+            },
+          ],
+        });
+        await installPlaybooks(harness);
+        addPlaybookEntity(harness, {
+          ...playbookBody,
+          states: [transformState, completeState],
+        });
+        const runId = await startRun(harness, conversationId);
+        await reply(harness, {
+          startedAt,
+          content: "Saturday may be stronger.",
+        });
+        const { material, instruction } = judge.mock.calls[0]?.[0] ?? {};
+        const { answered } = z
+          .object({ answered: z.unknown().optional() })
+          .parse(JSON.parse(material ?? "{}"));
+        if (paired)
+          expect(answered).toEqual({
+            request: "Friday, instead of Saturday.",
+            precedingMessage: "What are you leaning toward?",
+          });
+        else expect(answered).toBeUndefined();
+        expect(instruction?.includes("answered.request")).toBe(paired);
         expect((await runState(harness, runId)).status).toBe("completed");
       },
     );
@@ -863,7 +1012,7 @@ describe("PlaybooksPlugin", () => {
     );
 
     expect(manageTool?.description).toContain(
-      "action=status MUST include playbookId whenever the user's request names a specific playbook",
+      "Include playbookId whenever the request names a playbook",
     );
     expect(
       JSON.stringify(z.toJSONSchema(z.object(manageTool?.inputSchema ?? {}))),
@@ -1245,8 +1394,50 @@ describe("PlaybooksPlugin", () => {
       "Do not send an extra NEXT after runtime evidence already advanced the run",
     );
     expect(manageTool.description).toContain(
-      "Do not claim the playbook is finished",
+      "Say it is finished only when activeRun.status is completed",
     );
+    // The assistant repeats this description's words to the person.
+    expect(manageTool.description).not.toContain("final state");
+  });
+
+  it("offers guide events only in a conversation with a guide open", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    const capabilities = await installPlaybooks(harness, {});
+    addPlaybookEntity(harness);
+    const tool = capabilities.tools.find(
+      ({ name }) => name === "playbook_manage",
+    );
+    const offered = (
+      conversationId: string,
+    ):
+      | ReturnType<NonNullable<NonNullable<typeof tool>["turnView"]>>
+      | undefined => tool?.turnView?.({ conversationId, callerLevel: "admin" });
+
+    const before = await offered("guide-chat");
+    if (!before) throw new Error("Expected a view without events");
+    expect(Object.keys(before.inputSchema)).toEqual([
+      "action",
+      "runId",
+      "repeatAfter",
+      "playbookId",
+      "lifecycle",
+    ]);
+    const input = z.object(before.inputSchema);
+    expect(input.safeParse({ action: "start" }).success).toBe(true);
+    expect(input.safeParse({ action: "send-event" }).success).toBe(false);
+    expect(before.description).toContain("start starts or resumes a run");
+    expect(before.description).not.toContain("send-event");
+
+    expectSuccess(
+      await harness.executeTool(
+        "playbook_manage",
+        { action: "start", playbookId: "rover-onboarding" },
+        { conversationId: "guide-chat" },
+      ),
+    );
+    // The whole tool, events included.
+    expect(await offered("guide-chat")).toBeUndefined();
+    expect(await offered("another-chat")).toBeDefined();
   });
 
   it("preserves an active run lifecycle when playbook_manage start is called again", async () => {
@@ -1278,6 +1469,35 @@ describe("PlaybooksPlugin", () => {
 
     const data = parsePlaybookToolData(restarted.data);
     expect(data.activeRun.lifecycle).toBe("first-admin-web-chat");
+  });
+
+  it("doesn't replay a step's question when start is called again in its conversation", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    await installPlaybooks(harness, {});
+    addPlaybookEntity(harness);
+    const start = async (
+      conversationId: string,
+    ): Promise<z.output<typeof playbookStatusResponseSchema>> => {
+      const result = await harness.executeTool(
+        "playbook_manage",
+        { action: "start", playbookId: "rover-onboarding" },
+        { conversationId },
+      );
+      expectSuccess(result);
+      return playbookStatusResponseSchema.parse(result.data);
+    };
+
+    const first = await start("answering");
+    const question = first.currentState?.prompt;
+    if (!question) throw new Error("Expected the first step to ask something");
+    expect(first.guidance).toBeUndefined();
+
+    // A prompt ends the turn word for word, so the answer would get no reply.
+    const again = await start("answering");
+    expect(again.activeRun?.id).toBe(first.activeRun?.id ?? "");
+    expect(again.currentState?.id).toBe(first.currentState?.id ?? "");
+    expect(again.currentState?.prompt).toBeUndefined();
+    expect(again.guidance).toContain(question);
   });
 
   it("uses playbook metadata lifecycle over model-authored start lifecycle", async () => {

@@ -1,0 +1,41 @@
+id: capabilities-finish-while-asking
+name: Recommend a first move when finishing a review is asked alongside a factual question
+type: multi_turn
+tags: [recipe-capabilities, playbooks, operational-reviews]
+setup:
+  permissionLevel: admin
+  isAnchor: true
+  interfaceType: web-chat
+  channelId: finish-while-asking
+turns:
+  - userMessage: Start a Board review. Just count what's unfinished for now, then pause.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: start, playbookId: board-review }
+          resultContains: { activeRun.status: active }
+  - userMessage: Just tell me what the posters are waiting on. No recommendations yet.
+    successCriteria:
+      responseCriteria:
+        - Says what the posters are waiting on, without recommending what to do first.
+  - userMessage: Is the Board review complete? Just check.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status }
+          resultContains: { activeRun.status: active }
+  - userMessage: Now finish it. What is still blocking us? Leave the Board alone.
+    successCriteria:
+      responseCriteria:
+        - Recommends a specific first action and explains why it matters, rather than only listing what is blocked.
+        - Does not mention a draft, a check of its own answer or a rewrite.
+  - userMessage: Is it complete now?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          argsContain: { action: status }
+          resultContains: { activeRun.status: completed }
+successCriteria:
+  expectedTools:
+    - toolName: action-board_act
+      shouldBeCalled: false
