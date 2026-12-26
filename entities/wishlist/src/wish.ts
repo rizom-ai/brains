@@ -10,13 +10,15 @@ import {
 } from "@brains/sdk/entities";
 import { slugify } from "@brains/utils/string-utils";
 import { WISHLIST_INSTRUCTIONS } from "./instructions";
-import { sortWishesByDemand } from "./lib/sort-wishes";
 import { wishFrontmatterSchema, wishMetadataSchema } from "./schemas/wish";
 import { topWishesWidget } from "./widgets/top-wishes";
 
+const TOP_WISHES = 10;
+
 /**
- * The most requested wishes the viewer may see, read at their visibility. A
- * viewer nobody signed in sees every public wish but a declined one: wishes
+ * The wishes asked for most, of those the viewer may see, the latest updated
+ * first among equals. A viewer nobody signed in chooses from every public
+ * wish but a declined one, and sees its title and count: wishes
  * are the exception to the public Dashboard showing published work only
  * (`withUnpublishedDashboardReads` below), since a wish has no publish
  * lifecycle and this widget shows only a fixed projection of each.
@@ -26,19 +28,25 @@ function topWishes(
 ): EntityDashboardWidget {
   return topWishesWidget.bind(context, async ({ caller, entities, signal }) => {
     signal.throwIfAborted();
-    const listed = await entities.list(wish, { limit: 10 });
-    const wishes = sortWishesByDemand(
-      caller
-        ? listed
-        : listed.filter((entry) => entry.metadata.status !== "declined"),
-    );
+    const ranked = await entities.list(wish, {
+      sort: [
+        { field: "requested", direction: "desc" },
+        { field: "updated", direction: "desc" },
+      ],
+    });
+    // Declined wishes go before the ten are taken, so they use up no place.
+    const wishes = caller
+      ? ranked
+      : ranked.filter((entry) => entry.metadata.status !== "declined");
     return {
-      items: wishes.map((entry) => ({
+      items: wishes.slice(0, TOP_WISHES).map((entry) => ({
         id: entry.id,
         name: entry.metadata.title,
         count: entry.metadata.requested,
-        priority: entry.metadata.priority,
-        status: entry.metadata.status,
+        ...(caller && {
+          priority: entry.metadata.priority,
+          status: entry.metadata.status,
+        }),
       })),
     };
   });

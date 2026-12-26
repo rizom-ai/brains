@@ -60,6 +60,21 @@ export async function verifyDashboardSummary(page: Bun.WebView): Promise<void> {
       throw new Error(
         "Skill summaries changed into links or lost their positive marker",
       );
+    const wishes = [
+      ...document.querySelectorAll<HTMLElement>(".public-wishes-card li"),
+    ];
+    if (
+      wishes.length !== 2 ||
+      wishes.some(
+        (row) =>
+          row.querySelector("a") !== null ||
+          row.scrollWidth > row.clientWidth + 1 ||
+          !/^\d+ requests?$/.test(
+            row.querySelector("small")?.textContent ?? "",
+          ),
+      )
+    )
+      throw new Error("Top Wishes lost a title or its request count");
     const longLabel = link.querySelector("strong");
     const longBadge = link.querySelector("small");
     if (!longLabel || !longBadge)

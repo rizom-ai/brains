@@ -11,8 +11,8 @@ type WishWidgetDataSchema = z.ZodObject<{
       id: z.ZodString;
       name: z.ZodString;
       count: z.ZodNumber;
-      priority: typeof wishPrioritySchema;
-      status: typeof wishStatusSchema;
+      priority: z.ZodOptional<typeof wishPrioritySchema>;
+      status: z.ZodOptional<typeof wishStatusSchema>;
     }>
   >;
 }>;
@@ -23,8 +23,9 @@ export const wishWidgetDataSchema: WishWidgetDataSchema = z.object({
       id: z.string(),
       name: z.string(),
       count: z.number().int().nonnegative(),
-      priority: wishPrioritySchema,
-      status: wishStatusSchema,
+      // Left out for a viewer nobody signed in.
+      priority: wishPrioritySchema.optional(),
+      status: wishStatusSchema.optional(),
     }),
   ),
 });
@@ -67,13 +68,16 @@ export const topWishesWidget: DashboardWidgetDefinition<
           id: wish.id,
           title: wish.name,
           count: wish.count,
-          badges: [
-            { label: wish.priority, tone: priorityTone(wish.priority) },
-            {
-              label: wish.status,
-              tone: wish.status === "done" ? "good" : "neutral",
-            },
-          ],
+          ...(wish.priority &&
+            wish.status && {
+              badges: [
+                { label: wish.priority, tone: priorityTone(wish.priority) },
+                {
+                  label: wish.status,
+                  tone: wish.status === "done" ? "good" : "neutral",
+                },
+              ],
+            }),
         })),
       },
     ],
