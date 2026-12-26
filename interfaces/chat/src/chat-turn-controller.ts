@@ -1,5 +1,9 @@
 import type { ChatHost } from "./chat-host";
-import { spaceNoticeActionContract, type DoorSpeaker } from "@brains/contracts";
+import {
+  isDoorAccount,
+  spaceNoticeActionContract,
+  type DoorSpeaker,
+} from "@brains/contracts";
 import {
   captureUrlViaAgent,
   matchSpaceSelector,
@@ -14,7 +18,7 @@ import type {
 import { answeringTo } from "./answering";
 import type { ChatInputBuilder } from "./chat-input-builder";
 import { roomEntryAttachment, type ReadEntry } from "./room-entry";
-import { resolveOwnIdentity, resolveSpeaker } from "./chat-identity";
+import { isOfTeam, resolveOwnIdentity, resolveSpeaker } from "./chat-identity";
 import type {
   ChatIdentityAccess,
   ChatIdentityResolution,
@@ -109,6 +113,8 @@ interface ChatTurnControllerDeps {
     account: string,
   ) => Promise<DoorSpeaker | undefined>;
   channelNames: ChannelNames;
+  /** Whether someone on Matrix is of the team, wherever they write. */
+  isMatrixTeammate: (userId: string) => Promise<boolean>;
   /** Who can read along, read anew for every answer. */
   placeOf: (thread: PlacedThread) => Promise<Place>;
   readEntry: ReadEntry;
@@ -279,13 +285,13 @@ export class ChatTurnController {
       if (!shouldHandleChatAction(event.thread, platformConfig)) return;
       // A configured space trusts whoever writes there, guests too. Undo asks
       // for the clicker's own level, wherever they click.
-      const { isAnchor, permissionLevel } = await resolveOwnIdentity(
+      const clicker = await resolveOwnIdentity(
         context.permissions,
         platform,
         event.user.userId,
         this.deps.identityAccess(),
       );
-      if (!isAnchor && permissionLevel === "public") {
+      if (!isOfTeam(clicker)) {
         await event.thread.post(
           formatChatNoticePayload(
             "Only team members can undo a record.",
@@ -411,6 +417,7 @@ export class ChatTurnController {
               thread,
               channelName,
               event,
+              await this.fromTeam(platform, thread, [event.user]),
               identity.principal,
             ),
             ...(attachments.length > 0 ? { attachments } : {}),
@@ -488,6 +495,7 @@ export class ChatTurnController {
         thread,
         await this.deps.channelNames.nameOf(thread),
         event,
+        await this.fromTeam(platform, thread, [event.user]),
         identity.principal,
       ),
     });
@@ -586,6 +594,44 @@ export class ChatTurnController {
     );
   }
 
+  /**
+   * Whether everything these people wrote is the team's own words. It goes by
+   * each one's own level, not by what the place lets anyone there do.
+   */
+  private async fromTeam(
+    platform: ChatPlatform,
+    thread: ChatThread,
+    authors: Pick<Message["author"], "userId">[],
+  ): Promise<boolean> {
+    const known = await Promise.all(
+      authors.map(({ userId }) => this.isTeammate(platform, thread, userId)),
+    );
+    return known.every(Boolean);
+  }
+
+  private async isTeammate(
+    platform: ChatPlatform,
+    thread: ChatThread,
+    userId: string,
+  ): Promise<boolean> {
+    if (platform === "matrix" && !isDoorAccount(userId))
+      return this.deps.isMatrixTeammate(userId);
+    // Through a connected channel, someone is who they are in that channel.
+    const speaker =
+      platform === "matrix"
+        ? await this.deps.doorSpeaker(nativeChannelId(thread.id) ?? "", userId)
+        : { platform, person: userId };
+    if (!speaker) return false;
+    return isOfTeam(
+      await resolveOwnIdentity(
+        this.deps.host.context.permissions,
+        speaker.platform,
+        speaker.person,
+        this.deps.identityAccess(),
+      ),
+    );
+  }
+
   private async stopTyping(thread: ChatThread): Promise<void> {
     if (!this.getPlatformConfig(thread)?.showTypingIndicator) return;
     const roomId = nativeChannelId(thread.id);
@@ -645,6 +691,10 @@ export class ChatTurnController {
       userId: message.author.userId,
       permissionLevel: userPermissionLevel,
     };
+    const fromTeam = await this.fromTeam(platform, thread, [
+      message.author,
+      ...(context?.skipped ?? []).map(({ author }) => author),
+    ]);
     const place = await this.deps.placeOf(thread);
     const agentInput = await this.deps.chatInputBuilder.build(
       platform,
@@ -693,6 +743,7 @@ export class ChatTurnController {
                 thread,
                 channelName,
                 message,
+                fromTeam,
                 undefined,
                 identity.principal,
               ),
@@ -728,6 +779,7 @@ export class ChatTurnController {
               thread,
               channelName,
               message,
+              fromTeam,
               coalescedInput.metadata,
               identity.principal,
             ),
@@ -801,6 +853,7 @@ export class ChatTurnController {
         channelName,
         spaceThreadId,
         message,
+        await this.fromTeam(platform, thread, [message.author]),
         identity.principal,
         contentLevel(place, {
           userId: message.author.userId,

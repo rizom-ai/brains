@@ -152,12 +152,19 @@ export const conversationMessageSourceSchema: z.ZodObject<{
   channelId: z.ZodOptional<z.ZodString>;
   channelName: z.ZodOptional<z.ZodString>;
   threadId: z.ZodOptional<z.ZodString>;
+  fromTeam: z.ZodOptional<z.ZodBoolean>;
   metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
 }> = z.object({
   messageId: z.string().optional(),
   channelId: z.string().optional(),
   channelName: z.string().optional(),
   threadId: z.string().optional(),
+  /**
+   * Whether all of it is what team members said, by their own level when they
+   * said it. What the place lets anyone there do does not count. Absent when
+   * a guest said any of it, and when nobody looked.
+   */
+  fromTeam: z.boolean().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 

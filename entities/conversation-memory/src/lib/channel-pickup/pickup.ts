@@ -30,6 +30,7 @@ import {
   commentsOnlyFor,
   entryOf,
   groupOf,
+  markGuestWords,
   sourcePositionOf,
 } from "./messages";
 import { claimEntityType, pickUpClaims } from "./claims";
@@ -549,14 +550,18 @@ export async function pickUpChannel(
   const key = batchKey(conversationId, groupId);
   const context = positioned.filter(({ position }) => position < from);
   const fresh = positioned.filter(({ position }) => position >= from);
+  // A record is made only from what the team said.
+  const heard = markGuestWords(positioned);
+  const heardContext = heard.filter(({ position }) => position < from);
+  const heardFresh = heard.filter(({ position }) => position >= from);
   const own = fresh.length
     ? await ownCards(deps, conversationId, key, from)
     : [];
   const { items, updates, withdrawals } =
     fresh.length && !forComments
       ? await deps.extractor.extract({
-          context,
-          fresh,
+          context: heardContext,
+          fresh: heardFresh,
           members: (await deps.members()).filter(
             ({ id }) => !group || group.userIds.has(id),
           ),
@@ -772,8 +777,8 @@ export async function pickUpChannel(
               ...(channelName ? { channelName } : {}),
             },
             key,
-            context,
-            fresh,
+            context: heardContext,
+            fresh: heardFresh,
             rejected,
             own: current.own ?? {},
             stillClaimed,

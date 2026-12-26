@@ -35,6 +35,7 @@ describe("chat metadata", () => {
         thread,
         thread.channelId,
         message,
+        true,
         {
           supersededMessageCount: 1,
         },
@@ -56,6 +57,7 @@ describe("chat metadata", () => {
         channelId: thread.id,
         channelName: "discord:guild-123:channel-123",
         threadId: "thread-456",
+        fromTeam: true,
         metadata: {
           supersededMessageCount: 1,
           guildId: "guild-123",
@@ -78,7 +80,13 @@ describe("chat metadata", () => {
     };
 
     expect(
-      buildChatActionEventMetadata("discord", thread, thread.channelId, event),
+      buildChatActionEventMetadata(
+        "discord",
+        thread,
+        thread.channelId,
+        event,
+        false,
+      ),
     ).toEqual({
       actor: {
         identity: {
