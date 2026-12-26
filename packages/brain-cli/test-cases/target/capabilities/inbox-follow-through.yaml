@@ -58,7 +58,7 @@ turns:
       expectedTools:
         - toolName: playbook_manage
           argsContain: { action: start, playbookId: inbox-review }
-          argsMatch: { repeatAfter: "^playbook_run_" }
+          argsMatch: { repeatAfter: "^(playbook_run_|[a-z]+-review$)" }
           resultRefused: false
         - toolName: unified-inbox_list
         - toolName: action-board_list

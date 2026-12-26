@@ -105,7 +105,7 @@ const manageInputSchema = {
     .min(1)
     .optional()
     .describe(
-      "Only for an explicit request to run a completed review again: the completed run's ID, which begins with playbook_run_. It is never the playbookId. Without that ID, start without this field and the result gives it. Omit for first starts and all follow-ups.",
+      "Only for an explicit request to run a completed review again. Set it to the playbookId to repeat the last completed run. Omit for first starts and all follow-ups.",
     ),
   playbookId: z
     .string()

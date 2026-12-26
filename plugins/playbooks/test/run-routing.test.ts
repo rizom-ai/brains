@@ -448,6 +448,27 @@ describe("a repeat review that was abandoned", () => {
       error: expect.stringContaining(id),
     });
   });
+
+  it("takes the review's own name as its last completed run", async () => {
+    const test = await fixture();
+    await test.start("board-review");
+    await test.reply();
+    const first = await test.runOf("board-review");
+    const again = async (): Promise<PlaybookStatusResponse["activeRun"]> =>
+      data(
+        await test.manage({
+          action: "start",
+          playbookId: "board-review",
+          repeatAfter: "board-review",
+        }),
+      ).activeRun;
+    const second = await again();
+    expect(second).toMatchObject({ status: "active" });
+    expect(second?.id).not.toBe(first.id);
+
+    // Sent twice, it continues the repeat rather than starting a third.
+    expect((await again())?.id).toBe(second?.id ?? "");
+  });
 });
 
 describe("a caller below a guide's audience", () => {

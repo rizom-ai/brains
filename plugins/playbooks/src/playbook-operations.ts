@@ -327,7 +327,10 @@ To finish or resume: this supersedes a previous pause on this review. Refresh ${
       );
       const resumed = open?.outdated ? undefined : open?.run;
       const last = isReview && !resumed ? completed : undefined;
-      if (input.repeatAfter && input.repeatAfter !== last?.id) {
+      // The review's own name can only mean its last completed run here.
+      const repeatAfter =
+        input.repeatAfter === input.playbookId ? last?.id : input.repeatAfter;
+      if (repeatAfter && repeatAfter !== last?.id) {
         return {
           success: false,
           code: "invalid_input",
@@ -336,7 +339,7 @@ To finish or resume: this supersedes a previous pause on this review. Refresh ${
             : "Nothing started. There is no completed run to repeat here. Leave out repeatAfter to start or continue this one.",
         };
       }
-      if (last && !input.repeatAfter && !open && !abandonedSince) {
+      if (last && !repeatAfter && !open && !abandonedSince) {
         // No currentState: its closing prompt would stop the tool loop and
         // replay the old ending instead of answering the new question.
         return {
