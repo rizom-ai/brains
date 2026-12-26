@@ -31,6 +31,8 @@ export type EditorMode =
   | {
       kind: "create";
       prefix?: EntityIdPath | null;
+      /** Inbox titles must never become file names or navigation hints. */
+      inboxId?: string;
       segment?: string;
       /** The file name is the title's, until one is typed by hand. */
       segmentFollowsTitle?: boolean;
@@ -53,7 +55,9 @@ export function editorDocumentKey(
 }
 
 export function creationIdPath(mode: EditorMode): EntityIdPath | null {
-  if (mode.kind !== "create" || mode.segment === undefined) return null;
+  if (mode.kind !== "create") return null;
+  if (mode.inboxId) return [mode.inboxId];
+  if (mode.segment === undefined) return null;
   return mode.prefix
     ? [mode.prefix[0], ...mode.prefix.slice(1), mode.segment]
     : [mode.segment];
@@ -93,6 +97,7 @@ export type EditorWorkflowAction =
       singleton?: boolean;
       /** Content handed over to the new entry counts as unsaved work. */
       prefilled?: boolean;
+      inboxId?: string;
       draft: Record<string, unknown>;
       body?: string | undefined;
       prefix?: EntityIdPath | null;
@@ -109,6 +114,7 @@ export type EditorWorkflowAction =
   /** Unsaved edits kept in this browser, brought back over the open entry. */
   | {
       type: "draftRestored";
+      inboxId?: string;
       needsReview?: boolean;
       writtenFrom?: string[] | undefined;
       draft: Record<string, unknown>;
@@ -366,6 +372,7 @@ export function editorWorkflowReducer(
               body: action.body ?? "",
             },
           }),
+          ...(action.inboxId && { inboxId: action.inboxId }),
           ...(action.prefix !== undefined && {
             prefix: action.prefix,
             segment: segmentFromTitle(action.draft["title"]),
@@ -443,6 +450,10 @@ export function editorWorkflowReducer(
         ? state
         : {
             ...state,
+            ...(state.mode.kind === "create" &&
+              action.inboxId && {
+                mode: { kind: "create", inboxId: action.inboxId },
+              }),
             draft: { ...state.draft, ...action.draft },
             body: action.body,
             ...(state.versions &&

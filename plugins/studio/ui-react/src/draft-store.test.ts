@@ -6,6 +6,7 @@ import {
   forgetDraft,
   keepDraft,
   recoverDraft,
+  unfinishedWork,
 } from "./draft-store";
 
 /** A browser's storage, in memory. */
@@ -45,6 +46,29 @@ describe("draft recovery storage", () => {
       savedAt: at,
     });
     expect(draftKey("usr_sam", "post:field-notes")).not.toBe(key);
+  });
+
+  it("lists only recent locations, newest first, without returning local text", () => {
+    const storage = memoryStorage();
+    const draft = {
+      draft: { title: "Private" },
+      body: "Prose",
+      savedAt: at,
+      secretFields: [],
+    };
+    storage.setItem(draftKey("usr_alex", "note:bad"), "invalid");
+    keepDraft(storage, key, { ...draft, savedAt: at - DRAFT_RETENTION_MS });
+    keepDraft(storage, draftKey("usr_alex", "note:a:b"), draft);
+    keepDraft(storage, draftKey("usr_alex", "post:create"), {
+      ...draft,
+      savedAt: at + 1,
+    });
+    keepDraft(storage, draftKey("usr_alex.other", "post:mine"), draft);
+    keepDraft(storage, draftKey("usr_sam", "post:other"), draft);
+    expect(unfinishedWork(storage, "usr_alex", at + 1)).toEqual([
+      { entityType: "post", id: null, savedAt: at + 1 },
+      { entityType: "note", id: "a:b", savedAt: at },
+    ]);
   });
 
   it("never stores a field that holds a credential", () => {

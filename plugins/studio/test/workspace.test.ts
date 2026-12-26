@@ -220,6 +220,7 @@ describe("optional Studio workspaces", () => {
             entityType: "note",
             title: "Review the proposal",
             body: "A collaboration proposal needs an operator decision.",
+            visibility: "restricted",
             source: { label: "Open the Inbox item", href: "entity://note/new" },
           },
         },

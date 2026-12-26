@@ -9,7 +9,7 @@ theme: Capture and retain what people know
 title: Edit content in a browser
 # At alpha.1190 field suggestions apply to connection forms only, not content editors.
 canDo: Add and change notes, pages, posts and profile details in Studio, the brain's web workspace, with forms, a preview and writing tools
-feature: "`studio` (web bundle): Library with fixed content and Insights sections, document editor, Markdown toggle (Ctrl/⌘+/), single-row phone bar with title editing, bottom writing tools and Details sheet"
+feature: "`studio` (web bundle): Library with fixed content and Insights sections, document editor with current-query link selection and browser draft recovery, Markdown toggle (Ctrl/⌘+/), single-row phone bar with title editing, bottom writing tools and Details sheet"
 # Guide review: the choice applies to pending chat writes, not direct editor saves.
 packages:
   - "@brains/studio"

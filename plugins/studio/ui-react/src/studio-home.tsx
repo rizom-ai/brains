@@ -6,14 +6,21 @@ import { useAppFetch } from "@brains/app-ui-react";
 import type * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  useEffect,
+  useState,
   useSyncExternalStore,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
 } from "react";
 import { STUDIO_CHAT_ROUTE_PATH } from "../../src/chat-workspace";
-import { studioCollectionPath, studioEntityPath } from "../../src/studio-paths";
-import { ApiError } from "./api";
+import { draftKey, unfinishedWork, type DraftLocation } from "./draft-store";
+import {
+  studioCreatePath,
+  studioCollectionPath,
+  studioEntityPath,
+} from "../../src/studio-paths";
+import { ApiError, type EntityDetail, type EntityTypeInfo } from "./api";
 import { studioKeys } from "./queries";
 import { getStudioRouterBasePath } from "./studio-router";
 import type { StudioHome, StudioHomeAttention } from "../../src/home-contract";
@@ -31,7 +38,12 @@ import { StudioStatus } from "./studio-status";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { usePhoneLayout } from "./use-phone-layout";
 import { useNoteDrafts } from "./studio-note-drafts";
-import { errorMessage, formatUpdated, studioPrincipalId } from "./ui-utils";
+import {
+  entityTitle,
+  errorMessage,
+  formatUpdated,
+  studioPrincipalId,
+} from "./ui-utils";
 
 /** How often Home asks again while it stays open. */
 const HOME_REFRESH_MS = 15_000;
@@ -40,6 +52,7 @@ const CONVERSATION_LIMIT = 2;
 
 export interface StudioHomeProps {
   role: AuthAccountRole;
+  types?: readonly EntityTypeInfo[];
   /** They may not make a note public. */
   noPublicNotes?: boolean | undefined;
   /** Opens a Studio path in place. */
@@ -152,6 +165,110 @@ function NeedsYou(props: {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** Recovery is browser-only. Recheck the saved entry before showing its
+ * title; opening a link still goes through normal Restore and review. */
+function Unfinished(
+  props: Pick<StudioHomeProps, "types" | "onNavigate"> & { owner: string },
+): ReactElement | null {
+  const api = useStudioApi();
+  const { owner, types } = props;
+  const [items, setItems] = useState<
+    (DraftLocation & { title: string; href: string })[]
+  >([]);
+  useEffect(() => {
+    if (!types) return;
+    let revision = 0;
+    const refresh = async (): Promise<void> => {
+      const request = ++revision;
+      let locations: DraftLocation[];
+      try {
+        locations = unfinishedWork(window.localStorage, owner, Date.now());
+      } catch {
+        setItems([]);
+        return;
+      }
+      const base = getStudioRouterBasePath();
+      const candidates = locations
+        .flatMap((location) => {
+          const type = types.find((t) => t.entityType === location.entityType);
+          const access = type?.capabilities;
+          return type &&
+            access?.canRead &&
+            (location.id ? access.canUpdate : access.canCreate)
+            ? [{ location, type }]
+            : [];
+        })
+        .slice(0, 4);
+      const rows = await Promise.all(
+        candidates.map(async ({ location, type }) => {
+          const { entityType, id } = location;
+          if (!id)
+            return {
+              ...location,
+              title: `New ${type.singularLabel}`,
+              href: studioCreatePath(base, entityType),
+            };
+          let entry: EntityDetail;
+          try {
+            entry = await api.fetchEntity(entityType, id);
+          } catch {
+            // Never reveal a local title if read access can't be confirmed.
+            // Leave the recovery copy untouched for the next visit.
+            return null;
+          }
+          if (
+            entry.id !== id ||
+            entry.entityType !== entityType ||
+            entry.frozen ||
+            entry.superseded
+          )
+            return null;
+          return {
+            ...location,
+            title: entityTitle(entry),
+            href: studioEntityPath(base, entityType, id),
+          };
+        }),
+      );
+      if (request === revision) setItems(rows.filter((row) => row !== null));
+    };
+    const changed = (event: StorageEvent): void => {
+      if (!event.key || event.key.startsWith(draftKey(owner, "")))
+        void refresh();
+    };
+    void refresh();
+    window.addEventListener("storage", changed);
+    window.addEventListener("focus", refresh);
+    return (): void => {
+      revision++;
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [api, owner, types]);
+  if (!items.length) return null;
+  return (
+    <section aria-labelledby="home-unfinished" style={{ marginBottom: 28 }}>
+      <h2 id="home-unfinished" className={cx(styles.bandHead)}>
+        Resume unfinished work
+      </h2>
+      {items.map((item) => (
+        <HomeLink
+          key={item.href}
+          href={item.href}
+          onNavigate={props.onNavigate}
+          className={cx(styles.card)}
+        >
+          <span className={cx(styles.cardMeta)}>
+            <span className={cx(styles.draftBadge)}>Unsaved</span>
+            {`This browser, ${formatUpdated(new Date(item.savedAt).toISOString())}`}
+          </span>
+          <p className={cx(styles.cardTitle)}>{item.title}</p>
+        </HomeLink>
+      ))}
     </section>
   );
 }
@@ -497,6 +614,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
     refetchInterval: HOME_REFRESH_MS,
   });
   const { conversations, unavailable } = useConversations(props.chatApiPath);
+  const owner = studioPrincipalId();
   if (!data) {
     return (
       <main className={cx(styles.page)}>
@@ -533,6 +651,14 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
       <div className={cx(styles.columns)}>
         <NeedsYou items={data.needsYou} onNavigate={props.onNavigate} />
         <div>
+          {owner && props.types && (
+            <Unfinished
+              key={owner}
+              owner={owner}
+              types={props.types}
+              onNavigate={props.onNavigate}
+            />
+          )}
           <Continue
             drafts={data.drafts}
             conversations={conversations}

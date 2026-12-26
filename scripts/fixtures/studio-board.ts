@@ -60,6 +60,7 @@ function boardContextFor(context: ServicePluginContext): BoardContext {
       return { view, changes: view, canUpdate: true };
     },
     entityService: context.entityService,
+    inbox: context.inbox,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),
       getGroupings: () => [

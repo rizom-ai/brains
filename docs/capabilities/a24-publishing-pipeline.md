@@ -8,8 +8,8 @@ id: A24
 theme: Publishing and external presence
 title: Publishing pipeline
 # At alpha.1190 a LinkedIn setup link neither saves settings nor schedules a post.
-canDo: Start a post draft from a saved note, then queue, schedule or retry publication from one board
-feature: "`@brains/content-pipeline`, Studio: Create draft from note keeps the original and requires an audience; editor publishing actions check the reviewed version and let you reload it after a failed confirmation; Publishing shows failures first with reasons and available retries, then drafts, queued or scheduled entries and publication history; optional scheduler pause in Capabilities"
+canDo: Start a post draft from a saved note or Chat reply, then queue, schedule or retry publication from one board
+feature: "`@brains/content-pipeline`, Studio: Create draft from a note or Chat reply keeps the original and requires an audience; editor publishing actions check the reviewed version and let you reload it after a failed confirmation; Publishing shows failures first with reasons and available retries, then drafts, queued or scheduled entries and publication history; optional scheduler pause in Capabilities"
 # Guide review: submitting a save to a guide does not approve publication.
 packages:
   - "@brains/content-pipeline"
