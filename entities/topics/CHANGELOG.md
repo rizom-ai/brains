@@ -1,5 +1,17 @@
 # @brains/topics
 
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- Updated dependencies [[`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540)]:
+  - @brains/contracts@0.2.0-alpha.1250
+  - @brains/sdk@0.2.0-alpha.1250
+  - @rizom/brain-ui@0.2.0-alpha.1250
+  - @brains/atproto-contracts@0.2.0-alpha.1250
+  - @brains/content-formatters@0.2.0-alpha.1250
+  - @brains/utils@0.2.0-alpha.1250
+
 ## 0.2.0-alpha.1249
 
 ### Patch Changes
