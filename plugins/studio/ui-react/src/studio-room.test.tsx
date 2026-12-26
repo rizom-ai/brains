@@ -14,6 +14,7 @@ import { act, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
+import { watchRequests } from "../../test/fixtures/settled";
 import { createStudioQueryClient } from "./query-client";
 import { NewConversation } from "./new-conversation";
 import { RoomList } from "./room-list";
@@ -79,18 +80,22 @@ function Providers({ children }: { children: ReactNode }): ReactElement {
   );
 }
 
+const { watch, held, settle } = watchRequests();
+
 const api = new StudioApi({
   basePath: "/studio",
-  fetch: async (input, init): Promise<Response> => {
+  fetch: watch(async (input, init): Promise<Response> => {
     const url = new URL(String(input), "http://brain.test");
     if (url.pathname.endsWith("/room-news")) {
       if (url.searchParams.get("seen") === `v${version}`) {
-        await new Promise<void>((resolve, reject) => {
-          wake = resolve;
-          init?.signal?.addEventListener("abort", () =>
-            reject(new Error("aborted")),
-          );
-        });
+        await held(
+          new Promise<void>((resolve, reject) => {
+            wake = resolve;
+            init?.signal?.addEventListener("abort", () =>
+              reject(new Error("aborted")),
+            );
+          }),
+        );
       }
       return Response.json({ seen: `v${version}` });
     }
@@ -166,14 +171,8 @@ const api = new StudioApi({
         ? { messages: older }
         : { messages, edits, ...(older.length > 0 && { before: "older" }) },
     );
-  },
+  }),
 });
-
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 15));
-  });
-}
 
 async function show(
   room: Room = ROOM,

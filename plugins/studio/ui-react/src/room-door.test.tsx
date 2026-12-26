@@ -16,6 +16,7 @@ import { StudioApi } from "./api";
 import { createStudioQueryClient } from "./query-client";
 import { roomPreview, whoReads } from "./room-words";
 import { StudioApiProvider } from "./studio-api-context";
+import { watchRequests } from "../../test/fixtures/settled";
 import { StudioRoom } from "./studio-room";
 
 const ROOM: Room = {
@@ -76,18 +77,21 @@ let missing: string[];
 let asked: string[];
 let changes: RoomDoorChangeInput["change"][];
 
+const { watch, held, settle } = watchRequests();
 const api = new StudioApi({
   basePath: "/studio",
-  fetch: async (input, init): Promise<Response> => {
+  fetch: watch(async (input, init): Promise<Response> => {
     const url = new URL(String(input), "http://brain.test");
     const path = url.pathname.split("/").at(-1) ?? "";
     asked.push(path);
     if (path === "room-news") {
       // Nothing more happens in the room.
       if (url.searchParams.has("seen"))
-        await new Promise((_, reject) =>
-          init?.signal?.addEventListener("abort", () =>
-            reject(new Error("aborted")),
+        await held(
+          new Promise((_, reject) =>
+            init?.signal?.addEventListener("abort", () =>
+              reject(new Error("aborted")),
+            ),
           ),
         );
       return Response.json({ seen: "1" });
@@ -106,14 +110,9 @@ const api = new StudioApi({
           ...(outcome === "not-allowed" && { missing }),
         })
       : Response.json({ error: "no" }, { status: 503 });
-  },
+  }),
 });
 
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 15));
-  });
-}
 async function show(room: Room = ROOM, isAdmin = true): Promise<void> {
   await act(async () =>
     root.render(

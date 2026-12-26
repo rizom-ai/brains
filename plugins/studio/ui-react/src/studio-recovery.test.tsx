@@ -10,6 +10,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi, type EntityDetail } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
+import { watchRequests } from "../../test/fixtures/settled";
 const bootstrapWindow = new Window();
 const restoreBootstrap = installGlobals({
   window: bootstrapWindow,
@@ -23,6 +24,7 @@ await bootstrapWindow.happyDOM.close();
 // file in this process a document that no longer works.
 restoreBootstrap();
 
+const { watch, settle } = watchRequests();
 let restoreGlobals: RestoreGlobals;
 let windowInstance: Window;
 let root: Root;
@@ -58,9 +60,7 @@ async function click(text: string): Promise<void> {
     .at(-1);
   if (!button) throw new Error(`Missing button: ${text}`);
   await act(async () => button.click());
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  });
+  await settle();
 }
 
 it("describes save state without confusing dirty edits with a previous successful save", () => {
@@ -139,15 +139,12 @@ it("preserves the draft after a failed comparison and replaces it only after exp
   const replacements: EntityDetail[] = [];
   const api = new StudioApi({
     basePath: "/studio",
-    fetch: Object.assign(
-      async () => {
-        reads += 1;
-        return reads === 1
-          ? new Response("Unavailable", { status: 503 })
-          : Response.json({ entity: latest });
-      },
-      { preconnect: globalThis.fetch.preconnect },
-    ),
+    fetch: watch(async () => {
+      reads += 1;
+      return reads === 1
+        ? new Response("Unavailable", { status: 503 })
+        : Response.json({ entity: latest });
+    }),
   });
   await act(async () =>
     root.render(
@@ -214,30 +211,27 @@ it("resolves the conflict that holds a refused save, from the comparison", async
   const replacements: EntityDetail[] = [];
   const api = new StudioApi({
     basePath: "/studio",
-    fetch: Object.assign(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (String(input).endsWith("/api/conflicts")) {
-          const request: unknown = JSON.parse(String(init?.body));
-          resolved.push(request);
-          if (leaves && !String(init?.body).includes("keepHere"))
-            return Response.json(
-              {
-                error: "The site leaves it out. Save anyway?",
-                code: "kept-here",
-                acknowledgement: "kept-here",
-              },
-              { status: 412 },
-            );
-          // Applying makes the kept version the current one.
-          if (JSON.stringify(request).includes('"apply"')) {
-            stored.current = { ...original, body: "My unsaved changes" };
-          }
-          return Response.json({ resolved: true });
+    fetch: watch(async (input, init) => {
+      if (String(input).endsWith("/api/conflicts")) {
+        const request: unknown = JSON.parse(String(init?.body));
+        resolved.push(request);
+        if (leaves && !String(init?.body).includes("keepHere"))
+          return Response.json(
+            {
+              error: "The site leaves it out. Save anyway?",
+              code: "kept-here",
+              acknowledgement: "kept-here",
+            },
+            { status: 412 },
+          );
+        // Applying makes the kept version the current one.
+        if (JSON.stringify(request).includes('"apply"')) {
+          stored.current = { ...original, body: "My unsaved changes" };
         }
-        return Response.json({ entity: stored.current });
-      },
-      { preconnect: globalThis.fetch.preconnect },
-    ),
+        return Response.json({ resolved: true });
+      }
+      return Response.json({ entity: stored.current });
+    }),
   });
   const render = async (): Promise<void> =>
     act(async () =>

@@ -13,6 +13,7 @@ import { createStudioQueryClient } from "./query-client";
 import { StudioApiProvider } from "./studio-api-context";
 import { StudioAskBeside } from "./studio-ask-beside";
 import { StudioChatDraftStore } from "./studio-chat-drafts";
+import { watchRequests } from "../../test/fixtures/settled";
 
 const ADA = { id: "@ada:brain", name: "Ada", is: "you" as const };
 const BOB = { id: "@bob:brain", name: "Bob Reed" };
@@ -41,8 +42,24 @@ let dropped: number;
 let answers: unknown[];
 let applied: { text: string; fromBrains: readonly string[] }[];
 
-const fetch: AppFetch = async (input, init) => {
+const { watch, held, settle } = watchRequests();
+
+const fetch: AppFetch = watch(async (input, init) => {
   const { pathname } = new URL(String(input), "http://brain.test");
+  if (pathname === "/api/chat/uploads")
+    return Response.json({
+      id: "upload-6f1d2c3b-8a4e-4d5f-9b6a-7c8d9e0f1a2b",
+      ref: {
+        kind: "upload",
+        id: "upload-6f1d2c3b-8a4e-4d5f-9b6a-7c8d9e0f1a2b",
+      },
+      filename: "selection.md",
+      mediaType: "text/markdown",
+      sizeBytes: 12,
+      createdAt: "2026-12-24T12:00:00Z",
+      url: "/api/chat/uploads/passage",
+      downloadUrl: "/api/chat/uploads/passage?download=true",
+    });
   if (init?.method === "POST" && !pathname.endsWith("/room-seen"))
     posted.push({ path: pathname, body: JSON.parse(String(init.body)) });
   if (pathname === "/api/chat/context-sessions")
@@ -64,8 +81,10 @@ const fetch: AppFetch = async (input, init) => {
   if (pathname.endsWith("/room-messages"))
     return Response.json({ messages: [] });
   if (pathname.endsWith("/room-news"))
-    return new Promise((_resolve, reject) =>
-      init?.signal?.addEventListener("abort", () => reject(new Error("off"))),
+    return held(
+      new Promise((_resolve, reject) =>
+        init?.signal?.addEventListener("abort", () => reject(new Error("off"))),
+      ),
     );
   if (pathname.endsWith("/rooms") && init?.method === "POST") {
     view = { ...view, rooms: [...view.rooms, TALK] };
@@ -73,7 +92,7 @@ const fetch: AppFetch = async (input, init) => {
   }
   if (pathname.endsWith("/rooms")) return Response.json(view);
   return Response.json({});
-};
+});
 
 beforeEach(() => {
   windowInstance = new Window({ url: "http://brain.test/studio" });
@@ -99,9 +118,6 @@ afterEach(async () => {
   await windowInstance.happyDOM.close();
 });
 
-const settle = async (): Promise<void> => {
-  for (const _ of [1, 2, 3]) await act(async () => Bun.sleep(5));
-};
 async function show(
   more: { roomId?: string; selection?: AskSelection; project?: boolean } = {},
 ): Promise<void> {

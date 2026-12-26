@@ -42,9 +42,6 @@ async function render(api: StudioApi, source: string): Promise<void> {
       </StudioApiProvider>,
     ),
   );
-  await act(async () => {
-    await Bun.sleep(20);
-  });
 }
 
 async function settle(check: () => boolean): Promise<void> {
