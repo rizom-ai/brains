@@ -280,6 +280,11 @@ function shared(
   };
 }
 
+/** Whether only the team reads along there, so nobody who writes is a guest. */
+export function onlyTeamReads(place: Place): boolean {
+  return place.kind === "shared" && place.audience.permissionLevel !== "public";
+}
+
 /** Whether it could be one: the brain that has the room says if it is. */
 function isDoorAccountId(userId: string, bot: string): boolean {
   return isDoorAccount(userId) && serverOf(userId) === serverOf(bot);

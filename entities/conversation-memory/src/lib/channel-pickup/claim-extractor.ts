@@ -7,7 +7,9 @@ import type { MemoryContext } from "../memory-context";
 import { channelClaimExtractionSchema } from "./claim-schema";
 import {
   actorOf,
+  citable,
   formatLines,
+  hiddenLinesNote,
   labelOf,
   singleDay,
   speakerKey,
@@ -73,7 +75,8 @@ export function personOf(message: Message): MemoryActorReference | undefined {
 function participantsOf(
   messages: PositionedMessage[],
 ): Map<string, Participant> {
-  return messages.reduce((participants, { message }) => {
+  return messages.reduce((participants, { message, guestWords }) => {
+    if (guestWords) return participants;
     const key = speakerKey(message);
     if (!participants.has(key)) {
       participants.set(key, {
@@ -162,7 +165,7 @@ ${wording.recorded} this channel has already recorded:
 ${formatRecorded(input.recorded)}
 
 A message marked [with the brain] is a request to the brain or its answer;
-never cite one.
+never cite one.${hiddenLinesNote([...input.context, ...input.fresh])}
 
 First return language: the language the new messages are written in, by its
 English name. Judge it from the words of the messages alone; the speakers'
@@ -205,18 +208,13 @@ export class ChannelClaimExtractor {
   public async extract(
     input: ChannelClaimExtractionInput,
   ): Promise<ChannelClaimExtractionResult> {
-    if (input.fresh.length === 0) return { claims: [] };
+    const fresh = citable(input.fresh);
+    if (fresh.size === 0) return { claims: [] };
     const participants = participantsOf([...input.context, ...input.fresh]);
     const people = new Map(
       [...participants.values()].flatMap(({ ref, person }) =>
         person ? [[ref, person] as const] : [],
       ),
-    );
-    // Only the new messages the brain was not part of can be cited.
-    const fresh = new Map(
-      input.fresh
-        .filter((entry) => !entry.withBrain)
-        .map((entry) => [entry.position, entry.message]),
     );
 
     const recorded = new Map(

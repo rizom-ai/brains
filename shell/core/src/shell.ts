@@ -36,7 +36,7 @@ import {
   ProjectionJsonObjectSchema,
   resolvePrompt,
   toPublicAppInfo,
-  toPublicHealthInfo,
+  toOperatorHealthInfo,
   type IAttachmentsNamespace,
   type IChannelRegistry,
   type IInboxFollowUpRegistry,
@@ -264,6 +264,7 @@ export class Shell implements IShell {
               agentCapabilities: this.agentCapabilities,
               query: (prompt, context) => this.query(prompt, context),
               getAppInfo: () => this.getAppInfo(),
+              getReadiness: () => this.getRuntimeReadiness(),
               getCapacity: () => this.getCapacity(),
               pageUrlOf: (entry) =>
                 entityPageUrl(
@@ -916,7 +917,7 @@ export class Shell implements IShell {
             ({ plugin }) => plugin,
           ),
         getOperationalInfo: async () =>
-          toPublicHealthInfo(toPublicAppInfo(await this.getAppInfo())),
+          toOperatorHealthInfo(toPublicAppInfo(await this.getAppInfo())),
         getReadinessData: () => this.getRuntimeReadiness(),
       }),
       HTTP_HOST_ID,

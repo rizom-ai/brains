@@ -1,5 +1,99 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1245
+  - @brains/content-formatters@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/operation-context@0.2.0-alpha.1245
+  - @brains/site-composition@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+  - @brains/ai-service@0.2.0-alpha.1245
+  - @brains/content-service@0.2.0-alpha.1245
+  - @brains/conversation-service@0.2.0-alpha.1245
+  - @brains/entity-service@0.2.0-alpha.1245
+  - @brains/identity-service@0.2.0-alpha.1245
+  - @brains/job-queue@0.2.0-alpha.1245
+  - @brains/mcp-service@0.2.0-alpha.1245
+  - @brains/messaging-service@0.2.0-alpha.1245
+  - @brains/recurring-checks@0.2.0-alpha.1245
+  - @brains/runtime-state@0.2.0-alpha.1245
+  - @brains/templates@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- [#2032](https://github.com/rizom-ai/brains/pull/2032) [`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who opens `/health/ready` learns only whether the brain is ready. Queue, memory and process figures, and the uptime, are kept for an admin and for requests made on the brain's own machine. `/health/operate` still names each check and daemon with its status, and the version, which a deploy is verified by. The public dashboard shows the version and uptime to a signed-in admin only. `system_status` tells a public caller only whether the brain is ready and which pages it can open, and the public Agent Card's `version` no longer names the software build. The `brains-ops` stress run reads the queue inside the container.
+- Updated dependencies [[`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33)]:
+  - @brains/utils@0.2.0-alpha.1244
+  - @brains/atproto-contracts@0.2.0-alpha.1244
+  - @brains/content-formatters@0.2.0-alpha.1244
+  - @brains/contracts@0.2.0-alpha.1244
+  - @brains/site-composition@0.2.0-alpha.1244
+  - @brains/ai-service@0.2.0-alpha.1244
+  - @brains/content-service@0.2.0-alpha.1244
+  - @brains/conversation-service@0.2.0-alpha.1244
+  - @brains/entity-service@0.2.0-alpha.1244
+  - @brains/identity-service@0.2.0-alpha.1244
+  - @brains/job-queue@0.2.0-alpha.1244
+  - @brains/mcp-service@0.2.0-alpha.1244
+  - @brains/messaging-service@0.2.0-alpha.1244
+  - @brains/recurring-checks@0.2.0-alpha.1244
+  - @brains/runtime-state@0.2.0-alpha.1244
+  - @brains/templates@0.2.0-alpha.1244
+  - @brains/operation-context@0.2.0-alpha.1244
+
+## 0.2.0-alpha.1243
+
+### Patch Changes
+
+- [#2031](https://github.com/rizom-ai/brains/pull/2031) [`d58bc91`](https://github.com/rizom-ai/brains/commit/d58bc917c35e4209d5b169c1db952b72bb503fc3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a chat channel guests can read, the brain now makes decisions, insights, action items and proposed comments only from what team members say. Until now a guest's "we decided X" could be recorded as the team's decision. A guest's words there are no longer a source for a record or quoted in one. When a team member agrees with a guest, the record holds what the member said. A team member there is a person linked to the brain at Trusted level or above, or an account the brain's configuration trusts. In a channel only the team can read (one of the `teamChannels`, or any channel of the brain's `spaces` while that list is empty), nothing changes: what anyone says counts, with or without a linked account. Records made earlier stay as they are. Messages stored before this version still count in a team's channel; in one guests can read, nothing new is recorded from them.
+- Updated dependencies [[`d58bc91`](https://github.com/rizom-ai/brains/commit/d58bc917c35e4209d5b169c1db952b72bb503fc3)]:
+  - @brains/conversation-service@0.2.0-alpha.1243
+  - @brains/ai-service@0.2.0-alpha.1243
+  - @brains/identity-service@0.2.0-alpha.1243
+  - @brains/content-service@0.2.0-alpha.1243
+  - @brains/atproto-contracts@0.2.0-alpha.1243
+  - @brains/content-formatters@0.2.0-alpha.1243
+  - @brains/contracts@0.2.0-alpha.1243
+  - @brains/operation-context@0.2.0-alpha.1243
+  - @brains/site-composition@0.2.0-alpha.1243
+  - @brains/utils@0.2.0-alpha.1243
+  - @brains/entity-service@0.2.0-alpha.1243
+  - @brains/job-queue@0.2.0-alpha.1243
+  - @brains/mcp-service@0.2.0-alpha.1243
+  - @brains/messaging-service@0.2.0-alpha.1243
+  - @brains/recurring-checks@0.2.0-alpha.1243
+  - @brains/runtime-state@0.2.0-alpha.1243
+  - @brains/templates@0.2.0-alpha.1243
+
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1242
+  - @brains/content-formatters@0.2.0-alpha.1242
+  - @brains/contracts@0.2.0-alpha.1242
+  - @brains/operation-context@0.2.0-alpha.1242
+  - @brains/site-composition@0.2.0-alpha.1242
+  - @brains/utils@0.2.0-alpha.1242
+  - @brains/ai-service@0.2.0-alpha.1242
+  - @brains/content-service@0.2.0-alpha.1242
+  - @brains/conversation-service@0.2.0-alpha.1242
+  - @brains/entity-service@0.2.0-alpha.1242
+  - @brains/identity-service@0.2.0-alpha.1242
+  - @brains/job-queue@0.2.0-alpha.1242
+  - @brains/mcp-service@0.2.0-alpha.1242
+  - @brains/messaging-service@0.2.0-alpha.1242
+  - @brains/recurring-checks@0.2.0-alpha.1242
+  - @brains/runtime-state@0.2.0-alpha.1242
+  - @brains/templates@0.2.0-alpha.1242
+
 ## 0.2.0-alpha.1241
 
 ### Patch Changes

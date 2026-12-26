@@ -1,5 +1,78 @@
 # @brains/core
 
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/image@0.2.0-alpha.1245
+  - @brains/operation-context@0.2.0-alpha.1245
+  - @brains/site-composition@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+  - @brains/http-host@0.2.0-alpha.1245
+  - @brains/plugins@0.2.0-alpha.1245
+  - @brains/recurring-checks@0.2.0-alpha.1245
+  - @brains/runtime-state@0.2.0-alpha.1245
+  - @brains/scheduler@0.2.0-alpha.1245
+  - @brains/templates@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- [#2032](https://github.com/rizom-ai/brains/pull/2032) [`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who opens `/health/ready` learns only whether the brain is ready. Queue, memory and process figures, and the uptime, are kept for an admin and for requests made on the brain's own machine. `/health/operate` still names each check and daemon with its status, and the version, which a deploy is verified by. The public dashboard shows the version and uptime to a signed-in admin only. `system_status` tells a public caller only whether the brain is ready and which pages it can open, and the public Agent Card's `version` no longer names the software build. The `brains-ops` stress run reads the queue inside the container.
+- Updated dependencies [[`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33)]:
+  - @brains/http-host@0.2.0-alpha.1244
+  - @brains/plugins@0.2.0-alpha.1244
+  - @brains/utils@0.2.0-alpha.1244
+  - @brains/image@0.2.0-alpha.1244
+  - @brains/atproto-contracts@0.2.0-alpha.1244
+  - @brains/contracts@0.2.0-alpha.1244
+  - @brains/site-composition@0.2.0-alpha.1244
+  - @brains/recurring-checks@0.2.0-alpha.1244
+  - @brains/runtime-state@0.2.0-alpha.1244
+  - @brains/scheduler@0.2.0-alpha.1244
+  - @brains/templates@0.2.0-alpha.1244
+  - @brains/operation-context@0.2.0-alpha.1244
+
+## 0.2.0-alpha.1243
+
+### Patch Changes
+
+- Updated dependencies [[`d58bc91`](https://github.com/rizom-ai/brains/commit/d58bc917c35e4209d5b169c1db952b72bb503fc3)]:
+  - @brains/plugins@0.2.0-alpha.1243
+  - @brains/image@0.2.0-alpha.1243
+  - @brains/http-host@0.2.0-alpha.1243
+  - @brains/atproto-contracts@0.2.0-alpha.1243
+  - @brains/contracts@0.2.0-alpha.1243
+  - @brains/operation-context@0.2.0-alpha.1243
+  - @brains/site-composition@0.2.0-alpha.1243
+  - @brains/utils@0.2.0-alpha.1243
+  - @brains/recurring-checks@0.2.0-alpha.1243
+  - @brains/runtime-state@0.2.0-alpha.1243
+  - @brains/scheduler@0.2.0-alpha.1243
+  - @brains/templates@0.2.0-alpha.1243
+
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1242
+  - @brains/contracts@0.2.0-alpha.1242
+  - @brains/image@0.2.0-alpha.1242
+  - @brains/operation-context@0.2.0-alpha.1242
+  - @brains/site-composition@0.2.0-alpha.1242
+  - @brains/utils@0.2.0-alpha.1242
+  - @brains/http-host@0.2.0-alpha.1242
+  - @brains/plugins@0.2.0-alpha.1242
+  - @brains/recurring-checks@0.2.0-alpha.1242
+  - @brains/runtime-state@0.2.0-alpha.1242
+  - @brains/scheduler@0.2.0-alpha.1242
+  - @brains/templates@0.2.0-alpha.1242
+
 ## 0.2.0-alpha.1241
 
 ### Patch Changes

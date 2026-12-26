@@ -13,6 +13,11 @@ export interface PositionedMessage {
    * The brain acts on those itself, so nothing is picked up from them.
    */
   withBrain?: boolean | undefined;
+  /**
+   * Said by a guest, or by the brain where it may repeat one. Nothing is
+   * recorded from it, and the model is not shown what it says.
+   */
+  guestWords?: boolean | undefined;
 }
 
 /** A speaker as the model is shown them: a reference (p1, p2…) and a name. */
@@ -91,6 +96,82 @@ export function labelOf(message: Message): string {
   );
 }
 
+/**
+ * Whether a person's message counts as the team's. Where guests can read, it
+ * is stored at the public level and counts only when marked as the team's.
+ * One stored above that was said where only the team reads, or in a room
+ * kept for it: a message from before the mark still counts there.
+ */
+function isTeamWords(message: Message): boolean {
+  const { data } = conversationMessageMetadataSchema.safeParse(
+    message.metadata,
+  );
+  const level = data?.["userPermissionLevel"];
+  return (
+    data?.source?.fromTeam === true ||
+    data?.keptRoom === true ||
+    level === "trusted" ||
+    level === "admin"
+  );
+}
+
+/**
+ * The messages with those marked that are not the team's own words: every
+ * one that does not count as the team's, and each answer of the brain after
+ * one, which can repeat it. An answer the messages open with may follow one that
+ * is not among them.
+ */
+export function markGuestWords(
+  messages: PositionedMessage[],
+): PositionedMessage[] {
+  const [first] = messages;
+  return messages.reduce<{
+    marked: PositionedMessage[];
+    guestSpoke: boolean;
+    answersUnseen: boolean;
+  }>(
+    ({ marked, guestSpoke, answersUnseen }, entry) => {
+      const said = entry.message.role === "user";
+      const guestWords = said
+        ? !isTeamWords(entry.message)
+        : guestSpoke || answersUnseen;
+      return {
+        marked: [...marked, guestWords ? { ...entry, guestWords } : entry],
+        guestSpoke: guestSpoke || (said && guestWords),
+        answersUnseen: answersUnseen && !said,
+      };
+    },
+    {
+      marked: [],
+      guestSpoke: false,
+      answersUnseen: first !== undefined && first.position > 1,
+    },
+  ).marked;
+}
+
+/** The new messages something can be recorded from, by position. */
+export function citable(fresh: PositionedMessage[]): Map<number, Message> {
+  return new Map(
+    fresh
+      .filter(({ withBrain, guestWords }) => !withBrain && !guestWords)
+      .map(({ position, message }) => [position, message]),
+  );
+}
+
+/** What a prompt says of the lines it does not show, when it has any. */
+export function hiddenLinesNote(
+  messages: PositionedMessage[],
+  tooLittle = "do not say what was agreed\nor taken on, there is nothing to record",
+): string {
+  return messages.some(({ guestWords }) => guestWords)
+    ? `
+
+A line that reads ${NOT_SHOWN} was said by someone outside the team, or by the
+brain after them. Never cite one, and never guess what it said. When someone
+answers one, go by their own words alone: if those ${tooLittle}.`
+    : "";
+}
+
 /** The chat app's own id of a stored message, to pin it there. */
 export function chatMessageIdOf(message: Message): string | undefined {
   const parsed = conversationMessageMetadataSchema.safeParse(message.metadata);
@@ -119,6 +200,8 @@ export function titleKey(title: string): string {
     .trim();
 }
 
+const NOT_SHOWN = "[not shown]";
+
 /** The messages as numbered lines, each with its speaker, dated when asked. */
 export function formatLines(
   messages: PositionedMessage[],
@@ -127,7 +210,8 @@ export function formatLines(
 ): string {
   if (messages.length === 0) return "(none)";
   return messages
-    .map(({ position, message, withBrain }) => {
+    .map(({ position, message, withBrain, guestWords }) => {
+      if (guestWords) return `${position}. ${NOT_SHOWN}`;
       const speaker = speakers.get(speakerKey(message));
       const day = datedLines ? dayOf(message.timestamp) : undefined;
       return `${position}. ${day ? `[${day}] ` : ""}${speaker?.label ?? message.role} (${speaker?.ref ?? "?"})${withBrain ? " [with the brain]" : ""}: ${message.content}`;

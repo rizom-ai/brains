@@ -45,7 +45,7 @@ function message(position: number, name: string, content: string): Message {
         role: "user",
         displayName: name,
       },
-      source: { messageId: `discord-${position}` },
+      source: { messageId: `discord-${position}`, fromTeam: true },
       spaceId: "discord:1466",
     },
   };

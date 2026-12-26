@@ -1,5 +1,89 @@
 # @brains/app
 
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1245
+  - @brains/sdk@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/site-composition@0.2.0-alpha.1245
+  - @brains/theme-base@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+  - @brains/conversation-service@0.2.0-alpha.1245
+  - @brains/core@0.2.0-alpha.1245
+  - @brains/entity-service@0.2.0-alpha.1245
+  - @brains/job-queue@0.2.0-alpha.1245
+  - @brains/mcp-service@0.2.0-alpha.1245
+  - @brains/messaging-service@0.2.0-alpha.1245
+  - @brains/plugins@0.2.0-alpha.1245
+  - @brains/runtime-state@0.2.0-alpha.1245
+  - @brains/templates@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- Updated dependencies [[`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33)]:
+  - @brains/core@0.2.0-alpha.1244
+  - @brains/plugins@0.2.0-alpha.1244
+  - @brains/utils@0.2.0-alpha.1244
+  - @brains/chat-repl@0.2.0-alpha.1244
+  - @brains/sdk@0.2.0-alpha.1244
+  - @brains/contracts@0.2.0-alpha.1244
+  - @brains/site-composition@0.2.0-alpha.1244
+  - @brains/conversation-service@0.2.0-alpha.1244
+  - @brains/entity-service@0.2.0-alpha.1244
+  - @brains/job-queue@0.2.0-alpha.1244
+  - @brains/mcp-service@0.2.0-alpha.1244
+  - @brains/messaging-service@0.2.0-alpha.1244
+  - @brains/runtime-state@0.2.0-alpha.1244
+  - @brains/templates@0.2.0-alpha.1244
+  - @brains/theme-base@0.2.0-alpha.1244
+
+## 0.2.0-alpha.1243
+
+### Patch Changes
+
+- Updated dependencies [[`d58bc91`](https://github.com/rizom-ai/brains/commit/d58bc917c35e4209d5b169c1db952b72bb503fc3)]:
+  - @brains/conversation-service@0.2.0-alpha.1243
+  - @brains/plugins@0.2.0-alpha.1243
+  - @brains/core@0.2.0-alpha.1243
+  - @brains/chat-repl@0.2.0-alpha.1243
+  - @brains/sdk@0.2.0-alpha.1243
+  - @brains/contracts@0.2.0-alpha.1243
+  - @brains/site-composition@0.2.0-alpha.1243
+  - @brains/theme-base@0.2.0-alpha.1243
+  - @brains/utils@0.2.0-alpha.1243
+  - @brains/entity-service@0.2.0-alpha.1243
+  - @brains/job-queue@0.2.0-alpha.1243
+  - @brains/mcp-service@0.2.0-alpha.1243
+  - @brains/messaging-service@0.2.0-alpha.1243
+  - @brains/runtime-state@0.2.0-alpha.1243
+  - @brains/templates@0.2.0-alpha.1243
+
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1242
+  - @brains/sdk@0.2.0-alpha.1242
+  - @brains/contracts@0.2.0-alpha.1242
+  - @brains/site-composition@0.2.0-alpha.1242
+  - @brains/theme-base@0.2.0-alpha.1242
+  - @brains/utils@0.2.0-alpha.1242
+  - @brains/conversation-service@0.2.0-alpha.1242
+  - @brains/core@0.2.0-alpha.1242
+  - @brains/entity-service@0.2.0-alpha.1242
+  - @brains/job-queue@0.2.0-alpha.1242
+  - @brains/mcp-service@0.2.0-alpha.1242
+  - @brains/messaging-service@0.2.0-alpha.1242
+  - @brains/plugins@0.2.0-alpha.1242
+  - @brains/runtime-state@0.2.0-alpha.1242
+  - @brains/templates@0.2.0-alpha.1242
+
 ## 0.2.0-alpha.1241
 
 ### Patch Changes

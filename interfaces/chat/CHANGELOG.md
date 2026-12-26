@@ -1,5 +1,42 @@
 # @brains/chat
 
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1245
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- Updated dependencies [[`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33)]:
+  - @brains/utils@0.2.0-alpha.1244
+  - @brains/sdk@0.2.0-alpha.1244
+  - @brains/contracts@0.2.0-alpha.1244
+
+## 0.2.0-alpha.1243
+
+### Patch Changes
+
+- [#2031](https://github.com/rizom-ai/brains/pull/2031) [`d58bc91`](https://github.com/rizom-ai/brains/commit/d58bc917c35e4209d5b169c1db952b72bb503fc3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In a chat channel guests can read, the brain now makes decisions, insights, action items and proposed comments only from what team members say. Until now a guest's "we decided X" could be recorded as the team's decision. A guest's words there are no longer a source for a record or quoted in one. When a team member agrees with a guest, the record holds what the member said. A team member there is a person linked to the brain at Trusted level or above, or an account the brain's configuration trusts. In a channel only the team can read (one of the `teamChannels`, or any channel of the brain's `spaces` while that list is empty), nothing changes: what anyone says counts, with or without a linked account. Records made earlier stay as they are. Messages stored before this version still count in a team's channel; in one guests can read, nothing new is recorded from them.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1243
+  - @brains/contracts@0.2.0-alpha.1243
+  - @brains/utils@0.2.0-alpha.1243
+
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1242
+  - @brains/contracts@0.2.0-alpha.1242
+  - @brains/utils@0.2.0-alpha.1242
+
 ## 0.2.0-alpha.1241
 
 ### Patch Changes

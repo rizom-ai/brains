@@ -84,6 +84,43 @@ describe("deleteEntity with an expected content hash", () => {
     ).not.toBeNull();
   });
 
+  test("checks all references but discloses only those readable by this reviewer", async () => {
+    const { entityService } = ctx;
+    await retirement();
+    const request = {
+      entityType: "note",
+      id: "older-file",
+      visibilityScope: "public",
+      replacementId: "newer-file",
+    } as const;
+    expect(
+      (await entityService.reviewArtifact(request, async () => false))?.kind,
+    ).toBe("unused");
+    expect(
+      await entityService.reviewArtifact(request, async () => true),
+    ).toMatchObject({ kind: "used", uses: [] });
+    await entityService.createEntity({
+      entity: {
+        ...createNoteInput(
+          { title: "Secret", content: "older-file", tags: [] },
+          "secret",
+        ),
+        visibility: "restricted",
+      },
+    });
+    expect(
+      await entityService.reviewArtifact(request, async () => false),
+    ).toMatchObject({ kind: "used", uses: [] });
+    expect(
+      await entityService.reviewArtifact(
+        { ...request, visibilityScope: "restricted" },
+        async () => false,
+      ),
+    ).toMatchObject({
+      kind: "used",
+      uses: [{ entityType: "note", id: "secret" }],
+    });
+  });
   test("a replacement removed before retirement keeps the original", async () => {
     const request = await retirement();
     await ctx.entityService.deleteEntity({

@@ -121,6 +121,10 @@ export interface ServicePluginContext extends BasePluginContext {
 
   /** Full entity service with write operations */
   readonly entityService: ServiceEntityService;
+  /** Studio's cross-store check, without disclosing private conversations. */
+  reviewArtifact(
+    request: Parameters<ServiceEntityService["reviewArtifact"]>[0],
+  ): ReturnType<ServiceEntityService["reviewArtifact"]>;
 
   /**
    * Durable bulk-mutation coordination, for plugins that own a projection and
@@ -188,6 +192,18 @@ export function createServicePluginContext(
 
     entityService,
 
+    reviewArtifact: (
+      request,
+    ): ReturnType<ServiceEntityService["reviewArtifact"]> => {
+      if (pluginId !== "studio")
+        throw new Error("Only Studio reviews cleanup candidates");
+      return entityService.reviewArtifact(request, async (id) => {
+        const chats = shell.getConversationService();
+        if (!chats.mentionsArtifact)
+          throw new Error("Saved conversations unavailable");
+        return chats.mentionsArtifact(id);
+      });
+    },
     bulkMutations: entityService,
 
     entities: createEntitiesNamespace(shell),

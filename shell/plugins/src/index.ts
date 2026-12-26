@@ -803,17 +803,20 @@ export {
 export { AppInfoSchema, type AppInfo } from "./contracts/app-info";
 export { toPublicAppInfo } from "./base/public-app-info";
 export {
-  publicDaemonHealthSchema,
   publicHealthInfoSchema,
-  publicStatusInfoSchema,
+  toOperatorHealthInfo,
+  toOperatorRuntimeReadiness,
   toPublicHealthInfo,
+  toPublicOperationalStatus,
   toPublicRuntimeReadiness,
-  type PublicDaemonHealth,
+  type HealthCheckStatus,
+  type OperatorDaemonHealth,
+  type OperatorHealthInfo,
+  type OperatorProjectionCircuitSignal,
+  type OperatorRuntimeReadiness,
   type PublicHealthInfo,
-  type PublicProjectionCircuitSignal,
-  type PublicRuntimeHealthCheck,
+  type PublicOperationalStatus,
   type PublicRuntimeReadiness,
-  type PublicStatusInfo,
 } from "./contracts/public-health";
 export {
   OperationalHealthRegistry,

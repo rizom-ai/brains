@@ -1,6 +1,8 @@
 import { defineJobContract, type PublishMediaData } from "@brains/contracts";
 import {
   documentMetadataSchema,
+  normalizeDocumentId,
+  retirableRender,
   stageDocumentEntity,
   type DocumentMetadata,
   type StagedDocumentEntity,
@@ -20,9 +22,7 @@ import {
 } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import { parseMarkdown } from "@brains/utils/markdown";
-import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
-import { sha256Hex } from "@brains/utils/hash";
 
 type DocumentDefinition = EntityDefinition<
   "document",
@@ -33,8 +33,6 @@ type DocumentEntities = EntityJobHandleContext<unknown>["entities"];
 const DEFAULT_MAX_BYTES = 25 * 1024 * 1024;
 const DEFAULT_MAX_PAGE_COUNT = 20;
 const DEFAULT_TIMEOUT_MS = 60_000;
-const DOCUMENT_ID_MAX_LENGTH = 80;
-const DOCUMENT_ID_HASH_LENGTH = 10;
 
 const documentGenerationJobSchemaShape: {
   renderUrl: z.ZodOptional<z.ZodURL>;
@@ -401,21 +399,10 @@ async function retireEarlierRenders(
       !previous.content ||
       previous.visibility !== replacement.visibility ||
       Date.parse(previous.created) >= Date.parse(replacement.created) ||
-      metadata.origin !== "rendered" ||
-      metadata.status !== "draft" ||
-      metadata.sourceUploadId ||
-      metadata.superseded ||
-      metadata.descriptionSource === "owner" ||
-      !metadata.dedupKey ||
+      !retirableRender(previous.id, metadata) ||
       !isSameSourceAttachment(metadata, data)
     )
       continue;
-    // Before the marker existed, only the exact content-key id proves that
-    // this was an automatically named version. Keep ambiguous older files.
-    const versioned =
-      metadata.versionedRender ??
-      previous.id === normalizeDocumentId(metadata.dedupKey);
-    if (!versioned) continue;
     await runtime.retireAsset(previous, replacement);
   }
 }
@@ -626,22 +613,6 @@ export function getDocumentId(
       ? `${base}-${Date.now()}`
       : base;
   return normalizeDocumentId(idBase);
-}
-
-function normalizeDocumentId(base: string): string {
-  const slug =
-    slugify(base.replace(/[/:]+/g, " ")) || `document-${shortHash(base)}`;
-  if (slug.length <= DOCUMENT_ID_MAX_LENGTH) return slug;
-
-  const suffix = `-${shortHash(base)}`;
-  const prefix = slug
-    .slice(0, DOCUMENT_ID_MAX_LENGTH - suffix.length)
-    .replace(/-+$/g, "");
-  return `${prefix}${suffix}`;
-}
-
-function shortHash(value: string): string {
-  return sha256Hex(value).slice(0, DOCUMENT_ID_HASH_LENGTH);
 }
 
 function isDocumentReference(value: unknown): value is { id: string } {

@@ -15,7 +15,7 @@ import { internalFullScope } from "./internal-scope";
 import type { ProjectionStore } from "./projection-store";
 import { entities } from "./schema/entities";
 import { assertNotFrozen } from "./current-entities";
-import { canExpireStub } from "./generation-retention";
+import { canRemoveStub } from "./generation-retention";
 import type {
   BaseEntity,
   DeleteEntityRequest,
@@ -56,6 +56,9 @@ async function canRetire(
     prior.groups?.length ||
     prior.visibility !== next.visibility ||
     prior.created >= next.created ||
+    (guard.created !== undefined && guard.created !== prior.created) ||
+    (guard.replacementCreated !== undefined &&
+      guard.replacementCreated !== next.created) ||
     entityRevision(prior) !== guard.expectedRevision ||
     entityRevision(next) !== guard.replacementRevision
   )
@@ -64,26 +67,31 @@ async function canRetire(
   return unreferenced(db, entityType, id);
 }
 
-async function unreferenced(
+export function artifactMention(
+  entityType: string,
+  id: string,
+): ReturnType<typeof and> {
+  const names = [...new Set([id, encodeURIComponent(id)])];
+  return and(
+    or(ne(entities.entityType, entityType), ne(entities.id, id)),
+    or(
+      ...names.flatMap((value) => [
+        sql`instr(${entities.content}, ${value}) > 0`,
+        sql`instr(${entities.metadata}, ${value}) > 0`,
+      ]),
+    ),
+  );
+}
+
+export async function unreferenced(
   db: Pick<EntityDB, "select">,
   entityType: string,
   id: string,
 ): Promise<boolean> {
-  const names = [...new Set([id, encodeURIComponent(id)])];
   const [mention] = await db
     .select({ id: entities.id })
     .from(entities)
-    .where(
-      and(
-        or(ne(entities.entityType, entityType), ne(entities.id, id)),
-        or(
-          ...names.flatMap((value) => [
-            sql`instr(${entities.content}, ${value}) > 0`,
-            sql`instr(${entities.metadata}, ${value}) > 0`,
-          ]),
-        ),
-      ),
-    )
+    .where(artifactMention(entityType, id))
     .limit(1);
   return !mention;
 }
@@ -166,7 +174,8 @@ export class EntityDeletion {
     // Automatic retirement must never cascade through other records.
     if (
       (request.options?.retireIfUnused ||
-        request.options?.expiredStub !== undefined) &&
+        request.options?.expiredStub !== undefined ||
+        request.options?.reviewedStub !== undefined) &&
       plans.length !== 1
     )
       return false;
@@ -246,15 +255,11 @@ export class EntityDeletion {
           for (const plan of plans) {
             const { entityType, id, stored, options } = plan;
             if (
-              options?.expiredStub !== undefined &&
+              (options?.expiredStub !== undefined ||
+                options?.reviewedStub !== undefined) &&
               (!plan.prior ||
                 stored.frozen ||
-                !(await canExpireStub(
-                  transaction,
-                  entityType,
-                  id,
-                  options.expiredStub,
-                )) ||
+                !(await canRemoveStub(transaction, entityType, id, options)) ||
                 !(await unreferenced(transaction, entityType, id)))
             )
               throw new StaleEntityUpdateError();

@@ -571,6 +571,8 @@ export function createChatInterface(
           },
         },
       };
+      const isMatrixTeammate = (userId: string): Promise<boolean> =>
+        places.isTeammate(userId, effective.adapters.matrix?.userId ?? "");
       /** The bot that writes in a channel, and its app while there is one. */
       const botFor = (
         platform: ChatPlatform,
@@ -717,11 +719,7 @@ export function createChatInterface(
                     acceptMatrixInvite: matrixInviteDecision({
                       allowDMs: config.adapters.matrix.allowDMs,
                       peerTrust: () => runtime.auth(),
-                      isTeammate: (userId) =>
-                        places.isTeammate(
-                          userId,
-                          config.adapters.matrix?.userId ?? "",
-                        ),
+                      isTeammate: isMatrixTeammate,
                     }),
                   }
                 : {}),
@@ -837,6 +835,7 @@ export function createChatInterface(
           });
           return answer.status === "answered" ? answer.data.speaker : undefined;
         },
+        isMatrixTeammate,
         placeOf,
         readEntry: async (about, level): Promise<StudioEntryContext> => {
           const entry = await runtime.request(studioEntryContextContract, {

@@ -1,172 +1,29 @@
-import { documentMetadataSchema, documentOrigin } from "@brains/document";
+import { documentMetadataSchema, retirableRender } from "@brains/document";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import {
+  assetRefSchema,
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   hasPermission,
-  type RuntimeOperatorLinkTarget,
-  type RuntimeStudioWorkspaceData,
-  type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "@brains/sdk/internal/service-runtime";
-import { markdownBody } from "@brains/utils/markdown-frontmatter";
-import { truncateText } from "@brains/utils/string-utils";
-import { z } from "@brains/utils/zod";
+import {
+  STUDIO_CLEANUP_WORKSPACE_ID,
+  CLEANUP_PAGE_SIZE,
+  type CleanupCopy,
+  type CleanupPage,
+} from "./cleanup-contract";
+import { originalRefinement, canRetryRefine } from "./cleanup-retry";
+import { entityTypeLabels } from "./config";
+import { storedFormat } from "./document-file";
+import { canPerformEntityAction } from "./editor-access";
+import type { StudioRequestAccess } from "./editor-contracts";
+import { entityDisplayTitle } from "./entity-display-title";
 import type { StudioContext } from "./studio-context";
 
-export const STUDIO_CLEANUP_WORKSPACE_ID = "studio:cleanup";
+export { STUDIO_CLEANUP_WORKSPACE_ID };
 
-const reasons = {
-  earlier: "Earlier render",
-  failed: "Failed stub",
-  superseded: "Superseded",
-};
-const querySchema = z.object({
-  reason: z
-    .enum(["earlier", "failed", "superseded"])
-    .optional()
-    .catch(undefined),
-  offset: z.coerce.number().int().nonnegative().catch(0),
-});
-const PAGE_SIZE = 50;
-
-interface Candidate {
-  entity: BaseEntity;
-  reason: keyof typeof reasons;
-  newer?: BaseEntity;
-}
-
-// A failed publication still has a body. Only recognize the placeholders
-// written by the current generators, never every record with status failed.
-const stubTypes = new Set([
-  "note",
-  "refined-note",
-  "post",
-  "social-post",
-  "newsletter",
-  "case-study",
-  "deck",
-  "image",
-]);
-
-function isPlaceholder(entity: BaseEntity): boolean {
-  if (entity.entityType === "document" || entity.entityType === "image")
-    return entity.content === "";
-  const body = markdownBody(entity.content, { trim: true });
-  return entity.entityType === "deck"
-    ? body === `# ${entity.metadata["title"]}\n\n---`
-    : body === "";
-}
-
-/** Newest first by creation, not by the last edit to a file's description. */
-function documentCandidates(documents: BaseEntity[]): Candidate[] {
-  const newest = new Map<string, BaseEntity>();
-  const candidates: Candidate[] = [];
-  for (const entity of documents) {
-    const parsed = documentMetadataSchema.safeParse(entity.metadata);
-    if (!parsed.success) continue;
-    const metadata = parsed.data;
-    if (metadata.status === "failed") {
-      if (isPlaceholder(entity)) candidates.push({ entity, reason: "failed" });
-      continue;
-    }
-    const { sourceEntityType, sourceEntityId, attachmentType } = metadata;
-    if (
-      metadata.status === "pending" ||
-      !entity.content ||
-      documentOrigin(metadata) !== "rendered" ||
-      !sourceEntityType ||
-      !sourceEntityId ||
-      !attachmentType
-    )
-      continue;
-    const key = JSON.stringify([
-      sourceEntityType,
-      sourceEntityId,
-      attachmentType,
-    ]);
-    const newer = newest.get(key);
-    if (!newer) newest.set(key, entity);
-    else if (Date.parse(newer.created) > Date.parse(entity.created))
-      candidates.push({ entity, reason: "earlier", newer });
-  }
-  return candidates;
-}
-
-// Operator entity links have a shorter id bound than stored paths. A long
-// path is still worth listing; never truncate a link to a different entry.
-function entryLink({
-  entityType,
-  id,
-}: BaseEntity): RuntimeOperatorLinkTarget | undefined {
-  return id.length <= 120 ? { kind: "entity", entityType, id } : undefined;
-}
-
-async function loadCandidates(
-  service: StudioContext["entityService"],
-  actor: StudioWorkspaceActor,
-  reason: Candidate["reason"] | undefined,
-  signal?: AbortSignal,
-): Promise<Candidate[]> {
-  const candidates: Candidate[] = [];
-  for (const entityType of service.getEntityTypes()) {
-    const memory = entityType === "decision" || entityType === "insight";
-    const documents = entityType === "document";
-    if (!documents && !memory && !stubTypes.has(entityType)) continue;
-    if (
-      (!reason || reason === "superseded") &&
-      (documents || entityType === "note" || entityType === "refined-note")
-    ) {
-      const history = await service.listEntities({
-        entityType,
-        options: {
-          ...(signal && { signal }),
-          sortFields: [{ field: "created", direction: "desc" }],
-          filter: {
-            visibilityScope: actor.visibilityScope,
-            metadata: { superseded: true },
-          },
-        },
-      });
-      for (const entity of history)
-        candidates.push({ entity, reason: "superseded" });
-    }
-    const status = memory ? "superseded" : "failed";
-    const compareRenders = documents && (!reason || reason === "earlier");
-    if (reason && reason !== status && !compareRenders) continue;
-    const entries = await service.listEntities({
-      entityType,
-      options: {
-        ...(signal && { signal }),
-        sortFields: [{ field: "created", direction: "desc" }],
-        filter: {
-          visibilityScope: actor.visibilityScope,
-          ...(!compareRenders && { metadata: { status } }),
-        },
-      },
-    });
-    if (compareRenders) {
-      for (const item of documentCandidates(
-        entries.filter((e) => !e.metadata["superseded"]),
-      )) {
-        if (!reason || item.reason === reason) candidates.push(item);
-      }
-    } else {
-      for (const entity of entries) {
-        if (memory || (!entity.metadata["superseded"] && isPlaceholder(entity)))
-          candidates.push({ entity, reason: status });
-      }
-    }
-  }
-  return candidates.sort(
-    (a, b) => Date.parse(b.entity.created) - Date.parse(a.entity.created),
-  );
-}
-
-/** An inventory, not a deletion queue: even an earlier file may be in use. */
-export function createStudioCleanupWorkspace(
-  context: StudioContext,
-): StudioWorkspaceRegistration {
-  const { entityService, shapes } = context;
+/** Like Home, Studio draws this built-in workspace from its scoped route. */
+export function createStudioCleanupWorkspace(): StudioWorkspaceRegistration {
   return {
     id: STUDIO_CLEANUP_WORKSPACE_ID,
     pluginId: "studio",
@@ -177,74 +34,211 @@ export function createStudioCleanupWorkspace(
     section: "brain",
     entityTypes: [],
     accessHandler: (actor) => hasPermission(actor.userPermissionLevel, "admin"),
-    dataProvider: async (
-      actor,
-      rawQuery,
-      signal,
-    ): Promise<RuntimeStudioWorkspaceData> => {
-      const { reason, offset } = querySchema.parse(rawQuery ?? {});
-      const matching = await loadCandidates(
-        entityService,
-        actor,
-        reason,
-        signal,
-      );
-      const items = matching
-        .slice(offset, offset + PAGE_SIZE)
-        .map(({ entity, reason, newer }, index) => {
-          const target = newer && entryLink(newer);
-          return {
-            id: `entry-${offset + index}`,
-            title: truncateText(shapes.displayTitle(entity) ?? entity.id, 497),
-            metadata: [
-              reasons[reason],
-              truncateText(`${entity.entityType}/${entity.id}`, 497),
-              entity.created.slice(0, 10),
-            ],
-            link: entryLink(entity),
-            ...(target && { links: [{ label: "Newer render", target }] }),
-          };
-        });
-      return {
-        view: {
-          title: "Cleanup",
-          description:
-            "Review only. Earlier renders may still be in use. Nothing is removed here.",
-          blocks: [
-            {
-              type: "query",
-              id: "cleanup-filter",
-              controls: [
-                {
-                  key: "reason",
-                  label: "Reason",
-                  allLabel: "All reasons",
-                  value: reason,
-                  options: Object.entries(reasons).map(([value, label]) => ({
-                    value,
-                    label,
-                  })),
-                },
-              ],
-              ...(matching.length > PAGE_SIZE || offset > 0
-                ? {
-                    pagination: {
-                      offset,
-                      limit: PAGE_SIZE,
-                      total: matching.length,
-                    },
-                  }
-                : {}),
-            },
-            {
-              type: "list",
-              id: "cleanup-entries",
-              empty: "No matching entries to review.",
-              items,
-            },
-          ],
-        },
-      };
-    },
+    dataProvider: async () => ({ view: { title: "Cleanup", blocks: [] } }),
   };
+}
+
+type Review = NonNullable<Awaited<ReturnType<StudioContext["reviewArtifact"]>>>;
+export type Removable = Exclude<Review, { kind: "used" }>;
+export interface Candidate {
+  entityType: string;
+  id: string;
+  replacementId?: string;
+}
+
+/** Group only completed versions. A fixed file or an upload cannot stand in
+ * for the file we're promising to keep. */
+function renderKey(entity: BaseEntity, newer: boolean): string | undefined {
+  const parsed = documentMetadataSchema.safeParse(entity.metadata);
+  if (
+    !parsed.success ||
+    entity.entityType !== "document" ||
+    entity.frozen ||
+    !storedFormat(entity)
+  )
+    return undefined;
+  const m = parsed.data;
+  if (
+    !m.sourceEntityId ||
+    !m.sourceEntityType ||
+    !m.attachmentType ||
+    m.attachmentType === "uploaded" ||
+    m.origin !== "rendered" ||
+    !m.dedupKey ||
+    m.status !== "draft" ||
+    m.superseded ||
+    m.sourceUploadId ||
+    (newer ? !m.versionedRender : !retirableRender(entity.id, m))
+  )
+    return undefined;
+  return JSON.stringify([
+    entity.visibility,
+    m.sourceEntityType,
+    m.sourceEntityId,
+    m.attachmentType,
+    m.mimeType,
+  ]);
+}
+
+function file(entity: BaseEntity): CleanupCopy["older"] {
+  const m = documentMetadataSchema.parse(entity.metadata);
+  return {
+    id: entity.id,
+    title: m.title?.trim() ? m.title.trim() : m.filename,
+    created: entity.created,
+    format: storedFormat(entity)?.toUpperCase() ?? "File",
+    ...(m.pageCount && { pages: m.pageCount }),
+  };
+}
+
+/** Collect candidates at the reader's visibility only. The store, not this
+ * list or a failed status, decides whether a candidate can be offered. */
+async function* candidates(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  signal: AbortSignal,
+): AsyncGenerator<Candidate> {
+  for (const entityType of context.entityService.getEntityTypes()) {
+    if (!(await canPerformEntityAction(context, entityType, "delete", access)))
+      continue;
+    signal.throwIfAborted();
+    const filter = {
+      visibilityScope: access.visibilityScope,
+      ...(entityType !== "document" && { metadata: { status: "failed" } }),
+    };
+    const total = await context.entityService.countEntities({
+      entityType,
+      options: { filter },
+    });
+    const latest = new Map<string, string>();
+    // Bound memory use when many PDFs are stored inline.
+    const seen = new Set<string>();
+    for (let offset = 0; offset < total; offset += CLEANUP_PAGE_SIZE) {
+      const entries = await context.entityService.listEntities({
+        entityType,
+        options: {
+          limit: CLEANUP_PAGE_SIZE,
+          offset,
+          source: true,
+          signal,
+          sortFields: [{ field: "created", direction: "desc" }],
+          filter,
+        },
+      });
+      // A normal list can silently omit unreadable rows. Never call that a clean page.
+      if (entries.length !== Math.min(CLEANUP_PAGE_SIZE, total - offset))
+        throw new Error("Incomplete cleanup scan");
+      for (const entity of entries) {
+        const id = entity.id;
+        if (seen.has(id))
+          throw new Error("Library changed during cleanup scan");
+        seen.add(id);
+        if (entity.frozen || entity.metadata["superseded"]) continue;
+        if (entity.metadata["status"] === "failed") {
+          yield { entityType, id };
+          continue;
+        }
+        if (entityType !== "document") continue;
+        const key = renderKey(entity, false);
+        const replacementId = key && latest.get(key);
+        if (replacementId) yield { entityType, id, replacementId };
+        const current = renderKey(entity, true);
+        if (current && !latest.has(current)) latest.set(current, id);
+      }
+    }
+  }
+}
+
+export async function inspectCandidate(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  candidate: Candidate,
+): Promise<Review | null> {
+  const review = await context.reviewArtifact({
+    ...candidate,
+    visibilityScope: access.visibilityScope,
+  });
+  if (!review || review.kind === "failed") return review;
+  const { entity, replacement } = review;
+  const key = renderKey(entity, false);
+  if (
+    !key ||
+    key !== renderKey(replacement.entity, true) ||
+    !(Date.parse(entity.created) < Date.parse(replacement.entity.created))
+  )
+    return null;
+  const ref = assetRefSchema.safeParse(replacement.entity.content);
+  if (
+    ref.success &&
+    !(await context.entityService.statAsset(ref.data))?.sizeBytes
+  )
+    throw new Error("Replacement file unavailable");
+  return review;
+}
+
+export async function cleanupPage(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  offset: number,
+  signal: AbortSignal,
+  issue: (candidate: Candidate, review: Removable) => string,
+): Promise<CleanupPage> {
+  const page: CleanupPage = {
+    copies: [],
+    attempts: [],
+    protected: [],
+    more: false,
+  };
+  let seen = 0;
+  let jobs: Awaited<ReturnType<StudioContext["recentRefinements"]>> | undefined;
+  for await (const candidate of candidates(context, access, signal)) {
+    signal.throwIfAborted();
+    const review = await inspectCandidate(context, access, candidate);
+    if (!review || seen++ < offset) continue;
+    if (seen > offset + CLEANUP_PAGE_SIZE) {
+      page.more = true;
+      break;
+    }
+    const { entity } = review;
+    if (review.kind === "used") {
+      const uses = [];
+      for (const address of review.uses) {
+        if (
+          !context.entityService.getEntityTypes().includes(address.entityType)
+        )
+          continue;
+        const source = await context.entityService.getEntityRaw({
+          ...address,
+          visibilityScope: access.visibilityScope,
+          source: true,
+        });
+        if (source)
+          uses.push({
+            ...address,
+            title: entityDisplayTitle(context, source) ?? source.id,
+          });
+      }
+      page.protected.push({ file: file(entity), uses });
+    } else if (review.kind === "failed") {
+      if (entity.entityType === "refined-note")
+        jobs ??= await context.recentRefinements();
+      const input = jobs && originalRefinement(review, access, jobs);
+      page.attempts.push({
+        ...(input &&
+          (await canRetryRefine(context, access, input)) && {
+            retryable: true,
+          }),
+        ticket: issue(candidate, review),
+        type: entityTypeLabels(entity.entityType).label,
+        title: entityDisplayTitle(context, entity) ?? entity.id,
+        failedAt: review.failedAt,
+      });
+    } else
+      page.copies.push({
+        ticket: issue(candidate, review),
+        older: file(entity),
+        newer: file(review.replacement.entity),
+      });
+  }
+  return page;
 }
