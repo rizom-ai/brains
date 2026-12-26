@@ -11,5 +11,5 @@ bundles: [add-on]
 docs: [docs/seminars]
 maturity: Pilot
 note: only Rizom's own demo brains so far
-checkedAt: 0.2.0-alpha.1220 # Owners start seminars directly; an assistant cannot approve future messages from the chair. Changed: before a public entry leaves the site because it uses what another brain shared, the approval says so, and a site build names the section texts it leaves out; the claim holds as written.
+checkedAt: 0.2.0-alpha.1240 # Owners start seminars directly; an assistant cannot approve future messages from the chair. Changed: before a public entry leaves the site because it uses what another brain shared, the approval says so, and a site build names the section texts it leaves out; the claim holds as written.
 ---

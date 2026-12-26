@@ -31,7 +31,7 @@ import { StudioStatus } from "./studio-status";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { usePhoneLayout } from "./use-phone-layout";
 import { useNoteDrafts } from "./studio-note-drafts";
-import { errorMessage, formatUpdated } from "./ui-utils";
+import { errorMessage, formatUpdated, studioPrincipalId } from "./ui-utils";
 
 /** How often Home asks again while it stays open. */
 const HOME_REFRESH_MS = 15_000;
@@ -159,9 +159,14 @@ function NeedsYou(props: {
 function Continue(props: {
   drafts: StudioHome["drafts"];
   conversations: readonly ChatSession[];
+  unavailable: boolean;
   onNavigate: (href: string) => void;
 }): ReactElement | null {
-  if (props.drafts.length === 0 && props.conversations.length === 0)
+  if (
+    !props.unavailable &&
+    props.drafts.length === 0 &&
+    props.conversations.length === 0
+  )
     return null;
   return (
     <section aria-labelledby="home-continue">
@@ -182,6 +187,14 @@ function Continue(props: {
           <p className={cx(styles.cardTitle)}>{draft.title}</p>
         </HomeLink>
       ))}
+      {props.unavailable && (
+        <StudioStatus>
+          {props.conversations.length
+            ? "Showing earlier conversations. "
+            : "Conversations unavailable. "}
+          Trying again shortly.
+        </StudioStatus>
+      )}
       {props.conversations.map((session) => (
         <HomeLink
           key={session.id}
@@ -433,10 +446,20 @@ function Composer(props: {
  * The person's latest conversations, read from Chat's sessions route. The
  * Chat client stays in Chat's own lazy chunk, so Home asks the route itself.
  */
-function useConversations(apiPath: string | undefined): readonly ChatSession[] {
+function useConversations(apiPath: string | undefined): {
+  conversations: readonly ChatSession[];
+  unavailable: boolean;
+} {
   const appFetch = useAppFetch();
-  const { data } = useQuery({
-    queryKey: ["studio", "home", "conversations", apiPath ?? ""],
+  const { data, isError } = useQuery({
+    queryKey: [
+      "studio",
+      "home",
+      "conversations",
+      apiPath ?? "",
+      studioPrincipalId(),
+    ],
+    retry: false,
     queryFn: async () => {
       // Loaded with Chat, so the Chat contracts stay out of the first bundle.
       const { chatSessionsResponseSchema } =
@@ -445,15 +468,21 @@ function useConversations(apiPath: string | undefined): readonly ChatSession[] {
       const response = await (appFetch ?? fetch)(
         `${base}/sessions?limit=${CONVERSATION_LIMIT}`,
       );
-      if (!response.ok) return [];
-      return chatSessionsResponseSchema
-        .parse(await response.json())
-        .sessions.slice(0, CONVERSATION_LIMIT);
+      // Query retains the last successful read on transport or server failure.
+      // A denied read, login redirect or invalid response must clear old titles.
+      if (response.status >= 500) throw new Error("Conversations unavailable");
+      if (!response.ok || response.redirected) return null;
+      const parsed = chatSessionsResponseSchema.safeParse(
+        await response.json().catch(() => null),
+      );
+      return parsed.success
+        ? parsed.data.sessions.slice(0, CONVERSATION_LIMIT)
+        : null;
     },
     enabled: apiPath !== undefined,
     refetchInterval: HOME_REFRESH_MS,
   });
-  return data ?? [];
+  return { conversations: data ?? [], unavailable: isError || data === null };
 }
 
 /**
@@ -467,7 +496,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
     queryFn: () => api.fetchHome(),
     refetchInterval: HOME_REFRESH_MS,
   });
-  const conversations = useConversations(props.chatApiPath);
+  const { conversations, unavailable } = useConversations(props.chatApiPath);
   if (!data) {
     return (
       <main className={cx(styles.page)}>
@@ -507,6 +536,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
           <Continue
             drafts={data.drafts}
             conversations={conversations}
+            unavailable={unavailable}
             onNavigate={props.onNavigate}
           />
           <div style={{ marginTop: 28 }}>

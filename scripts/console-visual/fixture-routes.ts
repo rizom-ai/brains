@@ -394,6 +394,11 @@ export function createFixtureRoutes(
       ? json({ conversationId: "web-context-ask" })
       : undefined;
 
+  // As a brain without rooms answers.
+  const rooms: FixtureRoute = (_request, url) =>
+    url.pathname === "/studio/api/rooms"
+      ? Response.json({ rooms: [], people: [], teams: [], invitations: [] })
+      : undefined;
   const chatReaders: FixtureRoute = (_request, url) =>
     url.pathname === "/api/chat/sessions/sharing"
       ? json({
@@ -735,6 +740,14 @@ export function createFixtureRoutes(
       return json({
         entity: {
           ...entity,
+          ...(url.searchParams.get("id") === "archive-20" && {
+            id: "archive-20",
+            body: Array.from(
+              { length: 100 },
+              (_, index) =>
+                `## Section ${index + 1}\n\nA passage from the archive.`,
+            ).join("\n\n"),
+          }),
           ...(state.fromOtherBrains && {
             fromBrains: ["atlas.example"],
             canClearFromBrains: true,
@@ -897,6 +910,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
     busyChatStream,
     chatUploads,
     chatContextSessions,
+    rooms,
     chatReaders,
     chatMessages,
     studioShell,

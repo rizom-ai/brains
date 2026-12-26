@@ -97,7 +97,11 @@ export interface Room {
   teams?: RoomTeam[] | undefined;
   /** Everyone who can read it; without the brain where it is left out. */
   people: RoomPerson[];
-  /** Bounded personal attention window, newest first. Never a room history count. */
+  /**
+   * Personal attention window, newest first: the newest messages of others,
+   * and those further back on the page that name the reader. Never a room
+   * history count.
+   */
   recent?:
     | {
         id: string;
@@ -107,6 +111,15 @@ export interface Room {
         mentioned: boolean;
         fresh: boolean;
         thread?: string | undefined;
+      }[]
+    | undefined;
+  /** What they wrote themselves in that window, newest first, without its words. */
+  own?:
+    | {
+        id: string;
+        sentAt: number;
+        thread?: string | undefined;
+        replyTo?: string | undefined;
       }[]
     | undefined;
   /** The newest thing said, where the brain can tell. */
@@ -179,6 +192,9 @@ const roomMessageSchema: z.ZodType<RoomMessageView, RoomMessageView> = z.object(
   },
 );
 
+/** The newest messages of a room its list entry is made from. */
+export const ROOM_WINDOW = 60;
+
 export const roomSchema: z.ZodType<Room, Room> = z.object({
   id: z.string().min(1),
   kind: z.enum(["team", "group", "room", "person", "brain"]),
@@ -200,7 +216,18 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
         thread: z.string().optional(),
       }),
     )
-    .max(20)
+    .max(ROOM_WINDOW)
+    .optional(),
+  own: z
+    .array(
+      z.object({
+        id: z.string(),
+        sentAt: z.number(),
+        thread: z.string().optional(),
+        replyTo: z.string().optional(),
+      }),
+    )
+    .max(ROOM_WINDOW)
     .optional(),
   last: roomMessageSchema.optional(),
   unread: z.number().int().min(0).optional(),

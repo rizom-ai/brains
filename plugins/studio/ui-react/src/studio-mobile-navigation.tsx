@@ -91,6 +91,10 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
     {
       area: "home" as const,
       label: "Home",
+      // As on desktop, Inbox is already one summary under Needs you.
+      attention: overviewWorkspace
+        ? workspaceBadge(overviewWorkspace, props.workspaceBadges)
+        : undefined,
       options: [
         ...(overviewWorkspace
           ? [mobileWorkspaceOption(overviewWorkspace)]

@@ -10,6 +10,7 @@ import { readPreferredBodyMode } from "./studio-body-view";
 import { parseDriveConnect } from "./account/drive-connect";
 import { useDraftRecovery } from "./use-draft-recovery";
 import type { StudioWorkspaceInfo } from "./api";
+import type { StudioChatWorkspaceProps } from "./studio-chat-workspace";
 import type { AccountBootstrap } from "./account/account-view";
 import { StudioStatus } from "./studio-status";
 import { StudioGroupingView } from "./studio-groupings";
@@ -46,6 +47,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type ReactElement,
 } from "react";
 import {
@@ -146,19 +148,37 @@ const LazyCapabilities = lazy(() => import("./studio-capabilities"));
 const LazyProjects = lazy(() =>
   loadStudioWorkspace(() => import("./project-home")),
 );
-const LazyStudioChatWorkspace = lazy(() =>
-  loadStudioWorkspace(
-    async () => {
-      const module = await import("./studio-chat-workspace");
-      return { default: module.StudioChatWorkspace };
-    },
-    () => (
-      <StudioAppStatus message="Chat could not open.">
-        <StudioWorkspaceLoadRecovery />
-      </StudioAppStatus>
-    ),
-  ),
-);
+// Start the session reads as soon as the chunk arrives. A second Suspense
+// reveal after navigation can hold back mounting Chat for another 300ms.
+function LazyStudioChatWorkspace(
+  props: StudioChatWorkspaceProps,
+): ReactElement {
+  const [Chat, setChat] = useState<ComponentType<StudioChatWorkspaceProps>>();
+  useEffect(() => {
+    let active = true;
+    void loadStudioWorkspace<StudioChatWorkspaceProps>(
+      async () => {
+        const module = await import("./studio-chat-workspace");
+        return { default: module.StudioChatWorkspace };
+      },
+      () => (
+        <StudioAppStatus message="Chat could not open.">
+          <StudioWorkspaceLoadRecovery />
+        </StudioAppStatus>
+      ),
+    ).then((loaded) => {
+      if (active) setChat(() => loaded.default);
+    });
+    return (): void => {
+      active = false;
+    };
+  }, []);
+  return Chat ? (
+    <Chat {...props} />
+  ) : (
+    <StudioAppStatus message="Opening Chat…" />
+  );
+}
 
 export function studioChatSessionId(rawSearch: string): string | null {
   const value = new URLSearchParams(rawSearch).get("session")?.trim();
@@ -868,38 +888,35 @@ export function App(): ReactElement {
     return (
       <>
         {palette}
-        <Suspense fallback={<StudioAppStatus message="Opening Chat…" />}>
-          <LazyStudioChatWorkspace
-            libraryNavigation={libraryNavigation}
-            apiPath={activeWorkspace.chatApiPath}
-            canSearchEntries={principalRole() !== "public"}
-            isAdmin={principalRole() === "admin"}
-            draftStore={chatDraftStore}
-            onNavigationStateChange={setChatNavigation}
-            studioBasePath={studioBasePath}
-            sessionId={studioChatSessionId(routeSearch)}
-            roomId={studioChatRoomId(routeSearch)}
-            roomMessageId={studioChatMessageId(routeSearch)}
-            types={types}
-            workspaces={workspaces}
-            handoff={readStudioChatHandoffState(routeState)}
-            question={
-              pendingAsk &&
-              Reflect.get(routeState, "studioAsk") === pendingAsk.id
-                ? pendingAsk.text
-                : readStudioChatQuestionState(routeState)
-            }
-            onQuestionHandled={() => setPendingAsk(null)}
-            navigate={(href, options) => {
-              // Acknowledged internal transitions keep drafts intact; work is not abandoned.
-              router.history.push(href, options?.state, {
-                ignoreBlocker: options?.preserveWork === true,
-              });
-            }}
-            selectEntityType={selectEntityType}
-            selectWorkspace={selectWorkspace}
-          />
-        </Suspense>
+        <LazyStudioChatWorkspace
+          libraryNavigation={libraryNavigation}
+          apiPath={activeWorkspace.chatApiPath}
+          canSearchEntries={principalRole() !== "public"}
+          isAdmin={principalRole() === "admin"}
+          draftStore={chatDraftStore}
+          onNavigationStateChange={setChatNavigation}
+          studioBasePath={studioBasePath}
+          sessionId={studioChatSessionId(routeSearch)}
+          roomId={studioChatRoomId(routeSearch)}
+          roomMessageId={studioChatMessageId(routeSearch)}
+          types={types}
+          workspaces={workspaces}
+          handoff={readStudioChatHandoffState(routeState)}
+          question={
+            pendingAsk && Reflect.get(routeState, "studioAsk") === pendingAsk.id
+              ? pendingAsk.text
+              : readStudioChatQuestionState(routeState)
+          }
+          onQuestionHandled={() => setPendingAsk(null)}
+          navigate={(href, options) => {
+            // Acknowledged internal transitions keep drafts intact; work is not abandoned.
+            router.history.push(href, options?.state, {
+              ignoreBlocker: options?.preserveWork === true,
+            });
+          }}
+          selectEntityType={selectEntityType}
+          selectWorkspace={selectWorkspace}
+        />
         {navigationBlocker.status === "blocked" && (
           <ConfirmDialog
             mark="↩"

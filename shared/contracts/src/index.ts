@@ -907,6 +907,7 @@ export {
   roomOpenContract,
   roomOpenInputSchema,
   ROOM_NAME_MAX_LENGTH,
+  ROOM_WINDOW,
   roomsListContract,
   roomWaitContract,
   type Room,

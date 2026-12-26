@@ -69,9 +69,45 @@ export const roomStyles: Record<
   | "partActions"
   | "points"
   | "tick"
-  | "faceless",
+  | "faceless"
+  | "tools"
+  | "toolRow"
+  | "askField"
+  | "forYou"
+  | "forYouHead"
+  | "forYouNote"
+  | "waiting"
+  | "waitingLink",
   stylex.StyleXStyles
 > = stylex.create({
+  tools: { display: "flex", alignItems: "center", gap: 4, flexShrink: 0 },
+  askField: { minHeight: { default: 72, [PHONE]: 88 }, flexShrink: 0 },
+  toolRow: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 4,
+    flexShrink: 0,
+    paddingBlock: 2,
+    paddingInline: { default: 14, [PHONE]: 8 },
+  },
+  forYou: {
+    maxWidth: 640,
+    paddingBottom: 6,
+    marginBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--console-rule)",
+  },
+  forYouHead: { display: "flex", alignItems: "center", gap: 8 },
+  forYouNote: {
+    paddingInline: 16,
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    color: "var(--console-text-muted)",
+  },
+  waiting: { position: "relative", minWidth: 0 },
+  waitingLink: { textDecoration: "none", paddingInlineEnd: 44 },
   // People are round; rooms and the brain are square.
   face: {
     display: "inline-grid",
@@ -364,9 +400,12 @@ export const roomStyles: Record<
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
     gap: 8,
-    maxHeight: "44dvh",
+    // What does not fit scrolls; nothing in it is squeezed to fit.
+    gridAutoRows: "max-content",
+    maxHeight: { default: "44dvh", [PHONE]: "60dvh" },
     overflowY: "auto",
-    padding: 14,
+    paddingBlock: 14,
+    paddingInline: { default: 24, [PHONE]: 14 },
     overflowWrap: "anywhere",
     backgroundColor: "var(--console-card)",
     borderBottomWidth: 1,

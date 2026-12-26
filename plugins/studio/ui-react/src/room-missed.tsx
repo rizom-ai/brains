@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import type { Room } from "@brains/contracts";
+import { ROOM_WINDOW, type Room } from "@brains/contracts";
 import { Button } from "@brains/app-ui-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { RoomMissedAnswer } from "../../src/room-missed";
@@ -16,8 +16,6 @@ export interface RoomNews {
   first: string | undefined;
 }
 
-/** As many as the brain counts; there may be more. */
-const COUNTED = 20;
 /** Fewer are read faster than told. */
 const WORTH_TELLING = 5;
 
@@ -30,19 +28,16 @@ export function newsOf(room: Room): RoomNews | undefined {
 export function RoomMissed(props: {
   room: Room;
   news: RoomNews;
+  /** They asked for it, so it is told at once, however little is new. */
+  isAsked?: boolean;
+  onClose?: () => void;
 }): ReactElement | null {
-  const { room, news } = props;
+  const { room, news, isAsked = false, onClose } = props;
   const api = useStudioApi();
   const asked = useRef<AbortController>(null);
   const [state, setState] = useState<
     "offered" | "asking" | "failed" | "closed" | RoomMissedAnswer
   >("offered");
-  useEffect(() => (): void => asked.current?.abort(), []);
-  const isTellable =
-    room.access === "ready" &&
-    room.kind !== "brain" &&
-    room.people.some(({ is }) => is === "brain");
-  if (!isTellable || state === "closed") return null;
   const tell = (): void => {
     const controller = new AbortController();
     asked.current = controller;
@@ -59,6 +54,17 @@ export function RoomMissed(props: {
         },
       );
   };
+  const start = useRef(isAsked ? tell : undefined);
+  useEffect(() => {
+    start.current?.();
+    return (): void => asked.current?.abort();
+  }, []);
+  const isTellable =
+    room.access === "ready" &&
+    room.kind !== "brain" &&
+    room.people.some(({ is }) => is === "brain");
+  if (!isTellable || state === "closed") return null;
+  if (!isAsked && news.count < WORTH_TELLING) return null;
   const close = (
     <Button
       type="button"
@@ -68,22 +74,17 @@ export function RoomMissed(props: {
       onClick={() => {
         asked.current?.abort();
         setState("closed");
+        onClose?.();
       }}
     >
       ×
     </Button>
   );
   if (typeof state === "string") {
-    if (news.count < WORTH_TELLING && state === "offered")
-      return (
-        <Button type="button" size="sm" variant="ghost" onClick={tell}>
-          Catch me up
-        </Button>
-      );
     const said =
       state === "failed"
         ? "The brain could not answer just now."
-        : `${news.count >= COUNTED ? `${COUNTED} or more` : news.count} new messages since you were here.`;
+        : `${news.count >= ROOM_WINDOW ? `${ROOM_WINDOW} or more` : news.count} new messages since you were here.`;
     return (
       <div className={chatClass("studio-room-missed", roomStyles.missed)}>
         <p role="status" className={chatClass("", roomStyles.missedText)}>

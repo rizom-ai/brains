@@ -143,16 +143,6 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
-      routePath: "/studio/api/room-topic",
-      method: "POST",
-      request: (cookie) =>
-        request("/studio/api/room-topic", {
-          cookie,
-          method: "POST",
-          body: {},
-        }),
-    },
-    {
       routePath: "/studio/api/room-assignment",
       method: "POST",
       request: (cookie) =>

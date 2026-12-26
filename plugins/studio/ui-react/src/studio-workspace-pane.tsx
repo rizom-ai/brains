@@ -9,6 +9,7 @@ import {
 } from "@brains/operator-view-react";
 import {
   useEffect,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactElement,
@@ -17,7 +18,8 @@ import { useNoteDrafts } from "./studio-note-drafts";
 import { isRecord } from "@brains/utils/is-record";
 import { noteAudienceLabel } from "./studio-home-model";
 import { usePhoneLayout } from "./use-phone-layout";
-import { ForYouButton } from "./for-you-button";
+import { ForYou } from "./for-you";
+import { studioPrincipalId } from "./ui-utils";
 import { phoneInbox } from "./studio-inbox";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
@@ -117,6 +119,34 @@ export function StudioWorkspacePane(
     onWorkspaceQueryChange,
   } = props;
   const { declarativeHead } = props.model;
+  const frame = useRef<HTMLElement>(null);
+  const lastMessage = useRef<string | null>(null);
+  const selected = workspaceQuery["selected"];
+  useEffect(() => {
+    if (activeWorkspaceId !== "unified-inbox:inbox") {
+      lastMessage.current = null;
+      return;
+    }
+    // The detail replaces the list while loading. Wait for the rows, then
+    // return to the message on either browser Back or Studio Back.
+    if (typeof selected === "string") {
+      lastMessage.current = selected;
+      return;
+    }
+    if (!declarativeWorkspaceData || !lastMessage.current || !frame.current)
+      return;
+    const id = lastMessage.current;
+    lastMessage.current = null;
+    // The phone header removes its Back button one render after the list
+    // returns. Move focus off it, but never interrupt a new focus choice.
+    const active = document.activeElement;
+    if (active !== document.body && !active?.matches(".studio-chrome-back"))
+      return;
+    const row = Array.from(
+      frame.current.querySelectorAll<HTMLElement>("[data-row-id]"),
+    ).find((item) => item.dataset["rowId"] === id);
+    row?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [activeWorkspaceId, selected, declarativeWorkspaceData]);
   const phone = usePhoneLayout();
   const personal =
     activeWorkspaceId === "unified-inbox:inbox"
@@ -184,6 +214,7 @@ export function StudioWorkspacePane(
     </main>
   ) : declarativeWorkspaceData && declarativeHead ? (
     <main
+      ref={frame}
       className={workspaceClassName(
         "studio-workspace-frame",
         compactBoard || compactRows,
@@ -223,12 +254,10 @@ export function StudioWorkspacePane(
               ),
             }
           : {})}
-        {...((personal !== undefined ||
-          declarativeHead.primaryAction !== undefined ||
+        {...((declarativeHead.primaryAction !== undefined ||
           (detail?.record !== undefined && activeWorkspaceId !== null)) && {
           action: (
             <>
-              {personal && <ForYouButton apiPath={personal} />}
               {declarativeHead.primaryAction &&
                 (activeWorkspaceId === "action-board:board" &&
                 declarativeHead.primaryAction.actionId === "create" ? (
@@ -259,6 +288,7 @@ export function StudioWorkspacePane(
           ),
         })}
       />
+      {personal && <ForYou key={studioPrincipalId()} apiPath={personal} />}
       {inbox?.summary}
       {activeWorkspaceId === "action-board:board" && (
         <VisuallyHidden.Root asChild>
