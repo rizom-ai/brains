@@ -179,7 +179,7 @@ suites:
         seedContentPath: eval-content/recipes/docs
 models:
   - gpt-6-luna
-judge: gpt-5.4-mini
+judge: gpt-6-luna
 
 keys:
   openai: ${OPENAI_API_KEY}

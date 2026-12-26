@@ -186,8 +186,23 @@ export interface PlaybooksPackageDeps {
   goalCheck?: GoalCheck | undefined;
 }
 
+/** With no guide open there is nothing to advance, so no event is offered. */
+const {
+  event: _event,
+  fromState: _fromState,
+  context: _context,
+  ...startInputSchema
+} = manageInputSchema;
+const turnInputSchema = {
+  ...startInputSchema,
+  action: z.enum(["status", "start"]),
+};
+
 const PLAYBOOK_MANAGE_DESCRIPTION =
-  "Named status rule: action=status MUST include playbookId whenever the user's request names a specific playbook; for example, an onboarding playbook status request requires playbookId=onboarding. Omit playbookId only for a conversation-wide status request that names no playbook. Manage playbook runs with an action discriminator: status gets compact lifecycle/run state, start starts or resumes a run, and send-event advances a run with a valid event. Use action=status whenever the user asks for a playbook's status, lifecycle, run state, current step, or valid events, even if you believe no run is active or the playbook is unavailable; use the tool to verify instead of answering from memory. After meaningful tool actions, use the reported current state as source of truth. Reply checks advance automatically: deliver the work in chat, never send an event to record a read or finish a reply. Do not send an extra NEXT after runtime evidence already advanced the run. Say it is finished only when activeRun.status is completed; otherwise say what is left to do. For send-event, always pass fromState set to the current state id you are acting on. For the full authored workflow, use system_get with entityType=playbook and the returned playbook.id.";
+  "Named status rule: action=status MUST include playbookId whenever the user's request names a specific playbook; for example, an onboarding playbook status request requires playbookId=onboarding. Omit playbookId only for a conversation-wide status request that names no playbook. Manage playbook runs with an action discriminator: status gets compact lifecycle/run state, start starts or resumes a run. Use action=status whenever the user asks for a playbook's status, lifecycle, run state, current step, or valid events, even if you believe no run is active or the playbook is unavailable; use the tool to verify instead of answering from memory. After meaningful tool actions, use the reported current state as source of truth. Reply checks advance automatically: deliver the work in chat. Say it is finished only when activeRun.status is completed; otherwise say what is left to do. For the full authored workflow, use system_get with entityType=playbook and the returned playbook.id.";
+
+const PLAYBOOK_EVENT_DESCRIPTION =
+  " send-event advances an open run with a valid event. Never send one to record a read or finish a reply. Do not send an extra NEXT after runtime evidence already advanced the run. Always pass fromState set to the current state id you are acting on.";
 
 /**
  * The playbooks package: the playbook type, which it stewards, and the
@@ -373,7 +388,10 @@ export function createPlaybooksPackage(
           firstPartyTool(
             {
               name: "playbook_manage",
-              description: reviewStarts + PLAYBOOK_MANAGE_DESCRIPTION,
+              description:
+                reviewStarts +
+                PLAYBOOK_MANAGE_DESCRIPTION +
+                PLAYBOOK_EVENT_DESCRIPTION,
               input: z.object(manageInputSchema),
               output: playbookStatusResponseSchema,
               permission: "admin",
@@ -411,6 +429,13 @@ export function createPlaybooksPackage(
               // In a shared place it answers at the place's own level, so it
               // can say why a guide does not run there.
               keepsToPlace: true,
+              turnView: async ({ conversationId, callerLevel }) =>
+                (await playbooks.hasOpenRun(conversationId, callerLevel))
+                  ? undefined
+                  : {
+                      description: reviewStarts + PLAYBOOK_MANAGE_DESCRIPTION,
+                      inputSchema: turnInputSchema,
+                    },
               agentRequest: ({ action, playbookId, repeatAfter }) => {
                 if (action !== "start" || !repeatAfter) return undefined;
                 const review = reviews.find(({ id }) => id === playbookId);

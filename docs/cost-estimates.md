@@ -47,14 +47,14 @@ Most brains generate 0–5 images/day (cover images for posts, social media).
 One pass over the four canonical suites (headless, personal, professional,
 team: 191 evaluated runs) cost about **$0.52** with GPT-6 Luna at low
 reasoning in the October 2026 qualification, before prompt-cache discounts.
-The fixed `gpt-5.4-mini` judge is billed separately; judge usage is not
+The `gpt-6-luna` judge is billed separately; judge usage is not
 included in the eval reporter's agent token totals.
 
 ## Model Comparison
 
 Agent usage per pass over the four canonical suites, averaged over five
 samples on identical code in October 2026. Costs use published uncached rates
-and exclude the fixed judge:
+and exclude the judge:
 
 | Model / configuration | Avg input tokens/pass | Avg output tokens/pass | Input price | Output price | Cost/pass | Relative |
 | --------------------- | --------------------: | ---------------------: | ----------: | -----------: | --------: | -------: |

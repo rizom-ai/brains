@@ -75,7 +75,11 @@ export function filterToolsForCallOptions(
 /** The tools that can serve this caller now; one whose check fails cannot. */
 export async function availableTools(
   tools: Tool[],
-  options: { callerLevel: UserPermissionLevel; prepareModelInputs: boolean },
+  options: {
+    callerLevel: UserPermissionLevel;
+    conversationId: string;
+    prepareModelInputs: boolean;
+  },
 ): Promise<Tool[]> {
   const available = await Promise.all(
     tools.map(async (tool) => {
@@ -88,7 +92,17 @@ export async function availableTools(
         : true;
     }),
   );
-  return tools.filter((_, index) => available[index]);
+  const { callerLevel, conversationId } = options;
+  return Promise.all(
+    tools
+      .filter((_, index) => available[index])
+      .map(async (tool) => {
+        const view = await tool
+          .turnView?.({ callerLevel, conversationId })
+          .catch(() => undefined);
+        return view ? { ...tool, ...view } : tool;
+      }),
+  );
 }
 
 /** Keep preparation and actual calls on the same prefix. Only the prose
@@ -388,6 +402,7 @@ export function createBrainAgentFactory(
               ),
               {
                 callerLevel: callOptions.userPermissionLevel,
+                conversationId: callOptions.conversationId,
                 // Only a model held to strict tools is shown a model input.
                 prepareModelInputs: toolOptions.strictTools,
               },

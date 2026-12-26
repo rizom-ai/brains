@@ -240,6 +240,19 @@ export class PlaybookOperations {
     return this.completedReviewItems(conversationId, level);
   }
 
+  /** Whether this conversation has a guide open that an event could advance. */
+  async hasOpenRun(
+    conversationId: string,
+    level: CallerLevel,
+  ): Promise<boolean> {
+    const open = await this.resolver.resolve({
+      kind: "context",
+      conversationId,
+      level,
+    });
+    return runsOf(open).length > 0;
+  }
+
   /** An operator's action on a conversation's run, when it is an admin's. */
   async agentAction(
     request: AgentActionRequest,

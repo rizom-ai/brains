@@ -1329,6 +1329,46 @@ describe("PlaybooksPlugin", () => {
     expect(manageTool.description).not.toContain("final state");
   });
 
+  it("offers guide events only in a conversation with a guide open", async () => {
+    const harness = createPluginHarness({ dataDir: await tempStorageDir() });
+    const capabilities = await installPlaybooks(harness, {});
+    addPlaybookEntity(harness);
+    const tool = capabilities.tools.find(
+      ({ name }) => name === "playbook_manage",
+    );
+    const offered = (
+      conversationId: string,
+    ):
+      | ReturnType<NonNullable<NonNullable<typeof tool>["turnView"]>>
+      | undefined => tool?.turnView?.({ conversationId, callerLevel: "admin" });
+
+    const before = await offered("guide-chat");
+    if (!before) throw new Error("Expected a view without events");
+    expect(Object.keys(before.inputSchema)).toEqual([
+      "action",
+      "runId",
+      "repeatAfter",
+      "playbookId",
+      "lifecycle",
+    ]);
+    const input = z.object(before.inputSchema);
+    expect(input.safeParse({ action: "start" }).success).toBe(true);
+    expect(input.safeParse({ action: "send-event" }).success).toBe(false);
+    expect(before.description).toContain("start starts or resumes a run");
+    expect(before.description).not.toContain("send-event");
+
+    expectSuccess(
+      await harness.executeTool(
+        "playbook_manage",
+        { action: "start", playbookId: "rover-onboarding" },
+        { conversationId: "guide-chat" },
+      ),
+    );
+    // The whole tool, events included.
+    expect(await offered("guide-chat")).toBeUndefined();
+    expect(await offered("another-chat")).toBeDefined();
+  });
+
   it("preserves an active run lifecycle when playbook_manage start is called again", async () => {
     const harness = createPluginHarness({ dataDir: await tempStorageDir() });
     await installPlaybooks(harness, {});
