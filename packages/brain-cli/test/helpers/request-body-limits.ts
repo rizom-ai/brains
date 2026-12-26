@@ -280,7 +280,6 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
   "POST /studio/api/room-missed": ids,
   "POST /studio/api/room-review": ids,
   "POST /studio/api/room-plan": ids,
-  "POST /studio/api/room-topic": ids,
   "POST /studio/api/room-assignment": ids,
   // (12,000 + 2,000 of ids) x 6 = 82 KB
   "POST /studio/api/room-assignment-update": characters(

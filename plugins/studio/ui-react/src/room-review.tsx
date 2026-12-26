@@ -173,7 +173,7 @@ export function DiscussionReview({
           checked={personal}
           onChange={(e) => setPersonal(e.target.checked)}
         />{" "}
-        Use my approved preferences from For you
+        Use what my account says about me
       </label>
       <div className={chatClass("", roomStyles.reviewRow)}>
         <Button
@@ -218,7 +218,7 @@ export function DiscussionReview({
             close();
           }}
         >
-          Close review
+          Back
         </Button>
       </div>
       {meeting && (

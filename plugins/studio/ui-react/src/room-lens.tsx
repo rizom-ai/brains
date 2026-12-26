@@ -13,15 +13,74 @@ import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { RoomMissed, type RoomNews } from "./room-missed";
 import type { OpenRoom } from "./use-room";
-import { DiscussionReview } from "./room-review";
-import type { ReviewInput } from "../../src/room-review-contract";
-import { RoomAssignment } from "./room-assignment";
+import { createPortal } from "react-dom";
+import { ASK_HASH } from "./for-you-items";
+import { AskPrivately, canAskIn } from "./room-ask";
+import { StudioPhoneIcon } from "./studio-phone-icon";
 
 export type RoomLens =
   | { kind: "room" }
   | { kind: "search"; query: string }
   | { kind: "pins" }
   | { kind: "thread"; root: string };
+
+/** Search, pins and asking: beside the room's name, or above its messages where it has no head. */
+function RoomTools({
+  lens,
+  change,
+  asking,
+  ask,
+}: {
+  lens: RoomLens;
+  change: (next: RoomLens) => void;
+  asking: boolean;
+  /** Absent where the brain is not there to be asked. */
+  ask: (() => void) | undefined;
+}): ReactElement {
+  const tool = (
+    kind: "search" | "pins",
+    label: string,
+    icon: "search" | "pin",
+  ): ReactElement => (
+    <Button
+      type="button"
+      variant={lens.kind === kind ? "secondary" : "ghost"}
+      size="icon"
+      aria-label={label}
+      title={label}
+      aria-pressed={lens.kind === kind}
+      onClick={() =>
+        change(
+          lens.kind === kind
+            ? { kind: "room" }
+            : kind === "search"
+              ? { kind, query: "" }
+              : { kind },
+        )
+      }
+    >
+      <StudioPhoneIcon name={icon} size={18} />
+    </Button>
+  );
+  return (
+    <>
+      {tool("search", "Search this room", "search")}
+      {tool("pins", "Pinned messages", "pin")}
+      {ask && (
+        <Button
+          type="button"
+          variant={asking ? "secondary" : "outline"}
+          size="sm"
+          aria-expanded={asking}
+          onClick={ask}
+        >
+          <StudioPhoneIcon name="ask" size={16} />
+          Ask privately
+        </Button>
+      )}
+    </>
+  );
+}
 
 export function RoomFilters({
   room,
@@ -30,7 +89,8 @@ export function RoomFilters({
   older,
   history,
   count,
-  news,
+  news = { count: 0, after: undefined, first: undefined },
+  head,
 }: {
   room: Room;
   news: RoomNews | undefined;
@@ -47,117 +107,44 @@ export function RoomFilters({
     | "messages"
   >;
   count: number;
+  /** Where the room's head has a place for the tools. */
+  head: HTMLElement | null | undefined;
 }): ReactElement {
   const api = useStudioApi();
   const focus = useRoomFocus(room);
   const [error, fail] = useState(false);
-  const [assign, setAssign] = useState(false);
-  const [review, setReview] = useState<ReviewInput["kind"]>();
-  const brain =
-    room.kind !== "brain" &&
-    room.access === "ready" &&
-    room.people.some((p) => p.is === "brain");
-  if (review && brain)
-    return (
-      <DiscussionReview
-        room={room}
-        latest={history.messages?.at(-1)?.id}
-        kind={review}
-        close={() => setReview(undefined)}
-      />
-    );
-  if (assign && brain)
-    return (
-      <RoomAssignment
-        roomId={room.id}
-        room={room}
-        close={() => setAssign(false)}
-      />
-    );
+  const canAsk = canAskIn(room);
+  const [asking, setAsking] = useState(
+    () => canAsk && window.location.hash === ASK_HASH,
+  );
   const following = lens.kind === "thread" && focus.follow?.includes(lens.root);
+  const tools = (
+    <RoomTools
+      lens={lens}
+      change={change}
+      asking={asking}
+      ask={canAsk ? (): void => setAsking(!asking) : undefined}
+    />
+  );
   return (
-    <div className={chatClass("", roomStyles.missed)}>
-      {lens.kind === "room" ? (
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => change({ kind: "search", query: "" })}
-          >
-            Search room
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => change({ kind: "pins" })}
-          >
-            Pins
-          </Button>
-          {brain && (
-            <>
-              <RoomMissed
-                room={room}
-                news={news ?? { count: 0, after: undefined, first: undefined }}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setAssign(true)}
-              >
-                Assignments
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setReview("decision")}
-              >
-                Propose decision
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setReview("meeting")}
-              >
-                Meeting mode
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => setReview("commitments")}
-              >
-                Commitments
-              </Button>
-              <details>
-                <summary>Team review</summary>
-                {(
-                  [
-                    ["planning", "Plan together"],
-                    ["expertise", "Who could help?"],
-                    ["retro", "Retrospective"],
-                  ] as const
-                ).map(([mode, label]) => (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    key={mode}
-                    onClick={() => setReview(mode)}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </details>
-            </>
-          )}
-        </>
+    <>
+      {head ? (
+        createPortal(tools, head)
       ) : (
-        <>
+        <div className={chatClass("", roomStyles.toolRow)}>{tools}</div>
+      )}
+      {asking && canAsk ? (
+        <AskPrivately
+          room={room}
+          latest={history.messages?.at(-1)?.id}
+          news={news}
+          close={() => setAsking(false)}
+        />
+      ) : (
+        lens.kind === "room" && <RoomMissed room={room} news={news} />
+      )}
+      {lens.kind !== "room" && (
+        <div className={chatClass("", roomStyles.missed)}>
           <Button
             type="button"
             variant="secondary"
@@ -240,9 +227,9 @@ export function RoomFilters({
               room.
             </small>
           )}
-        </>
+        </div>
       )}
-    </div>
+    </>
   );
 }
 

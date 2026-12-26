@@ -11,6 +11,7 @@ import { PeoplePicker } from "./people-picker";
 import { RoomDoor, useRoomDoors } from "./room-door";
 import { Face } from "./room-face";
 import { RoomAlertSettings } from "./room-alert-settings";
+import { RoomRoutines } from "./room-routines";
 import { Part } from "./room-part";
 import { teamNames } from "./room-words";
 import { TeamPicker, unreachedText } from "./team-picker";
@@ -109,6 +110,7 @@ export function RoomPeople(props: {
       </div>
       <p className={chatClass("", roomStyles.asideText)}>{meaning(room)}</p>
       {room.access === "ready" && <RoomAlertSettings room={room} />}
+      <RoomRoutines room={room} />
       {[undefined, ...here].map((group) => {
         const people = sorted.filter(({ team: id }) => id === group?.id);
         return (
