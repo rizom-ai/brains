@@ -1,5 +1,6 @@
 ---
 id: A59
+# Reviewed at alpha.1240: the server checks while Studio is closed without device privileges.
 # Reviewed at alpha.1218: no new device permissions for follow-ups.
 # Reviewed at alpha.1214: reminders are copied drafts, not device notifications.
 # Media details review at alpha.1203: saving an image's or document's details that loses a race now answers a conflict; what this capability offers is unchanged.

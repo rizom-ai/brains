@@ -26,6 +26,7 @@ import { useStudioLinkNavigation } from "./studio-markdown";
 import { getStudioRouterBasePath } from "./studio-router";
 import { readBriefs, readProjectMembers } from "./project-home-model";
 import { workCycle } from "./work-cycle";
+import { BackgroundBrief } from "./background-brief";
 import { RoomDelegation } from "./room-delegation";
 import { attention } from "./room-attention";
 import { focusOf, readRooms } from "./room-focus";
@@ -100,6 +101,7 @@ export default function Personal({
         result.push({
           id: brief.id,
           name: entityTitle(brief),
+          rows: [brief, ...members],
           follow: workCycle(
             members,
             owner,
@@ -215,6 +217,23 @@ export default function Personal({
           )}
           {tab === "Briefing" && (
             <>
+              {data &&
+              (data.monitoring ||
+                (!projects.isError && projects.data?.length)) ? (
+                <BackgroundBrief
+                  key={data.monitoring?.id ?? "setup"}
+                  plan={data}
+                  projects={projects.isError ? [] : (projects.data ?? [])}
+                  pending={pending}
+                  save={save}
+                  open={(p) =>
+                    link(
+                      `${studioWorkspacePath(getStudioRouterBasePath(), "studio:projects")}?${new URLSearchParams({ id: p.id })}`,
+                      p.name,
+                    )
+                  }
+                />
+              ) : null}
               <strong>
                 {since
                   ? `Since ${new Date(since).toLocaleString()}`

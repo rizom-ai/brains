@@ -1,5 +1,6 @@
 ---
 id: A27
+# Reviewed at alpha.1240: reports recheck grouping and record access before display.
 # Reviewed at alpha.1222: Cleanup requires Admin. Refine needs update and create rights and omits more private replacement addresses.
 # Reviewed at alpha.1218: Board checks ownership, audience, project and revision.
 # Reviewed at alpha.1214: recheck assignment state, room access and local audience before posting.

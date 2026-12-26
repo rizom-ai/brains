@@ -1,8 +1,18 @@
 import { z } from "@brains/utils/zod";
+import { monitorSchema, scheduleSchema, type Monitor } from "./project-monitor";
 const revision = z.number().int().nonnegative();
 const roomId = z.string().min(1).max(500);
 export type PlanAction =
   | { kind: "read" }
+  | {
+      kind: "monitor";
+      revision: number;
+      project: string;
+      first: number;
+      weekly: number;
+    }
+  | { kind: "report"; id: string }
+  | { kind: "unmonitor"; revision: number; id: string }
   | { kind: "visit"; revision: number; through: number }
   | { kind: "profile"; revision: number; text: string }
   | { kind: "watch"; revision: number; roomId: string; topic: string }
@@ -17,6 +27,15 @@ export type PlanAction =
   | { kind: "stop"; revision: number; id: string };
 export const planAction: z.ZodType<PlanAction> = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("read") }),
+  z.strictObject({
+    kind: z.literal("monitor"),
+    revision,
+    project: z.string().min(1).max(160),
+    first: z.number().int().positive(),
+    weekly: z.number().int().positive(),
+  }),
+  z.strictObject({ kind: z.literal("report"), id: z.uuid() }),
+  z.strictObject({ kind: z.literal("unmonitor"), revision, id: z.uuid() }),
   z.strictObject({
     kind: z.literal("visit"),
     revision,
@@ -82,6 +101,10 @@ export const ruleSchema: z.ZodType<Rule> = z.object({
   skipped: z.boolean().optional(),
 });
 export interface PlanView {
+  monitoring?:
+    | Pick<Monitor, "id" | "last" | "failed" | "daily" | "weekly" | "expires">
+    | undefined;
+  report?: Monitor | undefined;
   revision: number;
   through: number;
   profile: string;
@@ -90,6 +113,8 @@ export interface PlanView {
   assignments?: string[] | undefined;
 }
 export const planView: z.ZodType<PlanView> = z.object({
+  monitoring: scheduleSchema.optional(),
+  report: monitorSchema.optional(),
   revision,
   through: z.number(),
   profile: z.string(),
