@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import type { EntitySharingTarget } from "@brains/contracts";
 import { createMockShell } from "@brains/plugins/test";
+import { createTestEntity } from "@brains/entity-service/test";
 import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { ChangeFeed } from "../src/change-feed";
 import { createEditorRoutes } from "../src/editor-routes";
@@ -9,6 +11,7 @@ import { studioContextOn } from "./studio-plugins";
 async function newsFor(
   level: "public" | "trusted" | "admin" | undefined,
   tell: (feed: ChangeFeed) => void,
+  keptFor: readonly EntitySharingTarget[] = [],
 ): Promise<{ status: number; ids: string[] }> {
   const shell = createMockShell();
   const base = await studioContextOn(shell);
@@ -19,10 +22,13 @@ async function newsFor(
   const getEntityRaw: unknown = async (request: {
     id: string;
     visibilityScope: string;
+    keptTargets?: typeof keptFor;
   }) => {
     const visibility = stored[request.id];
     return visibility === "shared" ||
-      (visibility && request.visibilityScope === "restricted")
+      (visibility &&
+        (request.visibilityScope === "restricted" ||
+          request.keptTargets?.some(({ entityId }) => entityId === request.id)))
       ? { id: request.id, entityType: "note", visibility }
       : null;
   };
@@ -34,7 +40,25 @@ async function newsFor(
     getEntityTypes: { value: () => ["note"] },
     getEntityRaw: { value: getEntityRaw },
   });
-  const context: StudioContext = { ...base, entityService };
+  const sharing = base.entitySharing();
+  const context: StudioContext = {
+    ...base,
+    entityService,
+    entitySharing: () => ({
+      ...sharing,
+      keptTargets: async () => [...keptFor],
+      kept: async (_person, { entityType, id }) =>
+        keptFor.some(({ entityId }) => entityId === id)
+          ? {
+              entity: createTestEntity(entityType, {
+                id,
+                visibility: "restricted",
+              }),
+              groups: [{ groupId: "crew", name: "Crew" }],
+            }
+          : null,
+    }),
+  };
   const feed = new ChangeFeed();
   const { seen } = await feed.wait(undefined, 1);
   tell(feed);
@@ -77,6 +101,20 @@ test("a person hears of the entries they can read, and of no other", async () =>
     ids: ["team-note"],
   });
   expect((await newsFor("admin", both)).ids).toEqual([
+    "team-note",
+    "admin-note",
+  ]);
+});
+
+test("a member hears of an entry kept for their group", async () => {
+  const kept = [
+    {
+      entityType: "note",
+      entityId: "admin-note",
+      sharingKey: crypto.randomUUID(),
+    },
+  ];
+  expect((await newsFor("trusted", both, kept)).ids).toEqual([
     "team-note",
     "admin-note",
   ]);

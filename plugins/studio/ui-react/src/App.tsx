@@ -92,7 +92,7 @@ import type { BodyMode } from "./body-editor";
 import { getStudioRouterBasePath } from "./studio-router";
 import { type FieldAssistState } from "./entity-fields";
 import type { AskSelection } from "./ask-panel-model";
-import type { OpenRecord } from "./studio-open-record";
+import type { OpenRecord } from "./app-view-props";
 import { useLiveEntry, useLiveStudio } from "./use-live-studio";
 import type { CommentPassage } from "@brains/contracts";
 import { useStudioComments } from "./use-entry-comments";

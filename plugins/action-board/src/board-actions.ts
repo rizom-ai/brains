@@ -319,7 +319,7 @@ export const boardReword: ActionDefinition<
 > = defineAction({
   name: "reword",
   description:
-    "Change a card's title or text. Open the card first for id, wordsRevision and its current words. Send only what changes; text replaces the whole text, so keep the parts that should stay. To add something without changing the text, use note.",
+    "Change a card's title or text. Open the card first for wordsRevision and its current words. Send only what changes; text replaces the whole text.",
   agentRequest:
     "Did the user explicitly ask to change, correct or rewrite this card's title or text? A question about the wording, or a suggestion they have not accepted, is not a request.",
   permission: "trusted",

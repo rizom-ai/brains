@@ -1,17 +1,10 @@
 /** @jsxImportSource react */
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, type ReactElement } from "react";
-import type { StudioAskState } from "./app-view-props";
+import type { OpenRecord, StudioAskState } from "./app-view-props";
 import type { EntityTypeInfo } from "./api";
 import { entityDetailQueryOptions } from "./queries";
 import { useStudioApi } from "./studio-api-context";
-
-/** What is open on the page, whichever page that is. */
-export interface OpenRecord {
-  readonly entityType: string;
-  readonly id: string;
-  readonly title: string;
-}
 
 const LazyAskBeside = lazy(async () => ({
   default: (await import("./studio-ask-beside")).StudioAskBeside,

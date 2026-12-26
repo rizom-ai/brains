@@ -38,7 +38,7 @@ describe("the open entry as a turn's context", () => {
 
   test("has an entry with a page of its own changed, not proposed", () => {
     const { content } = entryContextAttachment({ ...entry, fields: [] });
-    expect(content).toContain("change it with your tools");
+    expect(content).toContain("reword for its title or text");
     expect(content).not.toContain("proposal");
   });
 

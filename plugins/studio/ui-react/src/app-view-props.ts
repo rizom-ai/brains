@@ -1,7 +1,6 @@
 import type { SelectWorkspace } from "./use-studio-navigation-actions";
 import type { DraftRecovery } from "./use-draft-recovery";
 import type { AskSelection } from "./ask-panel-model";
-import type { OpenRecord } from "./studio-open-record";
 import type { StudioCommentsState } from "./use-entry-comments";
 import type { RoomNote } from "./room-note";
 import type { StudioChatDraftStore } from "./studio-chat-drafts";
@@ -38,6 +37,13 @@ import type { RefineNotice, RefineOutcome } from "./refine";
 
 /** On a phone: the writing, or Details pulled up over it. */
 export type MobileEditorPane = "details" | "write";
+
+/** What is open on the page, whichever page that is. */
+export interface OpenRecord {
+  readonly entityType: string;
+  readonly id: string;
+  readonly title: string;
+}
 
 export interface StudioAppViewProps {
   groupings?: GroupingNavigation | undefined;

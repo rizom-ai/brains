@@ -172,7 +172,7 @@ export const agendaReword: AgendaStep<
   }
 > = defineAction({
   name: "reword",
-  description: `Change a record's title or text, whatever its status. Read it first with opportunity-agenda_list and its id as opportunity, for open.wordsRevision and its current words. Send only what changes; text replaces the whole text, so keep the parts that should stay. ${TAKES_RECORD}`,
+  description: `Change the words of a record's title or text, never its status. List the agenda for its id, never guess it; then list again with that id as opportunity, for open.wordsRevision and its current words. Send only what changes; text replaces the whole text. ${TAKES_RECORD}`,
   agentRequest:
     "Did the user explicitly ask to change, correct or rewrite this opportunity's title or text? A question about the wording, or a suggestion they have not accepted, is not a request.",
   permission: "admin",

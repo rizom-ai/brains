@@ -157,7 +157,7 @@ const MAX_ENTRY_CHARACTERS = 50_000;
 
 /** What the brain is told of an entry its own actions change. */
 export const ENTRY_CHANGED_BY_ACTIONS =
-  "When someone asks to change it, change it with your tools instead of writing the new text in your answer.";
+  "When someone asks to change it, use the actions made for it: reword for its title or text, a transition to move it. Never a generic update, and never only the new text in your answer.";
 
 /** An entry a conversation is about, framed for the model as reference. */
 export function studioEntryAttachment(

@@ -440,7 +440,9 @@ export const readInput: z.ZodObject<{
     .string()
     .min(1)
     .optional()
-    .describe("A record's id, to read it whole as open."),
+    .describe(
+      "Only before reword: a listed record's id (not its title), for its wordsRevision. Otherwise read a record with system_get.",
+    ),
 });
 export const readOutput: z.ZodObject<{
   today: z.ZodString;

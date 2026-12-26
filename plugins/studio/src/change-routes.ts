@@ -3,9 +3,9 @@ import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime"
 import type { EntryNews } from "./change-contract";
 import type { ChangeFeed, EntryChange } from "./change-feed";
 import type { StudioRequestAccess } from "./editor-contracts";
-import { readEditorEntity } from "./editor-entity-read";
 import { jsonResponse } from "./editor-response";
 import type { ApiRoute } from "./editor-route-guard";
+import { readWorkEntity } from "./group-notes";
 import type { StudioContext } from "./studio-context";
 
 /** How long a page waits before it is told that nothing changed. */
@@ -53,16 +53,13 @@ export function changeRoutes({
 async function canHear(
   context: StudioContext,
   { entityType, entityId, deletedAt }: EntryChange,
-  { visibilityScope }: StudioRequestAccess,
+  access: StudioRequestAccess,
 ): Promise<boolean> {
-  if (deletedAt) return isVisibleWithinScope(deletedAt, visibilityScope);
+  if (deletedAt) return isVisibleWithinScope(deletedAt, access.visibilityScope);
   if (!context.entityService.getEntityTypes().includes(entityType))
     return false;
   return (
-    (await readEditorEntity(context, {
-      entityType,
-      id: entityId,
-      visibilityScope,
-    })) != null
+    (await readWorkEntity(context, access, { entityType, id: entityId })) !==
+    null
   );
 }
