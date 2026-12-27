@@ -1,52 +1,14 @@
 /** @jsxImportSource react */
 import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, NativeSelect } from "@brains/app-ui-react";
-import { studioWorkspacePath } from "../../src/studio-paths";
+import { NativeSelect } from "@brains/app-ui-react";
 import type { StudioAppViewProps } from "./app-view-props";
 import { studioPrincipalId, entityTitle } from "./ui-utils";
-import { getStudioRouterBasePath } from "./studio-router";
-import { workspaceUrlHref } from "./workspace-url-query";
 import { useStudioApi } from "./studio-api-context";
 import { readBriefs } from "./project-home-model";
 import { studioKeys } from "./queries";
 import { editorClassName } from "./studio-editor.styles";
 import { collectionControlStyles as styles } from "./studio-collection-controls.styles";
-
-/** Use the provider's real page, including its forms, approval flow and receipts. */
-export function projectBoard(
-  view: StudioAppViewProps,
-  card?: string,
-): { href: string; open: () => void } | undefined {
-  const project = view.libraryProject;
-  if (
-    !project ||
-    view.readError ||
-    project.id !== view.collectionQuery.projectId ||
-    project.grouping !== view.projectGrouping
-  )
-    return;
-  const workspace = view.workspaces.find(
-    (w) =>
-      w.lifecycle?.entityType === view.entityType &&
-      w.lifecycle.libraryViews?.projectBoard &&
-      w.urlQuery,
-  );
-  if (workspace?.opens?.entityType !== view.entityType) return;
-  const query = {
-    project: project.value,
-    projectKey: project.grouping,
-    projectScope: project.id,
-    ...(card && { [workspace.opens.queryKey]: card }),
-  };
-  return {
-    href: workspaceUrlHref(
-      studioWorkspacePath(getStudioRouterBasePath(), workspace.id),
-      query,
-    ),
-    open: () => view.selectWorkspace(workspace.id, query),
-  };
-}
 
 export function LibraryProjectScope({
   view,
@@ -88,7 +50,6 @@ export function LibraryProjectScope({
           group.rules.values.includes(String(b.frontmatter["value"])),
       );
   if (!active && !options.length) return null;
-  const board = projectBoard(view);
   const selected =
     query.projectId === "" ? "unavailable" : (query.projectId ?? "");
   const current = view.libraryProject;
@@ -128,11 +89,6 @@ export function LibraryProjectScope({
           })}
         </NativeSelect>
       </label>
-      {board && (
-        <Button type="button" variant="ghost" onClick={board.open}>
-          Open project Board
-        </Button>
-      )}
     </div>
   );
 }

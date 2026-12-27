@@ -3,6 +3,7 @@ import { z } from "@brains/utils/zod";
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import { authServiceOf } from "@brains/auth-service";
 import { createTestDirectory } from "@brains/test-utils";
+import { CARD_LIBRARY, registerCardLibrary } from "./helpers/card-library";
 import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
 
 it("keeps the Library selection across views without granting workspace or record access", async () => {
@@ -27,6 +28,7 @@ it("keeps the Library selection across views without granting workspace or recor
     const shell = app.getShell(),
       auth = authServiceOf(shell.getAuthRegistry()),
       store = shell.getEntityService();
+    registerCardLibrary(shell);
     async function reader(role: "admin" | "trusted"): Promise<{
       userId: string;
       get: (
@@ -146,17 +148,14 @@ it("keeps the Library selection across views without granting workspace or recor
     const descriptors = nav.parse(
       await (await admin.get("types")).json(),
     ).workspaces;
-    const board = descriptors.find(
-        (w) => w.lifecycle?.entityType === "action-item",
-      ),
+    const board = descriptors.find((w) => w.id === CARD_LIBRARY),
       agenda = descriptors.find(
         (w) => w.lifecycle?.entityType === "opportunity",
       );
-    expect(board?.lifecycle?.libraryViews).toEqual({
-      version: 1,
-      board: true,
-      projectBoard: true,
-    });
+    // The Board is the cards' one page, so the Library has no other of it.
+    expect(
+      descriptors.find((w) => w.id === "action-board:board")?.lifecycle,
+    ).not.toHaveProperty("libraryViews");
     expect(agenda?.lifecycle?.libraryViews).toEqual({
       version: 1,
       board: true,
@@ -393,7 +392,7 @@ it("keeps the Library selection across views without granting workspace or recor
       expect((await load()).status).toBe(409);
       const registry = shell.getStudioWorkspaceRegistry();
       const provider = registry.get(board.id);
-      if (!provider) throw new Error("Missing Board");
+      if (!provider) throw new Error("Missing card library");
       expect(typeof provider.libraryProvider).toBe("function");
       pages.mockImplementation(async (request) => {
         const page = await original(request);

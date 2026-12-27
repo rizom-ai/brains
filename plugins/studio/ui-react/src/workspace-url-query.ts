@@ -61,24 +61,25 @@ export function isSamePath(one: string, other: string): boolean {
   return decoded(one) === decoded(other);
 }
 
-/** A message opens above its list. Switching messages stays on that one
- * step; only go back if we actually came from the requested list. */
-export function navigateInboxQuery(
+/** An item, such as a message or a card, opens above its list. Switching
+ * items stays on that one step; only go back if we actually came from the
+ * requested list. */
+export function navigateItemQuery(
   history: RouterHistory,
   pathname: string,
+  itemKey: string,
   query: StudioWorkspaceQuery,
   currentPathname: string,
 ): void {
   if (!isSamePath(currentPathname, pathname)) return;
   const { search, state } = history.location;
   const href = workspaceUrlHref(pathname, query);
-  if (query["selected"]) {
-    if (new URLSearchParams(search).has("selected"))
-      history.replace(href, state);
-    else history.push(href, { studioInboxList: `${pathname}${search}` });
+  if (query[itemKey]) {
+    if (new URLSearchParams(search).has(itemKey)) history.replace(href, state);
+    else history.push(href, { studioItemList: `${pathname}${search}` });
   } else if (
-    "studioInboxList" in state &&
-    state.studioInboxList === href &&
+    "studioItemList" in state &&
+    state.studioItemList === href &&
     history.canGoBack()
   ) {
     history.back();

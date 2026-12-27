@@ -5,6 +5,7 @@ import {
   deriveNavigationModel,
   libraryShelves,
   globalDestinations,
+  menuWorkspace,
   sectionHasList,
 } from "./studio-navigation-model";
 import { studioTypeHierarchy } from "../../src/config";
@@ -83,6 +84,37 @@ describe("deriveNavigationModel", () => {
 
     expect(listed).toContain("fixture:settings");
     expect(listed).not.toContain("matrix-server:matrix");
+  });
+
+  it("lists a kind only on the page that is its list, for whoever has that page", () => {
+    const board: StudioWorkspaceInfo = {
+      ...workspace("tasks:board", "library"),
+      opens: {
+        entityType: "task",
+        queryKey: "card",
+        list: { view: "list" },
+        globalShortcut: "Board",
+      },
+    };
+    const types = [type("post"), type("task")];
+    const listed = (workspaces: StudioWorkspaceInfo[]): string[] =>
+      deriveNavigationModel({
+        types,
+        workspaces,
+        active: null,
+      }).libraryTypes.map((info) => info.entityType);
+    expect(listed([board])).toEqual(["post"]);
+    expect(listed([])).toEqual(["post", "task"]);
+  });
+
+  it("stays on Projects while a project's own Board or Calendar shows", () => {
+    expect(menuWorkspace("tasks:board", { projectScope: "harbor" })).toBe(
+      "studio:projects",
+    );
+    expect(menuWorkspace("tasks:board", { project: "Harbor" })).toBe(
+      "tasks:board",
+    );
+    expect(menuWorkspace(null, {})).toBeNull();
   });
 
   it("lists a contained type only inside its container", () => {

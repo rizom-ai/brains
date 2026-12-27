@@ -416,6 +416,8 @@ const matrixCellObjectSchema = z
     id: identifierSchema,
     label: labelSchema,
     tone: toneSchema.optional(),
+    /** How many it holds, when it shows fewer or to say so beside its name. */
+    count: z.number().int().nonnegative().optional(),
     empty: shortTextSchema,
     items: z.array(listItemSchema).max(100),
   })
@@ -664,7 +666,14 @@ const studioMatrixItemSchema = listItemSchema.extend({
   actions: z.array(studioMatrixActionControlSchema).max(20).optional(),
 });
 const studioMatrixCellSchema = matrixCellObjectSchema
-  .extend({ items: z.array(studioMatrixItemSchema).max(100) })
+  .extend({
+    items: z.array(studioMatrixItemSchema).max(100),
+    /** Where the rest are, under the items shown. */
+    more: z
+      .object({ label: labelSchema, target: linkTargetSchema })
+      .strict()
+      .optional(),
+  })
   .superRefine(refineMatrixCell);
 
 /**
@@ -906,6 +915,9 @@ const studioViewSourceSchema = z
     primaryAction: sourceActionControlSchema.optional(),
     // One choice shown as a switch in the head, such as a period.
     headQuery: queryControlSchema.optional(),
+    // How the page shows what it holds, such as Board or List: the first
+    // switch in the head.
+    viewQuery: queryControlSchema.optional(),
     blocks: z
       .array(
         z.union([

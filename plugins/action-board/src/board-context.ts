@@ -20,6 +20,7 @@ export type BoardEntityService = Pick<
   ServiceClassEntityService,
   | "getEntity"
   | "listEntities"
+  | "countEntities"
   | "createEntity"
   | "updateEntity"
   | "deleteEntity"

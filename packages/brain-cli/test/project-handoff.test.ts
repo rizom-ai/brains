@@ -3,6 +3,7 @@ import { expect, it } from "bun:test";
 import { authServiceOf } from "@brains/auth-service";
 import { createTestDirectory } from "@brains/test-utils";
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
+import { CARD_LIBRARY, registerCardLibrary } from "./helpers/card-library";
 import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
 
 it("keeps exact project membership across signed-in Studio, the Board and Memory", async () => {
@@ -29,6 +30,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       service = shell.getEntityService(),
       auth = authServiceOf(shell.getAuthRegistry());
     await service.ensureGroupingsReady();
+    registerCardLibrary(shell);
     const routes = shell.getPluginWebRoutes();
     const users = new Map<string, string>();
     async function signIn(
@@ -251,7 +253,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     });
     expect(list.total).toBe(1);
     expect(list.entities.map((e) => e.id)).toEqual([id]);
-    const presentation = `&libraryView=${encodeURIComponent(board)}&presentation=board`;
+    const presentation = `&libraryView=${encodeURIComponent(CARD_LIBRARY)}&presentation=board`;
     const shown = await scoped(member, project, presentation);
     expect(shown.status, await shown.clone().text()).toBe(200);
     expect(await shown.json()).toMatchObject({

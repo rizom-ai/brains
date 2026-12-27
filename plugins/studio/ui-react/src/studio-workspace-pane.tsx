@@ -269,8 +269,9 @@ export function StudioWorkspacePane(
             </Button>
           </StudioStatus>
         )}
-        {project && !detail && (
-          <>
+        {project && (
+          // On a phone, what is open has the whole page.
+          <div {...stylex.props(!!detail && headStyles.phoneHidden)}>
             <strong>{project.title}</strong>
             <ProjectViews
               selected={calendar ? "calendar" : "board"}
@@ -283,7 +284,7 @@ export function StudioWorkspacePane(
               }
               select={props.selectWorkspace}
             />
-          </>
+          </div>
         )}
         <StudioPageHead
           model={declarativeHead}
@@ -298,20 +299,33 @@ export function StudioWorkspacePane(
                 ),
               }
             : {})}
-          {...(declarativeWorkspaceData.view.headQuery && activeWorkspaceId
+          {...((declarativeWorkspaceData.view.viewQuery ??
+            declarativeWorkspaceData.view.headQuery) &&
+          activeWorkspaceId
             ? {
                 control: (
-                  <OperatorQuerySwitch
-                    control={declarativeWorkspaceData.view.headQuery}
-                    query={workspaceQuery}
-                    onQueryChange={(query) =>
-                      changeQuery(
-                        activeWorkspaceId === "action-board:board"
-                          ? { ...query, card: undefined }
-                          : query,
-                      )
-                    }
-                  />
+                  <div {...stylex.props(headStyles.switches)}>
+                    {declarativeWorkspaceData.view.viewQuery && (
+                      <OperatorQuerySwitch
+                        control={declarativeWorkspaceData.view.viewQuery}
+                        query={workspaceQuery}
+                        onQueryChange={changeQuery}
+                      />
+                    )}
+                    {declarativeWorkspaceData.view.headQuery && (
+                      <OperatorQuerySwitch
+                        control={declarativeWorkspaceData.view.headQuery}
+                        query={workspaceQuery}
+                        onQueryChange={(query) =>
+                          changeQuery(
+                            activeWorkspaceId === "action-board:board"
+                              ? { ...query, card: undefined }
+                              : query,
+                          )
+                        }
+                      />
+                    )}
+                  </div>
                 ),
               }
             : {})}

@@ -65,7 +65,7 @@ import type { StudioAppViewProps } from "./app-view-props";
 import type { StudioAppModel } from "./studio-app-model";
 import { PageTextsStatus } from "./section-reference";
 import { LibraryView, PresentationSwitch } from "./library-view";
-import { LibraryProjectScope, projectBoard } from "./library-project";
+import { LibraryProjectScope } from "./library-project";
 const libraryMode = z.object({
   provider: z.string(),
   mode: z.enum(["list", "board", "calendar", "timeline", "map"]),
@@ -204,11 +204,6 @@ export function StudioLibraryPane(
     !scoped ||
     (!props.readError &&
       props.libraryProject?.id === props.collectionQuery.projectId);
-  const open = (id: string, type: string): void => {
-    const board = projectBoard(props, id);
-    if (board) board.open();
-    else props.openEntity(id, type);
-  };
   useLayoutEffect(() => {
     if (!visit || !selection || selection.provider !== provider?.id) return;
     tabPlace(`library-mode:${visit}`, libraryMode).save(selection);
@@ -407,7 +402,7 @@ export function StudioLibraryPane(
             mode={mode}
             query={props.collectionQuery}
             phone={phone}
-            open={open}
+            open={props.openEntity}
           />
         )}
       {listing &&
@@ -538,18 +533,17 @@ function LibraryRow(props: {
       )}
     </span>
   );
-  const board = projectBoard(view, entity.id);
-  const open =
-    board?.open ?? ((): void => view.openEntity(entity.id, entity.entityType));
   // A row is a link, so it opens in a new tab or copies like any other; a
   // plain click opens the entry in place.
-  const href =
-    board?.href ??
-    studioEntityPath(getStudioRouterBasePath(), entity.entityType, entity.id);
+  const href = studioEntityPath(
+    getStudioRouterBasePath(),
+    entity.entityType,
+    entity.id,
+  );
   const follow = (event: MouseEvent<HTMLAnchorElement>): void => {
     if (!isPlainLinkClick(event)) return;
     event.preventDefault();
-    open();
+    view.openEntity(entity.id, entity.entityType);
   };
   const time = (
     <time

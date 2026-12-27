@@ -959,10 +959,9 @@ async function handleGetWorkspace(
     if (searchParams.has("projectScope")) {
       const [scope, ...extra] = searchParams.getAll("projectScope");
       const calendar = workspace.opens?.projectCalendar;
-      const type = calendar
-        ? workspace.opens?.entityType
-        : workspace.lifecycle?.libraryViews?.projectBoard
-          ? workspace.lifecycle.entityType
+      const type =
+        calendar || workspace.opens?.projectBoard
+          ? workspace.opens?.entityType
           : undefined;
       const unavailable = (): Response =>
         jsonResponse({ error: "Project view unavailable" }, 404);

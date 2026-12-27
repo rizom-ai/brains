@@ -1067,7 +1067,9 @@ describe("the Board workspace", () => {
     expect(
       registration.lifecycle?.steps.find((step) => step.action === "drop")
         ?.asks,
-    ).toBe("Drop this action item? It leaves the board; the Library keeps it.");
+    ).toBe(
+      "Drop this action item? It leaves the board; the list keeps it, under Dropped.",
+    );
   });
 });
 
