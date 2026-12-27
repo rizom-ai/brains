@@ -438,7 +438,11 @@ export interface ServiceRuntime {
    * registered one through `context.endpoints`; a worker advertises none.
    */
   endpoint(endpoint: Parameters<IEndpointsNamespace["register"]>[0]): void;
-  /** Whether a plugin is installed, as the class read `context.plugins.has`. */
+  /**
+   * Whether the brain has a plugin installed, as the class read
+   * `context.plugins.has`: the same answer in a job worker, which runs no
+   * interfaces.
+   */
   hasPlugin(pluginId: string): boolean;
   /** The brain's theme stylesheet, for a page the package serves, as the class read `context.themeCSS`. */
   readonly themeCSS: string;

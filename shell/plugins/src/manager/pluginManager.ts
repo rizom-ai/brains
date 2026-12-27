@@ -34,6 +34,8 @@ export class PluginManager implements IPluginManager {
   private daemonRegistry: IDaemonRegistry;
   private shell: IShell | null = null;
   private initializedPluginIds: string[] = [];
+  /** Installed plugins this process does not run: a worker's interfaces. */
+  private readonly runElsewhere = new Set<string>();
   /** Interfaces the worker registered only the channels of. */
   private channelOnlyPlugins: Plugin[] = [];
   private pluginLifecycle: PluginLifecycle;
@@ -324,10 +326,19 @@ export class PluginManager implements IPluginManager {
   }
 
   /**
-   * Check if a plugin is registered
+   * Name an installed plugin that another process of the brain runs, before
+   * the plugins here register: what they set up by what is installed must be
+   * the same in every process.
+   */
+  public noteRunElsewhere(id: string): void {
+    this.runElsewhere.add(id);
+  }
+
+  /**
+   * Whether the brain has a plugin installed, run by this process or another
    */
   public hasPlugin(id: string): boolean {
-    return this.plugins.has(id);
+    return this.plugins.has(id) || this.runElsewhere.has(id);
   }
 
   /**
@@ -363,14 +374,6 @@ export class PluginManager implements IPluginManager {
           entry[1].error !== undefined,
       )
       .map(([id, info]) => ({ id, error: info.error }));
-  }
-
-  /**
-   * Get plugin package name by ID
-   */
-  public getPluginPackageName(pluginId: string): string | undefined {
-    const pluginInfo = this.plugins.get(pluginId);
-    return pluginInfo?.plugin.packageName;
   }
 
   /** Terminally release a plugin and its runtime resources. */

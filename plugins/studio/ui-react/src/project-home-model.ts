@@ -10,11 +10,28 @@ export function overturned(row: EntitySummary): boolean {
   );
 }
 
-/** Match the agenda's In and Drafting lanes. Dated opportunities come first. */
+function stated(row: EntitySummary | undefined): string {
+  const step = row?.frontmatter["nextStep"];
+  return typeof step === "string" ? step.trim() : "";
+}
+
+export interface ProjectNextStep {
+  step: string;
+  /** The opportunity it is borrowed from; none for the project's own. */
+  from?: EntitySummary;
+}
+
+/**
+ * The project's own next step, the same for everyone. Without one, the step of
+ * the nearest opportunity in the agenda's In and Drafting lanes, dated ones
+ * first, named as its source: not everyone who reads the project reads that.
+ */
 export function projectNextStep(
   brief: EntitySummary,
   rows: readonly EntitySummary[],
-): string {
+): ProjectNextStep | undefined {
+  const own = stated(brief);
+  if (own) return { step: own };
   let first: EntitySummary | undefined;
   let earliest = "";
   for (const candidate of rows) {
@@ -34,12 +51,8 @@ export function projectNextStep(
       earliest = date;
     }
   }
-  const step = first?.frontmatter["nextStep"];
-  const fallback = brief.frontmatter["nextStep"];
-  return (
-    (typeof step === "string" && step.trim()) ||
-    (typeof fallback === "string" ? fallback.trim() : "")
-  );
+  const step = stated(first);
+  return first && step ? { step, from: first } : undefined;
 }
 
 /** Read the caller's admitted pages. Never show a partial count as the total. */

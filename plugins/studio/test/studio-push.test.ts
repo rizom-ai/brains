@@ -210,9 +210,7 @@ function setup(open = false): PushHarness {
 
 it("guards the route and issues a stable public key without subscribing", async () => {
   const { shell, admin } = setup(true);
-  spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
-    id === "web-chat" ? "@brains/web-chat" : undefined,
-  );
+  spyOn(shell, "hasPlugin").mockImplementation((id) => id === "web-chat");
   const plugin = studioPlugin();
   await plugin.register(shell);
   const route = plugin
