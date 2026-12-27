@@ -38,12 +38,6 @@ const detail = z.looseObject({
     })
     .optional(),
 });
-const tabsSchema = z.looseObject({
-  type: z.literal("tabs"),
-  tabs: z.array(
-    z.looseObject({ id: z.string(), blocks: z.array(z.unknown()) }),
-  ),
-});
 
 type Detail = z.output<typeof detail>;
 type Open = NonNullable<Detail["open"]>;
@@ -58,14 +52,10 @@ describe("an event's page", () => {
   async function shown(
     query: Record<string, string>,
     actor?: Parameters<CalendarBrain["page"]>[0],
-    tab: "month" | "list" = "month",
+    seen: "month" | "list" = "month",
   ): Promise<Detail> {
-    const { view } = await brain.page(actor, query);
-    const [tabs] = z
-      .array(z.unknown())
-      .parse(view["blocks"])
-      .flatMap((block) => tabsSchema.safeParse(block).data ?? []);
-    return detail.parse(tabs?.tabs.find(({ id }) => id === tab)?.blocks[0]);
+    const { view } = await brain.page(actor, { ...query, view: seen });
+    return detail.parse(z.array(z.unknown()).parse(view["blocks"])[0]);
   }
 
   async function open(
@@ -341,7 +331,9 @@ describe("an event's page", () => {
       recurrence: "FREQ=DAILY",
     });
     const { master } = await shown({ view: "list" }, undefined, "list");
-    expect(master.primary).toHaveLength(35);
+    // A way to the months beside it, then each of its days.
+    expect(master.primary[0]?.type).toBe("links");
+    expect(master.primary).toHaveLength(1 + 35);
   });
 
   // The same page, changed by the brain when someone asks it to.

@@ -561,6 +561,114 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     expect(scopedEvents).toContain("Harbor recording");
     expect(scopedEvents).not.toContain("Other recording");
     expect((await calendar(otherId)).status).toBe(404);
+    // The days other entries wait for stand beside the events, for whoever
+    // may read the entry: a card's for the team, a grant's for Admins.
+    for (const [entityType, entryId, fields] of [
+      ["action-item", "harbor-budget", { origin: "board" }],
+      ["action-item", "other-budget", { origin: "board" }],
+      [
+        "opportunity",
+        "harbor-fund",
+        {
+          title: "Harbor fund",
+          kind: "grant",
+          applicant: "foundation",
+          deadline: "2027-03-19",
+        },
+      ],
+      [
+        "milestone",
+        "harbor-opening",
+        { title: "Harbor opening", target: "2027-03-26" },
+      ],
+    ] as const) {
+      const card = entityType === "action-item";
+      await service.createEntityFromMarkdown({
+        input: {
+          id: entryId,
+          entityType,
+          markdown: generateMarkdown(
+            {
+              ...fields,
+              ...(card && {
+                capturedAt: "2027-01-04T09:00:00.000Z",
+                dueDate: "2027-03-12",
+              }),
+              status: {
+                "action-item": "doing",
+                opportunity: "in",
+                milestone: "active",
+              }[entityType],
+              visibility:
+                entityType === "opportunity" ? "restricted" : "shared",
+              initiatives: [entryId === "other-budget" ? "Tender" : value],
+            },
+            card
+              ? `# Action item: ${entryId} to finish\n\nFinish it.`
+              : "Text.",
+          ),
+        },
+      });
+    }
+    const monthItems = async (
+      reader: string,
+      projectScope?: string,
+    ): Promise<string[]> => {
+      const response = await request(
+        reader,
+        `workspace?${new URLSearchParams({ id: "calendar:calendar", month: "2027-03", show: "deadlines", ...(projectScope && { projectScope }) })}`,
+      );
+      expect(response.status, await response.clone().text()).toBe(200);
+      const drawn = z
+        .object({
+          workspace: z.object({
+            data: z.object({
+              view: z.object({
+                blocks: z.tuple([
+                  z.object({
+                    master: z.object({
+                      primary: z.tuple([
+                        z.looseObject({}),
+                        z.object({
+                          items: z.array(
+                            z.object({
+                              day: z.string(),
+                              label: z.string(),
+                              title: z.string(),
+                            }),
+                          ),
+                        }),
+                      ]),
+                    }),
+                  }),
+                ]),
+              }),
+            }),
+          }),
+        })
+        .parse(await response.json());
+      return drawn.workspace.data.view.blocks[0].master.primary[1].items.map(
+        ({ day, label, title }) => `${day} ${label}: ${title}`,
+      );
+    };
+    const team = [
+      "2027-03-12 Due: harbor-budget to finish",
+      "2027-03-12 Due: other-budget to finish",
+      "2027-03-26 Milestone: Harbor opening",
+    ];
+    expect(await monthItems(member)).toEqual(team);
+    expect(await monthItems(admin)).toEqual([
+      ...team.slice(0, 2),
+      "2027-03-19 Deadline: Harbor fund",
+      ...team.slice(2),
+    ]);
+    expect(await monthItems(member, project)).toEqual([
+      "2027-03-12 Due: harbor-budget to finish",
+      "2027-03-26 Milestone: Harbor opening",
+    ]);
+    expect(await monthItems(admin, project)).toContain(
+      "2027-03-19 Deadline: Harbor fund",
+    );
     // A previously valid URL is not a grant. Re-read the brief when reopening it.
     const changeBrief = async (
       patch: Record<string, string>,

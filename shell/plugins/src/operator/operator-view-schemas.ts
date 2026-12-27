@@ -174,6 +174,8 @@ const monthBlockSchema = z
             title: labelSchema,
             /** When on that day, as the view words it, such as `09:30`. */
             time: shortTextSchema.optional(),
+            /** What the day is to it, when it is a date and no event: `Due`. */
+            label: shortTextSchema.optional(),
             tone: toneSchema.optional(),
             /** What choosing the event opens. */
             link: linkTargetSchema.optional(),
