@@ -433,6 +433,10 @@ Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an 
 
 ## Workspaces in chat
 
+When referring to “the first one”, name the column or day if more than one could fit. Private Chat and Ask check the displayed page against a fresh read. If it changed, the question stops before reaching the agent. Refresh and check the new order, then ask again. The brain receives at most 40 displayed identifiers to match against the current read, not a copy of the records. The preview is not the total.
+
+Type **Go back** by itself in private Chat to return to the previous view in this tab. From the first view it closes the page. In a private page Ask, it returns to the preceding filters while that panel is open. This is a local navigation command: it never undoes a change to a record, posts a message or runs an approval. Browser Back still works independently.
+
 In private Studio Chat, try “Show my cards on the Board” or “Show April’s deadlines on the Calendar.” The same pages open beside your conversation. Use **Ask** on the page or keep talking in Chat. “Which are blocked?” asks a question; “Show the blocked cards as a list” changes the view. Switching to due order keeps undated cards at the end. The Calendar counts occurrences and dated entries in the requested month, not undated records. A deadline stays linked to its source and never reserves time. If a source is incomplete, the brain cannot confirm a total or open that view. On smaller screens choose **Open Board** or **Open Calendar** and return with **Back to Chat**.
 
 The brain's agent reads and works the same workspaces Studio shows, for whoever it is talking to and at the level the brain gives them, through two tools. That includes a chat speaker who has not linked an account and a local client over MCP stdio, as with every other tool; an action records them as its doer. They belong to the brain, not to Studio, so a brain without Studio, such as a core-only one, has them too:

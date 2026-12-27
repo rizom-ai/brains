@@ -343,7 +343,12 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       });
       return z.object({ data: z.unknown() }).parse(response).data;
     };
+    const rendered = z
+      .object({ workspace: z.object({ pageVersion: z.string().length(64) }) })
+      .parse(await (await filteredAgenda(value, "board")).json());
     expect(await askBeside("admin")).toMatchObject({
+      pageVersion: rendered.workspace.pageVersion,
+      order: [["offer"]],
       tool: "opportunity-agenda_list",
       input: { project: value, view: "board" },
     });

@@ -7,12 +7,15 @@ import {
   useEffect,
   useEffectEvent,
   useRef,
+  useReducer,
   useState,
   type ReactElement,
 } from "react";
 import { studioChatWorkspacePath } from "../../src/chat-workspace";
 import type { StudioAppViewProps } from "./app-view-props";
 import { pageQuery } from "./ask-panel-model";
+import { studioWorkspacePath } from "../../src/studio-paths";
+import { workspaceUrlHref } from "./workspace-url-query";
 import {
   chatPageTarget,
   type ChatPageTarget,
@@ -51,6 +54,8 @@ interface Place {
   principal: string;
   session: string;
   target: ChatPageTarget;
+  previous?: string;
+  version?: string;
 }
 
 /** Only a random visit key travels through browser history. Restoring it never restores data or authorizes a read. */
@@ -64,7 +69,10 @@ export function useChatPage(
   showPage: boolean;
   hideThread: boolean;
   blocked: boolean;
-  viewing: { page: string; query: Record<string, string> } | undefined;
+  goBack: () => boolean;
+  viewing:
+    | { page: string; query: Record<string, string>; pageVersion: string }
+    | undefined;
   onPageRead: ((session: string, results: PageResults) => void) | undefined;
 } {
   const api = useStudioApi();
@@ -72,7 +80,9 @@ export function useChatPage(
   const principal = studioPrincipalId();
   const host = props.pageHost;
   const places = useRef(new Map<string, Place>());
-  const [offer, setOffer] = useState<Place & { automatic: boolean }>();
+  const [offer, setOffer] = useState<
+    Place & { automatic: boolean; separate: boolean }
+  >();
   const [showChat, setShowChat] = useState(false);
   const revision = useRef(0);
   const frame = useRef<HTMLDivElement>(null);
@@ -126,12 +136,27 @@ export function useChatPage(
       });
       if (result.id !== provider.id || principal !== studioPrincipalId())
         throw new Error("Page changed");
-      return result.data;
+      if (!result.pageVersion) throw new Error("Page version unavailable");
+      if (!signal.aborted && place) place.version ??= result.pageVersion;
+      return { ...result.data, pageVersion: result.pageVersion };
     },
   });
   const data = read.isError ? undefined : read.data;
   const visible = !!current && !!provider;
-  const blocked = !!visit && (!visible || !data);
+  const [, updateVisit] = useReducer((revision: number) => revision + 1, 0);
+  const changed = !!(
+    visible &&
+    place &&
+    data &&
+    place.version !== data.pageVersion
+  );
+  const blocked = !!visit && (!visible || !data || changed);
+  useEffect(() => {
+    if (changed) {
+      revision.current++;
+      setOffer(undefined);
+    }
+  }, [changed]);
   const here = useRef({ session: props.sessionId, visit, eligible, active });
   if (
     here.current.visit !== visit ||
@@ -159,7 +184,12 @@ export function useChatPage(
       return;
     }
     const key = crypto.randomUUID();
-    places.current.set(key, { session: props.sessionId, principal, target });
+    places.current.set(key, {
+      session: props.sessionId,
+      principal,
+      target,
+      ...(visit && { previous: visit }),
+    });
     if (places.current.size > 40) {
       const first = places.current.keys().next().value;
       if (first) places.current.delete(first);
@@ -174,6 +204,32 @@ export function useChatPage(
       frame.current?.querySelectorAll<HTMLInputElement>("input[type=search]") ??
         [],
     ).some((field) => field.value !== field.defaultValue);
+  function goBack(): boolean {
+    if (
+      !active ||
+      !current ||
+      !principal ||
+      principal !== studioPrincipalId() ||
+      !props.sessionId ||
+      editing() ||
+      here.current.visit !== visit
+    )
+      return false;
+    const prior = place?.previous
+      ? places.current.get(place.previous)
+      : undefined;
+    if (
+      place?.previous &&
+      (prior?.principal !== principal || prior.session !== props.sessionId)
+    )
+      return false;
+    revision.current++;
+    const base = studioChatWorkspacePath(props.studioBasePath, props.sessionId);
+    props.navigate(place?.previous ? `${base}&panel=${place.previous}` : base, {
+      preserveWork: true,
+    });
+    return true;
+  }
   const started = revision.current;
   const onPageRead = (id: string, results: PageResults): void => {
     if (
@@ -195,6 +251,7 @@ export function useChatPage(
         principal,
         session: id,
         automatic: !narrow && !active,
+        separate: editing(),
       });
     else move(target);
   };
@@ -216,13 +273,32 @@ export function useChatPage(
   }, [proposed, offer, narrow, visit]);
   const button =
     proposed && offer ? (
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => move(offer.target)}
-      >
-        Open {proposed.label}
-      </Button>
+      offer.separate ? (
+        <Button asChild variant="outline">
+          <a
+            href={workspaceUrlHref(
+              studioWorkspacePath(props.studioBasePath, proposed.id),
+              offer.target.query,
+            )}
+            target="_blank"
+            rel="noopener"
+          >
+            Open {proposed.label} in a new tab
+          </a>
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() =>
+            editing()
+              ? setOffer({ ...offer, separate: true })
+              : move(offer.target)
+          }
+        >
+          Open {proposed.label}
+        </Button>
+      )
     ) : null;
   const page =
     visible && host ? (
@@ -246,6 +322,16 @@ export function useChatPage(
           ) : (
             <span>Open in this chat</span>
           )}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={read.isFetching}
+            onClick={() => {
+              if (!editing()) void read.refetch();
+            }}
+          >
+            Refresh
+          </Button>
           <Button type="button" variant="ghost" onClick={() => move()}>
             Close page
           </Button>
@@ -285,8 +371,26 @@ export function useChatPage(
         </div>
       </div>
     ) : null;
-  const notice: ReactElement | null =
-    button ??
+  const notice: ReactElement | null = changed ? (
+    <div role="status">
+      The page changed. Check the new order before referring to a row.{" "}
+      {narrow && (
+        <Button type="button" onClick={() => setShowChat(false)}>
+          View {provider.label}
+        </Button>
+      )}
+      <Button
+        type="button"
+        onClick={() => {
+          place.version = data.pageVersion;
+          updateVisit();
+        }}
+      >
+        Use updated page
+      </Button>
+    </div>
+  ) : (
+    (button ??
     (visit && !visible ? (
       <Button type="button" onClick={() => move()}>
         Page unavailable · Close page
@@ -295,14 +399,23 @@ export function useChatPage(
       <Button type="button" onClick={() => setShowChat(false)}>
         View {provider.label}
       </Button>
-    ) : null);
+    ) : null))
+  );
   return {
     page,
     notice,
     showPage: visible,
     hideThread: visible && narrow && !showChat,
     blocked,
-    viewing: current ? { page: current.id, query: current.query } : undefined,
+    goBack,
+    viewing:
+      current && data
+        ? {
+            page: current.id,
+            query: current.query,
+            pageVersion: data.pageVersion,
+          }
+        : undefined,
     onPageRead:
       !blocked && eligible && (active || !props.sessionId)
         ? onPageRead

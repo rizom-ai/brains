@@ -46,6 +46,8 @@ export const studioPageContextResponseSchema: z.ZodNullable<
       label: z.ZodString;
       tool: z.ZodString;
       input: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+      pageVersion: z.ZodOptional<z.ZodString>;
+      order: z.ZodOptional<z.ZodArray<z.ZodArray<z.ZodString>>>;
     },
     z.core.$strict
   >
@@ -56,6 +58,14 @@ export const studioPageContextResponseSchema: z.ZodNullable<
     /** The brain's own read of what the page shows, and its input there. */
     tool: z.string().min(1).max(200),
     input: z.record(z.string(), z.unknown()),
+    pageVersion: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
+    order: z
+      .array(z.array(z.string().min(1).max(200)).max(40))
+      .max(40)
+      .optional(),
   })
   .nullable();
 

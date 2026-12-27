@@ -476,6 +476,22 @@ export function StudioChatWorkspace(
   };
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
+    if (
+      beside.viewing &&
+      /^go back[.!]?$/i.test(draft.trim()) &&
+      !uploads.length &&
+      !uploadAttempts.length &&
+      !uploading &&
+      !sending &&
+      !needsApproval
+    ) {
+      if (beside.goBack()) setDraft("");
+      else
+        setError(
+          "Cannot go back here. Check for unfinished edits or an expired view.",
+        );
+      return;
+    }
     void sendPrompt(draft);
   };
 

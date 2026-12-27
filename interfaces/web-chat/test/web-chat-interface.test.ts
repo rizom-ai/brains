@@ -748,7 +748,11 @@ describe("WebChatPlugin", () => {
   // Chat beside a page of Studio is told what to read, at the page's filters.
   async function pageTurn(
     page: unknown,
-    viewing?: { page?: string; query: Record<string, string> },
+    viewing?: {
+      page?: string;
+      pageVersion?: string;
+      query: Record<string, string>;
+    },
     ordinary = false,
     shared = false,
   ): Promise<{
@@ -808,8 +812,14 @@ describe("WebChatPlugin", () => {
   it("reads a page beside an ordinary private conversation without a handoff", async () => {
     const query = { project: "River + Voices", view: "board" };
     const { response, agent, asked } = await pageTurn(
-      { label: "Exhibitions", tool: "fixture_read", input: query },
-      { page: "fixture:exhibitions", query },
+      {
+        label: "Exhibitions",
+        tool: "fixture_read",
+        input: query,
+        pageVersion: "a".repeat(64),
+        order: [["show-2", "show-1"]],
+      },
+      { page: "fixture:exhibitions", query, pageVersion: "a".repeat(64) },
       true,
     );
     expect(response.status).toBe(200);
@@ -827,6 +837,25 @@ describe("WebChatPlugin", () => {
     expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
       content: expect.stringContaining("River + Voices"),
     });
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.stringContaining('[["show-2","show-1"]]'),
+    });
+  });
+  it("stops before the agent when the records or order changed", async () => {
+    const { response, agent } = await pageTurn(
+      {
+        label: "Shows",
+        tool: "fixture_read",
+        input: {},
+        pageVersion: "b".repeat(64),
+        order: [["different"]],
+      },
+      { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
+      true,
+    );
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain("changed");
+    expect(agent.chatCalls).toHaveLength(0);
   });
   it("does not let an attached page replace an existing handoff", async () => {
     const { response, agent } = await pageTurn(

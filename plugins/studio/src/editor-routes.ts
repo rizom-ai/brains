@@ -1,4 +1,5 @@
 import { handleRefine } from "./editor-refine";
+import { pageVersion } from "./page-reference";
 import { paletteEntries, paletteGroups } from "./palette";
 import { studioJumpDestinations } from "./jump-destinations";
 import {
@@ -1001,12 +1002,21 @@ async function handleGetWorkspace(
         delete query["projectScope"];
       }
     }
+    const data = await workspace.dataProvider(actor, query, request.signal);
     return jsonResponse({
       workspace: {
         id: workspace.id,
+        ...(workspace.ask?.presentTool && {
+          pageVersion: pageVersion(
+            actor.userId,
+            workspace.id,
+            workspaceQueryFromSearchParams(searchParams),
+            data,
+          ),
+        }),
         rendererName: workspace.rendererName,
         ...(project && { project }),
-        data: await workspace.dataProvider(actor, query, request.signal),
+        data,
       },
     });
   } catch (error) {

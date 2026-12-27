@@ -136,15 +136,20 @@ export class ChatRequestHandler {
     const inboxContext = contextHandoffOf(conversation);
     const viewing = parsed.data.viewing;
     let beside: ChatAttachment | undefined;
-    if (viewing?.page) {
+    const anchored =
+      !!viewing?.pageVersion &&
+      !viewing.page &&
+      inboxContext?.sourceId === STUDIO_PAGE_CONTEXT_SOURCE;
+    const requestedPage = anchored ? inboxContext.itemId : viewing?.page;
+    if (viewing && requestedPage) {
       const page =
         principal &&
         conversation?.personId === principal.personId &&
-        !inboxContext &&
+        (!inboxContext || anchored) &&
         !isShared &&
         !parsed.data.editing
           ? await this.readPageContext(
-              viewing.page,
+              requestedPage,
               readingLevel,
               viewing,
               principal,
@@ -154,6 +159,17 @@ export class ChatRequestHandler {
         return new Response("Page unavailable. Close it to continue in Chat.", {
           status: 409,
         });
+      if (!viewing.pageVersion || page.pageVersion !== viewing.pageVersion)
+        return new Response(
+          "The page changed. Refresh it and check the order before asking again. No action was taken.",
+          {
+            status: 409,
+            headers: {
+              "X-Studio-Page": "changed",
+              "Cache-Control": "no-store",
+            },
+          },
+        );
       if (!approvalResponses.length)
         beside = {
           ...pageContextAttachment(page),
@@ -176,7 +192,7 @@ export class ChatRequestHandler {
     const resolvedContext =
       approvalResponses.length === 0 && selected
         ? selected
-        : approvalResponses.length === 0 && inboxContext
+        : !beside && approvalResponses.length === 0 && inboxContext
           ? await this.resolveInboxAttachment(
               inboxContext,
               readingLevel,
