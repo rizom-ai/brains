@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { useState, useLayoutEffect, type ReactElement } from "react";
 import { z } from "@brains/utils/zod";
-import { historyEntry, tabPlace } from "./tab-places";
+import { boardColumn, historyEntry, tabPlace } from "./tab-places";
 import { useQuery } from "@tanstack/react-query";
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import {
@@ -129,8 +129,9 @@ export function LibraryView(props: ViewProps): ReactElement {
         </Button>
       </StudioStatus>
     );
-  if (!data.data || data.isFetching)
-    return <StudioStatus>Loading entries…</StudioStatus>;
+  // The key includes the principal and the whole selection. Only a refresh
+  // of that exact view can keep its controls and keyboard focus mounted.
+  if (!data.data) return <StudioStatus>Loading entries…</StudioStatus>;
   if (!data.data.rows.length)
     return <StudioStatus>No entries match this selection.</StudioStatus>;
   return (
@@ -148,6 +149,7 @@ function Presentation({
   page,
   offsets,
   changePage,
+  workspaceId,
   entityType,
   lifecycle,
   open,
@@ -191,6 +193,7 @@ function Presentation({
           components={{
             ...controls.components,
             compactMatrix: phone && block.columns !== 1,
+            matrixColumn: boardColumn(workspaceId),
           }}
           data={{ view: { blocks: [block] } }}
         />

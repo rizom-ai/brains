@@ -927,6 +927,7 @@ export function StudioEditorPane(
                   </header>
                 )}
                 <BodyEditor
+                  key={editorDocumentKey(selectedEntityType, mode)}
                   revision={
                     mode.kind === "edit" &&
                     !hasUnsavedChanges &&

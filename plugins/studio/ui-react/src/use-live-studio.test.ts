@@ -1,12 +1,16 @@
 import { installDomGlobals } from "@brains/test-utils";
 import { describe, expect, test } from "bun:test";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  QueryObserver,
+} from "@tanstack/react-query";
 import { Window } from "happy-dom";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { StudioApi, type EntityDetail } from "./api";
 import type { EditorWorkflowState } from "./editor-workflow";
-import { studioKeys } from "./queries";
+import { invalidateAfterWorkspaceAction, studioKeys } from "./queries";
 import { readAgain, takesNewer, useLiveStudio } from "./use-live-studio";
 
 const pages = [
@@ -48,6 +52,38 @@ describe("a change in the brain", () => {
       expect.stringContaining("workspace/cards"),
       "entity/action-item/maps",
     ]);
+  });
+
+  test("an action and its notification read once, without swallowing a later edit", async () => {
+    const { client } = shown();
+    let reads = 0;
+    const query = new QueryObserver(client, {
+      queryKey: studioKeys.workspace("cards"),
+      staleTime: Infinity,
+      queryFn: async (): Promise<number> => ++reads,
+    });
+    const stop = query.subscribe(() => {});
+    const update = (): Promise<void> =>
+      readAgain(
+        client,
+        {
+          changes: [{ entityType: "action-item", entityId: "maps" }],
+          missed: false,
+        },
+        pages,
+      );
+    try {
+      await Promise.all([
+        update(),
+        invalidateAfterWorkspaceAction(client, "cards"),
+      ]);
+      expect(reads).toBe(1);
+      await update();
+      expect(reads).toBe(2);
+    } finally {
+      stop();
+      client.clear();
+    }
   });
 
   test("makes everything old when it is not known what was missed", async () => {

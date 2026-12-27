@@ -2,7 +2,7 @@ import { installDomGlobals } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { expect, it } from "bun:test";
 import { Window } from "happy-dom";
-import { clearTabPlaces, tabPlace } from "./tab-places";
+import { boardColumn, clearTabPlaces, tabPlace } from "./tab-places";
 
 it("keeps only recent places for the signed-in owner and resists late writes after logout", () => {
   const browser = new Window({ url: "https://brain.test/studio" });
@@ -17,6 +17,12 @@ it("keeps only recent places for the signed-in owner and resists late writes aft
     tabPlace("first", position).save(4);
     expect(window.sessionStorage.length).toBe(0);
     root.setAttribute("data-studio-principal-id", "reader");
+    window.history.replaceState({ __TSR_key: "one" }, "");
+    boardColumn("cards").save("doing");
+    expect(boardColumn("cards").saved).toBe("doing");
+    expect(boardColumn("agenda").saved).toBeUndefined();
+    window.history.replaceState({ __TSR_key: "two" }, "");
+    expect(boardColumn("cards").saved).toBeUndefined();
     const visit = tabPlace("first", position);
     visit.save(24);
     expect(read("first")).toBe(24);

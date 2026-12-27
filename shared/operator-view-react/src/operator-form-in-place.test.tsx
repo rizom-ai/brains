@@ -144,6 +144,23 @@ test("words are read until they are edited, then written where they stood", () =
     expect(page.field()).toBeNull();
   }));
 
+test("only changed forms signal unsaved work, relative to the revision opened", () =>
+  onPage(async (page) => {
+    const dirty = (): boolean => !!page.field()?.closest("form[data-unsaved]");
+    await page.show(data(maps));
+    await page.press("Edit text");
+    expect(dirty()).toBe(false);
+    await page.type("");
+    expect(dirty()).toBe(true);
+    await page.show(data({ ...maps, revision: "two", words: "Theirs." }));
+    expect(dirty()).toBe(true);
+    await page.type(maps.words);
+    expect(dirty()).toBe(false);
+    await page.type("Mine");
+    await page.press("Save");
+    expect(dirty()).toBe(false);
+  }));
+
 test("Cancel leaves the words as they were", () =>
   onPage(async (page) => {
     await page.show(data(maps));
@@ -210,6 +227,7 @@ test("a refused save keeps what was typed and says why", () =>
       await page.type("Mine");
       await page.press("Save");
       expect(page.field()?.value).toBe("Mine");
+      expect(page.field()?.form?.hasAttribute("data-unsaved")).toBe(true);
       expect(page.text()).toContain("Someone else changed this text");
     },
     () => {
