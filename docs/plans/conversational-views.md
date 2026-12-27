@@ -2,7 +2,7 @@
 
 ## Status
 
-**In implementation.** Opportunities, Board and Calendar now support presentation from private Chat and page Ask. Verify each slice against the real page before merging. Cross-turn references and parity review follow separately.
+**In implementation.** All five steps are complete locally, pending integration review. Opportunities, Board and Calendar support private Chat and page Ask. The comparison below found differences that prevent retirement. Keep both paths.
 
 ## Goal
 
@@ -84,6 +84,23 @@ Each step is one pull request that a person can use.
 3. **Board and Calendar.** The same, with no code for either page in Chat. Calendar distinguishes occurrences, deadlines and milestones by source, date semantics and available actions. Never turn a deadline into an event, invent a time or hide undated records. Keep recurrence, timezone and external-calendar behavior.
 4. **"The first one", "those", "go back".** The brain is told what is open and in which order the page shows it. If someone changed the page's contents in the meantime, the brain says what changed before it acts on "the first one". If it is still unclear which one you mean, it asks.
 5. **Prove parity before retiring anything.** Keep private selection threads, links and existing follow-ups working. Compare account isolation, encrypted references, expiry, revoked access, drafts, approvals, history, return paths and accessibility. Any retirement needs a separate decision after parity is demonstrated. Roll back conversational navigation independently of the pages.
+
+## Parity decision: keep both paths
+
+A page opened beside Chat belongs to the current tab. A private Library selection belongs to a separate, owner-bound conversation. They are not interchangeable.
+
+| Check                | Private Library selection                                                                                                                           | Page beside private Chat                                                                                                                                                                         |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Account and access   | Owner and encrypted reference checked on each read. Access loss stops the turn.                                                                     | Account, session, unshared status, current provider and displayed version checked. Another account, room, shared thread or copied visit cannot use the panel.                                    |
+| Storage and return   | Encrypted query, not rows. Up to 20 references per owner, expiring after 24 hours. Reopening a valid reference finds the same private conversation. | Up to 40 visits in memory. An opaque history key cannot restore filters in another tab or after reload. Closing the page keeps the original conversation.                                        |
+| Sharing              | The selection thread cannot be shared.                                                                                                              | A regular conversation retains its existing sharing rules; shared turns cannot attach or move the private page. Closing a panel does not erase messages.                                         |
+| Drafts and approvals | A separate thread preserves the original Chat draft.                                                                                                | The same composer and review queue stay mounted. Local Go back is navigation, not an approval or undo.                                                                                           |
+| Scope and follow-ups | Provider-declared Library modes, including Map and Timeline, and existing selection follow-ups.                                                     | A provider's live page read and scoped controls. A display-order hint is limited to 40 identifiers. Ambiguous or unmatched positions need clarification; no generic Map or Timeline replacement. |
+| Withdrawal           | Removing a Library provider makes its references unavailable. Restoration before expiry rechecks access.                                            | An independently registered page can remain available. A withdrawn page never falls back to global results.                                                                                      |
+
+Evidence: `packages/brain-cli/test/library-views.test.ts` exercises a signed-in Map selection and the independent Opportunities page together, including cross-context refusal, withdrawal and restoration. `project-handoff.test.ts` compares the rendered version with the authorized read. Studio's `library-context.test.ts`, `studio-chat-workspace.test.tsx`, `studio-ask-panel.test.tsx`, `page-reference.test.ts` and `selection-followup.test.ts` cover expiry, isolation, changing order, return and existing follow-ups. Web Chat's `sharing.test.ts` and `web-chat-interface.test.ts` cover sharing and refusal before agent execution. Browser checks use controlled replies, not evidence of free-form model accuracy.
+
+Do not migrate threads, remove links or delete the selection follow-up handler. Reconsider only after encrypted return, sharing restrictions and all provider modes have equivalent replacements and a separate retirement decision. To withdraw presentation, disable the provider's presentation declaration without removing its ordinary page or Library provider.
 
 ## Rules
 

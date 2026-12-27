@@ -190,11 +190,27 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
           });
     },
   });
-  function Probe(): ReactElement {
-    const [visit, setVisit] = useState<string | null>(null);
+  type Context =
+    | "private"
+    | "other session"
+    | "room"
+    | "shared"
+    | "selection"
+    | "other account"
+    | "new tab";
+  function Probe({ context }: { context: Context }): ReactElement {
+    const [visit, setVisit] = useState<string | null>(() =>
+      context === "new tab"
+        ? new URL(navigations[0] ?? "/", "http://brain.test").searchParams.get(
+            "panel",
+          )
+        : null,
+    );
+    const sessionId = context === "other session" ? "other" : "same";
     const page = useChatPage(
       {
-        sessionId: "same",
+        sessionId,
+        roomId: context === "room" ? "room" : null,
         studioBasePath: "/studio",
         handoff: null,
         types: [],
@@ -228,7 +244,16 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
         selectWorkspace: () => {},
       },
       {
-        id: "same",
+        id: sessionId,
+        ...(context === "shared" && { shared: { owner: "someone" } }),
+        ...(context === "selection" && {
+          contextHandoff: {
+            version: 1 as const,
+            sourceId: "studio-library",
+            itemId: "private-map",
+            titleSeed: "Selection",
+          },
+        }),
         title: "Conversation",
         lastActiveAt: "2026-07-10T12:04:00.000Z",
       },
@@ -263,15 +288,25 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
       </div>
     );
   }
-  await act(async () =>
-    root.render(
-      <QueryClientProvider client={queryClient}>
-        <StudioApiProvider api={api}>
-          <Probe />
-        </StudioApiProvider>
-      </QueryClientProvider>,
-    ),
-  );
+  async function renderContext(context: Context): Promise<void> {
+    document.body.setAttribute(
+      "data-studio-principal-id",
+      context === "other account" ? "other" : "reader",
+    );
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <StudioApiProvider api={api}>
+            <Probe
+              key={context === "new tab" ? "other" : "first"}
+              context={context}
+            />
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+  }
+  await renderContext("private");
   await act(async () => click(document.querySelector("button"), "show"));
   await untilShown(
     () => document.body.textContent.includes("Only river shows"),
@@ -313,6 +348,27 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
   );
   expect(document.body.textContent).not.toContain("Only river shows");
   expect(document.querySelector("output")?.textContent).toBe("Blocked");
+  denied = false;
+  const reads = paths.length,
+    visits = navigations.length;
+  for (const context of [
+    "other session",
+    "room",
+    "shared",
+    "selection",
+    "other account",
+    "new tab",
+  ] as const) {
+    await renderContext(context);
+    await act(async () =>
+      click(document.querySelector("button"), "try stale read"),
+    );
+    expect(document.querySelector("output")?.textContent).toBe("Blocked");
+    expect(document.body.textContent).not.toContain("Only river shows");
+    expect(document.querySelector("small")?.textContent).toBe("");
+    expect(paths.length).toBe(reads);
+    expect(navigations.length).toBe(visits);
+  }
 });
 
 it("drops a private preview when the provider disappears while the tab is away", async () => {
