@@ -1,5 +1,14 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- [#2061](https://github.com/rizom-ai/brains/pull/2061) [`b1e7c22`](https://github.com/rizom-ai/brains/commit/b1e7c220d85346d9a6c0f2e2e06fc024876c1c63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio asks before leaving unfinished card edits. Live updates preserve the writing cursor and selection in unchanged passages, and Library boards keep their column and keyboard focus. Card views avoid duplicate reads and hovered Library titles are easier to read in both climates.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1262
+  - @brains/app-ui-react@0.2.0-alpha.1262
+
 ## 0.2.0-alpha.1261
 
 ### Patch Changes
