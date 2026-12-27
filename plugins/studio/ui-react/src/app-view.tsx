@@ -319,8 +319,8 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
           onConfirm={onNavigationProceed}
         >
           <p>
-            This draft has not been saved. Continue only if you want to leave it
-            behind.
+            Leaving discards your unsaved changes. It won’t undo anything
+            already saved.
           </p>
         </ConfirmDialog>
       )}

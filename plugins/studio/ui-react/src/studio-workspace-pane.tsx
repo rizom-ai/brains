@@ -389,11 +389,27 @@ export function StudioWorkspacePane(
             persistButtonResults: activeWorkspaceId === "action-board:board",
             compactRows,
             stretchRows: phone,
+            formState: (action) => {
+              const id = cardId(action);
+              const draft = id ? cards.get(id) : undefined;
+              if (!draft) return undefined;
+              if (!draft.retryRevision) return { pending: draft.saving };
+              const changed =
+                isRecord(action.input) &&
+                action.input["notesRevision"] !== draft.retryRevision;
+              return {
+                pending: false,
+                disabled: changed,
+                review: changed
+                  ? "Notes changed. If your note is there, clear the field. Otherwise edit it before adding it again."
+                  : "Could not confirm this note. Check Notes before trying again.",
+              };
+            },
             textDraft: (action, field) => {
               const id = cardId(action);
               return id && field === "text"
                 ? {
-                    value: cards.get(id) ?? "",
+                    value: cards.get(id)?.text ?? "",
                     change: (text) => notes.updateCard(id, text),
                   }
                 : undefined;
@@ -405,19 +421,19 @@ export function StudioWorkspacePane(
           onLaunch={openWorkspaceLaunch}
           onAction={async (action) => {
             const id = cardId(action);
-            const submitted = id && cards.get(id);
-            const result = await performDeclarativeAction(action);
-            // Board returns an empty outcome on success; a status explains why
-            // the card could not be updated and the author needs to try again.
-            if (
-              id &&
-              submitted &&
-              result &&
-              typeof result === "object" &&
-              !("status" in result)
-            )
-              notes.savedCard(id, submitted);
-            return result;
+            if (!id) return performDeclarativeAction(action);
+            const input = action.input;
+            if (!isRecord(input) || typeof input["notesRevision"] !== "string")
+              throw new Error("Reopen the card before adding a note.");
+            return notes.submitCardNote(
+              id,
+              input["notesRevision"],
+              (notesRevision) =>
+                performDeclarativeAction({
+                  ...action,
+                  input: { ...input, notesRevision },
+                }),
+            );
           }}
           query={workspaceQuery}
           onQueryChange={activeWorkspaceId ? changeQuery : undefined}

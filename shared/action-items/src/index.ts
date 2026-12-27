@@ -41,6 +41,7 @@ export {
   applyNote,
   actionItemRevision,
   actionItemWordsHash,
+  actionItemNotesHash,
   isActionItemRevision,
   applyWords,
   isBoardOwned,

@@ -251,6 +251,11 @@ export function applyWords(
   return { ...entity, content, contentHash: computeContentHash(content) };
 }
 
+/** Append against the notes alone: moving or renaming a card is unrelated. */
+export function actionItemNotesHash(notes: string | undefined): string {
+  return computeContentHash(notes ?? "");
+}
+
 export interface ActionItemNote {
   text: string;
   /** The writer's name as the signed-in surface knows it. */

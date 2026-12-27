@@ -34,7 +34,14 @@ export async function verifyBoardLeave(page: Bun.WebView): Promise<void> {
   );
   await clickText(page, `${pane} button`, " text");
   await fillLabel(page, "Text", "Check the feed first.");
-  await evaluatePage(page, () => history.back());
+  await evaluatePage(page, () => {
+    const field = document.querySelector<HTMLTextAreaElement>(
+      '[data-operator-detail-pane] textarea[name="text"]',
+    );
+    field?.focus();
+    field?.setSelectionRange(6, 14);
+    history.back();
+  });
   await waitForSelector(page, "#discard-navigation-title");
   await clickText(page, "button", "Keep editing");
   await waitForPage("unsaved card kept", () =>
@@ -42,9 +49,10 @@ export async function verifyBoardLeave(page: Bun.WebView): Promise<void> {
       page,
       () =>
         !document.querySelector("#discard-navigation-title") &&
-        document.querySelector<HTMLTextAreaElement>(
-          '[data-operator-detail-pane] textarea[name="text"]',
-        )?.value === "Check the feed first.",
+        document.activeElement instanceof HTMLTextAreaElement &&
+        document.activeElement.selectionStart === 6 &&
+        document.activeElement.selectionEnd === 14 &&
+        document.activeElement.value === "Check the feed first.",
     ),
   );
   await evaluatePage(page, () => history.back());

@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- [#2063](https://github.com/rizom-ai/brains/pull/2063) [`48ff4e2`](https://github.com/rizom-ai/brains/commit/48ff4e2d182b91c3a53046f107a8144536003adb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Cleanup distinguishes same-title files created seconds apart, prevents a delayed retry preview from interrupting removal, and returns keyboard focus to the button that opened a cancelled review.
+
 ## 0.2.0-alpha.1263
 
 ### Patch Changes
