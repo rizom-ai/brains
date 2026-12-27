@@ -21,6 +21,8 @@ interface FirstPartyOptions {
   readonly keepsToPlace?: Tool["keepsToPlace"];
   /** Checked only when the chat agent proposes this operation. */
   readonly agentRequest?: Tool["agentRequest"];
+  /** What the chat agent is offered in one conversation. See `Tool`. */
+  readonly turnView?: Tool["turnView"];
 }
 
 // Keep first-party options off the public service tool declaration.

@@ -48,7 +48,8 @@ export async function prepareAnchorChat(
     mcpService
       .listAgentToolsForPermissionLevel("admin")
       .map(({ tool }) => tool),
-    { callerLevel: "admin", prepareModelInputs: false },
+    // A new chat: what is prepared must match its first turn.
+    { callerLevel: "admin", conversationId: "", prepareModelInputs: false },
   );
   deadline.throwIfAborted();
   if (!available.some(({ name }) => name === "system_search")) return;

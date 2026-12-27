@@ -8,6 +8,7 @@ import {
   type AgentContextRequest,
   type AgentResponse,
   type EntityContentForm,
+  type ReplyDraftRequest,
   type SourceCitation,
 } from "@brains/contracts";
 import type { EntityLinks } from "./entity-citation";
@@ -228,6 +229,12 @@ export interface AgentConfig {
   agentContextProvider?: (
     request: AgentContextRequest,
   ) => Promise<AgentContextItem[]>;
+  /**
+   * Optional check of a reply before it is saved or shown: what the person
+   * asked for and the draft leaves out. Never asked about a guest turn or a
+   * reply that awaits an approval. When it fails, the draft is sent.
+   */
+  replyDraftCheck?: (request: ReplyDraftRequest) => Promise<string | undefined>;
   /** Optional resolver for prior uploads stored in conversation metadata. */
   uploadAttachmentResolver?: UploadAttachmentResolver;
   /**

@@ -815,16 +815,37 @@ export function createBoardHandlers(
           )
         : null;
       const everyone = await members();
+      const cards = listed.map((entity) => ({
+        ...toCard(entity, at, grouping?.field),
+        revision: actionItemRevision(entity),
+      }));
+      const open = opened ? toOpenCard(opened, grouping?.field) : undefined;
+      // Chat omits the columns on a detail read. Keep pointers to possible
+      // answers, not other cards' notes or deadlines. A shared source isn't
+      // evidence that a requirement was met.
+      const source = open?.status === "blocked" ? open.source : undefined;
+      const references =
+        source && !input.status && !input.project
+          ? cards
+              .filter(
+                (card) =>
+                  card.status === "done" &&
+                  card.hasNotes &&
+                  card.source?.entityType === source.entityType &&
+                  card.source.id === source.id,
+              )
+              .map(({ id, title }) => ({ id, title }))
+          : [];
       return {
-        cards: listed.map((entity) => ({
-          ...toCard(entity, at, grouping?.field),
-          revision: actionItemRevision(entity),
-        })),
+        cards,
         members: everyone,
         ...(everyone.some((member) => member.id === caller.actor.id)
           ? { you: caller.actor.id }
           : {}),
-        ...(opened ? { open: toOpenCard(opened, grouping?.field) } : {}),
+        ...(open ? { open } : {}),
+        ...(references.length
+          ? { sameSourceDoneCardsWithNotes: references }
+          : {}),
       };
     },
   };
