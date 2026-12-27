@@ -172,7 +172,7 @@ describe("renderAgentContextItem", () => {
       run: run({ status: "active" }),
       body: { ...body, states: [state, ...body.states.slice(1)] },
       state,
-      playbookTitle: "Board review",
+      playbookTitle: "Task review",
       reviewProgressExample: "Not yet.",
     });
     expect(content).toContain("Collect the outline");

@@ -734,14 +734,13 @@ const record = (entityId: string): Record<string, string> => ({
 });
 
 describe("the opportunity agenda", () => {
-  it("keeps the agenda admin-only in Library and on its global shortcut", async () => {
+  it("keeps the agenda admin-only under Home", async () => {
     const { registration } = await opened([]);
     expect(registration.id).toBe("opportunity-agenda:opportunities");
     expect(registration.label).toBe("Opportunities");
     expect(registration.permission).toBe("admin");
-    expect(registration.section).toBe("library");
-    expect(registration.opens?.globalShortcut).toBe("Opportunity agenda");
-    expect(registration.priority).toBe(61);
+    expect(registration.section).toBe("home");
+    expect(registration.priority).toBe(17);
     expect(await registration.accessHandler(ada)).toBe(true);
     expect(await registration.accessHandler(sam)).toBe(false);
   });
@@ -1261,7 +1260,6 @@ describe("the opportunity agenda", () => {
     it("is where Studio opens one, beside the list", async () => {
       const { registration } = await opened();
       expect(registration.opens).toEqual({
-        globalShortcut: "Opportunity agenda",
         entityType: "opportunity",
         queryKey: "opportunity",
         list: { view: "list" },

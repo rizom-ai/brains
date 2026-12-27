@@ -237,7 +237,7 @@ function moveOf(
   );
   if (!leads)
     throw new SdkError("invalid_input", {
-      publicMessage: `A card can't go from ${statusLabel(from)} to ${statusLabel(to)}.`,
+      publicMessage: `A task can't go from ${statusLabel(from)} to ${statusLabel(to)}.`,
     });
   return { from, to };
 }
@@ -341,7 +341,7 @@ export function createBoardHandlers(
     });
     if (!source || !isVisibleWithinScope(source.visibility, deps.visibility))
       throw new SdkError("invalid_input", {
-        publicMessage: "This source is unavailable for the card audience.",
+        publicMessage: "This source is unavailable for the task audience.",
       });
     const values = parseMarkdown(source.content).frontmatter[grouping.field];
     if (values === undefined) return undefined;
@@ -356,7 +356,7 @@ export function createBoardHandlers(
       (grouping.multiple === false && values.length > 1)
     )
       throw new SdkError("invalid_input", {
-        publicMessage: "Review the source projects before tracking this card.",
+        publicMessage: "Review the source projects before tracking this task.",
       });
     return { field: grouping.field, values };
   };
@@ -406,10 +406,10 @@ export function createBoardHandlers(
       case "moved":
         return {};
       case "not-found":
-        return { status: "This card is no longer on the board." };
+        return { status: "This task is no longer here." };
       case "conflict":
         return {
-          status: `This card is now ${statusLabel(result.current)}; your move was not applied.`,
+          status: `This task is now ${statusLabel(result.current)}; your move was not applied.`,
         };
     }
   };
@@ -418,7 +418,7 @@ export function createBoardHandlers(
     now,
     members,
     async step(caller, actionName, input): Promise<MoveOutcome> {
-      if (!caller) throw new Error("Moving a card requires a signed-in member");
+      if (!caller) throw new Error("Moving a task requires a signed-in member");
       const to = actionItemStatusSchema.safeParse(
         ACTION_ITEM_LIFECYCLE.steps.find(
           (declared) => declared.action === actionName,
@@ -438,7 +438,7 @@ export function createBoardHandlers(
             actionItemSchema,
           )
         )?.metadata.status;
-      if (!from) return { status: "This card is no longer on the board." };
+      if (!from) return { status: "This task is no longer here." };
       return move(caller, { id: input.entityId, from, to: to.data });
     },
     async prepareUpdate(
@@ -456,12 +456,12 @@ export function createBoardHandlers(
       );
       if (!card || card.metadata.status === "dropped") {
         throw new SdkError("not_found", {
-          publicMessage: "This card is no longer on the board.",
+          publicMessage: "This task is no longer here.",
         });
       }
       if (!isActionItemRevision(card, input.revision)) {
         throw new SdkError("conflict", {
-          publicMessage: "The card changed. Open it again before editing.",
+          publicMessage: "The task changed. Open it again before editing.",
         });
       }
       const assignee = await assigneeFor(input.assigneeId);
@@ -515,7 +515,7 @@ export function createBoardHandlers(
       );
       if (!card || !isActionItemRevision(card, input.revision))
         throw new SdkError("conflict", {
-          publicMessage: "The card changed. Open it again before editing.",
+          publicMessage: "The task changed. Open it again before editing.",
         });
       const result = await updateActionItemPlan(
         {
@@ -534,7 +534,7 @@ export function createBoardHandlers(
       if (result.status !== "written")
         throw new SdkError("conflict", {
           publicMessage:
-            "The card changed or is no longer available. Nothing was updated.",
+            "The task changed or is no longer available. Nothing was updated.",
         });
       return {};
     },
@@ -596,7 +596,7 @@ export function createBoardHandlers(
       ) {
         throw new SdkError("invalid_input", {
           publicMessage:
-            "An Inbox action item is already a Board card. Use the existing card.",
+            "An Inbox task is already in Tasks. Use the existing one.",
         });
       }
       const assignee = await assigneeFor(input.assigneeId);
@@ -623,17 +623,17 @@ export function createBoardHandlers(
       );
       return result.status === "tracked"
         ? {}
-        : { status: "This Inbox item is already on the board." };
+        : { status: "This Inbox item is already in Tasks." };
     },
     async create(caller, input): Promise<MoveOutcome> {
-      if (!caller) throw new Error("Adding a card requires a signed-in member");
+      if (!caller) throw new Error("Adding a task requires a signed-in member");
       if (
         input.expectedVisibility &&
         input.expectedVisibility !== deps.visibility
       )
         return {
           status:
-            "The card audience changed. Review the card before adding it.",
+            "The task audience changed. Review the task before adding it.",
         };
       if (input.sourceDecisionId || input.sourceDecisionHash) {
         const decision =
@@ -656,7 +656,7 @@ export function createBoardHandlers(
         )
           return {
             status:
-              "Review the decision again. Only an unchanged, active team decision can be linked to a shared card.",
+              "Review the decision again. Only an unchanged, active team decision can be linked to a shared task.",
           };
       }
       if (input.sourceNoteId || input.sourceNoteHash) {
@@ -679,7 +679,7 @@ export function createBoardHandlers(
         )
           return {
             status:
-              "The source note changed or cannot be shared with this audience. Review the note before creating a new card.",
+              "The source note changed or cannot be shared with this audience. Review the note before creating a new task.",
           };
       }
       const assignee = await assigneeFor(input.assigneeId);
@@ -742,8 +742,8 @@ export function createBoardHandlers(
         : {
             status:
               result.status === "not-found"
-                ? "This card is no longer on the board."
-                : "This card changed while you wrote; add the note again.",
+                ? "This task is no longer here."
+                : "This task changed while you wrote; add the note again.",
           };
     },
     async reword(caller, input): Promise<MoveOutcome> {
@@ -754,7 +754,7 @@ export function createBoardHandlers(
       );
       if (status === "not-found")
         throw new SdkError("not_found", {
-          publicMessage: "This card is no longer on the board.",
+          publicMessage: "This task is no longer here.",
         });
       if (status === "conflict")
         throw new SdkError("conflict", {
@@ -964,7 +964,7 @@ export async function registerBoardWorkspace(
               (asked.projectKey !== undefined && asked.projectKey !== grouping)
             )
               throw new Error(
-                "Project unavailable. Open the Board again from the project.",
+                "Project unavailable. Open its tasks again from the project.",
               );
             const hasBrief = Boolean(
               project &&
@@ -986,7 +986,7 @@ export async function registerBoardWorkspace(
             );
             if (asked.projectKey !== undefined && !hasBrief)
               throw new Error(
-                "Project unavailable. Open the Board again from the project.",
+                "Project unavailable. Open its tasks again from the project.",
               );
             const options = grouping
               ? await projectOptions(context, grouping, view, project)
@@ -1091,7 +1091,7 @@ export async function registerBoardWorkspace(
               if (!caller) throw new SdkError("unauthenticated");
               const denied = new SdkError("conflict", {
                 publicMessage:
-                  "Refresh the project. Check card ownership, dependencies and milestone.",
+                  "Refresh the project. Check task ownership, dependencies and milestone.",
               });
               const {
                 project,
@@ -1114,7 +1114,7 @@ export async function registerBoardWorkspace(
               const { view, canUpdate } = await context.cardReach(caller);
               if (!canUpdate)
                 throw new SdkError("permission_denied", {
-                  publicMessage: "You cannot change cards on this Board.",
+                  publicMessage: "You cannot change these tasks.",
                 });
               const cards = await projectMembers(context, {
                 grouping: definition.key,
@@ -1198,7 +1198,7 @@ export async function registerBoardWorkspace(
               const { view, canUpdate } = await context.cardReach(caller);
               if (!canUpdate)
                 throw new SdkError("permission_denied", {
-                  publicMessage: "You cannot change cards on this Board.",
+                  publicMessage: "You cannot change these tasks.",
                 });
               const member = (await members()).find(
                 (m) => m.id === caller.actor.id,
@@ -1221,7 +1221,7 @@ export async function registerBoardWorkspace(
               );
               const unavailable = new SdkError("conflict", {
                 publicMessage:
-                  "This card was taken or changed. Refresh to see who has it.",
+                  "This task was taken or changed. Refresh to see who has it.",
               });
               if (
                 !card ||

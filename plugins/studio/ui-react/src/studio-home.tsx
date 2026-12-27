@@ -20,13 +20,7 @@ import {
   studioCollectionPath,
   studioEntityPath,
 } from "../../src/studio-paths";
-import {
-  ApiError,
-  type EntityDetail,
-  type EntityTypeInfo,
-  type StudioWorkspaceInfo,
-} from "./api";
-import { GlobalShortcuts } from "./global-shortcuts";
+import { ApiError, type EntityDetail, type EntityTypeInfo } from "./api";
 import { studioKeys } from "./queries";
 import { getStudioRouterBasePath } from "./studio-router";
 import type { StudioHome, StudioHomeAttention } from "../../src/home-contract";
@@ -57,7 +51,6 @@ const HOME_REFRESH_MS = 15_000;
 const CONVERSATION_LIMIT = 2;
 
 export interface StudioHomeProps {
-  workspaces?: StudioWorkspaceInfo[];
   role: AuthAccountRole;
   types?: readonly EntityTypeInfo[];
   /** They may not make a note public. */
@@ -654,11 +647,6 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
         onAsk={props.onAsk}
         onNavigate={props.onNavigate}
         canAsk={props.chatApiPath !== undefined}
-      />
-      <GlobalShortcuts
-        includeProjects
-        workspaces={props.workspaces ?? []}
-        navigate={props.onNavigate}
       />
       <div className={cx(styles.columns)}>
         <NeedsYou items={data.needsYou} onNavigate={props.onNavigate} />

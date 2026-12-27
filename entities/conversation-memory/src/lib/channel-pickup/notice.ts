@@ -77,8 +77,8 @@ function noticeTitle({ cards, forGroup }: ChannelNotice): string {
   if (forGroup) return "Kept for this group";
   if (claims === 0) {
     return cards.every((card) => !card.change)
-      ? "Added to the board"
-      : "Board updated";
+      ? "Added to Tasks"
+      : "Tasks updated";
   }
   const [kind] = kinds;
   if (claims < cards.length || kinds.size > 1 || !kind) {
@@ -105,7 +105,7 @@ function cardLine(card: NoticeCard, title: string): string {
     return `~~${card.title}~~ · removed by ${card.undo.by}`;
   }
   if (card.undo?.outcome === "kept") {
-    return `${named} · kept: changed on the board`;
+    return `${named} · kept: changed in Tasks`;
   }
   if (card.change === "updated") return `Updated: ${named}`;
   if (card.change === "withdrawn") return `Withdrawn: ~~${card.title}~~`;

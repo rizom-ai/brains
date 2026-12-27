@@ -24,11 +24,11 @@ export function TeamPulse({
   return (
     <details className={css("", s.section)}>
       <summary>
-        Team pulse · {overview.open} distinct open cards across{" "}
+        Team pulse · {overview.open} distinct open tasks across{" "}
         {projects.length} projects
       </summary>
       <p className={css("", s.small)}>
-        Rolling seven days. Only work you can see. A shared card is counted once
+        Rolling seven days. Only work you can see. A shared task is counted once
         above. These overlaps are not estimates of availability.
       </p>
       <Alignment projects={projects} />

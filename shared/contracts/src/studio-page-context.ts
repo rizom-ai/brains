@@ -41,7 +41,7 @@ export const studioPageContextResponseSchema: z.ZodNullable<
   >
 > = z
   .strictObject({
-    /** The page's name, as Studio shows it ("Board"). */
+    /** The page's name, as Studio shows it ("Tasks"). */
     label: z.string().min(1).max(200),
     /** The brain's own read of what the page shows, and its input there. */
     tool: z.string().min(1).max(200),

@@ -84,7 +84,7 @@ export const cardSchema: z.ZodObject<{
   overdue: z.ZodBoolean;
   hasNotes: z.ZodOptional<z.ZodLiteral<true>>;
   age: z.ZodString;
-  place: z.ZodString;
+  place: z.ZodOptional<z.ZodString>;
   source: z.ZodOptional<
     z.ZodObject<{
       label: z.ZodString;
@@ -104,7 +104,7 @@ export const cardSchema: z.ZodObject<{
   overdue: z.boolean(),
   hasNotes: z.literal(true).optional(),
   age: z.string(),
-  place: z.string(),
+  place: z.string().optional(),
   /** The entity the card came from; a card added on the board has none. */
   source: z
     .object({
@@ -206,7 +206,7 @@ function stepAction<const TName extends string>(
     description: `${description} Takes the card as { entityType: "action-item", entityId }.`,
     ...(name === "start" || name === "finish"
       ? {
-          agentRequest: `Does the person explicitly ask to ${name === "start" ? "start or resume work on a Board card (move to Doing)" : "mark a Board card done or close it out"}? Accept clear equivalents in any language. Handling an item, checking on a blocker or resuming a review does not request a card move.`,
+          agentRequest: `Does the person explicitly ask to ${name === "start" ? "start or resume work on a task, a Board card (move to Doing)" : "mark a task, a Board card, done or close it out"}? Accept clear equivalents in any language. Handling an item, checking on a blocker or resuming a review does not request a card move.`,
         }
       : {}),
     permission: "trusted",
@@ -241,7 +241,7 @@ export const boardDrop: BoardStep<"drop"> = defineAction({
   confirmation: {
     kind: "static",
     message:
-      "Drop this action item? It leaves the board; the list keeps it, under Dropped.",
+      "Drop this task? It leaves the board; the list keeps it, under Dropped.",
   },
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
   input: stepInput,
@@ -311,7 +311,7 @@ export const boardNote: ActionDefinition<
 > = defineAction({
   name: "note",
   description:
-    "Append a note to an existing Board card under the caller's name. A reason for moving a card is not a request for a note. For deadlines or assignments use update.",
+    "Append a note to an existing task (Board card) under the caller's name. A reason for moving a card is not a request for a note. For deadlines or assignments use update.",
   agentRequest:
     "Did the user explicitly ask to record a note or comment on a card? Explaining why to move, close or reschedule a card is not a request for a note. A request to both move and leave a note counts. Advice, negations and hypothetical notes do not.",
   permission: "trusted",
@@ -418,7 +418,7 @@ export const boardCreate: ActionDefinition<
 > = defineAction({
   name: "create",
   description:
-    "Add a card without a project to To do. For a project use create-in-project instead. Supply a title, and text, dueDate (YYYY-MM-DD) and assigneeId when asked. The caller's own member id is action-board_list's `you`; with no `you`, the caller is not a member, so add their card unassigned and say so rather than ask.",
+    "Add a card (a task, to-do or action item) without a project to To do; never system_create. For a project use create-in-project instead. Supply a title, and text, dueDate (YYYY-MM-DD) and assigneeId when asked. The caller's own member id is action-board_list's `you`; with no `you`, the caller is not a member, so add their card unassigned and say so rather than ask.",
   permission: "trusted",
   input: createInput,
   output: moveResultSchema,
@@ -433,7 +433,7 @@ export const createInProject: ActionDefinition<
   name: "create-in-project",
   permission: "trusted",
   description:
-    "Create a Board card with an explicitly requested project (exact value, never inferred from a title). Supply title and project, optionally text, dueDate and assigneeId.",
+    "Create a Board card (a task or action item) with an explicitly requested project (exact value, never inferred from a title). Supply title and project, optionally text, dueDate and assigneeId.",
   input: createInput,
   output: moveResultSchema,
   confirmation: { kind: "prepared" },
@@ -510,7 +510,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "List Board action items (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status.",
+    "List Board action items, which people also call tasks (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status.",
   permission: "trusted",
   input: readInput,
   output: readOutput,
@@ -567,14 +567,14 @@ export const trackAction: WorkspaceActionDefinition<
   input: trackInput,
   output: moveResultSchema,
   agent: false,
-  label: "Track as action item",
+  label: "Track as a task",
 });
 
 export const createAction: WorkspaceActionDefinition<
   "create",
   typeof createInput,
   typeof moveResultSchema
-> = workspaceActionOf(boardCreate, { label: "New card" });
+> = workspaceActionOf(boardCreate, { label: "New task" });
 
 export const dropAction: WorkspaceActionDefinition<
   "drop",
@@ -642,7 +642,7 @@ export const planAction: WorkspaceActionDefinition<
   typeof moveResultSchema
 > = defineWorkspaceAction({
   name: "plan",
-  label: "Plan my card",
+  label: "Plan my task",
   permission: "trusted",
   agent: false,
   input: planInput,

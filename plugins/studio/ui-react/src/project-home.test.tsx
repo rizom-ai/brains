@@ -50,11 +50,11 @@ const api = new StudioApi({
           id: "action-board:board",
           data: {
             view: {
-              title: "Board",
+              title: "Tasks",
               blocks: [],
               primaryAction: {
                 actionId: "create",
-                label: "New card",
+                label: "New task",
                 input: { project: "Harbor", expectedVisibility: audience },
               },
             },
@@ -164,7 +164,7 @@ it("offers only admitted project perspectives and never opens a global page for 
   expect(tabs.map((t) => t.textContent)).toEqual([
     "Overview",
     "Knowledge",
-    "Board",
+    "Tasks",
     "Calendar",
   ]);
   tabs.at(-1)?.click();
@@ -181,8 +181,8 @@ it("offers only admitted project perspectives and never opens a global page for 
 describe("a decision on a project's page", () => {
   it("is offered as a card where new cards are shared with the team", async () => {
     const page = await open();
-    expect(page).toContain("+ New card");
-    expect(page).toContain("Review as card");
+    expect(page).toContain("+ New task");
+    expect(page).toContain("Review as task");
   });
 
   it.each(["restricted", "public"])(
@@ -191,8 +191,8 @@ describe("a decision on a project's page", () => {
       audience = visibility;
       const page = await open();
       expect(page).toContain("Use slate");
-      expect(page).toContain("+ New card");
-      expect(page).not.toContain("Review as card");
+      expect(page).toContain("+ New task");
+      expect(page).not.toContain("Review as task");
     },
   );
 
@@ -203,7 +203,7 @@ describe("a decision on a project's page", () => {
     });
     const page = await open();
     expect(page).toContain("Use slate");
-    expect(page).toContain("+ New card");
-    expect(page).not.toContain("Review as card");
+    expect(page).toContain("+ New task");
+    expect(page).not.toContain("Review as task");
   });
 });

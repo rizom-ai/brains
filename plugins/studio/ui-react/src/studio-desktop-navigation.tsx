@@ -177,13 +177,15 @@ export function DesktopNavigation(props: {
     includeGroupings = false,
   ): ReactElement | null => {
     const groupings = includeGroupings ? (props.groupings?.items ?? []) : [];
-    const workspaces = group.workspaces ?? [];
+    const leading = group.workspaces ?? [];
+    const trailing = group.trailing ?? [];
+    const workspaces = [...leading, ...trailing];
     const lone =
       activeArea === "brain" &&
       model.brainTypeGroups.length > 1 &&
       workspaces.length + group.types.length === 1;
     const links = [
-      ...workspaces.map((page) => workspaceLink(page, lone)),
+      ...leading.map((page) => workspaceLink(page, lone)),
       ...group.types.map((info: EntityTypeInfo) => (
         <LeafLink
           key={info.entityType}
@@ -195,6 +197,7 @@ export function DesktopNavigation(props: {
           lone={lone}
         />
       )),
+      ...trailing.map((page) => workspaceLink(page, lone)),
       ...groupings.map((grouping) => (
         <LeafLink
           key={`group:${grouping.key}`}
@@ -276,7 +279,12 @@ export function DesktopNavigation(props: {
       case "library":
         return (
           <>
-            {typeGroup({ label: "Your content", types: shelves.content })}
+            {typeGroup({
+              label: "Your content",
+              types: shelves.content,
+              workspaces: shelves.sharedPages,
+              trailing: shelves.contentPages,
+            })}
             {model.mediaPages.length > 0 ? (
               <LeafGroup label="Media">
                 {model.mediaPages.map((page) => (
@@ -291,16 +299,15 @@ export function DesktopNavigation(props: {
                 ))}
               </LeafGroup>
             ) : null}
-            {typeGroup({ label: "Insights", types: shelves.insights })}
+            {typeGroup({
+              label: "Insights",
+              types: shelves.insights,
+              trailing: shelves.insightPages,
+            })}
             {typeGroup(
               { label: "Collections", types: shelves.collections },
               true,
             )}
-            {typeGroup({
-              label: "Library tools",
-              types: [],
-              workspaces: model.libraryWorkspaces,
-            })}
             {typeGroup({ label: "More types", types: shelves.more })}
           </>
         );

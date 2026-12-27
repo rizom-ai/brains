@@ -79,10 +79,10 @@ export function NewCardAction(props: {
       opened={props.opened || (!scope && requested)}
       formHint={
         uncertain
-          ? "Could not confirm this card. Check the Board before trying again."
+          ? "Could not confirm this task. Check Tasks before trying again."
           : source
             ? unsafe
-              ? "This card would reach a wider audience than the source note. It cannot be added."
+              ? "This task would reach a wider audience than the source note. It cannot be added."
               : `From “${source.title}” · ${audience}`
             : props.inProjectPage
               ? (audience ?? undefined)
@@ -94,11 +94,11 @@ export function NewCardAction(props: {
       onAction={(action) =>
         notes.submitNewCard(async () => {
           if (scope && (!principal || principal !== studioPrincipalId()))
-            throw new Error("Sign in again before creating a card.");
+            throw new Error("Sign in again before creating a task.");
           if (!source) return props.onAction(action);
           if (unsafe || !isRecord(action.input))
             throw new Error(
-              "Check the card audience before sharing this note.",
+              "Check the task audience before sharing this note.",
             );
           return props.onAction({
             ...action,
@@ -373,7 +373,7 @@ export function StudioWorkspacePane(
         {(activeWorkspaceId === "action-board:board" ||
           (project && calendar)) && (
           <VisuallyHidden.Root asChild>
-            <h2>{calendar ? "Project events" : "Cards by status"}</h2>
+            <h2>{calendar ? "Project events" : "Tasks by status"}</h2>
           </VisuallyHidden.Root>
         )}
         <OperatorViewRenderer

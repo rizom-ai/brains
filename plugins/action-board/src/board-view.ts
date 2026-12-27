@@ -242,7 +242,7 @@ export function listAsked({
 
 const boardSources = defineEntityCatalog({
   id: "board-sources",
-  label: "Action items and their sources",
+  label: "Tasks and their sources",
 });
 
 const moveResult = {
@@ -256,7 +256,7 @@ const noteResult = {
 } as const;
 
 const createResult = {
-  title: "New card",
+  title: "New task",
   fields: { status: { label: "Outcome" } },
 } as const;
 
@@ -324,7 +324,7 @@ function filterBlocks({
               ? {
                   search: {
                     key: "q",
-                    label: "Find a card",
+                    label: "Find a task",
                     ...(list.q ? { value: list.q } : {}),
                   },
                 }
@@ -534,11 +534,13 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   typeof boardQuerySchema
 > = defineStudioWorkspace({
   id: "board",
-  label: "Board",
-  description: "The team's action items, by where they stand.",
+  label: "Tasks",
+  // What the page was called, and what people call one like it.
+  keywords: ["Board", "Kanban", "Cards", "Action items", "To do"],
+  description: "What has to be done, and who does it.",
   priority: 15,
   permission: "trusted",
-  section: "library",
+  section: "home",
   entityCatalog: boardSources,
   query: boardQuerySchema,
   data: dataSchema,
@@ -558,9 +560,8 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     entityType: ACTION_ITEM_ENTITY_TYPE,
     queryKey: "card",
     projectBoard: true,
-    // Every card is in the page's own list, so the Library keeps none.
+    // Every task is in the page's own list, so the Library keeps none.
     list: { view: "list" },
-    globalShortcut: "Board",
   },
   ask: workspaceAskOf(boardRead, (query) => {
     const asked = query.get(boardQuerySchema);
@@ -579,8 +580,8 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   view: ({ data }) => {
     const selected = data.projects?.selected?.name;
     return {
-      title: "Board",
-      description: "Action items from the team's conversations.",
+      title: "Tasks",
+      description: "What has to be done, and who does it.",
       viewQuery: {
         key: "view",
         label: "View",
@@ -607,8 +608,8 @@ export const boardWorkspace: StudioWorkspaceDefinition<
         // Inside a project the page says already where the card goes.
         label:
           data.projects?.selected && !data.projects.selected.inside
-            ? truncateText(`New card in ${data.projects.selected.name}`, 160)
-            : "New card",
+            ? truncateText(`New task in ${data.projects.selected.name}`, 160)
+            : "New task",
         input: {
           ...(!data.projects || data.projects.selected
             ? { project: data.projects?.selected?.name ?? "" }
@@ -642,14 +643,14 @@ export const boardWorkspace: StudioWorkspaceDefinition<
               {
                 type: "card" as const,
                 id: "track",
-                label: "Track as action item",
+                label: "Track as a task",
                 presentation: "feature" as const,
                 blocks: data.track.tracked
                   ? [
                       {
                         type: "text" as const,
                         id: "track-done",
-                        text: "This Inbox item is on the board.",
+                        text: "This Inbox item is in Tasks.",
                       },
                     ]
                   : [
@@ -658,16 +659,16 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                         id: "track-source",
                         text:
                           data.cardVisibility === "restricted"
-                            ? "Only admins can read this card."
+                            ? "Only admins can read this task."
                             : data.cardVisibility === "shared"
-                              ? "Trusted readers can see this card. Remove private details first."
-                              : "Everyone can read this card. Remove private details first.",
+                              ? "Trusted readers can see this task. Remove private details first."
+                              : "Everyone can read this task. Remove private details first.",
                       },
                       {
                         type: "action" as const,
                         id: "track-form",
                         action: trackAction,
-                        label: "Track on the board",
+                        label: "Add to Tasks",
                         input: {
                           ...unassignable(data.members),
                           sourceId: data.track.sourceId,
@@ -680,10 +681,10 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                           presentation: "inline" as const,
                           submitLabel:
                             data.cardVisibility === "restricted"
-                              ? "Track on the board"
+                              ? "Add to Tasks"
                               : data.cardVisibility === "shared"
-                                ? "Create shared card"
-                                : "Create public card",
+                                ? "Create shared task"
+                                : "Create public task",
                           fields: {
                             title: { label: "Title", control: "text" as const },
                             text: {
@@ -703,15 +704,15 @@ export const boardWorkspace: StudioWorkspaceDefinition<
           type: "detail",
           id: "board-detail",
           queryKey: "card",
-          empty: "Select a card to read it.",
+          empty: "Select a task to read it.",
           master: data.list
             ? {
                 type: "list",
                 id: "board-list",
                 empty:
                   (data.list.q ?? data.list.status)
-                    ? "No card like that."
-                    : "No cards yet.",
+                    ? "No task like that."
+                    : "No tasks yet.",
                 items: data.cards.map((card) => listItem(card, selected)),
               }
             : {
@@ -735,7 +736,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                     ...(count > items.length
                       ? {
                           more: {
-                            label: `All ${count} cards`,
+                            label: `All ${count} tasks`,
                             target: {
                               query: { view: "list", status: column.status },
                             },
@@ -768,7 +769,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                       {
                         type: "text",
                         id: "card-gone",
-                        text: "This card is not here, or it is not yours to read.",
+                        text: "This task is not here, or it is not yours to read.",
                       },
                     ],
                   },
@@ -978,7 +979,7 @@ function cardItem(
       ...card.assignees,
       card.dueDate ? `due ${formatShortDate(card.dueDate)}` : "",
       card.age,
-      card.place,
+      card.place ?? "",
     ].filter((segment) => segment.length > 0),
     ...(card.overdue || projects.length > 0
       ? {
@@ -1023,7 +1024,7 @@ export function toCard(
     overdue: isOverdue(entity, now),
     ...(actionItemParts(entity.content).notes ? { hasNotes: true } : {}),
     age: formatAge(actionItemCapturedAt(entity), now),
-    place: source.place,
+    ...(source.place ? { place: source.place } : {}),
     ...(source.link
       ? {
           source: {
@@ -1053,7 +1054,7 @@ export function toOpenCard(entity: ActionItemEntity, field?: string): OpenCard {
       requester.name ? [requester.name] : [],
     ),
     ...(entity.metadata.dueDate ? { dueDate: entity.metadata.dueDate } : {}),
-    channel: actionItemSource(entity).place,
+    channel: actionItemSource(entity).place ?? "Added by hand",
     ...(notes ? { notes } : {}),
     // A move changes status, not the description. Keep the distinction
     // alongside the live read, never in the author's text or notes.

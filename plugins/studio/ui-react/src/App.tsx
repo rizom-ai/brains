@@ -1055,7 +1055,6 @@ export function App(): ReactElement {
         homeView={
           activeWorkspaceId === STUDIO_OVERVIEW_WORKSPACE_ID ? (
             <StudioHomeView
-              workspaces={workspaces}
               role={principalRole()}
               types={types}
               noPublicNotes={noPublic("note")}

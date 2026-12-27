@@ -144,7 +144,6 @@ type StudioWorkspaceOpensSchema = z.ZodObject<
     projectCalendar: z.ZodOptional<z.ZodLiteral<true>>;
     projectBoard: z.ZodOptional<z.ZodLiteral<true>>;
     list: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
-    globalShortcut: z.ZodOptional<z.ZodString>;
   },
   z.core.$strict
 >;
@@ -161,8 +160,6 @@ const studioWorkspaceOpensSchema: StudioWorkspaceOpensSchema = z.strictObject({
    * their list as well: Studio then has no list of its own for them.
    */
   list: z.record(z.string().trim().min(1), z.string()).optional(),
-  /** Label for a direct, unfiltered launch from Home and Projects. */
-  globalShortcut: z.string().trim().min(1).max(60).optional(),
 });
 
 /** The kind of entry a workspace is the page for, and the query field that names one. */

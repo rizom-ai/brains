@@ -232,7 +232,7 @@ export function OpportunityReview({
             <>
               <h2 className={css("", s.subheading)}>First tasks</h2>
               <p>
-                Cards are {visibility}.{" "}
+                Tasks are {visibility}.{" "}
                 {visibility === "shared"
                   ? "The team can see each selected title and the project value. Tick only what you want to share."
                   : "Untick any tasks you don’t want."}

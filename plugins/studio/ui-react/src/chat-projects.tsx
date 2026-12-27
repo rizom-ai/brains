@@ -8,6 +8,7 @@ import {
   NativeSelect,
   Textarea,
 } from "@brains/app-ui-react";
+import { entityTypeLabel } from "@brains/utils/string-utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
@@ -189,7 +190,7 @@ export default function ChatProjects(props: Props): ReactElement {
                   ) : list.data?.entities.length === 0 ? (
                     <p>
                       No projects here yet. Create a brief to bring related
-                      cards, documents and chats together.
+                      tasks, documents and chats together.
                     </p>
                   ) : (
                     list.data?.entities.map((entry) => (
@@ -340,7 +341,7 @@ export function Create({
         )}
       </label>
       <span className={css("", styles.count)}>
-        Use the exact value on related cards and documents. Renaming the project
+        Use the exact value on related tasks and documents. Renaming the project
         won’t change membership.
       </span>
       {studioPrincipalIsAdmin() && roster.data?.length && !roster.isError ? (
@@ -494,7 +495,7 @@ function Brief(
           {!resources.total && (
             <p>
               No visible resources yet. Add the value “{String(value)}” to a
-              card or document in Groupings.
+              task or document in Groupings.
             </p>
           )}
           {(cards.length > 0 || decisions.length > 0) && (
@@ -522,7 +523,7 @@ function Brief(
             >
               {link(item, entityTitle(item))}
               <span className={css("", styles.count)}>
-                {item.entityType === "action-item" ? "Task" : item.entityType} ·{" "}
+                {entityTypeLabel(item.entityType)} ·{" "}
                 {String(item.frontmatter["status"] ?? "Saved")}
               </span>
             </div>

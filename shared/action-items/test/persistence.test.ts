@@ -932,7 +932,7 @@ describe("creating a card on the board", () => {
     expect(actionItemBody(card.content)).toContain(
       "Two hundred, with the new logo.",
     );
-    expect(actionItemSource(card)).toEqual({ place: "Board" });
+    expect(actionItemSource(card)).toEqual({});
   });
 
   it("keeps a Board card's note source in the stored document", async () => {

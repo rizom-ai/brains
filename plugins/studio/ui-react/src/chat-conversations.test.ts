@@ -159,8 +159,8 @@ describe("what a conversation is about", () => {
         }),
         "/studio",
       );
-    expect(about("studio-page", "action-board:board", "Board")).toEqual({
-      title: "Board",
+    expect(about("studio-page", "action-board:board", "Tasks")).toEqual({
+      title: "Tasks",
       href: "/studio/workspaces/action-board%3Aboard",
     });
     expect(about("studio-entry", "post:urban", "Urban")).toEqual({

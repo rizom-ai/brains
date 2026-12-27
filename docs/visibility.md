@@ -19,7 +19,7 @@ If none fits, keep the material out of the Brain. **Restricted does not mean “
 3. Open the saved note in **Library → Notes**. Read the audience above the text. To change it, use **Details → Visibility**, save and reopen it.
 4. For the Shared example, ask a trusted colleague to open the same note. Don't make a real confidential note Public to test access.
 
-A team Brain normally keeps decisions and action items it picks up from conversations **Shared**. In Studio, a fresh Home tab and new Library notes also start **Shared** on Team brains. Home remembers an explicit audience choice in that tab. This does not change existing notes, uploads or file sync.
+A team Brain normally keeps decisions and tasks it picks up from conversations **Shared**. In Studio, a fresh Home tab and new Library notes also start **Shared** on Team brains. Home remembers an explicit audience choice in that tab. This does not change existing notes, uploads or file sync.
 
 ## <a name="before-sync"></a>Before syncing a folder
 

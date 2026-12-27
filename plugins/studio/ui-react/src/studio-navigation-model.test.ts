@@ -4,7 +4,6 @@ import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import {
   deriveNavigationModel,
   libraryShelves,
-  globalDestinations,
   menuWorkspace,
   sectionHasList,
 } from "./studio-navigation-model";
@@ -93,7 +92,6 @@ describe("deriveNavigationModel", () => {
         entityType: "task",
         queryKey: "card",
         list: { view: "list" },
-        globalShortcut: "Board",
       },
     };
     const types = [type("post"), type("task")];
@@ -264,37 +262,22 @@ describe("deriveNavigationModel", () => {
     expect(shelves.more).toEqual([]);
   });
 
-  it("offers only declared shortcuts as clean links and keeps independent Library and Home tools", () => {
-    const exhibits = {
-      ...workspace("visiting:shows", "library"),
-      opens: {
-        entityType: "show",
-        queryKey: "show",
-        globalShortcut: "All exhibitions",
-      },
-    };
-    const tools = [
-      workspace("outside:news", "home"),
-      workspace("paperstage:work", "library"),
-      exhibits,
-    ];
-    expect(globalDestinations(tools, "/studio")).toEqual([
-      {
-        id: exhibits.id,
-        label: "All exhibitions",
-        href: "/studio/workspaces/visiting%3Ashows",
-      },
-    ]);
-    expect(globalDestinations(tools.slice(0, 2), "/studio")).toEqual([]);
+  it("puts the Library's pages with the content they belong to", () => {
     const model = deriveNavigationModel({
-      types: [],
+      types: [type("note"), type("topic")],
       active: null,
-      workspaces: tools,
+      workspaces: [
+        workspace("studio:shared", "library"),
+        workspace("conversation-memory:memory", "library"),
+        workspace("linkedin-import:linkedin", "library"),
+      ],
     });
-    expect(model.homeWorkspaces.map((w) => w.id)).toEqual(["outside:news"]);
-    expect(model.libraryWorkspaces.map((w) => w.label)).toContain(
-      "All exhibitions",
-    );
+    const shelves = libraryShelves(model);
+    const ids = (list: StudioWorkspaceInfo[]): string[] =>
+      list.map(({ id }) => id);
+    expect(ids(shelves.sharedPages)).toEqual(["studio:shared"]);
+    expect(ids(shelves.contentPages)).toEqual(["linkedin-import:linkedin"]);
+    expect(ids(shelves.insightPages)).toEqual(["conversation-memory:memory"]);
   });
   it("places each workspace in the section it names", () => {
     const model = deriveNavigationModel({
