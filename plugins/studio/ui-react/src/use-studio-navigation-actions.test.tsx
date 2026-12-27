@@ -291,6 +291,44 @@ describe("useStudioNavigationActions", () => {
     expect(history.location.href).toBe("/studio/entities/note");
   });
 
+  it("closes a card back to the Board it was opened from, in one Back step", async () => {
+    const board: StudioWorkspaceInfo = {
+      ...inbox,
+      id: "tasks:board",
+      section: "library",
+      opens: { entityType: "task", queryKey: "card", projectBoard: true },
+    };
+    const path = "/studio/workspaces/tasks%3Aboard";
+    const inHarbor = {
+      project: "Harbor",
+      projectKey: "projects",
+      projectScope: "harbor",
+    };
+    const { history, actions } = await renderActions({ workspaces: [board] });
+    history.push(
+      `${path}?project=Harbor&projectKey=projects&projectScope=harbor`,
+    );
+    window.history.replaceState(null, "", path);
+    const change = async (query: StudioWorkspaceQuery): Promise<void> => {
+      await act(async () =>
+        actions().changeWorkspaceQuery(board.id, query, query),
+      );
+    };
+    await change({ ...inHarbor, card: "one" });
+    await change({ ...inHarbor, card: "two" });
+    expect(history.length).toBe(3);
+    expect(history.location.search).toContain("card=two");
+    history.back();
+    expect(history.location.search).not.toContain("card");
+    expect(history.location.search).toContain("projectScope=harbor");
+    history.forward();
+    await change(inHarbor);
+    expect(history.location.search).not.toContain("card");
+    expect(history.location.pathname).toBe(path);
+    history.back();
+    expect(history.location.href).toBe("/studio/entities/note");
+  });
+
   it("closes a deep-linked Inbox item in place, without leaving Studio", async () => {
     const { history, actions } = await renderActions({ workspaces: [inbox] });
     history.push(`${inboxPath}?selected=email%3Anotes&urgency=high`);

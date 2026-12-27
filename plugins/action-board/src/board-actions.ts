@@ -49,7 +49,12 @@ export const ACTION_ITEM_LIFECYCLE_INPUT: EntityLifecycleInput = {
       primary: true,
     },
     { action: "reopen", label: "To do", from: ["doing"], to: "open" },
-    { action: "reopen", label: "Reopen", from: ["done"], to: "open" },
+    {
+      action: "reopen",
+      label: "Reopen",
+      from: ["done", "dropped"],
+      to: "open",
+    },
     {
       action: "drop",
       label: "Drop",
@@ -226,13 +231,13 @@ export const boardReopen: BoardStep<"reopen"> = stepAction(
 export const boardDrop: BoardStep<"drop"> = defineAction({
   name: "drop",
   description:
-    'Drop a card off the board; the Library keeps it. Takes the card as { entityType: "action-item", entityId }.',
+    'Drop a card off the board; its list keeps it, under Dropped. Takes the card as { entityType: "action-item", entityId }.',
   permission: "trusted",
   destructive: true,
   confirmation: {
     kind: "static",
     message:
-      "Drop this action item? It leaves the board; the Library keeps it.",
+      "Drop this action item? It leaves the board; the list keeps it, under Dropped.",
   },
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
   input: stepInput,
@@ -439,8 +444,10 @@ export const readInput: z.ZodObject<{
       doing: "doing";
       blocked: "blocked";
       done: "done";
+      dropped: "dropped";
     }>
   >;
+  q: z.ZodOptional<z.ZodString>;
   card: z.ZodOptional<z.ZodString>;
 }> = z.object({
   project: projectValue
@@ -453,9 +460,18 @@ export const readInput: z.ZodObject<{
     .optional()
     .describe("Only the cards assigned to the caller."),
   status: z
-    .enum(["open", "doing", "blocked", "done"])
+    .enum(["open", "doing", "blocked", "done", "dropped"])
     .optional()
-    .describe("Only the cards in this column."),
+    .describe(
+      "Only the cards that stand here. Without it, dropped cards are left out.",
+    ),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Only the cards holding these exact words, wherever they stand."),
   card: z
     .string()
     .optional()

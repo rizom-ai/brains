@@ -138,6 +138,8 @@ export function OperatorActionButton(props: {
    * menu keeps its title and every action stays a row alike.
    */
   inMenu?: boolean | undefined;
+  /** It succeeded, with nothing to read here: the change is the feedback. */
+  onDone?: (() => void) | undefined;
 }): ReactElement {
   const host = useContext(OperatorRendererHostContext);
   const components = props.components ?? host.components;
@@ -221,6 +223,8 @@ export function OperatorActionButton(props: {
         return;
       }
       const presented = presentedActionResult(invocation, output);
+      // Something to read here, where the action was taken.
+      let reported = false;
       if (
         presented &&
         !invocation.form &&
@@ -238,6 +242,7 @@ export function OperatorActionButton(props: {
             output !== null &&
             "accepted" in output &&
             output.accepted === true;
+          reported = accepted || presented !== null;
           // A returned result may describe a refusal. Let it speak for
           // itself instead of announcing success above it.
           if (accepted) setMessage("Request accepted.");
@@ -249,6 +254,7 @@ export function OperatorActionButton(props: {
       } else if (presented) {
         host.onDetachedActionResult?.(presented);
       }
+      if (!reported) props.onDone?.();
     } catch (error) {
       if (mounted.current) {
         setMessage(actionFailureMessage(error));
@@ -552,6 +558,7 @@ export function Actions(props: {
   menu?: boolean | undefined;
 }): ReactElement | null {
   const { Disclosure } = useContext(OperatorRendererHostContext).components;
+  const [open, setOpen] = useState(false);
   if (props.actions.length === 0) return null;
   const grouped =
     props.subordinate === true && (props.menu ?? props.actions.length > 1);
@@ -568,6 +575,7 @@ export function Actions(props: {
           onAction={props.onAction}
           subordinate={props.subordinate === true && !grouped}
           inMenu={grouped}
+          onDone={() => setOpen(false)}
         />
       ))}
     </div>
@@ -578,6 +586,8 @@ export function Actions(props: {
       triggerLabel={props.triggerLabel ?? "Options"}
       triggerVariant="link"
       className="operator-actions-options"
+      open={open}
+      onOpenChange={setOpen}
     >
       {content}
     </Disclosure>

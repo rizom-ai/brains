@@ -37,6 +37,7 @@ import {
   type LibraryNavigation,
 } from "./grouping-url-query";
 import { deriveStudioAppModel, workspaceRailBadges } from "./studio-app-model";
+import { menuWorkspace } from "./studio-navigation-model";
 
 import { StudioEditorPane } from "./studio-editor-pane";
 import { StudioLibraryPane } from "./studio-library-pane";
@@ -193,6 +194,7 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
   const model = deriveStudioAppModel(props);
   const askPanel = askPanelFor(props, model) ?? commentsPanelFor(props);
   const { editing, canDelete, collectionLabel, workspaceBadges } = model;
+  const menuPage = menuWorkspace(activeWorkspaceId, props.workspaceQuery);
   return (
     <div
       className={editorClass(
@@ -235,7 +237,7 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
             activeWorkspaceId || props.groupings?.active || props.media?.active
               ? null
               : entityType,
-          activeWorkspaceId,
+          activeWorkspaceId: menuPage,
           workspaceBadges,
           selectEntityType,
           selectWorkspace,
@@ -272,7 +274,7 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
             }
             onSelect={selectEntityType}
             workspaces={workspaces}
-            activeWorkspace={activeWorkspaceId}
+            activeWorkspace={menuPage}
             workspaceBadges={workspaceRailBadges(workspaces)}
             onSelectWorkspace={selectWorkspace}
           />

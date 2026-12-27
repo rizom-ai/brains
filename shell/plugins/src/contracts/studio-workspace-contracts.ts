@@ -142,6 +142,8 @@ type StudioWorkspaceOpensSchema = z.ZodObject<
     entityType: z.ZodString;
     queryKey: z.ZodString;
     projectCalendar: z.ZodOptional<z.ZodLiteral<true>>;
+    projectBoard: z.ZodOptional<z.ZodLiteral<true>>;
+    list: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     globalShortcut: z.ZodOptional<z.ZodString>;
   },
   z.core.$strict
@@ -152,6 +154,13 @@ const studioWorkspaceOpensSchema: StudioWorkspaceOpensSchema = z.strictObject({
   queryKey: z.string().trim().min(1).max(60),
   /** Offers a month/list view of the exact project membership supplied by Studio. */
   projectCalendar: z.literal(true).optional(),
+  /** Offers a Board of one project, named by the exact projectKey/project pair. */
+  projectBoard: z.literal(true).optional(),
+  /**
+   * The page state that lists every entry of the kind, for a page that is
+   * their list as well: Studio then has no list of its own for them.
+   */
+  list: z.record(z.string().trim().min(1), z.string()).optional(),
   /** Label for a direct, unfiltered launch from Home and Projects. */
   globalShortcut: z.string().trim().min(1).max(60).optional(),
 });

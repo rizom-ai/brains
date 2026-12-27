@@ -27,9 +27,8 @@ export function ProjectViews({
   const board = workspaces.find(
     (w) =>
       w.urlQuery &&
-      w.lifecycle?.libraryViews?.projectBoard &&
-      w.lifecycle.entityType &&
-      admitted.includes(w.lifecycle.entityType),
+      w.opens?.projectBoard &&
+      admitted.includes(w.opens.entityType),
   );
   const calendar = workspaces.find(
     (w) =>

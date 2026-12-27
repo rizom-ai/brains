@@ -116,11 +116,9 @@ import { collectionSearch } from "./collection-url-query";
 
 import { useStudioData, type WorkspaceQueryState } from "./use-studio-data";
 
-import {
-  IN_EDITOR,
-  useStudioNavigationActions,
-} from "./use-studio-navigation-actions";
+import { useStudioNavigationActions } from "./use-studio-navigation-actions";
 
+import { ownPageHref } from "./own-page";
 import { useEntityOpener } from "./use-entity-opener";
 
 import { useEditorActions } from "./use-editor-actions";
@@ -507,19 +505,9 @@ export function App(): ReactElement {
       `${studioWorkspacePath(studioBasePath, STUDIO_ACCOUNT_WORKSPACE_ID)}?${search.toString()}`,
     );
   }, [placedOnAccount, routeSearch, router, studioBasePath]);
-  // An entry with a page of its own opens there, wherever it is opened from:
-  // the Library, a search, a link in a note or an answer.
-  const ownPage =
-    routeTarget.kind === "entity" &&
-    !routeSearch.includes(IN_EDITOR) &&
-    askRoomId === null
-      ? workspaces.find(
-          ({ opens }) => opens?.entityType === routeTarget.entityType,
-        )
-      : undefined;
   const ownPagePath =
-    ownPage?.opens && routeTarget.kind === "entity"
-      ? `${studioWorkspacePath(studioBasePath, ownPage.id)}?${new URLSearchParams({ [ownPage.opens.queryKey]: routeTarget.id })}`
+    askRoomId === null
+      ? ownPageHref(workspaces, routeTarget, routeSearch, studioBasePath)
       : null;
   useEffect(() => {
     if (ownPagePath !== null)
