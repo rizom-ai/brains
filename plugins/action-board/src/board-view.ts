@@ -562,18 +562,21 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     list: { view: "list" },
     globalShortcut: "Board",
   },
-  ask: workspaceAskOf(boardRead, (query) => {
-    const asked = query.get(boardQuerySchema);
-    const { assigned, project } = asked;
-    const { q, status } = listAsked(asked) ?? {};
-    return {
-      q,
-      status,
-      assigned: assigned === "me" ? assigned : undefined,
-      // As the page does, which shows every card for a project it cannot know.
-      project: readInput.shape.project.catch(undefined).parse(project?.trim()),
-    };
-  }),
+  ask: workspaceAskOf(
+    boardRead,
+    (query) => {
+      const asked = query.get(boardQuerySchema);
+      const { assigned, project } = asked;
+      const narrowed = listAsked(asked);
+      return {
+        ...(narrowed && { view: "list" as const, ...narrowed }),
+        ...(asked.projectKey && { projectKey: asked.projectKey }),
+        assigned: assigned === "me" ? assigned : undefined,
+        project: readInput.shape.project.catch(undefined).parse(project),
+      };
+    },
+    { presents: true },
+  ),
   // The agent reads and works the Board through action-board_list and _act.
   agent: false,
   view: ({ data }) => {

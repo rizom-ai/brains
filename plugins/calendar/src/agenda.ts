@@ -22,6 +22,7 @@ export interface CalendarSource {
   readonly name: string;
   readonly kind: CalendarKind;
   readonly entries: readonly CalendarEntry[];
+  readonly incomplete?: boolean;
   /** Why its last read failed, when it did; its entries are the last good ones. */
   readonly error?: string | undefined;
   readonly checkedAt?: string | undefined;

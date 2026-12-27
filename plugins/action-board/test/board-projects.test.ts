@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { EntityRegistry, EntityService } from "@brains/entity-service";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import {
   createMockShell,
   createServicePluginContext,
   recordStudioWorkspaces,
+  registerAll,
 } from "@brains/plugins/test";
 import type {
   StudioWorkspaceActor,
@@ -570,6 +571,19 @@ describe("projects on the Board", () => {
     expect(all["open"]).toContain("Water the plants");
   });
 
+  it("refuses an incomplete project instead of reporting a partial total", async () => {
+    const { service, registration } = await brain(CARDS);
+    const read = service.queryGroupingMembers.bind(service);
+    spyOn(service, "queryGroupingMembers").mockImplementation(
+      async (request) => {
+        const result = await read(request);
+        return { ...result, total: result.total + 1 };
+      },
+    );
+    await expect(
+      registration.dataProvider(niels, { project: "Hub" }),
+    ).rejects.toThrow();
+  });
   it("counts every card of a column, though Done shows only the latest, and leads to the rest", async () => {
     const finished = Array.from({ length: 26 }, (_, index) => ({
       id: `done-${index}`,
@@ -899,12 +913,37 @@ describe("projects on the installed Board, by the caller's visibility", () => {
     });
     shell.getEntityRegistry = (): EntityRegistry => registry;
     const { registered } = recordStudioWorkspaces(shell);
-    for (const plugin of createActionBoardPlugins({
-      cardVisibility: "shared",
-    })) {
-      await plugin.register(shell);
-      await plugin.ready?.();
-    }
+    const plugins = createActionBoardPlugins({ cardVisibility: "shared" });
+    const capabilities = await registerAll(shell, plugins);
+    for (const plugin of plugins) await plugin.ready?.();
+    const tool = capabilities
+      .flatMap((c) => c.tools)
+      .find((t) => t.name === "action-board_list");
+    if (!tool) throw new Error("Missing Board read");
+    const caller = {
+      interfaceType: "web-chat",
+      actor: niels.actor,
+      userPermissionLevel: niels.userPermissionLevel,
+      displayName: "Niels Ward",
+      conversationId: "web-chat:private",
+      channelId: "private",
+    };
+    expect(
+      await tool.handler({ project: "Fair", present: true }, caller),
+    ).toMatchObject({
+      data: {
+        pageView: { query: { project: "Fair", view: "board" }, total: 2 },
+      },
+    });
+    expect(
+      await tool.handler(
+        { project: "Fair", projectKey: "wrong", present: true },
+        caller,
+      ),
+    ).not.toHaveProperty("data.pageView");
+    const outside = await tool.handler({ project: "Fair", card: "p4" }, caller);
+    expect(outside).toMatchObject({ success: true, data: { total: 2 } });
+    expect(outside).not.toHaveProperty("data.open");
     const registration = registered.at(-1);
     if (!registration) throw new Error("Board was not registered");
 

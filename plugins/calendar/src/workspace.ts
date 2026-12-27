@@ -492,10 +492,18 @@ export const calendarWorkspace: ReturnType<
     globalShortcut: "Calendar",
   },
   entityCatalog: datedEntries,
-  ask: workspaceAskOf(calendarList, (query) => {
-    const { month = "this", show } = query.get(calendarQuerySchema);
-    return { month, ...(show ? { show } : {}) };
-  }),
+  ask: workspaceAskOf(
+    calendarList,
+    (query) => {
+      const { month = "this", show, view } = query.get(calendarQuerySchema);
+      return {
+        month,
+        ...(show ? { show } : {}),
+        ...(view === "list" && { view }),
+      };
+    },
+    { presents: true },
+  ),
   query: calendarQuerySchema,
   data: calendarDataSchema,
   actions: calendarWorkspaceActions,
