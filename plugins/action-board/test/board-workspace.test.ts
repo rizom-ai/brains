@@ -432,6 +432,29 @@ describe("the Board workspace", () => {
     );
   });
 
+  it("a note's original form cannot append twice even if its reply was lost", async () => {
+    const registration = await registered(
+      await brain([{ id: "c", text: "Book a room", status: "open" }]),
+    );
+    const { open } = await boardDetail(registration, { card: "c" });
+    const { input } = z
+      .looseObject({
+        input: z.object({ id: z.string(), notesRevision: z.string() }),
+      })
+      .parse(open?.blocks.find(({ id }) => id === "card-note"));
+    const add = (): Promise<unknown> =>
+      Promise.resolve(
+        registration.actionHandler?.(
+          { actionId: "note", input: { ...input, text: "Booked." } },
+          niels,
+        ),
+      );
+    expect(await add()).toEqual({});
+    expect(await add()).toMatchObject({
+      status: expect.stringContaining("Check Notes"),
+    });
+  });
+
   it("edits an open card's title and text where they stand", async () => {
     const context = await brain([
       { id: "c", text: "Book the venue", status: "doing", notes: "- Paid" },

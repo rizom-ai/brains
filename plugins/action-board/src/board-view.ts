@@ -20,6 +20,7 @@ import {
   actionItemTitle,
   actionItemRevision,
   actionItemWordsHash,
+  actionItemNotesHash,
   formatAge,
   formatShortDate,
   type ActionItemEntity,
@@ -515,7 +516,10 @@ function openCardBlocks(
             id: "card-note",
             action: noteAction,
             label: "Add a note",
-            input: { id: card.id },
+            input: {
+              id: card.id,
+              notesRevision: actionItemNotesHash(card.notes),
+            },
             form: {
               presentation: "inline" as const,
               submitLabel: "Add note",

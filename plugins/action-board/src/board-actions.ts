@@ -299,11 +299,15 @@ export const boardUpdate: ActionDefinition<
   output: moveResultSchema,
 });
 
-export const noteInput: z.ZodObject<{ id: z.ZodString; text: z.ZodString }> =
-  z.object({
-    id: z.string().describe("The card's id."),
-    text: z.string().trim().min(1).max(2_000),
-  });
+export const noteInput: z.ZodObject<{
+  id: z.ZodString;
+  text: z.ZodString;
+  notesRevision: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  id: z.string().describe("The card's id."),
+  notesRevision: z.string().min(1).optional(),
+  text: z.string().trim().min(1).max(2_000),
+});
 export const boardNote: ActionDefinition<
   "note",
   typeof noteInput,

@@ -9,6 +9,10 @@ import type {
   RuntimeStudioWorkspaceData,
 } from "@brains/sdk/internal/service-runtime";
 import { OperatorViewRenderer } from "@brains/operator-view-react";
+import {
+  CSS_COMPONENTS,
+  type OperatorViewComponents,
+} from "./operator-view-host";
 
 /** An open card whose words are edited where they stand. */
 function data(
@@ -72,6 +76,7 @@ interface Page {
 async function onPage(
   run: (page: Page) => Promise<void>,
   answer: () => unknown = () => ({}),
+  components?: OperatorViewComponents,
 ): Promise<void> {
   const window = new Window();
   const restoreGlobals = installDomGlobals(window, {
@@ -94,6 +99,7 @@ async function onPage(
           root.render(
             <OperatorViewRenderer
               data={view}
+              components={components}
               query={{ card }}
               onQueryChange={() => {}}
               onAction={async (action) => {
@@ -218,6 +224,32 @@ test("what is typed for one card is never carried to another", () =>
     expect(page.text()).toContain("One paragraph.");
     expect(page.text()).not.toContain("Mine, half");
   }));
+
+test("a remounted form respects a pending submission and host review", async () => {
+  let state = { pending: true, disabled: false, review: "" };
+  await onPage(
+    async (page) => {
+      await page.show(data(maps, "inline"));
+      await page.press("Working…");
+      expect(page.sent).toHaveLength(0);
+      state = {
+        pending: false,
+        disabled: true,
+        review: "Check the saved version",
+      };
+      await page.show(data(maps, "inline"));
+      expect(page.text()).toContain(state.review);
+      await page.press("Save");
+      expect(page.sent).toHaveLength(0);
+      state = { pending: false, disabled: false, review: "" };
+      await page.show(data(maps, "inline"));
+      await page.press("Save");
+      expect(page.sent).toHaveLength(1);
+    },
+    () => ({}),
+    { ...CSS_COMPONENTS, formState: () => state },
+  );
+});
 
 test("a refused save keeps what was typed and says why", () =>
   onPage(

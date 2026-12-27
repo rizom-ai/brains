@@ -173,16 +173,56 @@ test("a slow card submission protects later edits and cannot be repeated", async
   expect(notes.hasDrafts()).toBe(false);
 });
 
-test("Board notes stay with their card, even during a slow submission", () => {
+test("Board notes stay with their card, even during a slow submission", async () => {
   const notes = new StudioNoteDrafts();
   notes.updateCard("first", "one");
   expect(notes.readCards().get("second")).toBeUndefined();
   notes.updateCard("second", "two");
+  const pending = Promise.withResolvers<unknown>();
+  const request = notes.submitCardNote(
+    "first",
+    "original",
+    () => pending.promise,
+  );
+  expect(notes.readCards().get("first")?.saving).toBe(true);
+  await expect(
+    notes.submitCardNote("first", "newer", async () => ({})),
+  ).rejects.toThrow("already being added");
   notes.updateCard("first", "changed");
-  notes.savedCard("first", "one");
-  expect(notes.readCards().get("first")).toBe("changed");
-  notes.savedCard("first", "changed");
-  expect([...notes.readCards()]).toEqual([["second", "two"]]);
+  pending.resolve({});
+  await request;
+  expect(notes.readCards().get("first")).toEqual({
+    text: "changed",
+    saving: false,
+  });
+  await notes.submitCardNote("first", "newer", async () => ({}));
+  expect([...notes.readCards()]).toEqual([
+    ["second", { text: "two", saving: false }],
+  ]);
   notes.updateCard("second", "");
+  expect(notes.hasDrafts()).toBe(false);
+});
+
+test("an uncertain note keeps the submitted revision across refreshes and retries", async () => {
+  const notes = new StudioNoteDrafts();
+  notes.updateCard("card", "Check");
+  await expect(
+    notes.submitCardNote("card", "one", async () => {
+      throw new Error("offline");
+    }),
+  ).rejects.toThrow("offline");
+  const attempts: string[] = [];
+  for (const revision of ["two", "three"])
+    await notes.submitCardNote("card", revision, async (base) => {
+      attempts.push(base);
+      return { status: "Check Notes" };
+    });
+  expect(attempts).toEqual(["one", "one"]);
+  notes.updateCard("card", "A different note");
+  await notes.submitCardNote("card", "three", async (base) => {
+    attempts.push(base);
+    return {};
+  });
+  expect(attempts.at(-1)).toBe("three");
   expect(notes.hasDrafts()).toBe(false);
 });
