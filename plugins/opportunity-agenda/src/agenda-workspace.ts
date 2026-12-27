@@ -10,8 +10,6 @@ import {
   submitAction,
   type AgendaHandlers,
 } from "./agenda-actions";
-import { permissionToVisibilityScope } from "@brains/sdk/internal/service-runtime";
-import { OPPORTUNITY } from "./agenda-schemas";
 import { agendaLoaderOf } from "./agenda-load";
 import { withAgendaProjects } from "./agenda-projects";
 import {
@@ -55,13 +53,6 @@ export async function registerOpportunityAgenda(
         opportunityAgenda.bind(bindingContext, {
           // A record links to its mail, notes and documents, whatever their type.
           listEntityTypes: () => service.getEntityTypes(),
-          loadLibrary: async ({ caller, read }) => {
-            if (!caller)
-              throw new Error("The agenda requires a signed-in member");
-            await read(OPPORTUNITY, {
-              visibilityScope: permissionToVisibilityScope(caller.permission),
-            });
-          },
           load: async ({ caller, query }) =>
             withAgendaProjects(
               context,
@@ -112,19 +103,29 @@ function agendaOf(
   const load = agendaLoaderOf(service, now);
   const { move, done, decideBy, reword } = agendaWritesOf(service, now);
 
-  /** The agenda as the agent reads it: its sections, without the triage walk. */
+  /**
+   * The agenda as the agent reads it: its sections, without the triage walk,
+   * and the records of any status found by words or status.
+   */
   const read = async (
     caller: OperatorCaller | null,
     input: z.output<typeof readInput>,
   ): Promise<z.input<typeof readOutput>> => {
-    const data = await load(caller, input);
+    const data = await load(caller, {
+      ...input,
+      ...(input.q || input.status ? { view: "list" } : {}),
+      offset: 0,
+    });
+    const { shown } = data;
     return {
       today: data.today,
       actNow: data.actNow,
       next: data.next,
       decide: { total: data.decide.total, rows: data.decide.rows },
       waiting: { total: data.waiting.total, rows: data.waiting.rows },
-      passed: data.passed,
+      ...(shown?.list
+        ? { found: { total: shown.list.total, rows: shown.rows } }
+        : {}),
       ...(data.open?.state === "record" ? { open: data.open.record } : {}),
       themes: data.themes,
     };

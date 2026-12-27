@@ -8,7 +8,7 @@ import {
 } from "@brains/sdk/services";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import { z } from "@brains/utils/zod";
-import { queryInteger } from "@brains/utils/query";
+import { queryOffsetSchema } from "@brains/utils/query";
 import { truncateText } from "@brains/utils/string-utils";
 import {
   ACTION_ITEM_ENTITY_TYPE,
@@ -186,11 +186,6 @@ const dataSchema: z.ZodObject<{
   projects: projectsSchema.optional(),
 });
 
-/** Where the list starts; an address that says something else starts over. */
-const offsetSchema: z.ZodCatch<
-  z.ZodPipe<z.core.$ZodTransform<unknown, unknown>, z.ZodNumber>
-> = z.preprocess(queryInteger, z.number().int().min(0).max(100_000)).catch(0);
-
 /**
  * The open card, the view and its filters live in the URL, so a reload shows
  * the same. `listAsked` reads those of the list.
@@ -200,7 +195,7 @@ export const boardQuerySchema: z.ZodObject<{
   q: z.ZodOptional<z.ZodString>;
   status: z.ZodOptional<z.ZodString>;
   sort: z.ZodOptional<z.ZodString>;
-  offset: typeof offsetSchema;
+  offset: typeof queryOffsetSchema;
   assigned: z.ZodOptional<z.ZodString>;
   card: z.ZodOptional<z.ZodString>;
   projectKey: z.ZodOptional<z.ZodString>;
@@ -213,7 +208,7 @@ export const boardQuerySchema: z.ZodObject<{
   q: z.string().optional(),
   status: z.string().optional(),
   sort: z.string().optional(),
-  offset: offsetSchema,
+  offset: queryOffsetSchema,
   assigned: z.string().optional(),
   card: z.string().optional(),
   projectKey: z.string().optional(),

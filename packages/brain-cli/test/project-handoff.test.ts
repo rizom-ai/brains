@@ -3,7 +3,12 @@ import { expect, it } from "bun:test";
 import { authServiceOf } from "@brains/auth-service";
 import { createTestDirectory } from "@brains/test-utils";
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
-import { CARD_LIBRARY, registerCardLibrary } from "./helpers/card-library";
+import {
+  CARD_LIBRARY,
+  OPPORTUNITY_LIBRARY,
+  registerCardLibrary,
+  registerOpportunityLibrary,
+} from "./helpers/entry-libraries";
 import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
 
 it("keeps exact project membership across signed-in Studio, the Board and Memory", async () => {
@@ -31,6 +36,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       auth = authServiceOf(shell.getAuthRegistry());
     await service.ensureGroupingsReady();
     registerCardLibrary(shell);
+    registerOpportunityLibrary(shell);
     const routes = shell.getPluginWebRoutes();
     const users = new Map<string, string>();
     async function signIn(
@@ -275,7 +281,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     expect((await scoped(member, project, "&scope=folder")).status).toBe(400);
     const agency = await request(
       admin,
-      `hierarchy?type=opportunity&scope=collection&projectId=${project}&libraryView=opportunity-agenda%3Aopportunities&presentation=calendar`,
+      `hierarchy?type=opportunity&scope=collection&projectId=${project}&libraryView=${encodeURIComponent(OPPORTUNITY_LIBRARY)}&presentation=calendar`,
     );
     expect(await agency.json()).toMatchObject({
       total: 1,

@@ -7,18 +7,24 @@ import {
   today,
   type OpportunityKind,
   type OpportunityStatus,
+  type StatusDate,
 } from "@brains/opportunity-pipeline";
 import { capitalize } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
 import type { AgendaEntityService } from "./agenda-context";
 import {
+  BOARD_STATUSES,
+  COLUMN_LIMIT,
+  FAULTY_LIMIT,
   LENSES,
   MAIL_ITEM,
   OPPORTUNITY,
+  PAGE_LIMIT,
   PICKABLE_THEMES,
   SECTION_LIMIT,
   STATUS_LIMIT,
   lensSchema,
+  listAsked,
   openStatusSchema,
   showSchema,
   statusLabel,
@@ -27,13 +33,17 @@ import {
   type EntryLink,
   type Focus,
   type Lens,
+  type ListQuery,
+  type ListedRow,
   type Open,
   type Triage,
   type agendaQuerySchema,
 } from "./agenda-schemas";
 import {
+  asFaulty,
   asRecord,
   byAmount,
+  byChanged,
   byDate,
   byNewest,
   byTitle,
@@ -117,18 +127,18 @@ export function agendaLoaderOf(
       : undefined;
   };
 
-  const row = async (
-    entry: Dated,
+  /** What a row says of a record, wherever the record stands. */
+  const rowFacts = async (
+    { id, metadata }: Record_,
+    date: StatusDate | undefined,
     types: ReadonlySet<string>,
     visibilityScope: Scope,
-  ): Promise<AgendaRow> => {
-    const { metadata } = entry.record;
+  ): Promise<Omit<AgendaRow, "status">> => {
     const from = await fromMail(metadata.sources, types, visibilityScope);
-    const when = rowWhen(entry.date);
+    const when = date ? rowWhen(date) : undefined;
     return {
-      id: entry.record.id,
+      id,
       title: metadata.title,
-      status: entry.status,
       kind: metadata.kind,
       ...(metadata.organization ? { organization: metadata.organization } : {}),
       ...(metadata.amount ? { amount: metadata.amount } : {}),
@@ -136,6 +146,54 @@ export function agendaLoaderOf(
       ...(when ? { when } : {}),
       ...(from ? { from } : {}),
     };
+  };
+
+  const row = async (
+    { record, status, date }: Dated,
+    types: ReadonlySet<string>,
+    visibilityScope: Scope,
+  ): Promise<AgendaRow> => ({
+    ...(await rowFacts(record, date, types, visibilityScope)),
+    status,
+  });
+
+  /** A record as the board and the list show it: of any status. */
+  const listed = async (
+    record: Record_,
+    day: string,
+    types: ReadonlySet<string>,
+    visibilityScope: Scope,
+  ): Promise<ListedRow> => {
+    const { status, passedReason } = record.metadata;
+    return {
+      ...(await rowFacts(
+        record,
+        statusDate(record.metadata, day, ACT_NOW_DAYS),
+        types,
+        visibilityScope,
+      )),
+      status,
+      ...(status === "watch" ? rowSuggestion(record, readForm()) : {}),
+      ...(status === "passed" && passedReason ? { reason: passedReason } : {}),
+    };
+  };
+
+  /** Whether the record is of the status asked for and holds the words. */
+  const matches = (record: Record_, { q, status }: ListQuery): boolean => {
+    const { metadata } = record;
+    if (status && metadata.status !== status) return false;
+    if (!q) return true;
+    const words = q.toLowerCase();
+    return [
+      metadata.title,
+      metadata.organization,
+      metadata.place,
+      metadata.kind,
+      metadata.amount,
+      metadata.nextStep,
+      metadata.passedReason,
+      opportunityBody(record.content, readForm()),
+    ].some((text) => text?.toLowerCase().includes(words));
   };
 
   const focus = async (
@@ -177,6 +235,7 @@ export function agendaLoaderOf(
         ? [{ label: "Organization", value: metadata.organization }]
         : []),
       ...(metadata.amount ? [{ label: "Amount", value: metadata.amount }] : []),
+      ...(metadata.place ? [{ label: "Place", value: metadata.place }] : []),
       {
         label: date?.field === "decisionBy" ? "Decision by" : "Deadline",
         value: written
@@ -211,20 +270,18 @@ export function agendaLoaderOf(
     };
   };
 
-  const list = async (
+  const list = (
     status: OpportunityStatus,
     visibilityScope: Scope,
-  ): Promise<Record_[]> =>
-    (
-      await service.listEntities({
-        entityType: OPPORTUNITY,
-        options: {
-          filter: { metadata: { status }, visibilityScope },
-          sortFields: [{ field: "updated", direction: "desc" }],
-          limit: STATUS_LIMIT,
-        },
-      })
-    ).flatMap(asRecord);
+  ): ReturnType<AgendaEntityService["listEntities"]> =>
+    service.listEntities({
+      entityType: OPPORTUNITY,
+      options: {
+        filter: { metadata: { status }, visibilityScope },
+        sortFields: [{ field: "updated", direction: "desc" }],
+        limit: STATUS_LIMIT,
+      },
+    });
 
   /** The record asked for by id, whatever its status. */
   const openedRecord = async (
@@ -239,15 +296,10 @@ export function agendaLoaderOf(
       visibilityScope,
     });
     if (!entity) return { state: "gone" };
+    const [faulty] = asFaulty(entity);
+    if (faulty) return { state: "unreadable", ...faulty };
     const [record] = asRecord(entity);
-    if (!record) {
-      const title = entity.metadata["title"];
-      return {
-        state: "unreadable",
-        id,
-        title: typeof title === "string" && title.length > 0 ? title : id,
-      };
-    }
+    if (!record) return { state: "gone" };
     return {
       state: "record",
       record: await focus(record, day, types, visibilityScope),
@@ -296,22 +348,25 @@ export function agendaLoaderOf(
     const visibilityScope = permissionToVisibilityScope(caller.permission);
     const day = today(now());
     const types = new Set(service.getEntityTypes());
-    const all = (
+    const entities = (
       await Promise.all(
         opportunityStatusSchema.options.map((status) =>
           list(status, visibilityScope),
         ),
       )
     ).flat();
+    const all = entities.flatMap(asRecord);
     const lens = lensSchema.safeParse(asked.lens);
     const show = showSchema.safeParse(asked.show);
     const kindsOf = (value: Lens): readonly OpportunityKind[] =>
       LENSES.find((candidate) => candidate.value === value)?.kinds ?? [];
-    const records = lens.success
-      ? all.filter((record) =>
-          kindsOf(lens.data).includes(record.metadata.kind),
-        )
-      : all;
+    const inLens = (from: readonly Record_[]): readonly Record_[] =>
+      lens.success
+        ? from.filter((record) =>
+            kindsOf(lens.data).includes(record.metadata.kind),
+          )
+        : from;
+    const records = inLens(all);
     const dated = (from: readonly Record_[]): Dated[] =>
       from.flatMap((record) => {
         const status = openStatusSchema.safeParse(record.metadata.status);
@@ -346,12 +401,64 @@ export function agendaLoaderOf(
 
     const withStatus = (status: OpportunityStatus): Record_[] =>
       records.filter((record) => record.metadata.status === status);
-    const passedRecords = withStatus("passed").sort((a, b) =>
-      b.updated.localeCompare(a.updated),
-    );
+    const passedRecords = withStatus("passed").sort(byChanged);
     const pursued = open.filter(
       (entry) => entry.status === "in" || entry.status === "drafting",
     );
+    const asList = listAsked(asked);
+    // The lens is counted over what the page shows, before it narrows that.
+    const beforeLens = asList
+      ? all.filter((record) => matches(record, asList))
+      : dated(all).map(({ record }) => record);
+    const page = async (from: readonly Record_[]): Promise<ListedRow[]> =>
+      Promise.all(
+        from.map((record) => listed(record, day, types, visibilityScope)),
+      );
+    const shown = async (): Promise<AgendaData["shown"]> => {
+      if (asList) {
+        const found = [...inLens(beforeLens)].sort(byChanged);
+        const ordered =
+          asList.sort === "due"
+            ? found
+                .map((record) => ({
+                  record,
+                  date: statusDate(record.metadata, day, ACT_NOW_DAYS),
+                }))
+                .sort(byDate)
+                .map(({ record }) => record)
+            : found;
+        return {
+          rows: await page(
+            ordered.slice(asked.offset, asked.offset + PAGE_LIMIT),
+          ),
+          counts: [],
+          // Its kind and status may be the fault, so no such filter finds it.
+          faulty:
+            asked.offset > 0 || lens.success || asList.status
+              ? []
+              : entities
+                  .flatMap(asFaulty)
+                  .filter(({ title }) =>
+                    title
+                      .toLowerCase()
+                      .includes((asList.q ?? "").toLowerCase()),
+                  )
+                  .slice(0, FAULTY_LIMIT),
+          list: { ...asList, offset: asked.offset, total: found.length },
+        };
+      }
+      if (asked.view !== "board") return undefined;
+      const columns = BOARD_STATUSES.map((status) =>
+        withStatus(status).sort(byChanged),
+      );
+      return {
+        rows: await page(
+          columns.flatMap((column) => column.slice(0, COLUMN_LIMIT)),
+        ),
+        counts: columns.map((column) => column.length),
+        faulty: [],
+      };
+    };
     const amounts = sumAmounts(
       open.map((entry) => entry.record.metadata.amount),
     );
@@ -375,8 +482,8 @@ export function agendaLoaderOf(
       ...(show.success ? { show: show.data } : {}),
       lensCounts: LENSES.map(({ value, kinds }) => ({
         value,
-        count: dated(all).filter((entry) =>
-          kinds.includes(entry.record.metadata.kind),
+        count: beforeLens.filter((record) =>
+          kinds.includes(record.metadata.kind),
         ).length,
       })),
       actNow: {
@@ -401,19 +508,7 @@ export function agendaLoaderOf(
           .length,
         rows: await rows(limited(waiting, "waiting")),
       },
-      passed:
-        show.success && show.data === "passed"
-          ? passedRecords.map((record) => ({
-              id: record.id,
-              title: record.metadata.title,
-              metadata: [
-                record.metadata.kind,
-                record.metadata.organization ?? "",
-                record.metadata.amount ?? "",
-              ].filter((segment) => segment.length > 0),
-              reason: record.metadata.passedReason ?? "",
-            }))
-          : [],
+      shown: await shown(),
       ...(!asked.triage && asked.opportunity
         ? {
             asked: asked.opportunity,

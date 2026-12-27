@@ -76,10 +76,12 @@ export async function withAgendaProjects(
   >();
   const { open, triage } = data;
   const rows: Shown[] = [
-    ...data.actNow.rows,
-    ...data.next.rows,
-    ...data.decide.rows,
-    ...data.waiting.rows,
+    ...(data.shown?.rows ?? [
+      ...data.actNow.rows,
+      ...data.next.rows,
+      ...data.decide.rows,
+      ...data.waiting.rows,
+    ]),
     ...(open?.state === "record" ? [open.record] : []),
     ...(triage?.state === "record" ? [triage.record] : []),
   ];
