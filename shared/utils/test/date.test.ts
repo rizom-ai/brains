@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { formatShortDate } from "../src/date";
+import { dateWithWeekday, formatShortDate } from "../src/date";
 
 describe("formatShortDate", () => {
   it("writes a day as day and short month, as Studio writes every date", () => {
@@ -9,5 +9,16 @@ describe("formatShortDate", () => {
 
   it("leaves text that is no date as written", () => {
     expect(formatShortDate("someday")).toBe("someday");
+  });
+});
+
+describe("dateWithWeekday", () => {
+  it("puts the weekday before the date, so a wrong day shows", () => {
+    expect(dateWithWeekday("2026-12-31")).toBe("Thursday 2026-12-31");
+    expect(dateWithWeekday("2027-01-01")).toBe("Friday 2027-01-01");
+  });
+
+  it("leaves text that is no date as written", () => {
+    expect(dateWithWeekday("none")).toBe("none");
   });
 });

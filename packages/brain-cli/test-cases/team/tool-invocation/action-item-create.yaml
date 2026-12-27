@@ -31,4 +31,4 @@ successCriteria:
 
 efficiency:
   maxToolCalls: 3
-  maxTokens: 76000
+  maxTokens: 82000

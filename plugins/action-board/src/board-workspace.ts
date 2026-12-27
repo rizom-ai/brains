@@ -1,5 +1,6 @@
 import { SdkError, type OperatorCaller } from "@brains/sdk/services";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
+import { dateWithWeekday } from "@brains/utils/date";
 import { truncateText } from "@brains/utils/string-utils";
 import {
   isVisibleWithinScope,
@@ -475,7 +476,7 @@ export function createBoardHandlers(
       const ownerChanges =
         assignee && (owners.length !== 1 || owners[0]?.id !== assignee.id);
       const dateChanges =
-        input.dueDate && input.dueDate !== card.metadata.dueDate;
+        input.dueDate !== card.metadata.dueDate && input.dueDate;
       const membership = await membershipFor(card, input);
       const move = moveOf(card, input.status);
       if (!ownerChanges && !dateChanges && !membership && !move)
@@ -486,9 +487,9 @@ export function createBoardHandlers(
       const owner = ownerChanges
         ? `${previous} → ${truncateText(assignee.name, 40)}`
         : `${previous} (unchanged)`;
-      const due = card.metadata.dueDate ?? "none";
+      const due = dateWithWeekday(card.metadata.dueDate ?? "none");
       const date = dateChanges
-        ? `${due} → ${input.dueDate}`
+        ? `${due} → ${dateWithWeekday(dateChanges)}`
         : `${due} (unchanged)`;
       return {
         summary: `${truncateText(actionItemTitle(card), 60)} — ${move ? `${statusLabel(move.from)} → ${statusLabel(move.to)}; ` : ""}owner: ${owner}; due: ${date}${membership ? `; project: ${input.previousProject ?? "none"} → ${input.project ?? "remove"}` : ""}`,
@@ -566,7 +567,7 @@ export function createBoardHandlers(
       const summary = [
         `${confirmInChat ? "Wider audience: " : ""}${audience}`,
         `Add ${truncateText(input.title, 80)}`,
-        input.dueDate && `due ${input.dueDate}`,
+        input.dueDate && `due ${dateWithWeekday(input.dueDate)}`,
         input.project && `project: ${input.project}`,
         input.text && truncateText(input.text, 140),
       ]
