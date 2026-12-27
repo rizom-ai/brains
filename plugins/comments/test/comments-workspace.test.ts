@@ -176,6 +176,7 @@ describe("the Comments page", () => {
       "Is eleven right?",
       "2026-12-24T08:00:00.000Z",
     );
+    expect(registration.section).toBe("library");
     expect((await opened()).status).toMatchObject({ label: "1 new" });
     expect(await counted()).toBe(0);
 

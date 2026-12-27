@@ -11,11 +11,13 @@ import {
   STUDIO_INTERACTION_ID,
   consoleJumpDestinationsContract,
   studioEntryContextContract,
+  studioPageContextContract,
   commentOpenThreadsContract,
   studioApprovalRequested,
 } from "@brains/contracts";
 import { StudioPush } from "./studio-push";
 import { createSharedChat } from "./shared-chat";
+import { ChangeFeed } from "./change-feed";
 import type { SharedChatHandler } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import { studioEntryContext } from "./entry-context";
@@ -23,6 +25,10 @@ import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   studioOverviewContributionRegisterContract,
   studioOverviewContributionUnregisterContract,
+  type EntityChangePayload,
+  entityCreatedChannel,
+  entityDeletedChannel,
+  entityUpdatedChannel,
   serviceRuntime,
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
@@ -47,6 +53,9 @@ import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
 import { projectFacts } from "./project-monitor-source";
+import { studioLibraryContextContract } from "@brains/contracts";
+import { LibraryReader } from "./library-context-read";
+import { LibraryContexts } from "./library-context";
 import { RoomVault } from "./room-vault";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
@@ -171,12 +180,14 @@ function entityBacklink(entityType: string, entityId: string): string {
 
 /** What Studio holds once set up, which its editor routes are built from. */
 interface StudioState {
+  readonly changes: ChangeFeed;
   readonly assignments: RoomAssignments;
   readonly roomPreferences: RoomPreferences | undefined;
   readonly roomPlan: RoomPlan | undefined;
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
+  readonly libraryReader: LibraryReader | undefined;
   readonly workspaceRegistry: StudioWorkspaceRegistry;
   /** The activity feed and the re-homed widgets Home and History read. */
   readonly overviewRegistry: StudioOverviewRegistry;
@@ -417,6 +428,25 @@ const studioService = defineServicePlugin(
         overviewRegistry,
         entityDisplay,
       );
+      // Raised by whichever process wrote; heard here, where pages are served.
+      const changes = new ChangeFeed();
+      const told = ({
+        payload: { entityType, entityId },
+      }: {
+        payload: EntityChangePayload;
+      }): void => changes.tell({ entityType, entityId });
+      runtime.listen(entityCreatedChannel, told, { mode: "observe" });
+      runtime.listen(entityUpdatedChannel, told, { mode: "observe" });
+      runtime.listen(
+        entityDeletedChannel,
+        ({ payload: { entityType, entityId, entity } }) =>
+          changes.tell({
+            entityType,
+            entityId,
+            deletedAt: entity?.visibility ?? "restricted",
+          }),
+        { mode: "observe" },
+      );
       runtime.answer(
         consoleJumpDestinationsContract,
         async ({ request: { permissionLevel } }) =>
@@ -434,7 +464,10 @@ const studioService = defineServicePlugin(
         studioEntryContext(
           context,
           request,
-          entityDisplay()?.[request.entityType]?.label,
+          {
+            label: entityDisplay()?.[request.entityType]?.label,
+            hasPage: workspaceRegistry.hasPageFor(request.entityType),
+          },
           async (entry) => {
             const answer = await runtime.messaging.request(
               commentOpenThreadsContract,
@@ -443,6 +476,50 @@ const studioService = defineServicePlugin(
             return answer.status === "answered" ? answer.data.threads : [];
           },
         ),
+      );
+      const selectionSealer = runtime.sealer("studio-library-context");
+      const libraryReader = selectionSealer
+        ? new LibraryReader(
+            new LibraryContexts(
+              new RoomVault(
+                slot.runtimeState({
+                  namespace: "library-context",
+                  schema: z.string(),
+                }),
+                selectionSealer,
+              ),
+            ),
+            context,
+            workspaceRegistry,
+            () =>
+              definitionSource?.getEffectiveSnapshot() ?? {
+                groupings: {},
+                issues: [],
+                excludedTypes: [],
+              },
+          )
+        : undefined;
+      runtime.answer(studioLibraryContextContract, async ({ request }) => {
+        if (!libraryReader) return null;
+        const owner = (await runtime.auth()?.listUsers())?.find(
+          (user) =>
+            user.userId === request.userId &&
+            user.personId === request.personId,
+        );
+        if (!owner) return null;
+        return (
+          (await libraryReader.current(owner, request.id))?.summary ?? null
+        );
+      });
+      // Chat beside a page asks what the brain reads for it.
+      runtime.answer(
+        studioPageContextContract,
+        async ({ request }) =>
+          workspaceRegistry.readingOf(
+            request.page,
+            request.level,
+            request.query,
+          ) ?? null,
       );
       runtime.answer(
         studioOverviewContributionRegisterContract,
@@ -475,6 +552,7 @@ const studioService = defineServicePlugin(
             href: studioCreatePath(routePath, "note"),
             state: createStudioCreatePrefillState({
               title: item.title,
+              visibility: "restricted",
               source: inboxSource(
                 entityBacklink(
                   item.entityRef.entityType,
@@ -506,9 +584,11 @@ const studioService = defineServicePlugin(
       });
 
       return {
+        changes,
         context,
         push,
         sharedChat,
+        libraryReader,
         assignments,
         roomPreferences,
         roomPlan,
@@ -549,7 +629,9 @@ export function createStudioPackage(): ServicePackageDefinition<
         routePath: config.routePath,
         defaultNoteVisibility: config.defaultNoteVisibility,
         getContext: () => state.context,
+        changes: state.changes,
         sharedChat: state.sharedChat,
+        libraryReader: state.libraryReader,
         assignments: state.assignments,
         roomPreferences: state.roomPreferences,
         roomPlan: state.roomPlan,

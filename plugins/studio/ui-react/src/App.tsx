@@ -8,6 +8,7 @@ import { applyClimateChoice } from "./studio-climate";
 import { setStudioCanAsk } from "./studio-ask-availability";
 import { readPreferredBodyMode } from "./studio-body-view";
 import { parseDriveConnect } from "./account/drive-connect";
+import { noteAudiences } from "./studio-home-model";
 import { useDraftRecovery } from "./use-draft-recovery";
 import type { StudioWorkspaceInfo } from "./api";
 import type { StudioChatWorkspaceProps } from "./studio-chat-workspace";
@@ -92,6 +93,8 @@ import type { BodyMode } from "./body-editor";
 import { getStudioRouterBasePath } from "./studio-router";
 import { type FieldAssistState } from "./entity-fields";
 import type { AskSelection } from "./ask-panel-model";
+import type { OpenPage, OpenRecord } from "./app-view-props";
+import { useLiveEntry, useLiveStudio } from "./use-live-studio";
 import type { CommentPassage } from "@brains/contracts";
 import { useStudioComments } from "./use-entry-comments";
 import { StudioPalette } from "./studio-palette";
@@ -113,7 +116,10 @@ import { collectionSearch } from "./collection-url-query";
 
 import { useStudioData, type WorkspaceQueryState } from "./use-studio-data";
 
-import { useStudioNavigationActions } from "./use-studio-navigation-actions";
+import {
+  IN_EDITOR,
+  useStudioNavigationActions,
+} from "./use-studio-navigation-actions";
 
 import { useEntityOpener } from "./use-entity-opener";
 
@@ -408,14 +414,28 @@ export function App(): ReactElement {
     declarativeWorkspaceActionMutation,
     deleting,
     declarativeWorkspaceData,
+    storedEntity,
   } = useStudioData({
     api,
-    entityType,
-    activeWorkspaceId,
+    // Route effects switch the active pane after render. Never send a new
+    // destination's query to the Library or workspace we are leaving.
+    entityType:
+      routeTarget.kind === "home" ||
+      ((routeTarget.kind === "collection" || routeTarget.kind === "entity") &&
+        routeTarget.entityType === entityType)
+        ? entityType
+        : null,
+    activeWorkspaceId:
+      routeTarget.kind === "workspace" &&
+      routeTarget.workspaceId === activeWorkspaceId
+        ? activeWorkspaceId
+        : null,
     routeSearch,
     workspaceQueries,
     editor,
   });
+  useLiveStudio(api, workspaces);
+  useLiveEntry(editor, storedEntity, dispatchEditor);
   // Home asks Chat through the brain's chat workspace, when it has one.
   const chatWorkspace = workspaces.find(
     (workspace) => workspace.rendererName === STUDIO_CHAT_WORKSPACE_RENDERER,
@@ -427,6 +447,10 @@ export function App(): ReactElement {
     editor.mode.kind === "edit"
       ? `${editor.mode.entity.entityType}:${editor.mode.entity.id}`
       : null;
+  // What is open on any other page, such as a card on the Board.
+  // With nothing open there, the page itself when the brain can read it.
+  const [beside, setBeside] = useState<OpenRecord | OpenPage | null>(null);
+  const somethingOpen = openEntryKey !== null || beside !== null;
   useEffect(() => {
     setAskSelection(null);
   }, [openEntryKey]);
@@ -483,6 +507,24 @@ export function App(): ReactElement {
       `${studioWorkspacePath(studioBasePath, STUDIO_ACCOUNT_WORKSPACE_ID)}?${search.toString()}`,
     );
   }, [placedOnAccount, routeSearch, router, studioBasePath]);
+  // An entry with a page of its own opens there, wherever it is opened from:
+  // the Library, a search, a link in a note or an answer.
+  const ownPage =
+    routeTarget.kind === "entity" &&
+    !routeSearch.includes(IN_EDITOR) &&
+    askRoomId === null
+      ? workspaces.find(
+          ({ opens }) => opens?.entityType === routeTarget.entityType,
+        )
+      : undefined;
+  const ownPagePath =
+    ownPage?.opens && routeTarget.kind === "entity"
+      ? `${studioWorkspacePath(studioBasePath, ownPage.id)}?${new URLSearchParams({ [ownPage.opens.queryKey]: routeTarget.id })}`
+      : null;
+  useEffect(() => {
+    if (ownPagePath !== null)
+      router.history.replace(ownPagePath, router.history.location.state);
+  }, [ownPagePath, router]);
   // What is opened is remembered in this browser, for the palette's Recent.
   const notedEntry = useRef<string | null>(null);
   useEffect(() => {
@@ -502,7 +544,7 @@ export function App(): ReactElement {
   }, [editor.mode, types, studioBasePath]);
   const askChatPath = chatWorkspace?.chatApiPath;
   useEffect(() => {
-    if (!askChatPath || openEntryKey === null) return;
+    if (!askChatPath || !somethingOpen) return;
     const toggle = (event: KeyboardEvent): void => {
       if (
         event.key.toLowerCase() !== "j" ||
@@ -516,13 +558,14 @@ export function App(): ReactElement {
     };
     window.addEventListener("keydown", toggle);
     return (): void => window.removeEventListener("keydown", toggle);
-  }, [askChatPath, openEntryKey]);
+  }, [askChatPath, somethingOpen]);
   // The bar's Ask: about the open entry where it can be asked about,
   // otherwise a new conversation with the brain.
   const askableEntry =
-    editor.mode.kind === "edit" &&
-    types?.find((type) => type.entityType === entityType)?.capabilities
-      .canRead === true;
+    beside !== null ||
+    (editor.mode.kind === "edit" &&
+      types?.find((type) => type.entityType === entityType)?.capabilities
+        .canRead === true);
   useEffect(() => {
     setStudioCanAsk(askChatPath !== undefined);
   }, [askChatPath]);
@@ -750,7 +793,9 @@ export function App(): ReactElement {
               ...(openEntryKey ? { key: openEntryKey } : {}),
               canPublish: openType.capabilities.canPublish,
             }
-          : null
+          : beside && "page" in beside
+            ? { typeLabel: "page" }
+            : null
       }
       onCommand={runPaletteCommand}
     />
@@ -828,16 +873,18 @@ export function App(): ReactElement {
             }
           >
             {projects && navigationQuery.data ? (
-              <LazyProjects
-                chat={
-                  askChatPath
-                    ? { apiPath: askChatPath, draftStore: chatDraftStore }
-                    : undefined
-                }
-                navigation={navigationQuery.data}
-                search={routeSearch}
-                navigate={(href) => router.history.push(href)}
-              />
+              <NoteDraftContext.Provider value={notes}>
+                <LazyProjects
+                  chat={
+                    askChatPath
+                      ? { apiPath: askChatPath, draftStore: chatDraftStore }
+                      : undefined
+                  }
+                  navigation={navigationQuery.data}
+                  search={routeSearch}
+                  navigate={(href) => router.history.push(href)}
+                />
+              </NoteDraftContext.Provider>
             ) : publishedType ? (
               <LazyPublishedShelf
                 key={publishedType}
@@ -898,6 +945,9 @@ export function App(): ReactElement {
           libraryNavigation={libraryNavigation}
           apiPath={activeWorkspace.chatApiPath}
           canSearchEntries={principalRole() !== "public"}
+          noteAudiences={noteAudiences(principalRole(), noPublic("note")).map(
+            ({ value }) => value,
+          )}
           isAdmin={principalRole() === "admin"}
           draftStore={chatDraftStore}
           onNavigationStateChange={setChatNavigation}
@@ -1006,7 +1056,9 @@ export function App(): ReactElement {
         homeView={
           activeWorkspaceId === STUDIO_OVERVIEW_WORKSPACE_ID ? (
             <StudioHomeView
+              workspaces={workspaces}
               role={principalRole()}
+              types={types}
               noPublicNotes={noPublic("note")}
               chatApiPath={chatWorkspace?.chatApiPath}
               onNavigate={(href) => router.history.push(href)}
@@ -1050,6 +1102,9 @@ export function App(): ReactElement {
         onRetryRead={retryRead}
         declarativeWorkspaceData={declarativeWorkspaceData}
         workspaceQuery={workspaceRequestQuery}
+        workspaceProject={
+          workspaceQuery.isError ? undefined : workspaceQuery.data?.project
+        }
         entityType={entityType}
         entities={entities}
         refineNotice={refineOutcome.notice}
@@ -1057,6 +1112,10 @@ export function App(): ReactElement {
         folders={entityListQuery.data?.folders ?? []}
         collectionTrail={entityListQuery.data?.trail}
         pageTexts={entityListQuery.data?.pageTexts}
+        projectGrouping={navigationQuery.data?.projectGrouping}
+        libraryProject={
+          entityListQuery.isError ? undefined : entityListQuery.data?.project
+        }
         collectionPath={
           collectionType
             ? studioCollectionPath(studioBasePath, collectionType)
@@ -1096,6 +1155,7 @@ export function App(): ReactElement {
                 draftStore: chatDraftStore,
                 open: askOpen,
                 setOpen: setAskOpen,
+                setBeside,
                 selection: askSelection,
                 setSelection: setAskSelection,
                 ...(askRoomId && { roomId: askRoomId }),

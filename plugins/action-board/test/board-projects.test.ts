@@ -15,6 +15,7 @@ import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import {
   actionItemAdapter,
+  actionItemRevision,
   actionItemSchema,
   type ActionItemEntity,
   type ActionItemMetadata,
@@ -250,12 +251,14 @@ describe("projects on the Board", () => {
     const plan = async (
       id: string,
       dependsOn: string[],
+      // As the Board lists it; a project's own page names the stored version.
+      versionOf: (card: ActionItemEntity) => string = actionItemRevision,
     ): Promise<{ actionId: string; input: Record<string, unknown> }> => ({
       actionId: "plan",
       input: {
         id,
         project: "Hub",
-        revision: (await read(id)).contentHash,
+        revision: versionOf(await read(id)),
         commitment: true,
         dependsOn,
         milestone: "",
@@ -271,6 +274,9 @@ describe("projects on the Board", () => {
     ).rejects.toThrow();
     await expect(run(await plan("a", ["e"]), niels)).rejects.toThrow();
     expect(await run(action, niels)).toEqual({});
+    expect(
+      await run(await plan("a", ["b"], (card) => card.contentHash), niels),
+    ).toEqual({});
     expect((await read("a")).metadata).toMatchObject({
       commitment: true,
       dependsOn: ["b"],
@@ -456,6 +462,27 @@ describe("projects on the Board", () => {
     ]);
   });
 
+  it("never opens a different project’s card or reinterprets another grouping", async () => {
+    const { registration } = await brain(CARDS);
+    const page = JSON.stringify(
+      await registration.dataProvider(niels, { project: "Hub", card: "e" }),
+    );
+    expect(page).not.toContain("Print posters");
+    expect(page).toContain("Draft the hub brief");
+    await expect(
+      registration.dataProvider(niels, {
+        project: "Hub",
+        projectKey: "projects",
+      }),
+    ).rejects.toThrow("data loader failed");
+    await expect(
+      registration.dataProvider(niels, {
+        project: "Hub",
+        projectKey: "initiatives",
+      }),
+    ).rejects.toThrow();
+  });
+
   it("filters the board to a project's members", async () => {
     const { registration } = await brain(CARDS);
 
@@ -605,12 +632,13 @@ describe("projects on the Board", () => {
   it("shows no project filter when the brain defines no project grouping", async () => {
     const { registration } = await brain(CARDS.slice(5), { defined: false });
 
-    const ids = (await blocks(registration, { project: "Hub" })).map(
-      (block) => block.id,
-    );
+    await expect(
+      registration.dataProvider(niels, { project: "Hub" }),
+    ).rejects.toThrow();
+    const ids = (await blocks(registration)).map((block) => block.id);
     expect(ids).not.toContain("board-projects");
     expect(ids).not.toContain("project-rollup");
-    expect(await boardTitles(registration, { project: "Hub" })).toEqual({
+    expect(await boardTitles(registration)).toEqual({
       open: ["Water the plants"],
       doing: [],
       blocked: [],

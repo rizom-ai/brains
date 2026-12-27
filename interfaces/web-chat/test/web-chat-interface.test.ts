@@ -1,8 +1,11 @@
 import type { AuthPrincipal } from "@brains/contracts";
+import { contextConversationId } from "../src/context-session-handler";
 import {
   agentActionContract,
   createExternalActorId,
+  studioLibraryContextContract,
   studioEntryContextContract,
+  studioPageContextContract,
   studioApprovalRequested,
 } from "@brains/contracts";
 import { coerceConversationMetadata } from "@brains/plugins";
@@ -526,6 +529,83 @@ describe("WebChatPlugin", () => {
     });
   });
 
+  it("rechecks a private selection on each turn and stops before the agent when access is lost", async () => {
+    const agent = createSpyAgentService();
+    harness.setAgentService(agent);
+    const actor = trustedPrincipal();
+    const handoff = {
+      version: 1 as const,
+      sourceId: "studio-library",
+      itemId: crypto.randomUUID(),
+      titleSeed: "Library",
+    };
+    const id = contextConversationId(actor.personId, handoff);
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation(id, "web-chat", {
+            personId: actor.personId,
+            metadata: JSON.stringify({ contextHandoff: handoff }),
+          }),
+        ],
+        messagesByConversation: { [id]: [] },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const reads: unknown[] = [];
+    harness.subscribe(studioLibraryContextContract.name, async (message) => {
+      reads.push(message.payload);
+      return {
+        success: true,
+        data:
+          reads.length === 1
+            ? {
+                entityType: "exhibition",
+                total: 2,
+                undated: 1,
+                dateLabel: "Opening",
+                modes: ["list", "calendar"],
+              }
+            : null,
+      };
+    });
+    await harness.finalizeRegistration();
+    const turn = async (): Promise<Response> =>
+      requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("http://brain/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            messages: [
+              {
+                role: "user",
+                parts: [{ type: "text", text: "Show those on a calendar" }],
+              },
+            ],
+          }),
+        }),
+      );
+    const response = await turn();
+    expect(response.status).toBe(200);
+    await response.text();
+    expect(agent.chatCalls[0]?.context?.attachments).toMatchObject([
+      {
+        filename: "private-selection.md",
+        content: expect.stringContaining('"undated":1'),
+      },
+    ]);
+    expect((await turn()).status).toBe(409);
+    const expected = {
+      userId: actor.userId,
+      personId: actor.personId,
+      id: handoff.itemId,
+    };
+    expect(reads).toEqual([expected, expected]);
+    expect(agent.chatCalls).toHaveLength(1);
+  });
+
   // Chat beside an open entry reads it through Studio on every turn.
   async function entryTurn(
     entry: unknown,
@@ -583,6 +663,8 @@ describe("WebChatPlugin", () => {
 
   it("gives a turn about an open entry that entry, read as the asker may", async () => {
     const { response, agent, asked } = await entryTurn({
+      entityType: "post",
+      entityId: "the-commons",
       title: "The Commons",
       typeLabel: "post",
       markdown: "---\ntitle: The Commons\n---\nA commons starts here.",
@@ -612,6 +694,8 @@ describe("WebChatPlugin", () => {
   it("reads the saved project brief at turn time, without using the thread key as an entry id", async () => {
     const { response, agent, asked } = await entryTurn(
       {
+        entityType: "series",
+        entityId: "trust",
         title: "Trust",
         typeLabel: "series",
         markdown: "A saved project brief.",
@@ -656,6 +740,102 @@ describe("WebChatPlugin", () => {
 
   it("refuses a turn about an entry the asker cannot read", async () => {
     const { response, agent } = await entryTurn(null);
+
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+
+  // Chat beside a page of Studio is told what to read, at the page's filters.
+  async function pageTurn(
+    page: unknown,
+    viewing?: { query: Record<string, string> },
+  ): Promise<{
+    response: Response;
+    agent: ReturnType<typeof createSpyAgentService>;
+    asked: unknown[];
+  }> {
+    const agent = createSpyAgentService();
+    harness.setAgentService(agent);
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation("page-context", "web-chat", {
+            metadata: JSON.stringify({
+              contextHandoff: {
+                version: 1,
+                sourceId: "studio-page",
+                itemId: "action-board:board",
+                titleSeed: "Board",
+              },
+            }),
+          }),
+        ],
+        messagesByConversation: { "page-context": [] },
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const asked: unknown[] = [];
+    harness.subscribe(studioPageContextContract.name, async (message) => {
+      asked.push(message.payload);
+      return { success: true, data: page };
+    });
+    await harness.finalizeRegistration();
+    const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+      new Request("http://brain/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: "page-context",
+          ...(viewing && { viewing }),
+          messages: [
+            {
+              role: "user",
+              parts: [{ type: "text", text: "What is stuck here?" }],
+            },
+          ],
+        }),
+      }),
+    );
+    return { response, agent, asked };
+  }
+
+  it("tells a turn about a page what to read, at the filters it stands on", async () => {
+    const { response, agent, asked } = await pageTurn(
+      {
+        label: "Board",
+        tool: "action-board_list",
+        input: { assigned: "me" },
+      },
+      { query: { assigned: "me" } },
+    );
+
+    expect(response.status).toBe(200);
+    expect(asked[0]).toEqual({
+      page: "action-board:board",
+      query: { assigned: "me" },
+      level: "admin",
+    });
+    const [attachment] = agent.chatCalls[0]?.context?.attachments ?? [];
+    expect(attachment).toMatchObject({
+      filename: "open-page.md",
+      content: expect.stringContaining(
+        'action-board_list, input {"assigned":"me"}',
+      ),
+    });
+  });
+
+  it("is about the whole page when it is asked from Chat itself", async () => {
+    const { asked } = await pageTurn({
+      label: "Board",
+      tool: "action-board_list",
+      input: {},
+    });
+    expect(asked[0]).toMatchObject({ query: {} });
+  });
+
+  it("refuses a turn about a page the asker may not open", async () => {
+    const { response, agent } = await pageTurn(null);
 
     expect(response.status).toBe(409);
     expect(agent.chatCalls).toHaveLength(0);
@@ -5383,6 +5563,55 @@ describe("WebChatPlugin", () => {
     );
 
     expect(response?.status).toBe(403);
+  });
+
+  it("shows what a person attached to a question, not what the brain read along with it", async () => {
+    const passage = {
+      kind: "text",
+      filename: "selection.md",
+      mediaType: "text/markdown",
+      sizeBytes: 12,
+      source: {
+        kind: "upload",
+        id: "upload-6f1d2c3b-8a4e-4d5f-9b6a-7c8d9e0f1a2b",
+      },
+    };
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [makeConversation("web-session", "web-chat")],
+        messagesByConversation: {
+          "web-session": [
+            makeMessage(
+              "message-1",
+              "web-session",
+              "user",
+              "Shorten this.",
+              JSON.stringify({
+                attachments: [
+                  {
+                    kind: "text",
+                    filename: "open-entry.md",
+                    mediaType: "text/markdown",
+                    sizeBytes: 900,
+                  },
+                  passage,
+                ],
+              }),
+            ),
+          ],
+        },
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const response = await getRoute(
+      plugin,
+      "/api/chat/messages",
+      "GET",
+    )?.handler(new Request("http://brain/api/chat/messages?id=web-session"));
+    expect(await response?.json()).toMatchObject({
+      messages: [{ attachments: [{ filename: "selection.md" }] }],
+    });
   });
 
   it("loads stored generated attachment, source citation, and action cards for an Admin", async () => {

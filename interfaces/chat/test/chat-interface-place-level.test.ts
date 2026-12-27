@@ -577,6 +577,8 @@ describe("ChatInterface keeps to the place's level", () => {
     link({ [MIRA]: "admin", [JO]: "trusted" });
     const asked: unknown[] = [];
     let entry: unknown = {
+      entityType: "note",
+      entityId: "lantern-night",
       title: "Lantern night",
       typeLabel: "note",
       markdown: "The lanterns go out at eleven.",

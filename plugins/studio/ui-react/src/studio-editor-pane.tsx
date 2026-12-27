@@ -181,7 +181,9 @@ export function StudioEditorPane(
   const audience =
     rawNote && mode.kind === "edit"
       ? noteAudienceLabel(mode.entity.frontmatter["visibility"])
-      : undefined;
+      : mode.kind === "create" && mode.inboxId
+        ? noteAudienceLabel(editor.draft["visibility"])
+        : undefined;
   // Use the saved heading, not each keystroke, so editing the first line
   // doesn't move the entire page under the cursor.
   const saved = mode.kind === "edit" && rawNote ? mode.entity.body : undefined;

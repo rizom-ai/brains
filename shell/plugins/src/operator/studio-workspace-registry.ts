@@ -6,6 +6,8 @@ import {
   type StudioAttentionItem,
   type StudioWorkspaceActor,
   type StudioWorkspaceAgentSurface,
+  type StudioWorkspaceAskSurface,
+  type StudioWorkspaceReading,
   type StudioWorkspaceRegistration,
 } from "../contracts/studio-workspace-contracts";
 import type { UserPermissionLevel } from "@brains/templates";
@@ -14,7 +16,7 @@ import type { StudioSection } from "../contracts/studio-workspace-contracts";
 
 export interface StoredStudioWorkspace extends Omit<
   StudioWorkspaceDescriptor,
-  "entityTypes" | "section"
+  "entityTypes" | "section" | "asks"
 > {
   /** The section the registration named; descriptors default it to Brain. */
   section?: StudioWorkspaceDescriptor["section"];
@@ -22,12 +24,15 @@ export interface StoredStudioWorkspace extends Omit<
   keywords?: readonly string[];
   permission: UserPermissionLevel;
   entityTypes: NonNullable<StudioWorkspaceRegistration["entityTypes"]>;
+  libraryProvider?: StudioWorkspaceRegistration["libraryProvider"];
   accessHandler: StudioWorkspaceRegistration["accessHandler"];
   dataProvider: StudioWorkspaceRegistration["dataProvider"];
   actionHandler?: StudioWorkspaceRegistration["actionHandler"];
   badgeProvider?: StudioWorkspaceRegistration["badgeProvider"];
   attentionProvider?: StudioWorkspaceRegistration["attentionProvider"];
   paletteActions?: StudioWorkspaceRegistration["paletteActions"];
+  /** What the brain reads for a question about the page. */
+  ask?: StudioWorkspaceAskSurface;
   /** What the brain's agent reads and runs here; none when it may not. */
   agent?: StudioWorkspaceAgentSurface;
 }
@@ -120,6 +125,9 @@ export class StudioWorkspaceRegistry {
 
   register(input: StudioWorkspaceRegistration): StoredStudioWorkspace {
     const parsed = studioWorkspaceRegistrationSchema.parse(input);
+    const libraryProvider = parsed.libraryProvider;
+    if (Boolean(parsed.lifecycle?.libraryViews) !== Boolean(libraryProvider))
+      throw new Error("Library views require a matching provider");
     if (
       this.host &&
       parsed.pluginId !== this.host.pluginId &&
@@ -152,6 +160,19 @@ export class StudioWorkspaceRegistry {
         publicMessage: `Studio workspace id or alias already registered: ${duplicateRequested ?? requestedIds.find((id) => occupiedIds.has(id)) ?? parsed.id}`,
       });
     }
+    const viewType =
+      parsed.lifecycle?.libraryViews && parsed.lifecycle.entityType;
+    if (
+      viewType &&
+      Array.from(this.workspaces.values()).some(
+        ({ lifecycle }) =>
+          lifecycle?.libraryViews && lifecycle.entityType === viewType,
+      )
+    ) {
+      throw new SdkError("conflict", {
+        publicMessage: `Library views already registered for ${viewType}`,
+      });
+    }
     const sourceEntityTypes = parsed.entityTypes;
     const entityTypes =
       typeof sourceEntityTypes === "function"
@@ -176,6 +197,8 @@ export class StudioWorkspaceRegistry {
       ...(parsed.aliases ? { aliases: parsed.aliases } : {}),
       entityTypes,
       ...(parsed.lifecycle ? { lifecycle: parsed.lifecycle } : {}),
+      ...(parsed.opens ? { opens: parsed.opens } : {}),
+      ...(parsed.ask ? { ask: parsed.ask } : {}),
       ...(parsed.section ? { section: parsed.section } : {}),
       ...(parsed.paletteActions
         ? { paletteActions: parsed.paletteActions }
@@ -184,6 +207,14 @@ export class StudioWorkspaceRegistry {
         meetsFloor(actor, parsed.permission)
           ? parsed.accessHandler(actor)
           : false,
+      ...(libraryProvider && {
+        libraryProvider: async (actor, read, signal): Promise<void> => {
+          assertFloor(parsed.id, actor, parsed.permission);
+          if (!(await parsed.accessHandler(actor)))
+            throw new Error("Library unavailable");
+          return libraryProvider(actor, read, signal);
+        },
+      }),
       dataProvider: async (actor, query, signal): Promise<unknown> => {
         assertFloor(parsed.id, actor, parsed.permission);
         return parsed.dataProvider(actor, query, signal);
@@ -244,6 +275,33 @@ export class StudioWorkspaceRegistry {
         ...(keywords && { keywords }),
       }),
     );
+  }
+
+  /** Whether a page is the one page of this kind of entry. */
+  hasPageFor(entityType: string): boolean {
+    return [...this.workspaces.values()].some(
+      ({ opens }) => opens?.entityType === entityType,
+    );
+  }
+
+  /**
+   * What the brain reads for a question about a page as it stands: none where
+   * the page offers nothing to read, or this level may not open or read it.
+   * It names the read alone; what the asker gets of it, the read decides.
+   */
+  readingOf(
+    id: string,
+    level: UserPermissionLevel,
+    query: unknown,
+  ): (StudioWorkspaceReading & { label: string }) | undefined {
+    const workspace = this.workspaces.get(id);
+    if (!workspace?.ask) return undefined;
+    const floors = [workspace.permission, workspace.ask.permission];
+    return floors.every(
+      (floor) => permissionRank[level] >= permissionRank[floor],
+    )
+      ? { label: workspace.label, ...workspace.ask.reading(query) }
+      : undefined;
   }
 
   get(id: string): StoredStudioWorkspace | undefined {
@@ -409,6 +467,10 @@ export class StudioWorkspaceRegistry {
                 ? await workspace.entityTypes(actor)
                 : workspace.entityTypes,
             ...(workspace.lifecycle ? { lifecycle: workspace.lifecycle } : {}),
+            ...(workspace.opens ? { opens: workspace.opens } : {}),
+            ...(workspace.ask && meetsFloor(actor, workspace.ask.permission)
+              ? { asks: true as const }
+              : {}),
             // A workspace that names no section belongs to Brain.
             section: workspace.section ?? "brain",
             ...(badge !== undefined ? { badge } : {}),

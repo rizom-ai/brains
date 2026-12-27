@@ -4,6 +4,7 @@ import {
   type EntityReader,
   type OwnedEntityWriter,
 } from "@brains/sdk/services";
+import type { EntityOf } from "@brains/sdk/entities";
 import { SdkError } from "@brains/contracts";
 import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
@@ -13,9 +14,11 @@ import { eventMetadataSchema, type EventMetadata } from "./entity/schema";
 import { isRecurrenceRule } from "./occurrences";
 import { instantOf, isTimeZone, offsetAt } from "./zone";
 
-const clockTime: z.ZodString = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, {
-  message: "A clock time, such as 09:30",
-});
+export const clockTime: z.ZodString = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, {
+    message: "A clock time, such as 09:30",
+  });
 
 type WhenSchema = z.ZodObject<{
   date: z.ZodISODate;
@@ -24,9 +27,9 @@ type WhenSchema = z.ZodObject<{
   endDate: z.ZodOptional<z.ZodISODate>;
   timezone: z.ZodOptional<z.ZodString>;
 }>;
-type WhenShape = WhenSchema["shape"];
+export type WhenShape = WhenSchema["shape"];
 /** When an event is, as people say it: a day and clock times in a zone. */
-const when: WhenShape = z.object({
+export const when: WhenShape = z.object({
   date: z.iso.date().describe("The day it starts: 2027-03-15"),
   startTime: clockTime
     .optional()
@@ -72,12 +75,12 @@ type AddInput = z.ZodObject<
     visibility: z.ZodOptional<VisibilitySchema>;
   }
 >;
-type PlannedOutput = z.ZodObject<{
+export type PlannedOutput = z.ZodObject<{
   id: z.ZodString;
   start: z.ZodString;
   end: z.ZodOptional<z.ZodString>;
 }>;
-const plannedOutput: PlannedOutput = z.object({
+export const plannedOutput: PlannedOutput = z.object({
   id: z.string(),
   start: z.string(),
   end: z.string().optional(),
@@ -121,7 +124,7 @@ export const calendarReschedule: ActionDefinition<
   output: plannedOutput,
 });
 
-function refuse(publicMessage: string): never {
+export function refuse(publicMessage: string): never {
   throw new SdkError("invalid_input", { publicMessage });
 }
 
@@ -229,7 +232,7 @@ export function rescheduled(
   });
 }
 
-type EventAccess = EntityReader & OwnedEntityWriter<typeof eventEntity>;
+export type EventAccess = EntityReader & OwnedEntityWriter<typeof eventEntity>;
 
 /** Keep a planned event; one with that title on that day is already there. */
 export async function addEvent(
@@ -248,20 +251,48 @@ export async function addEvent(
   return { id, start, ...(end ? { end } : {}) };
 }
 
+/** What someone is told who names an event that is not there for them. */
+export function noEvent(id: string): never {
+  return refuse(`No event has the id ${id}: read calendar_list for the ids.`);
+}
+
+/** How often a change starts again before it is said that it did not go in. */
+const TRIES = 5;
+
+/**
+ * Changes an event as it stands. When something else changed it in between,
+ * the change is made again to what is there now, so neither is lost.
+ */
+export async function changeEvent(
+  entities: EventAccess,
+  id: string,
+  change: (event: EntityOf<typeof eventEntity>) => {
+    metadata: EventMetadata;
+    content?: string;
+  },
+  tries: number = TRIES,
+): Promise<z.output<PlannedOutput>> {
+  const event = (await entities.get(eventEntity, id)) ?? noEvent(id);
+  const next = change(event);
+  try {
+    await entities.update(eventEntity, event, next);
+  } catch (error) {
+    const again =
+      error instanceof SdkError && error.code === "conflict" && tries > 1;
+    if (!again) throw error;
+    return changeEvent(entities, id, change, tries - 1);
+  }
+  const { start, end } = next.metadata;
+  return { id: event.id, start, ...(end ? { end } : {}) };
+}
+
 /** Move an event the brain keeps, as its caller may. */
 export async function rescheduleEvent(
   entities: EventAccess,
   input: z.output<RescheduleInput>,
   calendarZone: string,
 ): Promise<z.output<PlannedOutput>> {
-  const event = await entities.get(eventEntity, input.event);
-  if (!event) {
-    return refuse(
-      `No event has the id ${input.event}: read calendar_list for the ids.`,
-    );
-  }
-  const metadata = rescheduled(event.metadata, input, calendarZone);
-  await entities.update(eventEntity, event, { metadata });
-  const { start, end } = metadata;
-  return { id: event.id, start, ...(end ? { end } : {}) };
+  return changeEvent(entities, input.event, ({ metadata }) => ({
+    metadata: rescheduled(metadata, input, calendarZone),
+  }));
 }

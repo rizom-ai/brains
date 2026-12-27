@@ -11,9 +11,17 @@ export function initialWorkspaceUrlQuery(
 ): StudioWorkspaceQuery {
   if (workspace?.urlQuery !== true) return {};
   const query: Record<string, string> = {};
-  for (const [key, value] of new URLSearchParams(rawSearch)) {
+  const params = new URLSearchParams(rawSearch);
+  for (const [key, value] of params) {
     if (!TRANSIENT_WORKSPACE_QUERY_KEYS.has(key)) query[key] = value;
   }
+  if (
+    params.has("projectScope") &&
+    ["projectScope", "project", "projectKey"].some(
+      (key) => params.getAll(key).length > 1,
+    )
+  )
+    query["projectScope"] = "";
   return query;
 }
 
@@ -40,6 +48,19 @@ export function workspaceUrlHref(
   return `${pathname}${workspaceUrlSearch(query)}`;
 }
 
+function decoded(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
+/** Whether two paths are one page: a pasted link spells its ":" either way. */
+export function isSamePath(one: string, other: string): boolean {
+  return decoded(one) === decoded(other);
+}
+
 /** A message opens above its list. Switching messages stays on that one
  * step; only go back if we actually came from the requested list. */
 export function navigateInboxQuery(
@@ -48,7 +69,7 @@ export function navigateInboxQuery(
   query: StudioWorkspaceQuery,
   currentPathname: string,
 ): void {
-  if (currentPathname !== pathname) return;
+  if (!isSamePath(currentPathname, pathname)) return;
   const { search, state } = history.location;
   const href = workspaceUrlHref(pathname, query);
   if (query["selected"]) {
@@ -78,6 +99,6 @@ export function replaceWorkspaceUrlQuery(
   query: StudioWorkspaceQuery,
   currentPathname: string,
 ): void {
-  if (currentPathname !== pathname) return;
+  if (!isSamePath(currentPathname, pathname)) return;
   history.replace(workspaceUrlHref(pathname, query));
 }

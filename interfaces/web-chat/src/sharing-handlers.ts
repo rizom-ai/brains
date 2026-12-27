@@ -2,7 +2,11 @@ import {
   heldMessageIds,
   type InterfaceRuntime,
 } from "@brains/sdk/internal/interface-runtime";
-import type { AuthPrincipal, PeopleGroup } from "@brains/contracts";
+import {
+  STUDIO_LIBRARY_SOURCE,
+  type AuthPrincipal,
+  type PeopleGroup,
+} from "@brains/contracts";
 import {
   CHAT_SHARING_METADATA_KEY,
   chatReadersSchema,
@@ -13,6 +17,7 @@ import {
 } from "@brains/contracts/chat";
 import {
   ALL_MESSAGES,
+  contextHandoffOf,
   ownsConversation,
   sharingOf,
   type WebChatConversation,
@@ -117,7 +122,9 @@ async function readersOf(
     sharing?.kind === "group"
       ? directory.groups.find(({ id }) => id === sharing.groupId)
       : undefined;
-  const isOwned = ownsConversation(conversation, access);
+  const isOwned =
+    ownsConversation(conversation, access) &&
+    contextHandoffOf(conversation)?.sourceId !== STUDIO_LIBRARY_SOURCE;
   const messages = isOwned
     ? await deps.conversations.getMessages(conversation.id, {
         limit: ALL_MESSAGES,
@@ -202,6 +209,11 @@ export async function handleShareRequest(
   if (!parsed.success)
     return new Response("Invalid sharing request", { status: 400 });
   const { sharing } = parsed.data;
+  if (
+    sharing &&
+    contextHandoffOf(conversation)?.sourceId === STUDIO_LIBRARY_SOURCE
+  )
+    return new Response("Library selections stay private", { status: 409 });
   if (
     sharing &&
     !canShareWith(sharing, await readDirectory(deps, access), access)

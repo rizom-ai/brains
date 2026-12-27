@@ -89,6 +89,38 @@ test("an open item has the page to itself on a narrow screen", async () => {
   }
 });
 
+test("an open item that is read again leaves the focus where it is", async () => {
+  const window = new Window();
+  const restoreGlobals = installDomGlobals(window, { Event: window.Event });
+  const container = document.createElement("div");
+  const beside = document.createElement("textarea");
+  document.body.append(container, beside);
+  const root = createRoot(container);
+  const render = (): Promise<void> =>
+    act(async () =>
+      root.render(
+        <OperatorViewRenderer
+          data={data(true)}
+          query={{ selected: "one" }}
+          onQueryChange={() => {}}
+          onAction={async () => ({})}
+          onOpenEntity={() => {}}
+        />,
+      ),
+    );
+  try {
+    await render();
+    expect(document.activeElement?.textContent).toBe("One");
+    beside.focus();
+    await render();
+    expect(document.activeElement === beside).toBe(true);
+  } finally {
+    await act(async () => root.unmount());
+    restoreGlobals();
+    window.close();
+  }
+});
+
 test("a tab that holds the open item stays, with the item in it", async () => {
   const window = new Window();
   const restoreGlobals = installDomGlobals(window, { Event: window.Event });

@@ -3,7 +3,7 @@ import { ROOM_NAME_MAX_LENGTH, type Room } from "@brains/contracts";
 import { Button } from "@brains/app-ui-react";
 import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { PeoplePicker } from "./people-picker";
 import type { RoomNote } from "./room-note";
 import { othersIn, whoReads } from "./room-words";
@@ -24,7 +24,9 @@ const ROOMS_REFRESH_MS = 15_000;
  * brain, and those with others, which are rooms that Chat shows too.
  */
 export function StudioAskBeside(
-  props: Omit<StudioAskPanelProps, "hidden" | "action" | "tabs"> & {
+  props: Omit<StudioAskPanelProps, "hidden" | "action" | "tabs" | "subject"> & {
+    entityType: string;
+    entityId: string;
     /** The room to begin in, when a link from it led here. */
     roomId?: string | undefined;
     onOpenInChat: (roomId: string) => void;
@@ -34,6 +36,10 @@ export function StudioAskBeside(
 ): ReactElement {
   const { roomId, onOpenInChat, onMakeNote, ...panel } = props;
   const { entityType, entityId, typeLabel } = panel;
+  const subject = useMemo(
+    () => ({ kind: "entry" as const, entityType, entityId }),
+    [entityType, entityId],
+  );
   const api = useStudioApi();
   const roomsQuery = useQuery({
     queryKey: ["studio", "rooms", studioPrincipalId()],
@@ -93,6 +99,7 @@ export function StudioAskBeside(
       {hasOwn && (
         <StudioAskPanel
           {...panel}
+          subject={subject}
           hidden={!isOwn}
           tabs={tabs}
           action={
@@ -237,10 +244,9 @@ function Head(props: {
 
 /** Choose who to talk with, among those who can read the entry. */
 function BringIn(
-  props: Pick<
-    StudioAskPanelProps,
-    "entityType" | "entityId" | "title" | "typeLabel"
-  > & {
+  props: Pick<StudioAskPanelProps, "title" | "typeLabel"> & {
+    entityType: string;
+    entityId: string;
     onOpened: (roomId: string) => Promise<void>;
     onBack: () => void;
   },

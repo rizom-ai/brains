@@ -12,8 +12,11 @@ import { ACTION_ITEM_ENTITY_TYPE } from "./constants";
 import {
   actionItemAssigneeHash,
   actionItemBodyHash,
+  actionItemWordsHash,
+  isActionItemRevision,
   applyMove,
   applyNote,
+  applyWords,
   isBoardOwned,
 } from "./board";
 import { createShortId } from "@brains/utils/id";
@@ -203,6 +206,38 @@ export async function addActionItemNote(
   return outcome.status === "written" ? { status: "noted" } : outcome;
 }
 
+export interface ActionItemWordsRequest {
+  id: string;
+  /**
+   * The words the writer read, as `actionItemWordsHash` gives them. For a
+   * title alone the version a list gives will do: a list shows the title.
+   */
+  wordsRevision: string;
+  /** Left out, the title stays. */
+  title?: string | undefined;
+  /** Left out, the text stays; empty, it goes. */
+  text?: string | undefined;
+}
+
+export interface ActionItemWordsResult {
+  status: "reworded" | "conflict" | "not-found";
+}
+
+/** Reword a card, unless someone else changed its words since they were read. */
+export async function rewordActionItem(
+  deps: ActionItemMoveDeps,
+  request: ActionItemWordsRequest,
+): Promise<ActionItemWordsResult> {
+  const { wordsRevision } = request;
+  const { status } = await writeActionItem(deps, request.id, (entity) =>
+    actionItemWordsHash(entity) === wordsRevision ||
+    (request.text === undefined && isActionItemRevision(entity, wordsRevision))
+      ? applyWords(entity, request)
+      : { refused: entity.metadata.status },
+  );
+  return { status: status === "written" ? "reworded" : status };
+}
+
 /** A brain member a card is assigned to: its name and its actor key. */
 export interface ActionItemAssigneeMember {
   name: string;
@@ -220,12 +255,15 @@ export async function updateActionItemPlan(
     planning?: { commitment: boolean; dependsOn: string[]; milestone: string };
     assignee?: ActionItemAssigneeMember | undefined;
     dueDate?: string | undefined;
+    /** The columns it goes from and to along with the rest. */
+    move?: { from: ActionItemStatus; to: ActionItemStatus } | undefined;
   },
 ): Promise<WriteOutcome> {
   return writeActionItem(deps, request.id, (entity) => {
     if (
-      entity.contentHash !== request.revision ||
-      entity.metadata.status === "dropped"
+      !isActionItemRevision(entity, request.revision) ||
+      entity.metadata.status === "dropped" ||
+      (request.move && entity.metadata.status !== request.move.from)
     ) {
       return { refused: entity.metadata.status };
     }
@@ -257,6 +295,7 @@ export async function updateActionItemPlan(
           }
         : {}),
       ...(request.dueDate ? { dueDate: request.dueDate } : {}),
+      ...(request.move ? { status: request.move.to } : {}),
     };
     const content = withMembership(
       actionItemAdapter.toMarkdown({ ...entity, metadata }),

@@ -395,7 +395,7 @@ export default function StudioAppearance(): ReactElement {
       <StudioPageHead
         model={{
           access: studioAccessRequirement("admin"),
-          title: "Appearance",
+          title: "Dashboard appearance",
           totals: [],
         }}
         intro="Choose what visitors see on your Dashboard. Colors and fonts follow your site theme, or Rizom’s if you don’t have one."
@@ -403,7 +403,9 @@ export default function StudioAppearance(): ReactElement {
       {view ? (
         <AppearanceEditor initial={view} />
       ) : failed ? (
-        <p role="alert">Could not open Appearance. Reload to try again.</p>
+        <p role="alert">
+          Could not open Dashboard appearance. Reload to try again.
+        </p>
       ) : (
         <p role="status">Loading appearance…</p>
       )}

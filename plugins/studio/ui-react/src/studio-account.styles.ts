@@ -368,6 +368,8 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
   sectionTitle: {
     margin: "0 0 16px",
     color: "var(--console-text)",
+    // Focused on arrival for screen readers; it is no control to ring.
+    outline: "none",
   },
   subsection: {
     minWidth: 0,

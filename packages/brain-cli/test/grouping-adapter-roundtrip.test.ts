@@ -167,9 +167,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     const shell = createMockShell({ entityService: service });
     onShell?.(shell);
     if (chat)
-      spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
-        id === "web-chat" ? "@brains/web-chat" : undefined,
-      );
+      spyOn(shell, "hasPlugin").mockImplementation((id) => id === "web-chat");
     const registry = registries.get(service);
     if (!registry) throw new Error("Missing registry");
     spyOn(shell, "getEntityRegistry").mockReturnValue(registry);
@@ -991,7 +989,9 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       // A tool's answer may be read by others, so it goes by level alone.
       expect(await listed()).not.toContain("terms");
       await leave();
-      const page = await board();
+      // Asked for by its id, it is answered as a card that never was.
+      const page = (await board()).replace('"forId":"terms"', "");
+      expect(page).toContain("not here, or it is not yours to read");
       expect(page).not.toContain("terms");
       expect(page).toContain('{"label":"To do","value":0}');
       expect(page).toContain('"value":"Harbor","label":"Harbor","count":0');

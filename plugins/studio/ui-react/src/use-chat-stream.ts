@@ -8,7 +8,9 @@ import {
   type ChatHistoryMessage,
   type ChatMessagesResponse,
   type ChatMessage,
+  type ChatEditing,
   type ChatUploadResponse,
+  type ChatViewing,
 } from "@brains/contracts/chat";
 import {
   approvalResponseMessage,
@@ -49,6 +51,8 @@ export interface ChatStreamInput {
   uploading: boolean;
   uploadAttemptCount: number;
   navigateToSession: (conversationId?: string, preserveWork?: boolean) => void;
+  /** The page the conversation is about, as it stands: every question is about that. */
+  viewing?: ChatViewing | undefined;
 }
 
 export interface ChatStream {
@@ -68,8 +72,10 @@ export interface ChatStream {
     messages: ChatMessage[],
     onAccepted?: () => void,
     retry?: InterruptedResponse["retry"],
+    editing?: ChatEditing,
   ) => Promise<boolean>;
-  submitPrompt: (prompt: string) => Promise<void>;
+  /** `editing` says the entry it is about takes what the answer changes. */
+  submitPrompt: (prompt: string, editing?: ChatEditing) => Promise<void>;
   respondToApproval: (
     approval: StudioChatApproval,
     approved: boolean,
@@ -109,7 +115,10 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     uploading,
     uploadAttemptCount,
     navigateToSession,
+    viewing,
   } = input;
+  const viewingRef = useRef(viewing);
+  viewingRef.current = viewing;
   const [pendingMessages, setPendingMessages] = useState<ChatHistoryMessage[]>(
     [],
   );
@@ -159,6 +168,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       messages: ChatMessage[],
       onAccepted?: () => void,
       retry?: InterruptedResponse["retry"],
+      editing?: ChatEditing,
     ): Promise<boolean> => {
       activeStreamRef.current?.abort();
       const stored = queryClient.getQueryData<ChatMessagesResponse>(
@@ -196,6 +206,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
             id: conversationId,
             messages,
             trigger: "submit-message",
+            ...(editing && { editing }),
+            ...(viewingRef.current && { viewing: viewingRef.current }),
           },
           { signal: controller.signal },
         );
@@ -328,7 +340,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
   );
 
   const submitPrompt = useCallback(
-    async (prompt: string): Promise<void> => {
+    async (prompt: string, editing?: ChatEditing): Promise<void> => {
       const text = prompt.trim();
       if (
         (!text && uploads.length === 0) ||
@@ -396,6 +408,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           }
         },
         { text: prompt, uploads: [...uploads] },
+        editing,
       );
       if (
         !accepted &&

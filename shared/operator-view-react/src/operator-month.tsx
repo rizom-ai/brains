@@ -177,10 +177,13 @@ export function MonthBlock(
     setActive(item.id);
     if (item.target) highlightRow(event.currentTarget, item.target);
   };
-  // Until a day is chosen: today when the grid shows it, else the month's
-  // first day with something planned, else its first day.
+  // Until a day is picked: the one the view chose, today when the grid shows
+  // it, else the month's first day with something planned, else its first day.
   const chosenDay =
     picked ??
+    (block.chosen !== undefined && shown.has(block.chosen)
+      ? block.chosen
+      : undefined) ??
     (block.today !== undefined && shown.has(block.today)
       ? block.today
       : (days.find((day) => day.startsWith(block.month) && byDay.has(day)) ??

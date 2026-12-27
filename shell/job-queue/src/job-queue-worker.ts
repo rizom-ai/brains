@@ -480,6 +480,7 @@ export class JobQueueWorker {
       // Process the job
       const result = await this.attempts.processJob(job);
 
+      if (result.status === "abandoned") return;
       if (result.status === "released") {
         this.logger.debug("Job returned to the queue at shutdown", {
           jobId,

@@ -305,7 +305,8 @@ export function normalizeStudioBlock(
         !masterBlock ||
         (masterBlock.type !== "list" &&
           masterBlock.type !== "table" &&
-          masterBlock.type !== "matrix")
+          masterBlock.type !== "matrix" &&
+          masterBlock.type !== "columns")
       ) {
         return { issues };
       }

@@ -2,6 +2,7 @@ import {
   defineEntityCatalog,
   defineStudioWorkspace,
   lifecycleStepsFrom,
+  workspaceAskOf,
   type OperatorRegionBlock,
   type StudioWorkspaceDefinition,
 } from "@brains/sdk/services";
@@ -15,6 +16,8 @@ import {
   actionItemSource,
   actionItemStatusSchema,
   actionItemTitle,
+  actionItemRevision,
+  actionItemWordsHash,
   formatAge,
   formatShortDate,
   type ActionItemEntity,
@@ -26,16 +29,20 @@ import {
   LINKABLE_ID_LENGTH,
   STEP_ACTIONS,
   blockAction,
+  boardRead,
   cardSchema,
   createAction,
   dropAction,
   finishAction,
   memberSchema,
   noteAction,
+  rewordAction,
+  rewordInput,
   projectAction,
   planAction,
   takeAction,
   openCardSchema,
+  readInput,
   reopenAction,
   startAction,
   statusLabel,
@@ -53,6 +60,7 @@ type BoardActions = readonly [
   ...typeof STEP_ACTIONS,
   typeof dropAction,
   typeof noteAction,
+  typeof rewordAction,
   typeof trackAction,
   typeof createAction,
   typeof projectAction,
@@ -71,7 +79,7 @@ export const COLUMNS: readonly {
   { status: "done", label: "Done", empty: "Nothing finished yet." },
 ];
 
-/** An Inbox item a follow-up asked to track, carried in the URL. */
+/** The Board reads the current item; only its identifiers travel in the URL. */
 const trackSchema: z.ZodObject<{
   sourceId: z.ZodString;
   entityType: z.ZodString;
@@ -146,6 +154,7 @@ const dataSchema: z.ZodObject<{
   mine: z.ZodBoolean;
   cardVisibility: typeof contentVisibilitySchema;
   open: z.ZodOptional<typeof pageOpenCardSchema>;
+  gone: z.ZodOptional<z.ZodString>;
   track: z.ZodOptional<typeof trackSchema>;
   projects: z.ZodOptional<typeof projectsSchema>;
 }> = z.object({
@@ -159,6 +168,8 @@ const dataSchema: z.ZodObject<{
   mine: z.boolean(),
   cardVisibility: contentVisibilitySchema,
   open: pageOpenCardSchema.optional(),
+  /** The id of a card asked for that is not here, or not for this reader. */
+  gone: z.string().optional(),
   track: trackSchema.optional(),
   /** Present when the brain defines a project grouping over action items. */
   projects: projectsSchema.optional(),
@@ -168,21 +179,19 @@ const dataSchema: z.ZodObject<{
 export const boardQuerySchema: z.ZodObject<{
   assigned: z.ZodOptional<z.ZodString>;
   card: z.ZodOptional<z.ZodString>;
+  projectKey: z.ZodOptional<z.ZodString>;
   project: z.ZodOptional<z.ZodString>;
   trackSource: z.ZodOptional<z.ZodString>;
   trackType: z.ZodOptional<z.ZodString>;
   trackId: z.ZodOptional<z.ZodString>;
-  trackTitle: z.ZodOptional<z.ZodString>;
-  trackSummary: z.ZodOptional<z.ZodString>;
 }> = z.object({
   assigned: z.string().optional(),
   card: z.string().optional(),
+  projectKey: z.string().optional(),
   project: z.string().optional(),
   trackSource: z.string().optional(),
   trackType: z.string().optional(),
   trackId: z.string().optional(),
-  trackTitle: z.string().optional(),
-  trackSummary: z.string().optional(),
 });
 
 type Projects = z.output<typeof projectsSchema>;
@@ -303,15 +312,55 @@ function projectField(values?: string[]):
     : { label: "Project", control: "text" as const };
 }
 
+/** The card's own text: edited where it stands, by whoever may change it. */
+function cardWords(
+  card: z.output<typeof pageOpenCardSchema>,
+): OperatorRegionBlock<BoardAction>[] {
+  const words = { title: card.title, text: card.text ?? "" };
+  const input = { id: card.id, wordsRevision: card.wordsRevision, ...words };
+  if (!card.readOnly && rewordInput.safeParse(input).success) {
+    return [
+      {
+        type: "action",
+        id: "card-words",
+        action: rewordAction,
+        label: card.text ? "Edit text" : "Add text",
+        input,
+        form: {
+          presentation: "in-place",
+          submitLabel: "Save",
+          fields: {
+            title: { label: "Title", control: "text" },
+            text: { label: "Text", control: "textarea" },
+          },
+        },
+      },
+    ];
+  }
+  return card.text ? [{ type: "text", id: "card-text", text: card.text }] : [];
+}
+
 function openCardBlocks(
   card: z.output<typeof pageOpenCardSchema>,
   canTake: boolean,
   projects?: z.output<typeof projectsSchema>,
 ): OperatorRegionBlock<BoardAction>[] {
   return [
-    ...(card.text
-      ? [{ type: "text" as const, id: "card-text", text: card.text }]
-      : []),
+    ...cardWords(card),
+    ...(card.readOnly
+      ? []
+      : [
+          {
+            type: "actions" as const,
+            id: "card-moves",
+            // In the open card a move is a button; dropping belongs to the board.
+            items: cardMoves(card.id, card.status).map((move) => {
+              if (!("dropTarget" in move)) return move;
+              const { dropTarget: _drop, ...button } = move;
+              return button;
+            }),
+          },
+        ]),
     {
       type: "key-values",
       id: "card-facts",
@@ -364,20 +413,6 @@ function openCardBlocks(
           },
         ]
       : []),
-    ...(card.readOnly
-      ? []
-      : [
-          {
-            type: "actions" as const,
-            id: "card-moves",
-            // In the open card a move is a button; dropping belongs to the board.
-            items: cardMoves(card.id, card.status).map((move) => {
-              if (!("dropTarget" in move)) return move;
-              const { dropTarget: _drop, ...button } = move;
-              return button;
-            }),
-          },
-        ]),
     ...(cardLinks(card.id, card.source).length > 0
       ? [
           {
@@ -445,7 +480,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   description: "The team's action items, by where they stand.",
   priority: 15,
   permission: "trusted",
-  section: "home",
+  section: "library",
   entityCatalog: boardSources,
   query: boardQuerySchema,
   data: dataSchema,
@@ -453,13 +488,30 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     ...STEP_ACTIONS,
     dropAction,
     noteAction,
+    rewordAction,
     trackAction,
     createAction,
     projectAction,
     takeAction,
     planAction,
   ],
-  lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
+  lifecycle: {
+    ...ACTION_ITEM_LIFECYCLE_INPUT,
+    libraryViews: { version: 1, board: true, projectBoard: true },
+  },
+  opens: {
+    entityType: ACTION_ITEM_ENTITY_TYPE,
+    queryKey: "card",
+    globalShortcut: "Board",
+  },
+  ask: workspaceAskOf(boardRead, (query) => {
+    const { assigned, project } = query.get(boardQuerySchema);
+    return {
+      assigned: assigned === "me" ? assigned : undefined,
+      // As the page does, which shows every card for a project it cannot know.
+      project: readInput.shape.project.catch(undefined).parse(project?.trim()),
+    };
+  }),
   // The agent reads and works the Board through action-board_list and _act.
   agent: false,
   view: ({ data }) => ({
@@ -530,7 +582,12 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                     {
                       type: "text" as const,
                       id: "track-source",
-                      text: `From the Inbox: ${data.track.title}`,
+                      text:
+                        data.cardVisibility === "restricted"
+                          ? "Only admins can read this card."
+                          : data.cardVisibility === "shared"
+                            ? "Trusted readers can see this card. Remove private details first."
+                            : "Everyone can read this card. Remove private details first.",
                     },
                     {
                       type: "action" as const,
@@ -547,7 +604,12 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                       },
                       form: {
                         presentation: "inline" as const,
-                        submitLabel: "Track on the board",
+                        submitLabel:
+                          data.cardVisibility === "restricted"
+                            ? "Track on the board"
+                            : data.cardVisibility === "shared"
+                              ? "Create shared card"
+                              : "Create public card",
                         fields: {
                           title: { label: "Title", control: "text" as const },
                           text: {
@@ -592,7 +654,21 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                 blocks: openCardBlocks(data.open, data.canTake, data.projects),
               },
             }
-          : {}),
+          : data.gone
+            ? {
+                open: {
+                  forId: data.gone,
+                  title: "Not here",
+                  blocks: [
+                    {
+                      type: "text",
+                      id: "card-gone",
+                      text: "This card is not here, or it is not yours to read.",
+                    },
+                  ],
+                },
+              }
+            : {}),
       },
     ],
   }),
@@ -651,7 +727,7 @@ type CardMove =
   | CardMoveOf<typeof reopenAction>
   | CardMoveOf<typeof dropAction>;
 
-/** Where a card leads: its editor, and the entity it came from. */
+/** Where an open card leads: its editor, and the entity it came from. */
 function cardLinks(id: string, source: BoardCard["source"]): CardLink[] {
   return [
     ...(id.length <= LINKABLE_ID_LENGTH
@@ -666,6 +742,13 @@ function cardLinks(id: string, source: BoardCard["source"]): CardLink[] {
           },
         ]
       : []),
+    ...sourceLinks(source),
+  ];
+}
+
+/** The entity a card came from, where it can be linked to. */
+function sourceLinks(source: BoardCard["source"]): CardLink[] {
+  return [
     ...(source && source.id.length <= LINKABLE_ID_LENGTH
       ? [
           {
@@ -743,7 +826,7 @@ function cardItem(card: z.output<typeof pageCardSchema>): {
         }
       : {}),
     link: { detail: { itemId: card.id } },
-    links: cardLinks(card.id, card.source),
+    links: sourceLinks(card.source),
     actionsLabel: "Move",
     actions: card.readOnly ? [] : cardMoves(card.id, card.status),
   };
@@ -792,7 +875,8 @@ export function toOpenCard(entity: ActionItemEntity, field?: string): OpenCard {
   return {
     ...(field ? { projects: cardProjects(entity, field) } : {}),
     id: entity.id,
-    revision: entity.contentHash,
+    revision: actionItemRevision(entity),
+    wordsRevision: actionItemWordsHash(entity),
     title: actionItemTitle(entity),
     ...(text.length > 0 && text !== actionItemTitle(entity) ? { text } : {}),
     status: entity.metadata.status,

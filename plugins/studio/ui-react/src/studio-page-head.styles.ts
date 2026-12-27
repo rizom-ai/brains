@@ -33,6 +33,7 @@ export const headStyles: Record<
   | "totalLabel"
   | "totalValue"
   | "action"
+  | "actions"
   | "navigation"
   | "intro",
   stylex.StyleXStyles
@@ -310,6 +311,8 @@ export const headStyles: Record<
     fontSize: 12,
     fontWeight: 600,
   },
+  // A page with more than one action keeps them apart.
+  actions: { display: "flex", alignItems: "center", gap: 8 },
   action: {
     position: "relative",
     zIndex: 4,

@@ -39,6 +39,10 @@ export {
   actionItemTitle,
   applyMove,
   applyNote,
+  actionItemRevision,
+  actionItemWordsHash,
+  isActionItemRevision,
+  applyWords,
   isBoardOwned,
   StaleActionItemStatusError,
   type ActionItemMove,
@@ -47,6 +51,7 @@ export {
 } from "./board";
 export {
   addActionItemNote,
+  rewordActionItem,
   createActionItem,
   type ActionItemAssigneeMember,
   boardCardId,

@@ -26,6 +26,7 @@ export type DestinationQueryKey = readonly [
   DestinationInput | null,
 ];
 export type NavigationQueryKey = readonly ["studio", "navigation"];
+import { studioPrincipalId } from "./ui-utils";
 export type StudioWorkspaceQuery = Readonly<
   Record<string, string | number | undefined>
 >;
@@ -34,6 +35,7 @@ export type WorkspaceQueryKey = readonly [
   "workspace",
   string,
   StudioWorkspaceQuery,
+  string?,
 ];
 export type AgentTargetsQueryKey = readonly [
   "studio",
@@ -51,6 +53,7 @@ export type EntityListQueryKey = readonly [
   "entities",
   string,
   StudioCollectionQuery,
+  string?,
 ];
 export type EntityDetailQueryKey = readonly [
   "studio",
@@ -155,6 +158,31 @@ export function workspaceQueryOptions(
   StudioWorkspaceData,
   WorkspaceQueryKey
 > {
+  if (query["projectScope"] !== undefined) {
+    const principal = studioPrincipalId();
+    return {
+      queryKey: ["studio", "workspace", workspaceId, query, principal ?? ""],
+      gcTime: 0,
+      retry: false,
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+      queryFn: async ({ signal }): Promise<StudioWorkspaceData> => {
+        if (!principal || principal !== studioPrincipalId())
+          throw new Error("Project view unavailable");
+        const result = await api.fetchWorkspace(workspaceId, query, {
+          principal,
+          signal,
+        });
+        if (
+          result.project?.id !== query["projectScope"] ||
+          result.id !== workspaceId ||
+          principal !== studioPrincipalId()
+        )
+          throw new Error("Project view unavailable");
+        return result;
+      },
+    };
+  }
   return {
     queryKey: studioKeys.workspace(workspaceId, query),
     queryFn: () => api.fetchWorkspace(workspaceId, query),
@@ -195,9 +223,19 @@ export async function invalidateAfterWorkspaceAction(
 ): Promise<void> {
   // The agenda and the projects also show the Board cards, those still
   // available to take among them.
+  const lifecycle = queryClient
+    .getQueryData<StudioNavigation>(studioKeys.navigation())
+    ?.workspaces.find((w) => w.id === workspaceId)?.lifecycle;
   const onBoard = workspaceId === boardId;
   const affected = onBoard ? [boardId, agendaId] : [workspaceId];
   await Promise.all([
+    ...(lifecycle?.libraryViews && lifecycle.entityType
+      ? [
+          queryClient.invalidateQueries({
+            queryKey: studioKeys.entities(lifecycle.entityType),
+          }),
+        ]
+      : []),
     ...affected.map((id) =>
       queryClient.invalidateQueries({
         queryKey: studioKeys.workspaceScope(id),
@@ -269,8 +307,28 @@ export function entityListQueryOptions(
   query: StudioCollectionQuery = studioCollectionQuerySchema.parse({}),
 ): UseQueryOptions<EntityPage, Error, EntityPage, EntityListQueryKey> {
   const normalized = studioCollectionQuerySchema.parse(query);
+  const key = studioKeys.entityPage(entityType, normalized);
+  if (normalized.projectId !== undefined) {
+    const principal = studioPrincipalId();
+    return {
+      queryKey: [
+        ...studioKeys.entities(entityType),
+        normalized,
+        principal ?? "",
+      ],
+      queryFn: ({ signal }): Promise<EntityPage> => {
+        if (!principal || principal !== studioPrincipalId())
+          throw Error("Project unavailable");
+        return api.fetchEntities(entityType, normalized, { principal, signal });
+      },
+      gcTime: 0,
+      staleTime: 0,
+      retry: false,
+      refetchOnWindowFocus: true,
+    };
+  }
   return {
-    queryKey: studioKeys.entityPage(entityType, normalized),
+    queryKey: key,
     queryFn: () => api.fetchEntities(entityType, normalized),
   };
 }

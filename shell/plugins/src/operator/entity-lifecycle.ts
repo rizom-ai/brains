@@ -70,10 +70,56 @@ export const entityLifecycleStepSchema: EntityLifecycleStepSchema = z.object({
   asks: z.string().trim().min(1).max(400).optional(),
 });
 
+/** Read-only Library presentations of this lifecycle. Not an action or agent grant. */
+const projectionField = z.string().regex(/^[a-z][a-zA-Z0-9]{0,63}$/);
+const libraryViews: z.ZodObject<
+  {
+    version: z.ZodLiteral<1>;
+    board: z.ZodLiteral<true>;
+    /** Accepts the exact projectKey/project pair on the workspace’s own Board. */
+    projectBoard: z.ZodOptional<z.ZodLiteral<true>>;
+    timeline: z.ZodOptional<z.ZodLiteral<true>>;
+    map: z.ZodOptional<
+      z.ZodObject<
+        { place: z.ZodString; latitude: z.ZodString; longitude: z.ZodString },
+        z.core.$strict
+      >
+    >;
+    calendar: z.ZodOptional<
+      z.ZodObject<{ field: z.ZodString; label: z.ZodString }, z.core.$strict>
+    >;
+  },
+  z.core.$strict
+> = z
+  .strictObject({
+    version: z.literal(1),
+    board: z.literal(true),
+    projectBoard: z.literal(true).optional(),
+    timeline: z.literal(true).optional(),
+    map: z
+      .strictObject({
+        place: projectionField,
+        latitude: projectionField,
+        longitude: projectionField,
+      })
+      .optional(),
+    calendar: z
+      .strictObject({
+        field: projectionField,
+        label: z.string().trim().min(1).max(40),
+      })
+      .optional(),
+  })
+  .refine(
+    (views) => !views.timeline || !!views.calendar,
+    "Timeline requires a declared calendar date",
+  );
+
 export type EntityLifecycleSchema = z.ZodObject<
   {
     field: z.ZodDefault<z.ZodString>;
     entityType: z.ZodOptional<z.ZodString>;
+    libraryViews: z.ZodOptional<typeof libraryViews>;
     initial: z.ZodString;
     states: z.ZodArray<EntityLifecycleStateSchema>;
     steps: z.ZodArray<EntityLifecycleStepSchema>;
@@ -82,21 +128,33 @@ export type EntityLifecycleSchema = z.ZodObject<
 >;
 
 /** Parse a workspace's lifecycle declaration and apply its defaults. */
-export const entityLifecycleSchema: EntityLifecycleSchema = z.object({
-  /** The metadata field holding the entry's state. */
-  field: z.string().trim().min(1).default("status"),
-  /**
-   * The one entity type the lifecycle governs. Left out, it governs every
-   * type the workspace's entities name; a workspace that links any type
-   * names it.
-   */
-  entityType: z.string().trim().min(1).optional(),
-  /** The state of an entry whose field is empty. */
-  initial: stateIdSchema,
-  /** In path order; asides sit off the path. */
-  states: z.array(entityLifecycleStateSchema).min(2).max(12),
-  steps: z.array(entityLifecycleStepSchema).min(1).max(24),
-});
+export const entityLifecycleSchema: EntityLifecycleSchema = z
+  .object({
+    /** The metadata field holding the entry's state. */
+    field: z.string().trim().min(1).default("status"),
+    /**
+     * The one entity type the lifecycle governs. Left out, it governs every
+     * type the workspace's entities name; a workspace that links any type
+     * names it.
+     */
+    entityType: z.string().trim().min(1).optional(),
+    /** The state of an entry whose field is empty. */
+    libraryViews: libraryViews.optional(),
+    initial: stateIdSchema,
+    /** In path order; asides sit off the path. */
+    states: z.array(entityLifecycleStateSchema).min(2).max(12),
+    steps: z.array(entityLifecycleStepSchema).max(24),
+  })
+  .refine(
+    (value) => value.steps.length > 0 || Boolean(value.libraryViews),
+    "Only a Library provider may declare read-only states",
+  )
+  .refine(
+    (value) =>
+      !value.libraryViews ||
+      (Boolean(value.entityType) && value.field === "status"),
+    "Library views require one explicit entity type and a status lifecycle",
+  );
 
 /** Parsed lifecycle, including runtime defaults. */
 export type EntityLifecycle = z.output<typeof entityLifecycleSchema>;
@@ -228,6 +286,31 @@ export interface LifecycleStepRefusal {
   readonly detail: string;
 }
 
+/** The state's own label, else its id. */
+export function lifecycleStateLabel(
+  lifecycle: EntityLifecycle,
+  state: string,
+): string {
+  return (
+    lifecycle.states.find((candidate) => candidate.id === state)?.label ?? state
+  );
+}
+
+/** What a step does to an entry in `state`, as people read it: "To do → Doing". */
+export function lifecycleStepWords(
+  lifecycle: EntityLifecycle,
+  state: string,
+  action: string,
+): string | undefined {
+  const step = lifecycleStepsFrom(lifecycle, state).find(
+    (candidate) => candidate.action === action,
+  );
+  return (
+    step &&
+    `${lifecycleStateLabel(lifecycle, state)} → ${lifecycleStateLabel(lifecycle, step.to)}`
+  );
+}
+
 /**
  * Whether the entry a step's input names may take it now: undefined when it
  * may, or when the action is no step of the lifecycle or names no entry.
@@ -265,9 +348,7 @@ export async function lifecycleStepRefusal(
   }
   const state = lifecycleStateOf(lifecycle, entry.metadata);
   if (lifecycleStepAllowed(lifecycle, state, action)) return undefined;
-  const stateLabel =
-    lifecycle.states.find((candidate) => candidate.id === state)?.label ??
-    state;
+  const stateLabel = lifecycleStateLabel(lifecycle, state);
   return {
     code: "conflict",
     publicMessage: `${step.label} isn't possible while it's ${stateLabel.toLowerCase()}`,

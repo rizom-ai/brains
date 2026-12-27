@@ -134,6 +134,56 @@ test("a master with nothing open keeps its rows flush", async () => {
   }
 });
 
+const sections: Master = {
+  type: "columns",
+  id: "sections",
+  primary: [
+    {
+      type: "card",
+      id: "now",
+      label: "Act now",
+      blocks: [
+        {
+          type: "list",
+          id: "now-rows",
+          empty: "Nothing.",
+          items: [card("fix-rss", "Fix RSS")],
+        },
+      ],
+    },
+    {
+      type: "card",
+      id: "next",
+      label: "Next",
+      blocks: [
+        {
+          type: "list",
+          id: "next-rows",
+          empty: "Nothing.",
+          items: [card("venue", "Book the venue")],
+        },
+      ],
+    },
+  ],
+  aside: [{ type: "text", id: "facts", text: "Standing facts" }],
+};
+
+test("a page of sections marks the open row in its section, and its rail makes way", async () => {
+  const resting = render(sections);
+  const window = render(sections, "venue");
+  try {
+    expect(resting.document.body.textContent).toContain("Standing facts");
+    const marked = window.document.querySelectorAll("[aria-current]");
+    expect(marked).toHaveLength(1);
+    expect(marked[0]?.textContent).toContain("Book the venue");
+    expect(window.document.body.textContent).toContain("Fix RSS");
+    expect(window.document.body.textContent).not.toContain("Standing facts");
+  } finally {
+    await resting.happyDOM.close();
+    await window.happyDOM.close();
+  }
+});
+
 test("an open table row's marker sits in a gutter too", async () => {
   const window = render(table, "mira");
   try {

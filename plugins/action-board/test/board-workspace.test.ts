@@ -361,7 +361,7 @@ describe("the Board workspace", () => {
     expect(column(view, "done")[0]?.badges).toBeUndefined();
   });
 
-  it("opens a card in place and links it to its editor and source summary", async () => {
+  it("opens a card in place, its one page, and links it to its source summary", async () => {
     const registration = await registered(
       await brain([{ id: "a", text: "Draft the checklist", status: "open" }]),
     );
@@ -372,7 +372,7 @@ describe("the Board workspace", () => {
     const links = JSON.stringify(card?.links);
     expect(links).toContain('"entityType":"summary"');
     expect(links).toContain('"id":"conv-1"');
-    expect(links).toContain('"entityType":"action-item"');
+    expect(links).not.toContain('"entityType":"action-item"');
   });
 
   it("shows an open card's facts, notes, moves, links and a note form, without repeating its title", async () => {
@@ -418,17 +418,107 @@ describe("the Board workspace", () => {
     expect(open).toContain('"control":"text"');
   });
 
-  it("offers to track an Inbox item that a follow-up links to", async () => {
-    const registration = await registered(await brain([]));
-    const view = JSON.stringify(
-      await registration.dataProvider(niels, {
-        trackSource: "contact-requests",
-        trackType: "contact-request",
-        trackId: "req-1",
-        trackTitle: "Could we share your field notes?",
-        trackSummary: "Grace asks whether we would share our field notes.",
-      }),
+  it("says so when the card asked for is gone", async () => {
+    const registration = await registered(
+      await brain([{ id: "a", text: "Draft the checklist", status: "open" }]),
     );
+    const page = JSON.stringify(
+      await boardDetail(registration, { card: "never" }),
+    );
+    expect(page).toContain('"forId":"never"');
+    expect(page).toContain(
+      "This card is not here, or it is not yours to read.",
+    );
+  });
+
+  it("edits an open card's title and text where they stand", async () => {
+    const context = await brain([
+      { id: "c", text: "Book the venue", status: "doing", notes: "- Paid" },
+    ]);
+    const registration = await registered(context);
+    const words = async (): Promise<unknown> => {
+      const { open } = await boardDetail(registration, { card: "c" });
+      return open?.blocks.find(({ id }) => id === "card-words");
+    };
+    const shown = z
+      .looseObject({
+        actionId: z.literal("reword"),
+        input: z.looseObject({ wordsRevision: z.string() }),
+        form: z.looseObject({ presentation: z.literal("in-place") }),
+      })
+      .parse(await words());
+    if (!registration.actionHandler) throw new Error("Board has no actions");
+    const save = (text: string): Promise<unknown> =>
+      Promise.resolve(
+        registration.actionHandler?.(
+          {
+            actionId: "reword",
+            input: { ...shown.input, title: "Book the hall", text },
+          },
+          niels,
+        ),
+      );
+
+    expect(await save("For forty people.")).toEqual({});
+    expect(await words()).toMatchObject({
+      input: { id: "c", title: "Book the hall", text: "For forty people." },
+    });
+    // A second save against the same reading would undo words nobody saw.
+    await expect(save("For fifty people.")).rejects.toMatchObject({
+      code: "conflict",
+      publicMessage: expect.stringContaining("Someone else changed this text"),
+    });
+    expect(await words()).toMatchObject({
+      input: { text: "For forty people." },
+    });
+  });
+
+  it("offers to track an Inbox item that a follow-up links to", async () => {
+    const context = await brain([]);
+    const list = mock(async () => [
+      {
+        id: "req-1",
+        entityRef: { entityType: "contact-request", entityId: "req-1" },
+        title: "Could we share your field notes?",
+        summary: "Grace asks whether we would share our field notes.",
+        receivedAt: NOW.toISOString(),
+        urgency: "normal" as const,
+        actions: [],
+      },
+    ]);
+    context.inbox.registerSource({
+      sourceId: "contact-requests",
+      displayName: "Requests",
+      list,
+      act: async () => {},
+    });
+    shells.get(context)?.getInboxRegistry().finalize();
+    const registration = await registered(context);
+    const query = {
+      trackSource: "contact-requests",
+      trackType: "contact-request",
+      trackId: "req-1",
+    };
+    const admin: StudioWorkspaceActor = {
+      ...niels,
+      userPermissionLevel: "admin",
+      visibilityScope: "restricted",
+    };
+    expect(
+      JSON.stringify(await registration.dataProvider(niels, query)),
+    ).not.toContain('"actionId":"track"');
+    expect(list).not.toHaveBeenCalled();
+    expect(
+      JSON.stringify(
+        await registration.dataProvider(admin, { ...query, trackId: "other" }),
+      ),
+    ).not.toContain('"actionId":"track"');
+    const view = JSON.stringify(await registration.dataProvider(admin, query));
+    expect(view).toContain(
+      "Grace asks whether we would share our field notes.",
+    );
+    expect(view).toContain("Trusted readers");
+    expect(view).toContain('"submitLabel":"Create shared card"');
 
     expect(view).toContain('"label":"Track as action item"');
     expect(view).toContain('"actionId":"track"');
@@ -464,7 +554,6 @@ describe("the Board workspace", () => {
         trackSource: "contact-requests",
         trackType: "contact-request",
         trackId: "req-1",
-        trackTitle: "Could we share your field notes?",
       }),
     );
     expect(after).toContain("This Inbox item is on the board.");
@@ -520,10 +609,7 @@ describe("the Board workspace", () => {
     expect(card?.title).toBe("Order name badges");
     expect(card?.metadata).toContain("Board");
     expect(card?.metadata).toContain("Alex Morgan");
-    const links = JSON.stringify(card?.links);
-    expect(links).toContain('"label":"Open in editor"');
-    expect(links).not.toContain("Inbox source");
-    expect(links).not.toContain("Conversation summary");
+    expect(card?.links ?? []).toEqual([]);
   });
 
   it("offers the brain's members to assign a new card to", async () => {
@@ -952,6 +1038,22 @@ describe("the Board workspace", () => {
     expect(stored?.metadata.status).toBe("doing");
   });
 
+  it("has the brain read what the page shows, at its filters", async () => {
+    const { ask } = await registered(await brain([]));
+    expect(ask?.permission).toBe("trusted");
+    expect(ask?.reading({})).toEqual({ tool: "action-board_list", input: {} });
+    expect(
+      ask?.reading({ assigned: "me", project: "Harbor", trackId: "mail-1" }),
+    ).toEqual({
+      tool: "action-board_list",
+      input: { assigned: "me", project: "Harbor" },
+    });
+    // What the page does not know as a filter, it does not filter on.
+    expect(
+      ask?.reading({ assigned: "u-sam", project: "x".repeat(200) }).input,
+    ).toEqual({});
+  });
+
   it("declares the action item's lifecycle, which the card moves follow", async () => {
     const registration = await registered(await brain([]));
     expect(registration.lifecycle?.entityType).toBe("action-item");
@@ -1150,6 +1252,144 @@ describe("the agent's Board tools", () => {
       },
     ]);
   }
+
+  it("lists only the caller's own cards when asked for those", async () => {
+    const context = await brain([]);
+    const { list, act } = await boardTools(context);
+    const ask = await act.handler(
+      {
+        action: "create",
+        items: [
+          { title: "Mine", assigneeId: "u-alex" },
+          { title: "Sam's", assigneeId: "u-sam" },
+          { title: "Nobody's" },
+        ],
+      },
+      alexInMatrix,
+    );
+    if (!("needsConfirmation" in ask)) throw new Error("Expected one review");
+    await act.handler(ask.args, alexInMatrix);
+    const titles = async (
+      input: Record<string, unknown>,
+      caller = alexInMatrix,
+    ): Promise<string[]> =>
+      z
+        .object({
+          data: z.object({ cards: z.array(z.object({ title: z.string() })) }),
+        })
+        .parse(await list.handler(input, caller))
+        .data.cards.map(({ title }) => title)
+        .sort();
+
+    expect(await titles({})).toEqual(["Mine", "Nobody's", "Sam's"]);
+    expect(await titles({ assigned: "me" })).toEqual(["Mine"]);
+    // Someone who is no member has no cards, and is not given everyone's.
+    expect(
+      await titles(
+        { assigned: "me" },
+        { ...alexInMatrix, actor: { kind: "user", userId: "u-niels" } },
+      ),
+    ).toEqual([]);
+  });
+
+  it("moves and dates several cards on one approval that says so", async () => {
+    const context = await brain([
+      { id: "c1", text: "Pick the route", status: "open" },
+      { id: "c2", text: "Print the maps", status: "blocked" },
+    ]);
+    const { list, act } = await boardTools(context);
+    // What the list says of a card is enough to change it.
+    const { cards } = z
+      .object({
+        data: z.object({
+          cards: z.array(z.object({ id: z.string(), revision: z.string() })),
+        }),
+      })
+      .parse(await list.handler({}, alexInMatrix)).data;
+    const items = cards.map(({ id, revision }) => ({
+      id,
+      revision,
+      dueDate: "2027-01-12",
+      status: "doing",
+    }));
+    const ask = await act.handler({ action: "update", items }, alexInMatrix);
+    if (!("needsConfirmation" in ask)) throw new Error("Expected one review");
+    expect(ask.preview).toBe(
+      [
+        "1. Pick the route — To do → Doing; owner: unassigned (unchanged); due: none → 2027-01-12",
+        "2. Print the maps — Blocked → Doing; owner: unassigned (unchanged); due: none → 2027-01-12",
+      ].join("\n"),
+    );
+    expect(await act.handler(ask.args, alexInMatrix)).toMatchObject({
+      success: true,
+      data: { done: 2 },
+    });
+    expect(await list.handler({}, alexInMatrix)).toMatchObject({
+      data: {
+        cards: [
+          { status: "doing", dueDate: "2027-01-12" },
+          { status: "doing", dueDate: "2027-01-12" },
+        ],
+      },
+    });
+  });
+
+  it("still dates a card that was moved between proposal and approval", async () => {
+    const context = await brain([
+      { id: "c1", text: "Pick the route", status: "open" },
+    ]);
+    const { list, act } = await boardTools(context);
+    const [card] = z
+      .object({
+        data: z.object({ cards: z.array(z.object({ revision: z.string() })) }),
+      })
+      .parse(await list.handler({}, alexInMatrix)).data.cards;
+    const ask = await act.handler(
+      {
+        action: "update",
+        items: [{ id: "c1", revision: card?.revision, dueDate: "2027-01-12" }],
+      },
+      alexInMatrix,
+    );
+    if (!("needsConfirmation" in ask)) throw new Error("Expected a review");
+    await act.handler(
+      {
+        action: "start",
+        items: [{ entityType: "action-item", entityId: "c1" }],
+      },
+      alexInMatrix,
+    );
+    expect(await act.handler(ask.args, alexInMatrix)).toMatchObject({
+      data: { done: 1 },
+    });
+    expect(await list.handler({}, alexInMatrix)).toMatchObject({
+      data: { cards: [{ status: "doing", dueDate: "2027-01-12" }] },
+    });
+  });
+
+  it("refuses a column no step leads to, and one the card is already in", async () => {
+    const context = await brain([
+      { id: "c1", text: "Print the maps", status: "blocked" },
+    ]);
+    const { list, act } = await boardTools(context);
+    const { open } = z
+      .object({ data: z.object({ open: openCardSchema }) })
+      .parse(await list.handler({ card: "c1" }, alexInMatrix)).data;
+    const moveTo = async (status: string): Promise<string> =>
+      JSON.stringify(
+        await act.handler(
+          {
+            action: "update",
+            items: [{ id: "c1", revision: open.revision, status }],
+          },
+          alexInMatrix,
+        ),
+      );
+    expect(await moveTo("open")).toContain(
+      "A card can't go from Blocked to To do.",
+    );
+    expect(await moveTo("blocked")).toContain("No change to the owner");
+  });
 
   it("confirms a project card before creating it, then changes only the requested membership", async () => {
     const context = await brain([]);

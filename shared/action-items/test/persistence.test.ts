@@ -20,7 +20,12 @@ import {
   createActionItem,
   moveActionItem,
   reviseActionItem,
+  rewordActionItem,
+  actionItemParts,
+  actionItemTitle,
+  actionItemWordsHash,
   trackInboxItem,
+  actionItemRevision,
   updateActionItemPlan,
   withdrawActionItem,
 } from "../src";
@@ -163,6 +168,61 @@ describe("updating a card's owner and deadline", () => {
     });
     expect(actionItemBody(after.content)).toBe(actionItemBody(before.content));
     expect(await withdrawActionItem(deps, ID)).toEqual({ status: "kept" });
+  });
+
+  it("moves and dates a card in one change, or not at all", async () => {
+    const entityService = await brain();
+    const deps = { entityService, visibilityScope: "shared" } as const;
+    const before = await stored(entityService);
+    const change = {
+      id: ID,
+      revision: actionItemRevision(before),
+      dueDate: "2027-01-12",
+      move: { from: "open", to: "doing" },
+    } as const;
+    await updateActionItemPlan(deps, change);
+    const after = await stored(entityService);
+    expect(after.metadata).toMatchObject({
+      status: "doing",
+      dueDate: "2027-01-12",
+    });
+    expect(actionItemBody(after.content)).toBe(actionItemBody(before.content));
+    expect(await updateActionItemPlan(deps, change)).toMatchObject({
+      status: "conflict",
+    });
+    expect((await stored(entityService)).metadata.status).toBe("doing");
+  });
+
+  it("dates a card that was moved since, and none that says something else", async () => {
+    const entityService = await brain();
+    const deps = { entityService, visibilityScope: "shared" } as const;
+    const before = await stored(entityService);
+    const change = {
+      id: ID,
+      revision: actionItemRevision(before),
+      dueDate: "2027-01-12",
+    };
+    await moveActionItem(deps, { id: ID, from: "open", to: "doing" });
+    // Named in full, it is that very card and no moved one.
+    expect(
+      await updateActionItemPlan(deps, {
+        ...change,
+        revision: before.contentHash,
+      }),
+    ).toMatchObject({ status: "conflict" });
+    expect(await updateActionItemPlan(deps, change)).toMatchObject({
+      status: "written",
+    });
+    const after = await stored(entityService);
+    expect(after.metadata).toMatchObject({
+      status: "doing",
+      dueDate: "2027-01-12",
+    });
+    const next = { ...change, revision: actionItemRevision(after) };
+    await addActionItemNote(deps, { id: ID, text: "Call tomorrow" });
+    expect(await updateActionItemPlan(deps, next)).toMatchObject({
+      status: "conflict",
+    });
   });
 
   it("rejects a stale approval and keeps project, notes and owner on a deadline-only edit", async () => {
@@ -1086,5 +1146,118 @@ describe("a card whose title is longer than a heading", () => {
       ),
     ).toEqual({ status: "revised" });
     expect(await body(service, found.id)).toContain(long);
+  });
+});
+
+describe("rewording a stored card", () => {
+  const deps = (
+    service: EntityService,
+  ): Parameters<typeof rewordActionItem>[0] => ({
+    entityService: service,
+    now: at,
+    visibilityScope: "restricted",
+  });
+
+  it("changes the title and the text, and nothing else", async () => {
+    const service = await brain();
+    await addActionItemNote(deps(service), { id: ID, text: "Deposit paid." });
+    const before = await stored(service);
+
+    expect(
+      await rewordActionItem(deps(service), {
+        id: ID,
+        wordsRevision: actionItemWordsHash(before),
+        title: "Book the hall",
+        text: "For forty people.\n\nOn a Monday.",
+      }),
+    ).toEqual({ status: "reworded" });
+
+    const after = await stored(service);
+    expect(actionItemTitle(after)).toBe("Book the hall");
+    expect(actionItemParts(after.content)).toEqual({
+      text: "For forty people.\n\nOn a Monday.",
+      notes: "- 2026-10-15 · A team member — Deposit paid.",
+    });
+    expect(after.metadata.status).toBe(before.metadata.status);
+    expect(isBoardOwned(after)).toBe(true);
+  });
+
+  it("holds when only the card moved or was noted meanwhile", async () => {
+    const service = await brain();
+    const wordsRevision = actionItemWordsHash(await stored(service));
+    await moveActionItem(deps(service), { id: ID, from: "open", to: "doing" });
+    await addActionItemNote(deps(service), { id: ID, text: "Started." });
+
+    expect(
+      await rewordActionItem(deps(service), {
+        id: ID,
+        wordsRevision,
+        text: "New words.",
+      }),
+    ).toEqual({ status: "reworded" });
+    const after = await stored(service);
+    expect(after.metadata.status).toBe("doing");
+    expect(actionItemParts(after.content).notes).toContain("Started.");
+  });
+
+  it("takes a title against the card as listed, and a text only as read", async () => {
+    const service = await brain();
+    const wordsRevision = actionItemRevision(await stored(service));
+    const reword = (words: {
+      title?: string;
+      text?: string;
+    }): ReturnType<typeof rewordActionItem> =>
+      rewordActionItem(deps(service), { id: ID, wordsRevision, ...words });
+    // A list shows the title, and not the text this would replace.
+    expect(await reword({ text: "For forty people." })).toEqual({
+      status: "conflict",
+    });
+    expect(await reword({ title: "Book the hall" })).toEqual({
+      status: "reworded",
+    });
+    // Listed before that title was given.
+    expect(await reword({ title: "Book a tent" })).toEqual({
+      status: "conflict",
+    });
+    expect(actionItemTitle(await stored(service))).toBe("Book the hall");
+  });
+
+  it("never writes over words someone else changed", async () => {
+    const service = await brain();
+    const wordsRevision = actionItemWordsHash(await stored(service));
+    await rewordActionItem(deps(service), {
+      id: ID,
+      wordsRevision,
+      text: "Theirs.",
+    });
+
+    expect(
+      await rewordActionItem(deps(service), {
+        id: ID,
+        wordsRevision,
+        text: "Mine.",
+      }),
+    ).toEqual({ status: "conflict" });
+    expect(actionItemParts((await stored(service)).content).text).toBe(
+      "Theirs.",
+    );
+  });
+
+  it("can clear the text", async () => {
+    const service = await brain();
+    const first = await stored(service);
+    await rewordActionItem(deps(service), {
+      id: ID,
+      wordsRevision: actionItemWordsHash(first),
+      text: "Words.",
+    });
+    await rewordActionItem(deps(service), {
+      id: ID,
+      wordsRevision: actionItemWordsHash(await stored(service)),
+      text: "",
+    });
+    const after = await stored(service);
+    expect(actionItemParts(after.content).text).toBe("");
+    expect(actionItemTitle(after)).toBe(actionItemTitle(first));
   });
 });

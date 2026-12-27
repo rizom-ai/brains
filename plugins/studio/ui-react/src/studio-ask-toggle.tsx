@@ -27,7 +27,7 @@ export function StudioAskToggle(props: {
       data-studio-ask-toggle={props.placement}
       aria-pressed={props.ask.open}
       aria-keyshortcuts="Control+j Meta+j"
-      title="Ask about this entry (Ctrl+J or ⌘J)"
+      title="Ask about this (Ctrl+J or ⌘J)"
       onClick={() => props.ask.setOpen(!props.ask.open)}
     >
       Ask

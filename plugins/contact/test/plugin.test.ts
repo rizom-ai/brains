@@ -91,9 +91,7 @@ async function setup(
       return (): void => {};
     },
   });
-  spyOn(shell, "getPluginPackageName").mockImplementation(
-    (id) => `@brains/${id}`,
-  );
+  spyOn(shell, "hasPlugin").mockReturnValue(true);
   spyOn(shell, "getPluginWebRoutes").mockReturnValue([
     {
       pluginId: "studio",

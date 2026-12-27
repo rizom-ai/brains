@@ -6,8 +6,8 @@
  * cannot head a block-form at-rule, and constant at-rules lose StyleX's
  * ordering by width — so styles spell the condition literally and a test
  * holds every spelling to this list. Viewport rules hold the device
- * contract; `Host`, pane, cell, matrix and aside rules answer to the width
- * a block is given.
+ * contract; `Host`, pane, cell, matrix, aside and month rules answer to the
+ * width a block is given.
  */
 export const consoleBreakpoints = {
   // Below this width an action beside a title leaves too little room for text.
@@ -38,4 +38,5 @@ export const consoleBreakpoints = {
     "@container operator-matrix (min-width: 481px) and (max-width: 900px)",
   matrixSingle: "@container operator-matrix (max-width: 480px)",
   inAside: "@container operator-aside (min-width: 0px)",
+  narrowMonth: "@container month (max-width: 640px)",
 } as const;

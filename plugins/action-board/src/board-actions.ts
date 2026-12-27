@@ -112,6 +112,7 @@ export const openCardSchema: z.ZodObject<{
   projects: z.ZodOptional<z.ZodArray<z.ZodString>>;
   id: z.ZodString;
   revision: z.ZodString;
+  wordsRevision: z.ZodString;
   title: z.ZodString;
   text: z.ZodOptional<z.ZodString>;
   status: typeof actionItemStatusSchema;
@@ -130,6 +131,8 @@ export const openCardSchema: z.ZodObject<{
 }> = z.object({
   id: z.string(),
   revision: z.string(),
+  /** The version of its title and text alone. */
+  wordsRevision: z.string(),
   projects: z.array(z.string()).optional(),
   title: z.string(),
   /** The card's own words, when they say more than its title. */
@@ -236,6 +239,14 @@ export const boardDrop: BoardStep<"drop"> = defineAction({
   output: moveResultSchema,
 });
 
+/** The columns of the Board; a dropped card is on none. */
+const boardStatusSchema: z.ZodEnum<{
+  open: "open";
+  doing: "doing";
+  blocked: "blocked";
+  done: "done";
+}> = z.enum(["open", "doing", "blocked", "done"]);
+
 const projectValue = z
   .string()
   .max(160)
@@ -245,6 +256,7 @@ export const updateInput: z.ZodObject<{
   previousProject: z.ZodOptional<z.ZodString>;
   id: z.ZodString;
   revision: z.ZodString;
+  status: z.ZodOptional<typeof boardStatusSchema>;
   assigneeId: z.ZodOptional<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodISODate>;
 }> = z.object({
@@ -254,7 +266,12 @@ export const updateInput: z.ZodObject<{
   revision: z
     .string()
     .min(1)
-    .describe("Copy open.revision from the card details."),
+    .describe("Copy the card's revision, as listed. Moving the card keeps it."),
+  status: boardStatusSchema
+    .optional()
+    .describe(
+      "The column this card goes to, when they ask to move, start, block, finish or reopen it: open is To do, and reopening is open.",
+    ),
   assigneeId: z.string().trim().min(1).max(200).optional(),
   dueDate: z.iso.date().optional(),
 });
@@ -266,7 +283,7 @@ export const boardUpdate: ActionDefinition<
 > = defineAction({
   name: "update",
   description:
-    "For a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or confirmed project membership. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. To mark a card done use system_transition with finish instead. Open the card first for id and revision. Giving the current owner until a date is a deadline change, not reassignment. Send only id, revision and dueDate: the existing owner stays even if not listed in members. Only for a requested reassignment: if `you` is absent for 'assign to me', or a new owner is missing from members, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
+    "Change a card's dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`) or confirmed project membership, and its status when it is to move as well. One call with an item for every card; each item holds everything they asked of that card, for 'reopen it and set a date' both status and dueDate. What an item leaves out stays as it is and is not done later. When nothing but the column changes, use system_transition instead. Take id and revision from the list. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. Giving the current owner until a date is a deadline change, not reassignment: leave assigneeId out, and the existing owner stays even if not listed in members. Only for a requested reassignment: if `you` is absent for 'assign to me', or a new owner is missing from members, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
   permission: "trusted",
   confirmation: { kind: "prepared" },
   input: updateInput,
@@ -290,6 +307,39 @@ export const boardNote: ActionDefinition<
     "Did the user explicitly ask to record a note or comment on a card? Explaining why to move, close or reschedule a card is not a request for a note. A request to both move and leave a note counts. Advice, negations and hypothetical notes do not.",
   permission: "trusted",
   input: noteInput,
+  output: moveResultSchema,
+});
+
+/** The longest text a card's page edits; a longer one is for the editor. */
+export const CARD_TEXT_LENGTH = 20_000;
+export const rewordInput: z.ZodObject<{
+  id: z.ZodString;
+  wordsRevision: z.ZodString;
+  title: z.ZodOptional<z.ZodString>;
+  text: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  id: z.string().min(1).describe("The card's id."),
+  wordsRevision: z
+    .string()
+    .min(1)
+    .describe(
+      "For a new title alone, the card's listed revision. For its text, open.wordsRevision from the opened card.",
+    ),
+  title: z.string().trim().min(1).max(500).optional(),
+  text: z.string().max(CARD_TEXT_LENGTH).optional(),
+});
+export const boardReword: ActionDefinition<
+  "reword",
+  typeof rewordInput,
+  typeof moveResultSchema
+> = defineAction({
+  name: "reword",
+  description:
+    "Change a card's title or text. A new title alone goes straight from the list. For its text, open the card first for wordsRevision and its current words. Send only what changes; text replaces the whole text.",
+  agentRequest:
+    "Did the user explicitly ask to change, correct or rewrite this card's title or text? A question about the wording, or a suggestion they have not accepted, is not a request.",
+  permission: "trusted",
+  input: rewordInput,
   output: moveResultSchema,
 });
 
@@ -382,6 +432,7 @@ export const createInProject: ActionDefinition<
 
 export const readInput: z.ZodObject<{
   project: z.ZodOptional<z.ZodString>;
+  assigned: z.ZodOptional<z.ZodLiteral<"me">>;
   status: z.ZodOptional<
     z.ZodEnum<{
       open: "open";
@@ -397,6 +448,10 @@ export const readInput: z.ZodObject<{
     .describe(
       "Only for a known project value. Never infer it from a title or channel. Omit to find a card across the Board.",
     ),
+  assigned: z
+    .literal("me")
+    .optional()
+    .describe("Only the cards assigned to the caller."),
   status: z
     .enum(["open", "doing", "blocked", "done"])
     .optional()
@@ -406,13 +461,17 @@ export const readInput: z.ZodObject<{
     .optional()
     .describe("A card's id, to read its text and notes as well."),
 });
+/** A card as it is listed, with the version a change of it names. */
+const listedCardSchema: z.ZodObject<
+  (typeof cardSchema)["shape"] & { revision: z.ZodString }
+> = z.object({ ...cardSchema.shape, revision: z.string() });
 export const readOutput: z.ZodObject<{
-  cards: z.ZodArray<typeof cardSchema>;
+  cards: z.ZodArray<typeof listedCardSchema>;
   members: z.ZodArray<typeof memberSchema>;
   you: z.ZodOptional<z.ZodString>;
   open: z.ZodOptional<typeof openCardSchema>;
 }> = z.object({
-  cards: z.array(cardSchema),
+  cards: z.array(listedCardSchema),
   /** Who a card can be assigned to: the brain's members. */
   members: z.array(memberSchema),
   /** The caller's own member id, when they are a member. */
@@ -426,7 +485,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "List Board action items (id, status, assignees, due date), assignable members and `you` (your member id). For moves and adding notes use the listed id and status directly without a second read. For details pass only `card` with the exact cards[].id. Read its own date, text, notes and revision from `open`. If a filter misses the card, list once without filters. Open each blocked card before prioritizing blocked work; never guess dependencies from titles.",
+    "List Board action items (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Open each blocked card before prioritizing blocked work; never guess dependencies from titles.",
   permission: "trusted",
   input: readInput,
   output: readOutput,
@@ -466,6 +525,12 @@ export const noteAction: WorkspaceActionDefinition<
   typeof noteInput,
   typeof moveResultSchema
 > = workspaceActionOf(boardNote, { label: "Add a note" });
+
+export const rewordAction: WorkspaceActionDefinition<
+  "reword",
+  typeof rewordInput,
+  typeof moveResultSchema
+> = workspaceActionOf(boardReword, { label: "Edit text" });
 
 export const trackAction: WorkspaceActionDefinition<
   "track",
@@ -565,5 +630,6 @@ export type BoardAction =
   | StepAction
   | typeof dropAction
   | typeof noteAction
+  | typeof rewordAction
   | typeof trackAction
   | typeof createAction;

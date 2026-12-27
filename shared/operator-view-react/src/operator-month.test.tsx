@@ -130,6 +130,29 @@ describe("month block", () => {
     expect(cell(html, "2026-12-01")).not.toContain('data-outside=""');
   });
 
+  it("shows the day of the event that is open, in place of today", () => {
+    const picked = (chosen?: string): string[] => {
+      const [block] = data.view.blocks;
+      if (block?.type !== "month") throw new Error("No month");
+      const html = renderToStaticMarkup(
+        <OperatorViewRenderer
+          data={{ view: { blocks: [{ ...block, chosen }] } }}
+          onAction={async () => ({})}
+          onOpenEntity={() => {}}
+          renderHead={false}
+        />,
+      );
+      return Array.from(
+        html.matchAll(/data-month-day="([^"]+)"/g),
+        (match) => match[1] ?? "",
+      ).filter((day) => cell(html, day).includes('aria-pressed="true"'));
+    };
+    expect(picked()).toEqual(["2027-03-10"]);
+    expect(picked("2027-03-17")).toEqual(["2027-03-17"]);
+    // One that is not in this month leaves today where it was.
+    expect(picked("2027-07-01")).toEqual(["2027-03-10"]);
+  });
+
   it("puts each event on its day, with its time", () => {
     const html = render();
     expect(cell(html, "2027-03-08")).toContain("Standup");

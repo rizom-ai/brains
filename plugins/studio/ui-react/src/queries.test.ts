@@ -350,6 +350,30 @@ describe("Studio workspace refresh", () => {
 });
 
 describe("Studio workspace invalidation", () => {
+  it("refreshes declared Library types after workspace actions without touching unrelated lists", async () => {
+    const client = createStudioQueryClient();
+    client.setQueryData(studioKeys.navigation(), {
+      workspaces: [
+        {
+          id: "fixture:work",
+          lifecycle: {
+            entityType: "story",
+            libraryViews: { version: 1, board: true },
+          },
+        },
+      ],
+    });
+    const keys = [
+      studioKeys.entities("story"),
+      [...studioKeys.entities("story"), "library-view", "user", "fixture:work"],
+      studioKeys.entities("note"),
+    ];
+    for (const key of keys) client.setQueryData(key, {});
+    await invalidateAfterWorkspaceAction(client, "fixture:work");
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual(
+      [true, true, false],
+    );
+  });
   it("refreshes the project, Board, agenda and Memory together after a room pickup or Undo", async () => {
     const client = createStudioQueryClient();
     const affected = [

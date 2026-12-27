@@ -74,7 +74,8 @@ export class JobQueueService implements IJobQueueService {
   public readonly batchStore: BatchStore;
   private walInitialization: Promise<void> | null = null;
   private walInitializationSettled = false;
-  private closeRequested = false;
+  private readonly closing = new AbortController();
+  private inFlightRenewals = 0;
   private clientClosed = false;
   private inFlightEnqueues = 0;
   private readonly databaseUrl: string;
@@ -86,11 +87,15 @@ export class JobQueueService implements IJobQueueService {
   private directSessionStart: Promise<void> | null = null;
   private readonly brainVersion: BrainVersion | undefined;
 
+  public get closeSignal(): AbortSignal {
+    return this.closing.signal;
+  }
+
   /**
    * Close the underlying database connection.
    */
   public close(): void {
-    this.closeRequested = true;
+    this.closing.abort();
     this.closeClientWhenReady();
   }
 
@@ -138,7 +143,7 @@ export class JobQueueService implements IJobQueueService {
 
   /** Settle non-fatal database readiness work before the shell becomes ready. */
   public initialize(): Promise<void> {
-    if (this.closeRequested) return Promise.resolve();
+    if (this.closeSignal.aborted) return Promise.resolve();
     this.walInitialization ??= this.initializeWALMode();
     return this.walInitialization;
   }
@@ -156,7 +161,8 @@ export class JobQueueService implements IJobQueueService {
 
   private closeClientWhenReady(): void {
     if (
-      !this.closeRequested ||
+      !this.closeSignal.aborted ||
+      this.inFlightRenewals > 0 ||
       this.inFlightEnqueues > 0 ||
       (this.walInitialization !== null && !this.walInitializationSettled)
     ) {
@@ -231,7 +237,7 @@ export class JobQueueService implements IJobQueueService {
    * Enqueue a job for processing
    */
   public async enqueue(request: JobQueueEnqueueRequest): Promise<string> {
-    if (this.closeRequested) {
+    if (this.closeSignal.aborted) {
       throw new Error("Cannot enqueue a job after the queue service is closed");
     }
 
@@ -509,17 +515,24 @@ export class JobQueueService implements IJobQueueService {
     return `${this.versionedSlotId(workerSlotId)}#${workerSessionId}`;
   }
 
-  public renewAttemptLease(
+  public async renewAttemptLease(
     jobId: string,
     attemptId: string,
     leaseDurationMs: number,
   ): Promise<boolean> {
-    return this.repository.renewAttemptLease(
-      jobId,
-      attemptId,
-      Date.now(),
-      leaseDurationMs,
-    );
+    if (this.closeSignal.aborted) return false;
+    this.inFlightRenewals++;
+    try {
+      return await this.repository.renewAttemptLease(
+        jobId,
+        attemptId,
+        Date.now(),
+        leaseDurationMs,
+      );
+    } finally {
+      this.inFlightRenewals--;
+      this.closeClientWhenReady();
+    }
   }
 
   public recordAttemptProgress(

@@ -10,6 +10,7 @@ import {
   type CalendarSource,
 } from "./agenda";
 import { DAY_MS, utcDay } from "./model";
+import { openedEventSchema } from "./opened-event";
 
 const DEFAULT_DAYS = 30;
 const MAX_DAYS = 400;
@@ -21,12 +22,33 @@ const moment: z.ZodUnion<readonly [z.ZodISODate, z.ZodISODateTime]> = z.union([
   z.iso.datetime({ offset: true }),
 ]);
 
+/** A month of a year: `2027-03`. */
+export const monthSchema: z.ZodString = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+
+/** The month so many months away from one. */
+export function monthFrom(month: string, months: number): string {
+  const [year = 0, number = 1] = month.split("-").map(Number);
+  return utcDay(new Date(Date.UTC(year, number - 1 + months, 1))).slice(0, 7);
+}
+
 type ListInputSchema = z.ZodObject<{
+  month: z.ZodOptional<
+    z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"this">]>
+  >;
   from: z.ZodOptional<typeof moment>;
   to: z.ZodOptional<typeof moment>;
+  event: z.ZodOptional<z.ZodString>;
   limit: z.ZodOptional<z.ZodNumber>;
 }>;
 export const listInput: ListInputSchema = z.object({
+  month: z
+    .union([monthSchema, z.literal("this")])
+    .optional()
+    .describe(
+      "A whole month in the calendar's zone, in place of from and to: 2027-03, or this for the current one.",
+    ),
   from: moment
     .optional()
     .describe(
@@ -36,6 +58,13 @@ export const listInput: ListInputSchema = z.object({
     .optional()
     .describe(
       "Where the window ends, exclusive: a day or an instant. Thirty days after from when left out.",
+    ),
+  event: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "An event record's id, to read that event alone: open has its whole notes and the version a change needs.",
     ),
   limit: z.number().int().min(1).max(500).optional(),
 });
@@ -52,7 +81,11 @@ export const calendarSummarySchema: CalendarSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
   kind: calendarKindSchema,
-  events: z.number().describe("How many events it holds, repeating ones once"),
+  events: z
+    .number()
+    .describe(
+      "How many events it holds in all, whenever they are, repeating ones once: not how many are in the window",
+    ),
   error: z
     .string()
     .optional()
@@ -67,6 +100,7 @@ type ListOutputSchema = z.ZodObject<{
   events: z.ZodArray<typeof agendaItemSchema>;
   more: z.ZodBoolean;
   calendars: z.ZodArray<CalendarSummarySchema>;
+  open: z.ZodOptional<typeof openedEventSchema>;
 }>;
 export const listOutput: ListOutputSchema = z.object({
   timezone: z.string().describe("The zone days and clock times are given in"),
@@ -75,6 +109,7 @@ export const listOutput: ListOutputSchema = z.object({
   events: z.array(agendaItemSchema),
   more: z.boolean().describe("Whether the window holds more than was listed"),
   calendars: z.array(calendarSummarySchema),
+  open: openedEventSchema.optional().describe("The event asked for, whole"),
 });
 export type CalendarListing = z.output<typeof listOutput>;
 
@@ -101,6 +136,14 @@ export function windowOf(
   timezone: string,
   now: Date,
 ): { from: Date; to: Date } {
+  if (input.month) {
+    const month =
+      input.month === "this" ? dayIn(now, timezone).slice(0, 7) : input.month;
+    return {
+      from: startOfDay(`${month}-01`, timezone),
+      to: startOfDay(`${monthFrom(month, 1)}-01`, timezone),
+    };
+  }
   const from = input.from
     ? instantOfMoment(input.from, timezone)
     : startOfDay(dayIn(now, timezone), timezone);
@@ -134,7 +177,9 @@ export function listingOf(
   now: Date,
 ): CalendarListing {
   const { from, to } = windowOf(input, timezone, now);
-  const events = agendaOf(sources, { from, to, timezone });
+  const events = agendaOf(sources, { from, to, timezone }).filter(
+    ({ event }) => input.event === undefined || event === input.event,
+  );
   const limit = input.limit ?? DEFAULT_LIMIT;
   return {
     timezone,

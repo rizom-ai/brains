@@ -71,7 +71,7 @@ describe.each(BODY_OPENING_BLOCK_CASES)(
 
       expect(data.triage).toMatchObject({
         state: "record",
-        record: { id: "okf", body },
+        record: { id: "okf", text: body },
       });
     });
 

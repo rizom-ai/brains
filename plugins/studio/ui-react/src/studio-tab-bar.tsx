@@ -169,7 +169,14 @@ export function StudioTabBar(props: {
                       <li key={option.value}>
                         <a
                           href={option.href}
-                          {...stylex.props(s.option, current && s.optionActive)}
+                          {...stylex.props(
+                            s.option,
+                            sheet?.area === "brain" &&
+                              groups.size > 1 &&
+                              options.length === 1 &&
+                              s.optionLone,
+                            current && s.optionActive,
+                          )}
                           aria-current={current ? "page" : undefined}
                           aria-label={
                             option.attention

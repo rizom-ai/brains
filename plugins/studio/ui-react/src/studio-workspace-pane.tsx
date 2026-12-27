@@ -26,51 +26,74 @@ import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
 import type { StudioWorkspaceQuery } from "./queries";
 import { StudioPageHead } from "./studio-page-head";
+import { ProjectViews } from "./project-views";
+import { headStyles } from "./studio-page-head.styles";
 import { WorkspaceRecordShare } from "./workspace-record-share";
+import { StudioAskToggle } from "./studio-ask-toggle";
+import { askStyles } from "./studio-ask-panel.styles";
+import { AskBesidePage, AskBesideRecord } from "./studio-open-record";
+import { useAskSubject } from "./use-ask-subject";
+import * as stylex from "@stylexjs/stylex";
 
 import type { StudioAppViewProps } from "./app-view-props";
 import type { StudioAppModel } from "./studio-app-model";
 
 const newCardFields = new Set(["title", "text", "dueDate", "assigneeId"]);
 
-/** The Board's create form lives in the page head, outside the list renderer. */
-function NewCardAction(props: {
+/** The project and the Board use the same bound form and in-memory draft. */
+export function NewCardAction(props: {
+  grouping: string | undefined;
+  inProjectPage?: boolean;
   action: Parameters<StudioAppViewProps["performDeclarativeAction"]>[0];
   onAction: StudioAppViewProps["performDeclarativeAction"];
   opened: boolean;
 }): ReactElement {
   const notes = useNoteDrafts();
-  const { fields, saving, source } = useSyncExternalStore(
-    notes.subscribe,
-    notes.readNewCard,
-    notes.readNewCard,
-  );
-  const [requested] = useState(() => notes.cardRequested());
-  useEffect(() => {
-    notes.cardOpened();
-  }, [notes]);
   const input = props.action.input;
   const visibility = isRecord(input) ? input["expectedVisibility"] : undefined;
+  const project = isRecord(input) ? input["project"] : undefined;
+  const principal = studioPrincipalId();
+  const scope = project
+    ? JSON.stringify([principal, props.grouping, project, visibility])
+    : "";
+  const read = (): ReturnType<typeof notes.readNewCard> =>
+    notes.readNewCard(scope);
+  const { fields, saving, source, uncertain } = useSyncExternalStore(
+    notes.subscribe,
+    read,
+    read,
+  );
+  const [requested] = useState(() => !scope && notes.cardRequested());
+  useEffect(() => {
+    if (!scope) notes.cardOpened();
+  }, [notes, scope]);
   const audience = noteAudienceLabel(visibility);
   const unsafe =
     source &&
     (!audience || (source.visibility === "shared" && visibility === "public"));
   return (
     <OperatorActionButton
-      primary
-      opened={props.opened || requested}
+      key={scope}
+      primary={!props.inProjectPage}
+      opened={props.opened || (!scope && requested)}
       formHint={
-        source
-          ? unsafe
-            ? "This card would reach a wider audience than the source note. It cannot be added."
-            : `From “${source.title}” · ${audience}`
-          : undefined
+        uncertain
+          ? "Could not confirm this card. Check the Board before trying again."
+          : source
+            ? unsafe
+              ? "This card would reach a wider audience than the source note. It cannot be added."
+              : `From “${source.title}” · ${audience}`
+            : props.inProjectPage
+              ? (audience ?? undefined)
+              : undefined
       }
       action={
         saving || unsafe ? { ...props.action, disabled: true } : props.action
       }
       onAction={(action) =>
         notes.submitNewCard(async () => {
+          if (scope && (!principal || principal !== studioPrincipalId()))
+            throw new Error("Sign in again before creating a card.");
           if (!source) return props.onAction(action);
           if (unsafe || !isRecord(action.input))
             throw new Error(
@@ -84,11 +107,11 @@ function NewCardAction(props: {
               sourceNoteHash: source.hash,
             },
           });
-        })
+        }, scope)
       }
       onDiscardDraft={
         !saving && (source || Object.keys(fields).length)
-          ? (): void => notes.discardNewCard()
+          ? (): void => notes.discardNewCard(scope)
           : undefined
       }
       components={{
@@ -97,7 +120,7 @@ function NewCardAction(props: {
           newCardFields.has(field)
             ? {
                 value: fields[field] ?? "",
-                change: (value) => notes.updateNewCard(field, value),
+                change: (value) => notes.updateNewCard(field, value, scope),
               }
             : undefined,
       }}
@@ -189,6 +212,17 @@ export function StudioWorkspacePane(
   // An open item (an inbox message, a board card) is a screen of its own on a
   // phone: the top bar leads back to the list it opened from.
   const [detail, setDetail] = useState<OperatorOpenDetail | null>(null);
+  const ask = props.ask;
+  const active = props.workspaces.find(({ id }) => id === activeWorkspaceId);
+  const project = props.workspaceProject;
+  const calendar = active?.opens?.projectCalendar === true;
+  const { record, page } = useAskSubject({
+    detail,
+    // The global Calendar's page-level Ask cannot represent project membership.
+    active: project && calendar ? undefined : active,
+    tell: ask?.setBeside,
+  });
+  const beside = record ?? page;
   // Reached from ⌘K to fill in an action: its form opens, once.
   const [wanted] = useState(() =>
     typeof window === "undefined"
@@ -213,130 +247,169 @@ export function StudioWorkspacePane(
       </StudioStatus>
     </main>
   ) : declarativeWorkspaceData && declarativeHead ? (
-    <main
-      ref={frame}
-      className={workspaceClassName(
-        "studio-workspace-frame",
-        compactBoard || compactRows,
+    // One shape with Ask open or closed, so opening it keeps the page's place.
+    <div
+      {...stylex.props(
+        askStyles.row,
+        !(ask?.open && beside) && askStyles.closed,
       )}
     >
-      {workspaceError && (
-        <StudioStatus tone="error">
-          Showing previously loaded content. {workspaceError}
-          <Button type="button" variant="ghost" onClick={props.onRetryRead}>
-            Retry
-          </Button>
-        </StudioStatus>
-      )}
-      <StudioPageHead
-        model={declarativeHead}
-        barMode={declarativeHead.primaryAction ? "labelled" : undefined}
-        {...(detail
-          ? {
-              back: { label: declarativeHead.title, onBack: detail.close },
-              itemOpen: true,
-            }
-          : {})}
-        {...(declarativeWorkspaceData.view.headQuery && activeWorkspaceId
-          ? {
-              control: (
-                <OperatorQuerySwitch
-                  control={declarativeWorkspaceData.view.headQuery}
-                  query={workspaceQuery}
-                  onQueryChange={(query) =>
-                    changeQuery(
-                      activeWorkspaceId === "action-board:board"
-                        ? { ...query, card: undefined }
-                        : query,
-                    )
-                  }
-                />
-              ),
-            }
-          : {})}
-        {...((declarativeHead.primaryAction !== undefined ||
-          (detail?.record !== undefined && activeWorkspaceId !== null)) && {
-          action: (
-            <>
-              {declarativeHead.primaryAction &&
-                (activeWorkspaceId === "action-board:board" &&
-                declarativeHead.primaryAction.actionId === "create" ? (
-                  <NewCardAction
-                    action={declarativeHead.primaryAction}
-                    opened={wanted === "create"}
-                    onAction={performDeclarativeAction}
-                  />
-                ) : (
-                  <OperatorActionButton
-                    action={declarativeHead.primaryAction}
-                    primary
-                    opened={
-                      wanted !== "" &&
-                      declarativeHead.primaryAction.actionId === wanted
+      <main
+        ref={frame}
+        className={workspaceClassName(
+          "studio-workspace-frame",
+          compactBoard || compactRows,
+        )}
+      >
+        {workspaceError && (
+          <StudioStatus tone="error">
+            Showing previously loaded content. {workspaceError}
+            <Button type="button" variant="ghost" onClick={props.onRetryRead}>
+              Retry
+            </Button>
+          </StudioStatus>
+        )}
+        {project && !detail && (
+          <>
+            <strong>{project.title}</strong>
+            <ProjectViews
+              selected={calendar ? "calendar" : "board"}
+              project={project}
+              workspaces={props.workspaces}
+              chat={props.workspaces.some((w) => !!w.chatApiPath)}
+              admitted={
+                props.groupings?.items.find((g) => g.key === project.grouping)
+                  ?.types ?? []
+              }
+              select={props.selectWorkspace}
+            />
+          </>
+        )}
+        <StudioPageHead
+          model={declarativeHead}
+          barMode={declarativeHead.primaryAction ? "labelled" : undefined}
+          {...(detail
+            ? {
+                back: { label: declarativeHead.title, onBack: detail.close },
+                itemOpen: true,
+                // The top bar has Ask; on a phone, where it has no room, this is it.
+                itemAction: ask && record && (
+                  <StudioAskToggle ask={ask} placement="only" />
+                ),
+              }
+            : {})}
+          {...(declarativeWorkspaceData.view.headQuery && activeWorkspaceId
+            ? {
+                control: (
+                  <OperatorQuerySwitch
+                    control={declarativeWorkspaceData.view.headQuery}
+                    query={workspaceQuery}
+                    onQueryChange={(query) =>
+                      changeQuery(
+                        activeWorkspaceId === "action-board:board"
+                          ? { ...query, card: undefined }
+                          : query,
+                      )
                     }
-                    onAction={performDeclarativeAction}
-                    components={STUDIO_OPERATOR_COMPONENTS}
                   />
-                ))}
-              {detail?.record && activeWorkspaceId && (
-                <WorkspaceRecordShare
-                  workspaceId={activeWorkspaceId}
-                  record={detail.record}
-                />
-              )}
-            </>
-          ),
-        })}
-      />
-      {personal && <ForYou key={studioPrincipalId()} apiPath={personal} />}
-      {inbox?.summary}
-      {activeWorkspaceId === "action-board:board" && (
-        <VisuallyHidden.Root asChild>
-          <h2>Cards by status</h2>
-        </VisuallyHidden.Root>
-      )}
-      <OperatorViewRenderer
-        key={activeWorkspaceId}
-        data={inbox?.data ?? declarativeWorkspaceData}
-        components={{
-          ...STUDIO_OPERATOR_COMPONENTS,
-          compactMatrix: compactBoard,
-          persistButtonResults: activeWorkspaceId === "action-board:board",
-          compactRows,
-          stretchRows: phone,
-          textDraft: (action, field) => {
+                ),
+              }
+            : {})}
+          {...((declarativeHead.primaryAction !== undefined ||
+            (ask !== undefined && page !== null) ||
+            (detail?.record !== undefined && activeWorkspaceId !== null)) && {
+            action: (
+              <div {...stylex.props(headStyles.actions)}>
+                {/* The top bar has Ask; on a phone the page's action has its place. */}
+                {ask && page && <StudioAskToggle ask={ask} placement="bar" />}
+                {declarativeHead.primaryAction &&
+                  (activeWorkspaceId === "action-board:board" &&
+                  declarativeHead.primaryAction.actionId === "create" ? (
+                    <NewCardAction
+                      grouping={props.projectGrouping}
+                      action={declarativeHead.primaryAction}
+                      opened={wanted === "create"}
+                      onAction={performDeclarativeAction}
+                    />
+                  ) : (
+                    <OperatorActionButton
+                      action={declarativeHead.primaryAction}
+                      primary
+                      opened={
+                        wanted !== "" &&
+                        declarativeHead.primaryAction.actionId === wanted
+                      }
+                      onAction={performDeclarativeAction}
+                      components={STUDIO_OPERATOR_COMPONENTS}
+                    />
+                  ))}
+                {detail?.record && activeWorkspaceId && (
+                  <WorkspaceRecordShare
+                    workspaceId={activeWorkspaceId}
+                    record={detail.record}
+                  />
+                )}
+              </div>
+            ),
+          })}
+        />
+        {personal && <ForYou key={studioPrincipalId()} apiPath={personal} />}
+        {inbox?.summary}
+        {(activeWorkspaceId === "action-board:board" ||
+          (project && calendar)) && (
+          <VisuallyHidden.Root asChild>
+            <h2>{calendar ? "Project events" : "Cards by status"}</h2>
+          </VisuallyHidden.Root>
+        )}
+        <OperatorViewRenderer
+          key={activeWorkspaceId}
+          data={inbox?.data ?? declarativeWorkspaceData}
+          components={{
+            ...STUDIO_OPERATOR_COMPONENTS,
+            compactMatrix: compactBoard,
+            persistButtonResults: activeWorkspaceId === "action-board:board",
+            compactRows,
+            stretchRows: phone,
+            textDraft: (action, field) => {
+              const id = cardId(action);
+              return id && field === "text"
+                ? {
+                    value: cards.get(id) ?? "",
+                    change: (text) => notes.updateCard(id, text),
+                  }
+                : undefined;
+            },
+          }}
+          renderHead={false}
+          onDetailChange={setDetail}
+          onOpenEntity={openWorkspaceEntity}
+          onLaunch={openWorkspaceLaunch}
+          onAction={async (action) => {
             const id = cardId(action);
-            return id && field === "text"
-              ? {
-                  value: cards.get(id) ?? "",
-                  change: (text) => notes.updateCard(id, text),
-                }
-              : undefined;
-          },
-        }}
-        renderHead={false}
-        onDetailChange={setDetail}
-        onOpenEntity={openWorkspaceEntity}
-        onLaunch={openWorkspaceLaunch}
-        onAction={async (action) => {
-          const id = cardId(action);
-          const submitted = id && cards.get(id);
-          const result = await performDeclarativeAction(action);
-          // Board returns an empty outcome on success; a status explains why
-          // the card could not be updated and the author needs to try again.
-          if (
-            id &&
-            submitted &&
-            result &&
-            typeof result === "object" &&
-            !("status" in result)
-          )
-            notes.savedCard(id, submitted);
-          return result;
-        }}
-        query={workspaceQuery}
-        onQueryChange={activeWorkspaceId ? changeQuery : undefined}
-      />
-    </main>
+            const submitted = id && cards.get(id);
+            const result = await performDeclarativeAction(action);
+            // Board returns an empty outcome on success; a status explains why
+            // the card could not be updated and the author needs to try again.
+            if (
+              id &&
+              submitted &&
+              result &&
+              typeof result === "object" &&
+              !("status" in result)
+            )
+              notes.savedCard(id, submitted);
+            return result;
+          }}
+          query={workspaceQuery}
+          onQueryChange={activeWorkspaceId ? changeQuery : undefined}
+        />
+      </main>
+      {ask?.open && record && (
+        <AskBesideRecord ask={ask} record={record} types={props.types} />
+      )}
+      {ask?.open && page && !record && (
+        <AskBesidePage ask={ask} open={page} query={workspaceQuery} />
+      )}
+    </div>
   ) : null;
 }

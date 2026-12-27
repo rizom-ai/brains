@@ -1,4 +1,4 @@
-import { computeContentHash } from "@brains/utils/hash";
+import { computeContentHash, digestJson } from "@brains/utils/hash";
 import { ENTITY_SYSTEM_FIELDS } from "@brains/sdk/internal/entity-runtime";
 import {
   generateMarkdown,
@@ -184,6 +184,71 @@ export function actionItemText(entity: ActionItemEntity): string {
   return actionItemBody(entity.content)
     .replace(/^#[^\n]*\n/, "")
     .trim();
+}
+
+/** As much of a hash as a model copies without a slip. */
+const REVISION_LENGTH = 16;
+
+/**
+ * The version of a card, as whoever changes it names it: all of it but its
+ * column, so a move meanwhile does not outdate a change that was proposed. A
+ * new note does: it can be a reason to think again.
+ */
+export function actionItemRevision(entity: ActionItemEntity): string {
+  const { status: _status, ...fields } = actionItemFrontmatter(entity);
+  return digestJson([
+    fields,
+    entity.visibility,
+    actionItemBody(entity.content).trim(),
+  ]).slice(0, REVISION_LENGTH);
+}
+
+/** Whether a card is still what a change names, moved or not; in full, not moved. */
+export function isActionItemRevision(
+  entity: ActionItemEntity,
+  revision: string,
+): boolean {
+  return (
+    revision === actionItemRevision(entity) || revision === entity.contentHash
+  );
+}
+
+/**
+ * A card's title and own text, as a hash: what a rewording is written
+ * against, so a move or a note meanwhile is no clash and other words are.
+ */
+export function actionItemWordsHash(entity: ActionItemEntity): string {
+  return computeContentHash(
+    JSON.stringify([
+      actionItemTitle(entity),
+      actionItemParts(entity.content).text,
+    ]),
+  ).slice(0, REVISION_LENGTH);
+}
+
+/** Give a card another title or text; its notes, people and fields stay. */
+export function applyWords(
+  entity: ActionItemEntity,
+  words: { title?: string | undefined; text?: string | undefined },
+): ActionItemEntity {
+  const before = {
+    title: actionItemTitle(entity),
+    ...actionItemParts(entity.content),
+  };
+  const asked = words.title?.replace(/\s+/g, " ").trim();
+  const title = asked !== undefined && asked.length > 0 ? asked : before.title;
+  // A card that says no more than its title still does under the new one.
+  const text =
+    words.text?.trim() ?? (before.text === before.title ? title : before.text);
+  const content = generateMarkdown(
+    actionItemFrontmatter(entity),
+    [
+      `# Action item: ${title}`,
+      ...(text ? [text] : []),
+      ...(before.notes ? [`## Notes\n\n${before.notes}`] : []),
+    ].join("\n\n") + "\n",
+  );
+  return { ...entity, content, contentHash: computeContentHash(content) };
 }
 
 export interface ActionItemNote {

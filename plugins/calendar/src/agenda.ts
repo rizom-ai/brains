@@ -28,7 +28,7 @@ export interface CalendarSource {
 }
 
 type AgendaItemSchema = z.ZodObject<{
-  id: z.ZodString;
+  occurrence: z.ZodString;
   calendar: z.ZodString;
   kind: CalendarKindSchema;
   event: z.ZodOptional<z.ZodString>;
@@ -47,13 +47,15 @@ type AgendaItemSchema = z.ZodObject<{
 
 /** One time an event happens, as the calendar's readers are told it. */
 export const agendaItemSchema: AgendaItemSchema = z.object({
-  id: z.string(),
+  occurrence: z.string().describe("Tells this one time from the others"),
   calendar: z.string().describe("The calendar it is in, by name"),
   kind: calendarKindSchema,
   event: z
     .string()
     .optional()
-    .describe('The id of its "event" record, for one the brain keeps'),
+    .describe(
+      'The id of its "event" record, for one the brain keeps: what a change names',
+    ),
   title: z.string(),
   start: z.string().describe("The instant it starts, in UTC"),
   end: z.string().describe("The instant it is over, in UTC"),
@@ -100,7 +102,7 @@ function itemOf(
   const sameClock = end.getTime() === start.getTime();
   const notes = entry.description?.slice(0, NOTES_LIMIT);
   return {
-    id: `${source.id}:${entry.uid}:${start.toISOString()}`,
+    occurrence: `${source.id}:${entry.uid}:${start.toISOString()}`,
     calendar: source.name,
     kind: source.kind,
     ...(source.kind === "brain" ? { event: entry.uid } : {}),

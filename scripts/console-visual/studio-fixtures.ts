@@ -485,7 +485,12 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "action-board:board",
-      section: "home",
+      section: "library",
+      opens: {
+        entityType: "action-item",
+        queryKey: "card",
+        globalShortcut: "Board",
+      },
       pluginId: "action-board",
       label: "Board",
       rendererName: "DeclarativeOperatorWorkspace",
@@ -498,7 +503,7 @@ export function studioWorkspaces(badges: {
       ? [
           {
             id: "conversation-memory:memory",
-            section: "home",
+            section: "library",
             pluginId: "conversation-memory",
             label: "Memory",
             rendererName: "DeclarativeOperatorWorkspace",
@@ -553,7 +558,7 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "studio:appearance",
-      label: "Appearance",
+      label: "Dashboard appearance",
       section: "brain",
       pluginId: "studio",
       rendererName: "StudioAppearance",

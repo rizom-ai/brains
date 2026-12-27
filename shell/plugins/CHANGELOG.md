@@ -1,5 +1,346 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- [#2057](https://github.com/rizom-ai/brains/pull/2057) [`d672f95`](https://github.com/rizom-ai/brains/commit/d672f9591f5e48231b3bd74950600e0b6268a5b2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards, notes and opportunities stay in their project when their file is changed outside Studio, for example in Obsidian or on the drive. Entries that had dropped out return when the brain restarts.
+
+  A project shows its own next step to everyone. Without one, an opportunity's step still shows, with the opportunity named.
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1259
+  - @brains/content-formatters@0.2.0-alpha.1259
+  - @brains/contracts@0.2.0-alpha.1259
+  - @brains/operation-context@0.2.0-alpha.1259
+  - @brains/site-composition@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+  - @brains/ai-service@0.2.0-alpha.1259
+  - @brains/content-service@0.2.0-alpha.1259
+  - @brains/conversation-service@0.2.0-alpha.1259
+  - @brains/entity-service@0.2.0-alpha.1259
+  - @brains/identity-service@0.2.0-alpha.1259
+  - @brains/job-queue@0.2.0-alpha.1259
+  - @brains/mcp-service@0.2.0-alpha.1259
+  - @brains/messaging-service@0.2.0-alpha.1259
+  - @brains/recurring-checks@0.2.0-alpha.1259
+  - @brains/runtime-state@0.2.0-alpha.1259
+  - @brains/templates@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- [#2056](https://github.com/rizom-ai/brains/pull/2056) [`82ccb25`](https://github.com/rizom-ai/brains/commit/82ccb255cbac10e6e554c8e58832b8de7c9be931) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the global Board, Calendar and Opportunity agenda from Home or Projects. Find their full workspaces in Library, with the same access rules and direct links. Plugins can offer an unfiltered shortcut with `opens.globalShortcut`.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1258
+  - @brains/content-formatters@0.2.0-alpha.1258
+  - @brains/contracts@0.2.0-alpha.1258
+  - @brains/operation-context@0.2.0-alpha.1258
+  - @brains/site-composition@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+  - @brains/ai-service@0.2.0-alpha.1258
+  - @brains/content-service@0.2.0-alpha.1258
+  - @brains/conversation-service@0.2.0-alpha.1258
+  - @brains/entity-service@0.2.0-alpha.1258
+  - @brains/identity-service@0.2.0-alpha.1258
+  - @brains/job-queue@0.2.0-alpha.1258
+  - @brains/mcp-service@0.2.0-alpha.1258
+  - @brains/messaging-service@0.2.0-alpha.1258
+  - @brains/recurring-checks@0.2.0-alpha.1258
+  - @brains/runtime-state@0.2.0-alpha.1258
+  - @brains/templates@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- Updated dependencies [[`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13)]:
+  - @brains/contracts@0.2.0-alpha.1257
+  - @brains/atproto-contracts@0.2.0-alpha.1257
+  - @brains/content-formatters@0.2.0-alpha.1257
+  - @brains/operation-context@0.2.0-alpha.1257
+  - @brains/site-composition@0.2.0-alpha.1257
+  - @brains/ai-service@0.2.0-alpha.1257
+  - @brains/content-service@0.2.0-alpha.1257
+  - @brains/conversation-service@0.2.0-alpha.1257
+  - @brains/entity-service@0.2.0-alpha.1257
+  - @brains/identity-service@0.2.0-alpha.1257
+  - @brains/job-queue@0.2.0-alpha.1257
+  - @brains/mcp-service@0.2.0-alpha.1257
+  - @brains/messaging-service@0.2.0-alpha.1257
+  - @brains/templates@0.2.0-alpha.1257
+  - @brains/recurring-checks@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+  - @brains/runtime-state@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- [#2054](https://github.com/rizom-ai/brains/pull/2054) [`890bbc4`](https://github.com/rizom-ai/brains/commit/890bbc4674e11f782c2632c051ac1e432201db68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find Memory and Comments in Library. Filter opportunities by place, follow deadlines on a Timeline, or see supplied coordinates on a Map with an accessible list. Records without a deadline or coordinates stay available. Plugins can offer these views without adding actions.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1256
+  - @brains/content-formatters@0.2.0-alpha.1256
+  - @brains/contracts@0.2.0-alpha.1256
+  - @brains/operation-context@0.2.0-alpha.1256
+  - @brains/site-composition@0.2.0-alpha.1256
+  - @brains/utils@0.2.0-alpha.1256
+  - @brains/ai-service@0.2.0-alpha.1256
+  - @brains/content-service@0.2.0-alpha.1256
+  - @brains/conversation-service@0.2.0-alpha.1256
+  - @brains/entity-service@0.2.0-alpha.1256
+  - @brains/identity-service@0.2.0-alpha.1256
+  - @brains/job-queue@0.2.0-alpha.1256
+  - @brains/mcp-service@0.2.0-alpha.1256
+  - @brains/messaging-service@0.2.0-alpha.1256
+  - @brains/recurring-checks@0.2.0-alpha.1256
+  - @brains/runtime-state@0.2.0-alpha.1256
+  - @brains/templates@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- [#2053](https://github.com/rizom-ai/brains/pull/2053) [`5b8dabe`](https://github.com/rizom-ai/brains/commit/5b8dabe3a5e315aca44851cdef7e030f232466d1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Move between a project's overview, private conversation, knowledge, Board and Calendar without losing its context. The Calendar shows only linked events. Project summaries now separate blocked work from work in progress, and show unclaimed cards as part of To do.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1255
+  - @brains/content-formatters@0.2.0-alpha.1255
+  - @brains/contracts@0.2.0-alpha.1255
+  - @brains/operation-context@0.2.0-alpha.1255
+  - @brains/site-composition@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+  - @brains/ai-service@0.2.0-alpha.1255
+  - @brains/content-service@0.2.0-alpha.1255
+  - @brains/conversation-service@0.2.0-alpha.1255
+  - @brains/entity-service@0.2.0-alpha.1255
+  - @brains/identity-service@0.2.0-alpha.1255
+  - @brains/job-queue@0.2.0-alpha.1255
+  - @brains/mcp-service@0.2.0-alpha.1255
+  - @brains/messaging-service@0.2.0-alpha.1255
+  - @brains/recurring-checks@0.2.0-alpha.1255
+  - @brains/runtime-state@0.2.0-alpha.1255
+  - @brains/templates@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- [#2052](https://github.com/rizom-ai/brains/pull/2052) [`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Browse a project's action items and opportunities in the Library without losing the project when switching views. Open a card on its project Board to act on it, then return to the same selection. Unavailable project links no longer open an unfiltered Board.
+- Updated dependencies [[`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713)]:
+  - @brains/entity-service@0.2.0-alpha.1254
+  - @brains/ai-service@0.2.0-alpha.1254
+  - @brains/content-service@0.2.0-alpha.1254
+  - @brains/identity-service@0.2.0-alpha.1254
+  - @brains/atproto-contracts@0.2.0-alpha.1254
+  - @brains/content-formatters@0.2.0-alpha.1254
+  - @brains/contracts@0.2.0-alpha.1254
+  - @brains/operation-context@0.2.0-alpha.1254
+  - @brains/site-composition@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+  - @brains/conversation-service@0.2.0-alpha.1254
+  - @brains/job-queue@0.2.0-alpha.1254
+  - @brains/mcp-service@0.2.0-alpha.1254
+  - @brains/messaging-service@0.2.0-alpha.1254
+  - @brains/recurring-checks@0.2.0-alpha.1254
+  - @brains/runtime-state@0.2.0-alpha.1254
+  - @brains/templates@0.2.0-alpha.1254
+
+## 0.2.0-alpha.1253
+
+### Patch Changes
+
+- [#2050](https://github.com/rizom-ai/brains/pull/2050) [`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask the brain about a whole page. On the Board, Opportunities and Calendar, **Ask** with nothing open is about everything the page shows, at the filters you chose: "What is stuck here?" It can change several items at once, and one approval names each item and what happens to it. Moving cards and giving them an owner or a date is now one change. Lists in the brain's answers no longer lose their marks at the edge of the panel, an approval you gave is no longer offered again there, and a page opened from a link with a plain colon in its address follows your clicks.
+
+  A plugin's page can take part with `ask: workspaceAskOf(read, (query) => input)` on its Studio workspace.
+
+- Updated dependencies [[`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277)]:
+  - @brains/contracts@0.2.0-alpha.1253
+  - @brains/atproto-contracts@0.2.0-alpha.1253
+  - @brains/content-formatters@0.2.0-alpha.1253
+  - @brains/operation-context@0.2.0-alpha.1253
+  - @brains/site-composition@0.2.0-alpha.1253
+  - @brains/ai-service@0.2.0-alpha.1253
+  - @brains/content-service@0.2.0-alpha.1253
+  - @brains/conversation-service@0.2.0-alpha.1253
+  - @brains/entity-service@0.2.0-alpha.1253
+  - @brains/identity-service@0.2.0-alpha.1253
+  - @brains/job-queue@0.2.0-alpha.1253
+  - @brains/mcp-service@0.2.0-alpha.1253
+  - @brains/messaging-service@0.2.0-alpha.1253
+  - @brains/templates@0.2.0-alpha.1253
+  - @brains/recurring-checks@0.2.0-alpha.1253
+  - @brains/utils@0.2.0-alpha.1253
+  - @brains/runtime-state@0.2.0-alpha.1253
+
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- [#2047](https://github.com/rizom-ai/brains/pull/2047) [`bbf7281`](https://github.com/rizom-ai/brains/commit/bbf7281984406392616e5fc58bf056e32e05ef43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Switch between List and Board in the Library for action items and opportunities. Browse opportunity deadlines by month without creating events, and find entries without deadlines alongside the calendar. The existing Board and Opportunity agenda keep their actions.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1252
+  - @brains/content-formatters@0.2.0-alpha.1252
+  - @brains/contracts@0.2.0-alpha.1252
+  - @brains/operation-context@0.2.0-alpha.1252
+  - @brains/site-composition@0.2.0-alpha.1252
+  - @brains/utils@0.2.0-alpha.1252
+  - @brains/ai-service@0.2.0-alpha.1252
+  - @brains/content-service@0.2.0-alpha.1252
+  - @brains/conversation-service@0.2.0-alpha.1252
+  - @brains/entity-service@0.2.0-alpha.1252
+  - @brains/identity-service@0.2.0-alpha.1252
+  - @brains/job-queue@0.2.0-alpha.1252
+  - @brains/mcp-service@0.2.0-alpha.1252
+  - @brains/messaging-service@0.2.0-alpha.1252
+  - @brains/recurring-checks@0.2.0-alpha.1252
+  - @brains/runtime-state@0.2.0-alpha.1252
+  - @brains/templates@0.2.0-alpha.1252
+
+## 0.2.0-alpha.1251
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1251
+  - @brains/content-formatters@0.2.0-alpha.1251
+  - @brains/contracts@0.2.0-alpha.1251
+  - @brains/operation-context@0.2.0-alpha.1251
+  - @brains/site-composition@0.2.0-alpha.1251
+  - @brains/utils@0.2.0-alpha.1251
+  - @brains/ai-service@0.2.0-alpha.1251
+  - @brains/content-service@0.2.0-alpha.1251
+  - @brains/conversation-service@0.2.0-alpha.1251
+  - @brains/entity-service@0.2.0-alpha.1251
+  - @brains/identity-service@0.2.0-alpha.1251
+  - @brains/job-queue@0.2.0-alpha.1251
+  - @brains/mcp-service@0.2.0-alpha.1251
+  - @brains/messaging-service@0.2.0-alpha.1251
+  - @brains/recurring-checks@0.2.0-alpha.1251
+  - @brains/runtime-state@0.2.0-alpha.1251
+  - @brains/templates@0.2.0-alpha.1251
+
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- [#2048](https://github.com/rizom-ai/brains/pull/2048) [`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell Ask what to change in an open note, post or any other entry, and the brain changes the text itself, with **Undo**. It works on what you have not saved yet, and leaves the text alone when you changed it meanwhile. Ideas still wait for **Apply**, now replace only the passage they are about, and can be undone too. An event has one page as well: it opens beside the calendar, is edited or cancelled there, and follows when someone else or the brain changes it; the brain changes its title, notes, place, link and repeating directly instead of asking for approval. The Calendar page no longer fails in a month with events on more than 30 days. For plugin authors, a workspace that `opens` an entity type now refreshes when an entry of that type changes, and a month block takes the `chosen` day. In `calendar_list`, each time an event happens is told apart by `occurrence` instead of `id`; `event` is the id a change names.
+- Updated dependencies [[`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540)]:
+  - @brains/contracts@0.2.0-alpha.1250
+  - @brains/atproto-contracts@0.2.0-alpha.1250
+  - @brains/content-formatters@0.2.0-alpha.1250
+  - @brains/operation-context@0.2.0-alpha.1250
+  - @brains/site-composition@0.2.0-alpha.1250
+  - @brains/ai-service@0.2.0-alpha.1250
+  - @brains/content-service@0.2.0-alpha.1250
+  - @brains/conversation-service@0.2.0-alpha.1250
+  - @brains/entity-service@0.2.0-alpha.1250
+  - @brains/identity-service@0.2.0-alpha.1250
+  - @brains/job-queue@0.2.0-alpha.1250
+  - @brains/mcp-service@0.2.0-alpha.1250
+  - @brains/messaging-service@0.2.0-alpha.1250
+  - @brains/templates@0.2.0-alpha.1250
+  - @brains/recurring-checks@0.2.0-alpha.1250
+  - @brains/utils@0.2.0-alpha.1250
+  - @brains/runtime-state@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- A Board card and an opportunity each have one page in Studio, shared by you, others and the brain. A link or search result opens it there, beside the list it belongs to, and the page follows when someone else or the brain changes it. Edit its title and text where they stand; if someone changed the text meanwhile, Studio says so and keeps your words. Ask is one button for whatever is open, and the brain moves or rewrites a card or an opportunity itself when you ask. Selecting an opportunity in the agenda opens it instead of the editor, **Start triage** uses the same page, and **Close** brings the overview back. Plugin authors can make a workspace the page of an entity type with `opens`, edit text with an `in-place` form, and open an item beside a page of sections.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1249
+  - @brains/atproto-contracts@0.2.0-alpha.1249
+  - @brains/content-formatters@0.2.0-alpha.1249
+  - @brains/operation-context@0.2.0-alpha.1249
+  - @brains/site-composition@0.2.0-alpha.1249
+  - @brains/ai-service@0.2.0-alpha.1249
+  - @brains/content-service@0.2.0-alpha.1249
+  - @brains/conversation-service@0.2.0-alpha.1249
+  - @brains/entity-service@0.2.0-alpha.1249
+  - @brains/identity-service@0.2.0-alpha.1249
+  - @brains/job-queue@0.2.0-alpha.1249
+  - @brains/mcp-service@0.2.0-alpha.1249
+  - @brains/messaging-service@0.2.0-alpha.1249
+  - @brains/templates@0.2.0-alpha.1249
+  - @brains/recurring-checks@0.2.0-alpha.1249
+  - @brains/utils@0.2.0-alpha.1249
+  - @brains/runtime-state@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- Updated dependencies [[`e15463e`](https://github.com/rizom-ai/brains/commit/e15463eebf0c6ab220ba76f1ca5b7c1bb1eadf22)]:
+  - @brains/job-queue@0.2.0-alpha.1248
+  - @brains/content-service@0.2.0-alpha.1248
+  - @brains/entity-service@0.2.0-alpha.1248
+  - @brains/recurring-checks@0.2.0-alpha.1248
+  - @brains/ai-service@0.2.0-alpha.1248
+  - @brains/identity-service@0.2.0-alpha.1248
+  - @brains/atproto-contracts@0.2.0-alpha.1248
+  - @brains/content-formatters@0.2.0-alpha.1248
+  - @brains/contracts@0.2.0-alpha.1248
+  - @brains/operation-context@0.2.0-alpha.1248
+  - @brains/site-composition@0.2.0-alpha.1248
+  - @brains/utils@0.2.0-alpha.1248
+  - @brains/conversation-service@0.2.0-alpha.1248
+  - @brains/mcp-service@0.2.0-alpha.1248
+  - @brains/messaging-service@0.2.0-alpha.1248
+  - @brains/runtime-state@0.2.0-alpha.1248
+  - @brains/templates@0.2.0-alpha.1248
+
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1247
+  - @brains/content-formatters@0.2.0-alpha.1247
+  - @brains/contracts@0.2.0-alpha.1247
+  - @brains/operation-context@0.2.0-alpha.1247
+  - @brains/site-composition@0.2.0-alpha.1247
+  - @brains/utils@0.2.0-alpha.1247
+  - @brains/ai-service@0.2.0-alpha.1247
+  - @brains/content-service@0.2.0-alpha.1247
+  - @brains/conversation-service@0.2.0-alpha.1247
+  - @brains/entity-service@0.2.0-alpha.1247
+  - @brains/identity-service@0.2.0-alpha.1247
+  - @brains/job-queue@0.2.0-alpha.1247
+  - @brains/mcp-service@0.2.0-alpha.1247
+  - @brains/messaging-service@0.2.0-alpha.1247
+  - @brains/recurring-checks@0.2.0-alpha.1247
+  - @brains/runtime-state@0.2.0-alpha.1247
+  - @brains/templates@0.2.0-alpha.1247
+
+## 0.2.0-alpha.1246
+
+### Patch Changes
+
+- [#2044](https://github.com/rizom-ai/brains/pull/2044) [`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can compare older generated files in Studio → Brain → Operations → Cleanup, confirm removal of selected unused copies and see why other files are kept. Cleanup rechecks each file before removal and leaves draft and published links alone.
+
+  Remove verified empty generation attempts without waiting 30 days, or retry eligible recent Studio refinements after a fresh confirmation. Saved history and submitted work no longer appear in Cleanup.
+
+- Updated dependencies [[`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3)]:
+  - @brains/mcp-service@0.2.0-alpha.1246
+  - @brains/contracts@0.2.0-alpha.1246
+  - @brains/entity-service@0.2.0-alpha.1246
+  - @brains/ai-service@0.2.0-alpha.1246
+  - @brains/job-queue@0.2.0-alpha.1246
+  - @brains/atproto-contracts@0.2.0-alpha.1246
+  - @brains/content-formatters@0.2.0-alpha.1246
+  - @brains/operation-context@0.2.0-alpha.1246
+  - @brains/site-composition@0.2.0-alpha.1246
+  - @brains/content-service@0.2.0-alpha.1246
+  - @brains/conversation-service@0.2.0-alpha.1246
+  - @brains/identity-service@0.2.0-alpha.1246
+  - @brains/messaging-service@0.2.0-alpha.1246
+  - @brains/templates@0.2.0-alpha.1246
+  - @brains/recurring-checks@0.2.0-alpha.1246
+  - @brains/utils@0.2.0-alpha.1246
+  - @brains/runtime-state@0.2.0-alpha.1246
+
 ## 0.2.0-alpha.1245
 
 ### Patch Changes

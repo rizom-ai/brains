@@ -259,9 +259,7 @@ export async function verifyDirectStudioNavigation(
     leaf: document.querySelector(".studio-leaf-rail") !== null,
     mainWidth: Math.round(
       document
-        .querySelector(
-          "[data-studio-body] > :not(aside), .studio-chat-workspace",
-        )
+        .querySelector("[data-studio-body] main, .studio-chat-workspace")
         ?.getBoundingClientRect().width ?? 0,
     ),
     viewportWidth: document.documentElement.clientWidth,
@@ -330,9 +328,12 @@ export async function verifyStudioProfileNavigation(
           (input) => input.value === "Unsaved profile name",
         ),
     );
+    // From one of its sections the menu leads back to the whole Account.
+    const whole = new URL(originalUrl);
+    whole.searchParams.delete("section");
     if (
       !preserved ||
-      (await page.evaluate<string>("location.href")) !== originalUrl
+      (await page.evaluate<string>("location.href")) !== whole.href
     )
       throw new Error("Same-page Account navigation reset profile edits");
     return;

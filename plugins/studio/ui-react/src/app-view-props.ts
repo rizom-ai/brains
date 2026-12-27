@@ -1,3 +1,4 @@
+import type { SelectWorkspace } from "./use-studio-navigation-actions";
 import type { DraftRecovery } from "./use-draft-recovery";
 import type { AskSelection } from "./ask-panel-model";
 import type { StudioCommentsState } from "./use-entry-comments";
@@ -15,6 +16,7 @@ import type {
   AgentTarget,
   StudioWorkspaceInfo,
   EntitySummary,
+  LibraryProject,
   EntityFolder,
   DestinationPreview,
   EntityTypeInfo,
@@ -37,6 +39,19 @@ import type { RefineNotice, RefineOutcome } from "./refine";
 /** On a phone: the writing, or Details pulled up over it. */
 export type MobileEditorPane = "details" | "write";
 
+/** What is open on the page, whichever page that is. */
+export interface OpenRecord {
+  readonly entityType: string;
+  readonly id: string;
+  readonly title: string;
+}
+
+/** A page that can be asked about as a whole. */
+export interface OpenPage {
+  readonly page: string;
+  readonly title: string;
+}
+
 export interface StudioAppViewProps {
   groupings?: GroupingNavigation | undefined;
   groupingView?: ReactNode;
@@ -56,6 +71,7 @@ export interface StudioAppViewProps {
   onRetryRead?: () => void;
   declarativeWorkspaceData: RuntimeStudioWorkspaceData | null;
   workspaceQuery: StudioWorkspaceQuery;
+  workspaceProject?: LibraryProject | undefined;
   entityType: string | null;
   entities: EntitySummary[] | null;
   folders: EntityFolder[];
@@ -63,6 +79,8 @@ export interface StudioAppViewProps {
   collectionTrail?: ReadonlyArray<string | null> | undefined;
   /** For a page of site texts in another language: the texts it lacks. */
   pageTexts?: PageTexts | undefined;
+  libraryProject?: LibraryProject | undefined;
+  projectGrouping?: string | undefined;
   collectionPath: string;
   selectFolder: (prefix: EntityIdPath | null) => void;
   creationDestination: {
@@ -93,7 +111,7 @@ export interface StudioAppViewProps {
   setMobilePane: (pane: MobileEditorPane) => void;
   backToList: () => void;
   selectEntityType: (entityType: string) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
   changeEntityPage: (offset: number) => void;
   openWorkspaceEntity: (entityType: string, entityId: string) => void;
   openWorkspaceLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
@@ -136,6 +154,11 @@ export interface StudioAskState {
   draftStore: StudioChatDraftStore;
   open: boolean;
   setOpen: (open: boolean) => void;
+  /**
+   * Told what Ask is about on a page that is not the editor: what is open
+   * there, else the page itself; nothing where neither can be asked about.
+   */
+  setBeside: (beside: OpenRecord | OpenPage | null) => void;
   /** The passage selected in the body, which Ask is then about. */
   selection: AskSelection | null;
   setSelection: (selection: AskSelection | null) => void;

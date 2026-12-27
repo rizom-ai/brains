@@ -676,7 +676,11 @@ describe("area and leaf navigation", () => {
         ?.textContent,
     ).toBe("Style Guide");
     // A category with one destination is already a link, never a second click.
-    expect(document.querySelector(".studio-leaf-rail summary")).toBeNull();
+    expect(
+      document
+        .querySelector('.studio-leaf-link[aria-current="page"]')
+        ?.closest("details"),
+    ).toBeNull();
     expect(
       [
         ...document.querySelectorAll(
@@ -1012,10 +1016,38 @@ it("keeps Chat direct and groups visitor questions with administration", async (
   ).toBeNull();
   await click(".studio-area-link", "Brain");
   const category = document.querySelector(
-    '[data-destination-group="Access & visitors"]',
+    '[data-destination-group="People & access"]',
   );
   expect(category?.textContent).toContain("Administration");
   expect(category?.textContent).toContain("Visitor questions");
+});
+
+it("gives a group's only page the group's place in Brain, not a row under its neighbor", async () => {
+  await render(null, "web-chat:chat", [
+    ...workspaces,
+    ...["studio:models", "studio:capabilities"].map((id) => ({
+      id,
+      section: "brain" as const,
+      pluginId: "studio",
+      label: id,
+      rendererName: "DeclarativeOperatorWorkspace" as const,
+      priority: 80,
+      permission: "admin" as const,
+      entityTypes: [],
+    })),
+  ]);
+  await click(".studio-area-link", "Brain");
+  const rail = document.querySelector(
+    '.studio-leaf-rail[aria-label="Brain destinations"]',
+  );
+  const lone = [...(rail?.querySelectorAll("a[data-lone-page]") ?? [])];
+  expect(lone.map((link) => link.textContent)).toEqual(["Style Guide"]);
+  expect(lone.every((link) => !link.closest("details"))).toBe(true);
+  expect(
+    rail?.querySelector(
+      '[data-destination-group="Intelligence"] a[data-lone-page]',
+    ),
+  ).toBeNull();
 });
 
 it("counts the brain's images and documents in the phone's Library sheet, as it counts its types", async () => {
@@ -1087,7 +1119,7 @@ it("preserves the Brain's sidebar group headings in its phone picker", async () 
     [...document.querySelectorAll(".studio-tab-sheet details")].map((group) =>
       group.getAttribute("data-destination-group"),
     ),
-  ).toEqual(["Intelligence"]);
+  ).toEqual(["Intelligence", "People & access"]);
   expect(
     document
       .querySelector('[data-studio-tab-option="workspace:studio:models"]')

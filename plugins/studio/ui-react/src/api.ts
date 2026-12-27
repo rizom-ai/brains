@@ -1,3 +1,4 @@
+import { entryNewsSchema, type EntryNews } from "../../src/change-contract";
 import {
   cleanupPageSchema,
   cleanupResultSchema,
@@ -78,6 +79,7 @@ import {
 } from "../../src/form-file-contract";
 import {
   studioCollectionQuerySchema,
+  hierarchyParams,
   type StudioCollectionQuery,
 } from "../../src/collection-query";
 import type { StudioMediaCounts } from "../../src/editor-contracts";
@@ -135,6 +137,12 @@ import type {
   TypeSchema,
 } from "./api-types";
 import { ApiError, apiErrorPayload } from "./api-errors";
+import {
+  libraryViewResult,
+  type LibraryViewMode,
+  type LibraryPage,
+  libraryPageSize,
+} from "../../src/library-view-contract";
 
 /**
  * Typed client for the Studio editor API served by plugins/studio.
@@ -189,6 +197,10 @@ export function jsonWrite(
   };
 }
 
+import {
+  librarySelectionSchema,
+  type LibraryContext,
+} from "../../src/library-context";
 import {
   preferenceSchema,
   type RoomPreference,
@@ -434,6 +446,7 @@ export class StudioApi {
   async fetchWorkspace(
     id: string,
     query: Readonly<Record<string, string | number | undefined>> = {},
+    actor?: { principal: string; signal: AbortSignal },
   ): Promise<StudioWorkspaceData> {
     const search = new URLSearchParams({ id });
     for (const [key, value] of Object.entries(query)) {
@@ -441,7 +454,16 @@ export class StudioApi {
     }
     const { workspace } = await this.requestJson<{
       workspace: StudioWorkspaceData;
-    }>(this.path(`workspace?${search.toString()}`));
+    }>(
+      this.path(`workspace?${search.toString()}`),
+      actor
+        ? {
+            headers: { "X-Studio-Principal": actor.principal },
+            cache: "no-store",
+            signal: actor.signal,
+          }
+        : undefined,
+    );
     return workspace;
   }
 
@@ -467,25 +489,94 @@ export class StudioApi {
     );
   }
 
+  async saveLibraryContext(
+    principal: string,
+    selection: LibraryContext,
+  ): Promise<string> {
+    const init = jsonWrite(selection);
+    const headers = new Headers(init.headers);
+    headers.set("X-Studio-Principal", principal);
+    return z.object({ id: z.uuid() }).parse(
+      await this.requestJson<unknown>(this.path("library-context"), {
+        ...init,
+        headers,
+      }),
+    ).id;
+  }
+  async readLibraryContext(
+    principal: string,
+    id: string,
+    signal: AbortSignal,
+  ): Promise<{
+    selection: LibraryContext;
+    total: number;
+    modes: string[];
+    preview: { id: string; title: string }[];
+  }> {
+    return z
+      .object({
+        selection: librarySelectionSchema,
+        preview: z
+          .array(z.object({ id: z.string(), title: z.string() }))
+          .max(5),
+        total: z.number().int().nonnegative(),
+        modes: z.array(z.string()),
+      })
+      .parse(
+        await this.requestJson<unknown>(
+          this.path(`library-context?id=${encodeURIComponent(id)}`),
+          {
+            headers: { "X-Studio-Principal": principal },
+            signal,
+            cache: "no-store",
+          },
+        ),
+      );
+  }
+  async fetchLibraryView(
+    entityType: string,
+    query: StudioCollectionQuery,
+    libraryView: string,
+    presentation: LibraryViewMode,
+    expectedUserId: string,
+    signal: AbortSignal,
+  ): Promise<LibraryPage> {
+    const params = hierarchyParams(entityType, {
+      ...query,
+      limit: libraryPageSize,
+    });
+    params.set("libraryView", libraryView);
+    params.set("presentation", presentation);
+    const data = await this.requestJson<unknown>(
+      this.path(`hierarchy?${params.toString()}`),
+      {
+        signal,
+        cache: "no-store",
+        headers: { "X-Studio-Principal": expectedUserId },
+      },
+    );
+    return libraryViewResult.parse(data);
+  }
+
   async fetchEntities(
     entityType: string,
     query: StudioCollectionQuery = studioCollectionQuerySchema.parse({}),
+    actor?: { principal: string; signal: AbortSignal },
   ): Promise<EntityPage> {
-    const page = studioCollectionQuerySchema.parse(query);
-    const params = new URLSearchParams({
-      type: entityType,
-      offset: String(page.offset),
-      limit: String(page.limit),
-    });
-    if (page.prefix) params.set("prefix", JSON.stringify(page.prefix));
-    if (page.scope !== "folder") params.set("scope", page.scope);
-    if (page.q) params.set("q", page.q);
-    if (page.visibility !== "all") params.set("visibility", page.visibility);
-    if (page.status) params.set("status", page.status);
-    if (page.sort !== "updated-desc") params.set("sort", page.sort);
-    return this.requestJson<EntityPage>(
+    const params = hierarchyParams(entityType, query);
+    const page = await this.requestJson<EntityPage>(
       this.path(`hierarchy?${params.toString()}`),
+      actor
+        ? {
+            headers: { "X-Studio-Principal": actor.principal },
+            cache: "no-store",
+            signal: actor.signal,
+          }
+        : undefined,
     );
+    if (query.projectId !== undefined && page.project?.id !== query.projectId)
+      throw new Error("Project selection unavailable");
+    return page;
   }
 
   /**
@@ -1041,6 +1132,19 @@ export class StudioApi {
     const query = new URLSearchParams({ type: entityType, id: entityId });
     return entryCommentsSchema.parse(
       await this.requestJson<unknown>(this.path(`comments?${query}`), {
+        signal,
+      }),
+    );
+  }
+
+  /** Resolves when something the reader can see changed since `seen`, or after a while. */
+  async waitForChanges(
+    seen: string | undefined,
+    signal: AbortSignal,
+  ): Promise<EntryNews> {
+    const query = new URLSearchParams(seen ? { seen } : {});
+    return entryNewsSchema.parse(
+      await this.requestJson<unknown>(this.path(`changes?${query}`), {
         signal,
       }),
     );

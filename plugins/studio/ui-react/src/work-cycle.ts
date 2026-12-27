@@ -1,5 +1,5 @@
 import type { EntitySummary as Row } from "./api";
-import { peopleOf, projectProgress } from "./project-home-model";
+import { activeCards, peopleOf, projectProgress } from "./project-home-model";
 export interface WorkProject {
   brief: Row;
   rows: Row[];
@@ -10,8 +10,7 @@ export function ids(values: unknown): string[] {
     : [];
 }
 function active(rows: Row[]): Row[] {
-  const p = projectProgress(rows);
-  return [...p.take, ...p.todo, ...p.doing];
+  return activeCards(rows, projectProgress(rows));
 }
 export interface Cycle {
   follow: Row[];

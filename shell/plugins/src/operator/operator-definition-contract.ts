@@ -27,6 +27,11 @@ import type {
 } from "./operator-context-contract";
 import type { StudioWorkspaceView } from "./operator-view-contract";
 import type {
+  LibrarySelectionRead,
+  StudioWorkspaceOpens,
+} from "../contracts/studio-workspace-contracts";
+import type { AnyReadDefinition } from "./read-definition-contract";
+import type {
   DashboardDigest,
   DashboardOperatorView,
 } from "./dashboard-operator-view-contract";
@@ -175,6 +180,23 @@ export function defineDashboardWidget<
   return Object.freeze(widget);
 }
 
+/**
+ * What the brain reads to answer about a page: one of the package's own
+ * reads, and the input for what the page shows at its URL state.
+ */
+export interface StudioWorkspaceAsk {
+  readonly read: AnyReadDefinition;
+  input(query: OperatorQueryReader): Readonly<Record<string, unknown>>;
+}
+
+/** A page's {@link StudioWorkspaceAsk}, its input held to what the read takes. */
+export function workspaceAskOf<TRead extends AnyReadDefinition>(
+  read: TRead,
+  input: (query: OperatorQueryReader) => z.input<TRead["input"]>,
+): StudioWorkspaceAsk {
+  return Object.freeze({ read, input });
+}
+
 export interface StudioWorkspaceDefinition<
   TId extends string = string,
   TDataSchema extends OperatorSchema = OperatorSchema,
@@ -199,6 +221,17 @@ export interface StudioWorkspaceDefinition<
    * state does not allow. Each step's action takes `{ entityType, entityId }`.
    */
   readonly lifecycle?: EntityLifecycleInput | undefined;
+  /**
+   * The kind of entry this workspace is the page for, and the query field that
+   * names the open one. Studio then opens such an entry here wherever it is
+   * opened from, so it has one page; its text is still edited in the editor.
+   */
+  readonly opens?: StudioWorkspaceOpens | undefined;
+  /**
+   * What the brain reads for a question about this page. Studio then offers
+   * Ask on it, about everything it shows and at the filters it stands on.
+   */
+  readonly ask?: StudioWorkspaceAsk | undefined;
   /**
    * The Studio section the workspace belongs to; Brain when none is named.
    * Studio fixes the sections, so a plugin places its page in one of them.
@@ -253,6 +286,11 @@ export interface StudioWorkspaceDefinition<
           readonly reading: OperatorReading;
         },
       ) => z.input<TDataSchema> | Promise<z.input<TDataSchema>>;
+      readonly loadLibrary?: (
+        context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
+          readonly read: LibrarySelectionRead;
+        },
+      ) => Promise<void>;
       readonly listEntityTypes?:
         | ((
             context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
@@ -307,6 +345,11 @@ interface StudioWorkspaceExecutor<
       readonly reading: OperatorReading;
     },
   ) => z.input<TDefinition["data"]> | Promise<z.input<TDefinition["data"]>>;
+  readonly loadLibrary?: (
+    context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
+      readonly read: LibrarySelectionRead;
+    },
+  ) => Promise<void>;
   readonly listEntityTypes?:
     | ((
         context: OperatorBaseContext<TConfig, TState, TAccountSettings> & {
@@ -488,6 +531,13 @@ export function defineStudioWorkspace<
     actions: freeze(definition.actions),
     bind(_context, input) {
       if (
+        Boolean(workspace.lifecycle?.libraryViews) !==
+        Boolean(input.loadLibrary)
+      )
+        throw new Error(
+          `Studio workspace "${workspace.id}" must bind its declared Library views`,
+        );
+      if (
         (workspace.entityCatalog !== undefined) !==
         (input.listEntityTypes !== undefined)
       ) {
@@ -524,6 +574,7 @@ export function defineStudioWorkspace<
         [studioWorkspaceExecutor]: Object.freeze({
           ...(input.authorize ? { authorize: input.authorize } : {}),
           load: input.load,
+          ...(input.loadLibrary && { loadLibrary: input.loadLibrary }),
           ...(input.listEntityTypes
             ? { listEntityTypes: input.listEntityTypes }
             : {}),

@@ -409,8 +409,17 @@ const readerRemarkPlugins = [
   ...Object.values(defaultRemarkPlugins),
   wikiLinkRemarkPlugin(getStudioRouterBasePath),
 ];
-const chatComponents: Components = structuralComponents;
-const chatProseComponents: Components = { a: MarkdownLink };
+/** Lists keep their marks inside the column the answer stands in. */
+const chatLists: Components = {
+  ul: ({ node: _node, className, ...props }) => (
+    <ul {...props} className={classes(className ?? "", s.chatList)} />
+  ),
+  ol: ({ node: _node, className, ...props }) => (
+    <ol {...props} className={classes(className ?? "", s.chatList)} />
+  ),
+};
+const chatComponents: Components = { ...structuralComponents, ...chatLists };
+const chatProseComponents: Components = { a: MarkdownLink, ...chatLists };
 const assistComponents: Components = {
   ...structuralComponents,
   p: ({ node: _node, className, ...props }) => (

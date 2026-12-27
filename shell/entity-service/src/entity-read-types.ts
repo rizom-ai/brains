@@ -123,6 +123,8 @@ export interface ListEntitiesRequest {
 
 export interface QueryEntityHierarchyRequest {
   entityType: string;
+  /** Exact membership in a registered grouping, intersected with the caller's read scope. */
+  membership?: { grouping: string; value: string } | undefined;
   /** Null/omitted means the collection root; segments identify stored identity. */
   prefix?: EntityIdPathInput | null | undefined;
   /** Search matching entries throughout the prefix; no folder rows in this mode. */

@@ -12,6 +12,10 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { AppFetchProvider, type AppFetch } from "@brains/app-ui-react";
 import { StudioChatWorkspace } from "./studio-chat-workspace";
+import { PrivateSelection } from "./private-selection";
+import { StudioApiProvider } from "./studio-api-context";
+import { StudioApi } from "./api";
+import { createStudioQueryClient } from "./query-client";
 import { OPEN_STUDIO_PALETTE_EVENT } from "./palette-events";
 import type { ChatCard } from "@brains/contracts/chat";
 import { StudioChatDraftStore } from "./studio-chat-drafts";
@@ -160,6 +164,81 @@ async function mountChat(
   );
   await settle();
 }
+
+it("drops a private preview when the provider disappears while the tab is away", async () => {
+  document.body.setAttribute("data-studio-root", "");
+  document.body.setAttribute("data-studio-principal-id", "reader");
+  queryClient = createStudioQueryClient();
+  let removed = false;
+  const provider = "visiting:shows",
+    entityType = "exhibition";
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (): Promise<Response> =>
+      removed
+        ? Response.json({ error: "Unavailable" }, { status: 404 })
+        : Response.json({
+            selection: {
+              provider,
+              entityType,
+              mode: "list",
+              query: { scope: "collection" },
+            },
+            total: 1,
+            modes: ["list", "board"],
+            preview: [{ id: "river", title: "River voices" }],
+          }),
+  });
+  await act(async () =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(StudioApiProvider, {
+          api,
+          children: createElement(PrivateSelection, {
+            id: crypto.randomUUID(),
+            session: "private",
+            question: "",
+            navigate: () => {},
+            workspaces: [
+              {
+                id: provider,
+                pluginId: "visiting",
+                label: "Exhibitions",
+                rendererName: "DeclarativeOperatorWorkspace",
+                priority: 1,
+                permission: "trusted",
+                section: "library",
+                entityTypes: [],
+                lifecycle: {
+                  entityType,
+                  initial: "open",
+                  field: "status",
+                  states: [{ id: "open", label: "Open" }],
+                  steps: [],
+                  libraryViews: { version: 1, board: true },
+                },
+              },
+            ],
+          }),
+        }),
+      ),
+    ),
+  );
+  await untilShown(
+    () => document.body.textContent.includes("River voices"),
+    "the private preview",
+  );
+  removed = true;
+  await act(async () => queryClient.getQueryCache().onFocus());
+  await untilShown(
+    () => document.body.textContent.includes("Private selection unavailable"),
+    "the revoked selection",
+    500,
+  );
+  expect(document.body.textContent).not.toContain("River voices");
+});
 
 describe("sharing a chat", () => {
   const ada = { id: "ada", name: "Ada Vale", you: true };

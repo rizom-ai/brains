@@ -9,8 +9,15 @@ import { isRawEntityType } from "./config";
 import { STUDIO_THUMBNAIL_WIDTH } from "./studio-thumbnail";
 import { entryAccessFields } from "./access-fields";
 import { getTypeCapabilities } from "./editor-access";
+import { toStudioWorkspaceActor } from "./editor-access";
+import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { readLibraryView } from "./library-view";
 import { splitEntityContent } from "./editor-content";
-import { type StudioRequestAccess } from "./editor-contracts";
+import type {
+  EditorRouteOptions,
+  StudioRequestAccess,
+} from "./editor-contracts";
+import { projectMembership } from "./project-selection";
 import { jsonResponse } from "./editor-response";
 import { otherBrainsDisclosure } from "./other-brains";
 import { sharingDisclosure } from "./record-sharing";
@@ -249,6 +256,11 @@ export async function handleGetEntities(
   if (!query.success) {
     return jsonResponse({ error: "Invalid entity page" }, 400);
   }
+  if (query.data.projectId !== undefined)
+    return jsonResponse(
+      { error: "Use the Library for project selections" },
+      400,
+    );
 
   const filter = {
     ...(await ownView(context, access)),
@@ -309,7 +321,9 @@ export async function handleGetEntityHierarchy(
   context: StudioContext,
   request: Request,
   access: StudioRequestAccess,
+  registry?: StudioWorkspaceRegistry,
   memberCounts?: MemberCounts,
+  getDefinitions?: EditorRouteOptions["getGroupingDefinitions"],
 ): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const entityType = params.get("type");
@@ -317,13 +331,33 @@ export async function handleGetEntityHierarchy(
     return jsonResponse({ error: "type query parameter is required" }, 400);
   if (!(await getTypeCapabilities(context, entityType, access)))
     return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
+  const principal = request.headers.get("X-Studio-Principal");
+  if (
+    (principal !== null || params.has("projectId")) &&
+    principal !== access.principal.userId
+  )
+    return jsonResponse({ error: "Selection unavailable" }, 404);
   const query = studioCollectionQuerySchema.safeParse(
     studioCollectionQueryFromParams(params),
   );
   if (!query.success)
     return jsonResponse({ error: "Invalid folder query" }, 400);
-  const { prefix, scope, q, visibility, status, sort, limit, offset } =
+  const { prefix, scope, q, visibility, status, sort, limit, offset, place } =
     query.data;
+  const metadata: Record<string, string> = status ? { status } : {};
+  if (place) {
+    if (params.getAll("place").length !== 1)
+      return jsonResponse({ error: "Invalid place" }, 400);
+    const workspaces = await registry?.listDescriptors(
+      toStudioWorkspaceActor(access),
+    );
+    const field = workspaces?.find(
+      (w) => w.lifecycle?.entityType === entityType,
+    )?.lifecycle?.libraryViews?.map?.place;
+    if (!field || field === "status")
+      return jsonResponse({ error: "Place filter unavailable" }, 404);
+    metadata[field] = place;
+  }
   const view = await ownView(context, access);
   const base: HierarchyQueryBase = {
     ...view,
@@ -331,7 +365,7 @@ export async function handleGetEntityHierarchy(
     filter: {
       ...(q && { contentContains: q, currentOnly: status !== "superseded" }),
       ...(visibility !== "all" && { visibility }),
-      ...(status && { metadata: { status } }),
+      ...((status || place) && { metadata }),
     },
     sortFields: [
       {
@@ -381,6 +415,47 @@ export async function handleGetEntityHierarchy(
     )) ?? null;
   try {
     const contained = await containedTypeOf(context, entityType, access);
+    let project;
+    if (params.has("projectId")) {
+      const [id, ...extra] = params.getAll("projectId");
+      if (
+        !id ||
+        extra.length ||
+        scope !== "collection" ||
+        prefix ||
+        contained !== undefined ||
+        params.getAll("scope").length !== 1 ||
+        params.getAll("type").length !== 1
+      )
+        return jsonResponse({ error: "Invalid project selection" }, 400);
+      const membership = await projectMembership(
+        context,
+        access,
+        getDefinitions,
+        view,
+        id,
+        entityType,
+      );
+      if (membership instanceof Response) return membership;
+      project = { id, ...membership };
+      base.membership = {
+        grouping: membership.grouping,
+        value: membership.value,
+      };
+    }
+    if (params.has("libraryView") || params.has("presentation")) {
+      if (contained !== undefined)
+        return jsonResponse({ error: "View unavailable" }, 404);
+      return await readLibraryView(
+        context,
+        registry,
+        access,
+        request,
+        entityType,
+        base,
+        query.data,
+      );
+    }
     if (contained !== undefined) {
       const page = await containerPage(context, {
         container: entityType,
@@ -434,6 +509,7 @@ export async function handleGetEntityHierarchy(
       prefix: page.prefix,
       folders: titled.folders,
       total: page.totalEntities,
+      ...(project && { project }),
       entities: page.entities.map(summaryOf(await countsOf(page.entities))),
       ...(titled.trail.some((title) => title !== null) && {
         trail: titled.trail,

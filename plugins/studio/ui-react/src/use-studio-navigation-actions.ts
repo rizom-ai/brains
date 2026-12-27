@@ -1,3 +1,4 @@
+import { isRecord } from "@brains/utils/is-record";
 import type { RuntimeOperatorLaunchIntent } from "@brains/sdk/internal/service-runtime";
 import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import { useCallback } from "react";
@@ -11,6 +12,7 @@ import {
   createStudioCreatePrefillState,
   inboxSource,
 } from "../../src/create-prefill-contract";
+import { stageInboxNote } from "./create-prefill";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
@@ -29,6 +31,8 @@ import {
 } from "../../src/chat-handoff-contract";
 import { type StudioWorkspaceQuery } from "./queries";
 import {
+  isSamePath,
+  initialWorkspaceUrlQuery,
   navigateInboxQuery,
   replaceWorkspaceUrlQuery,
   workspaceUrlHref,
@@ -46,10 +50,19 @@ import type {
   TypeSchema,
 } from "./api";
 
+/** Opens a workspace, at the part of it the query names. */
+export type SelectWorkspace = (
+  workspaceId: string,
+  query?: StudioWorkspaceQuery,
+) => void;
+
 export interface PendingOpenState {
   pathname: string;
   save: SaveState;
 }
+
+/** Asks for the editor where an entry has a page of its own. */
+export const IN_EDITOR = "in=editor";
 
 export interface StudioNavigationActionsInput {
   history: RouterHistory;
@@ -83,7 +96,7 @@ export interface StudioNavigationActions {
   openWorkspaceLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
   selectEntityType: (entityType: string) => void;
   changeEntityPage: (offset: number) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
   selectFolder: (prefix: EntityIdPath | null) => void;
   /** Open a new entry, filled from the starter named, if any. */
   startCreate: (starter?: string) => void;
@@ -119,14 +132,23 @@ export function useStudioNavigationActions(
     (nextEntityType: string, id: string): void => {
       const pathname = studioEntityPath(studioBasePath, nextEntityType, id);
       pendingOpenState.current = { pathname, save: { kind: "idle" } };
-      history.push(pathname, {
+      // From the entry's own page, a link to it asks for the editor.
+      const own = workspaces.some(
+        (workspace) =>
+          workspace.opens?.entityType === nextEntityType &&
+          isSamePath(
+            studioWorkspacePath(studioBasePath, workspace.id),
+            window.location.pathname,
+          ),
+      );
+      history.push(own ? `${pathname}?${IN_EDITOR}` : pathname, {
         studioCollectionPath: studioCollectionPath(
           studioBasePath,
           nextEntityType,
         ),
       });
     },
-    [studioBasePath, history],
+    [studioBasePath, history, workspaces],
   );
 
   const captureInboxAsNote = useCallback(
@@ -138,13 +160,16 @@ export function useStudioNavigationActions(
     ): void => {
       history.push(
         studioCreatePath(studioBasePath, "note"),
-        createStudioCreatePrefillState({
-          title,
-          source: inboxSource(
-            `entity://${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
-          ),
-          body: summary,
-        }),
+        stageInboxNote(
+          createStudioCreatePrefillState({
+            title,
+            visibility: "restricted",
+            source: inboxSource(
+              `entity://${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`,
+            ),
+            body: summary,
+          }),
+        ),
       );
     },
     [studioBasePath, history],
@@ -302,8 +327,6 @@ export function useStudioNavigationActions(
                 trackSource: launch.sourceId,
                 trackType: launch.entityType,
                 trackId: launch.entityId,
-                trackTitle: launch.title.slice(0, 160),
-                trackSummary: (launch.summary ?? "").slice(0, 500),
               },
             ),
           );
@@ -360,11 +383,19 @@ export function useStudioNavigationActions(
   );
 
   const selectWorkspace = useCallback(
-    (workspaceId: string): void => {
+    (workspaceId: string, query: StudioWorkspaceQuery = {}): void => {
       history.push(
         workspaceId === STUDIO_CHAT_WORKSPACE_ID
-          ? studioChatWorkspacePath(studioBasePath)
-          : studioWorkspacePath(studioBasePath, workspaceId),
+          ? studioChatWorkspacePath(
+              studioBasePath,
+              typeof query["session"] === "string"
+                ? query["session"]
+                : undefined,
+            )
+          : workspaceUrlHref(
+              studioWorkspacePath(studioBasePath, workspaceId),
+              query,
+            ),
       );
       window.scrollTo({ top: 0, left: 0 });
     },
@@ -443,6 +474,47 @@ export function useStudioNavigationActions(
       canonicalUrlQuery?: StudioWorkspaceQuery,
     ): void => {
       const workspace = workspaces.find((entry) => entry.id === workspaceId);
+      // A tab can replace its entire provider query. The surrounding project's
+      // identity is not a provider filter and must survive that replacement.
+      if (workspace?.opens?.projectCalendar) {
+        const scope = initialWorkspaceUrlQuery(workspace, routeSearch)[
+          "projectScope"
+        ];
+        if (scope !== undefined) {
+          query = { ...query, projectScope: scope };
+          if (canonicalUrlQuery)
+            canonicalUrlQuery = { ...canonicalUrlQuery, projectScope: scope };
+        }
+      }
+      // An explicit change in the provider's own project picker leaves the
+      // Library binding. Card and owner changes must keep it intact.
+      if (
+        workspace?.lifecycle?.libraryViews?.projectBoard &&
+        query["projectKey"] !== undefined &&
+        query["project"] !== new URLSearchParams(routeSearch).get("project")
+      ) {
+        query = { ...query, projectKey: undefined, projectScope: undefined };
+        if (canonicalUrlQuery)
+          canonicalUrlQuery = {
+            ...canonicalUrlQuery,
+            projectKey: undefined,
+            projectScope: undefined,
+          };
+      }
+      // Back from an entry leads to where it was opened, not to the list its
+      // page happens to have.
+      const { opens } = workspace ?? {};
+      const state: unknown = history.location.state;
+      if (
+        opens &&
+        query[opens.queryKey] === undefined &&
+        new URLSearchParams(routeSearch).has(opens.queryKey) &&
+        isRecord(state) &&
+        typeof state["studioCollectionPath"] === "string"
+      ) {
+        history.push(state["studioCollectionPath"]);
+        return;
+      }
       let urlSearch = workspace?.urlQuery === true ? routeSearch : undefined;
       if (workspace?.urlQuery === true && canonicalUrlQuery !== undefined) {
         const pathname = studioWorkspacePath(studioBasePath, workspaceId);

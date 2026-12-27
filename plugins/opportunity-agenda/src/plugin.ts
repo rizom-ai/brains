@@ -25,6 +25,7 @@ import {
   agendaPass,
   agendaPursue,
   agendaRead,
+  agendaReword,
   agendaSubmit,
   agendaWin,
   type AgendaHandlers,
@@ -55,7 +56,7 @@ export interface OpportunityAgendaState {
 
 /** Where the agent reads and moves opportunities: the agenda's own tools. */
 const AGENDA_INSTRUCTIONS =
-  "Read the opportunity agenda for ids, statuses and suggested calls. On each follow-up, look up the record again and copy its exact id for reads and moves; never derive it from the title. Move records through their lifecycle, not a generic update. To pass, ask why if the user hasn't given a reason. To verify a decision, read the saved record: only passedReason records why they passed, never a suggestion. Recording a next step or decision date does not move a record.";
+  "Read the opportunity agenda for ids, statuses and suggested calls. On each follow-up, look up the record again and copy its exact id for reads and moves; never derive it from the title. Move records through their lifecycle and change their words with reword, not a generic update. To pass, ask why if the user hasn't given a reason. To verify a decision, read the saved record with system_get: only passedReason records why they passed, never a suggestion. Recording a next step or decision date does not move a record.";
 
 const opportunityAgendaConfigSchema: z.ZodObject<Record<never, never>> =
   z.object({});
@@ -247,6 +248,9 @@ export const opportunityAgendaPackage: ServicePackageDefinition<
           ),
           agendaDecideBy.bind(context, ({ caller, input }) =>
             handlers.decideBy(caller, input),
+          ),
+          agendaReword.bind(context, ({ caller, input }) =>
+            handlers.reword(caller, input),
           ),
         ];
       },

@@ -102,13 +102,52 @@ test("New card keeps every field after refusal, supports discard, and clears onl
     })
     .catch((error: unknown) => error);
   expect(failure).toEqual(new Error("Offline"));
-  expect(notes.readNewCard()).toEqual({ fields, saving: false });
+  expect(notes.readNewCard()).toEqual({
+    fields,
+    saving: false,
+    uncertain: true,
+  });
   expect(new StudioNoteDrafts().hasDrafts()).toBe(false);
   notes.discardNewCard();
   expect(notes.hasDrafts()).toBe(false);
   notes.updateNewCard("title", "Next");
   await notes.submitNewCard(async () => ({}));
   expect(notes.readNewCard().fields).toEqual({});
+  expect(notes.hasDrafts()).toBe(false);
+});
+
+test("project card drafts stay with the signed-in person, exact binding and audience after a lost receipt", async () => {
+  const notes = new StudioNoteDrafts();
+  const scope = JSON.stringify([
+    "alex",
+    "initiatives",
+    "Harbor + Fair #2",
+    "shared",
+  ]);
+  notes.updateNewCard("title", "Listen", scope);
+  expect(notes.readNewCard().fields).toEqual({});
+  expect(notes.hasDrafts()).toBe(true);
+  for (const other of [
+    ["sam", "initiatives", "Harbor + Fair #2", "shared"],
+    ["alex", "projects", "Harbor + Fair #2", "shared"],
+    ["alex", "initiatives", "Harbor + Fair #2", "public"],
+    ["alex", "initiatives", "Other", "shared"],
+  ])
+    expect(notes.readNewCard(JSON.stringify(other)).fields).toEqual({});
+  let calls = 0;
+  await expect(
+    notes.submitNewCard(async () => {
+      calls++;
+      throw new Error("Disconnected");
+    }, scope),
+  ).rejects.toThrow();
+  expect(notes.readNewCard(scope)).toMatchObject({
+    fields: { title: "Listen" },
+    saving: false,
+    uncertain: true,
+  });
+  expect(calls).toBe(1);
+  notes.discardNewCard(scope);
   expect(notes.hasDrafts()).toBe(false);
 });
 

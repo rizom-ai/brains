@@ -34,6 +34,7 @@ import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runti
 import { jsonResponse } from "./editor-response";
 import { studioRouteGuards } from "./editor-route-guard";
 import { commentsRoutes } from "./comments-routes";
+import { changeRoutes } from "./change-routes";
 import { roomsRoutes } from "./rooms-routes";
 import { sharingRoutes } from "./sharing-routes";
 import { readStudioAssetManifest, serveStudioAsset } from "./studio-assets";
@@ -89,6 +90,8 @@ import type {
   EditorRouteOptions,
 } from "./editor-contracts";
 import type { StudioContext } from "./studio-context";
+import { ownView } from "./group-notes";
+import { projectMembership } from "./project-selection";
 
 export type {
   StudioRequestAccess,
@@ -341,6 +344,9 @@ export function createEditorRoutes(
       roomPlan: options.roomPlan,
     }),
     ...commentsRoutes({ api, getContext }),
+    ...(options.changes
+      ? changeRoutes({ api, getContext, feed: options.changes })
+      : []),
     ...cleanupRoutes({
       api,
       getContext,
@@ -447,7 +453,13 @@ export function createEditorRoutes(
       "workspace",
       { level: "active" },
       async (request, access): Promise<Response> => {
-        return handleGetWorkspace(workspaceRegistry, request, access);
+        return handleGetWorkspace(
+          workspaceRegistry,
+          request,
+          access,
+          getContext(),
+          options.getGroupingDefinitions,
+        );
       },
     ),
     api(
@@ -662,6 +674,18 @@ export function createEditorRoutes(
           : jsonResponse({ error: "Not a collection" }, 404);
       },
     ),
+    ...(["GET", "POST"] as const).map((method) =>
+      api(
+        method,
+        "library-context",
+        method === "POST"
+          ? { level: "trusted", sameOrigin: "json" }
+          : { level: "trusted" },
+        async (request, access): Promise<Response> =>
+          options.libraryReader?.handle(request, access.principal) ??
+          new Response("Private selections unavailable", { status: 404 }),
+      ),
+    ),
     api(
       "GET",
       "hierarchy",
@@ -672,6 +696,7 @@ export function createEditorRoutes(
           context,
           request,
           access,
+          workspaceRegistry,
           (type, entities) =>
             collectionMemberCounts(
               {
@@ -683,6 +708,7 @@ export function createEditorRoutes(
               type,
               entities,
             ),
+          options.getGroupingDefinitions,
         );
       },
     ),
@@ -908,6 +934,8 @@ async function handleGetWorkspace(
   workspaceRegistry: StudioWorkspaceRegistry,
   request: Request,
   access: StudioRequestAccess,
+  context: StudioContext,
+  definitions: EditorRouteOptions["getGroupingDefinitions"],
 ): Promise<Response> {
   const searchParams = new URL(request.url).searchParams;
   const id = searchParams.get("id");
@@ -926,15 +954,58 @@ async function handleGetWorkspace(
   }
 
   try {
+    const query = workspaceQueryFromSearchParams(searchParams);
+    let project;
+    if (searchParams.has("projectScope")) {
+      const [scope, ...extra] = searchParams.getAll("projectScope");
+      const calendar = workspace.opens?.projectCalendar;
+      const type = calendar
+        ? workspace.opens?.entityType
+        : workspace.lifecycle?.libraryViews?.projectBoard
+          ? workspace.lifecycle.entityType
+          : undefined;
+      const unavailable = (): Response =>
+        jsonResponse({ error: "Project view unavailable" }, 404);
+      if (
+        !scope ||
+        extra.length ||
+        searchParams.getAll("id").length !== 1 ||
+        !type ||
+        request.headers.get("X-Studio-Principal") !== access.principal.userId
+      )
+        return unavailable();
+      const membership = await projectMembership(
+        context,
+        access,
+        definitions,
+        await ownView(context, access),
+        scope,
+        type,
+      );
+      if (membership instanceof Response) return membership;
+      project = { id: scope, ...membership };
+      if (calendar)
+        query["projectScope"] = JSON.stringify({
+          grouping: membership.grouping,
+          value: membership.value,
+        });
+      else {
+        if (
+          query["project"] !== membership.value ||
+          query["projectKey"] !== membership.grouping ||
+          searchParams.getAll("project").length !== 1 ||
+          searchParams.getAll("projectKey").length !== 1
+        )
+          return unavailable();
+        delete query["projectScope"];
+      }
+    }
     return jsonResponse({
       workspace: {
         id: workspace.id,
         rendererName: workspace.rendererName,
-        data: await workspace.dataProvider(
-          actor,
-          workspaceQueryFromSearchParams(searchParams),
-          request.signal,
-        ),
+        ...(project && { project }),
+        data: await workspace.dataProvider(actor, query, request.signal),
       },
     });
   } catch (error) {
