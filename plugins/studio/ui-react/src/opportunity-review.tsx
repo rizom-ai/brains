@@ -51,6 +51,7 @@ export function OpportunityReview({
   });
   const entry = record.data;
   const name = String(entry?.frontmatter["title"] ?? "").slice(0, 160);
+  const nextStep = entry?.frontmatter["nextStep"];
   const allowed = group.rules?.values;
   const [binding, setValue] = useState("");
   const cardsEnabled = hasBoard && group.types.includes("action-item");
@@ -228,6 +229,12 @@ export function OpportunityReview({
             opportunity stay restricted. Existing records with this exact value
             will appear in the project.
           </p>
+          {cardsEnabled && typeof nextStep === "string" && nextStep.trim() ? (
+            <p>
+              Its next step, “{nextStep.trim()}”, will be in the project’s Tasks
+              for whoever can read the opportunity.
+            </p>
+          ) : null}
           {visibility && draft.cards.length > 0 ? (
             <>
               <h2 className={css("", s.subheading)}>First tasks</h2>

@@ -26,6 +26,7 @@ import {
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import { z } from "@brains/utils/zod";
 import { capitalize, truncateText } from "@brains/utils/string-utils";
+import { waitingContributions } from "./waiting-contributions";
 import { entityDisplayTitle } from "./entity-display-title";
 import { entityTypeLabels, type EntityDisplayLabel } from "./config";
 import {
@@ -625,18 +626,18 @@ async function homeAttentionCount(
   input: HomeSourcesInput,
   actor: StudioWorkspaceActor,
 ): Promise<number> {
-  const [workspaceAttention, loaded] = await Promise.all([
+  const [workspaceAttention, contributions] = await Promise.all([
     input.workspaces?.listAttention(actor) ?? [],
     input.registry.load(actor),
   ]);
-  const own = input.workspaces?.pluginsWithAttention() ?? new Set<string>();
   return (
     workspaceAttention.reduce((total, entry) => total + entry.items.length, 0) +
-    loaded.filter(
-      (source) =>
-        !own.has(source.contribution.pluginId) &&
-        (source.attention > 0 || source.failed),
-    ).length +
+    waitingContributions({
+      workspaceAttention,
+      contributions,
+      pluginsWithAttention:
+        input.workspaces?.pluginsWithAttention() ?? new Set(),
+    }).length +
     input.registry.listActivity().filter((item) => item.tone === "error").length
   );
 }

@@ -3,6 +3,7 @@ import {
   actionItemStatusSchema,
   type ActionItemStatus,
   ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   formatAge,
   actionItemCapturedAt,
   actionItemSource,
@@ -71,6 +72,7 @@ const actionItemsWidget = defineDashboardWidget({
     ],
     // Open work is the board's business; a blocker is what needs someone.
     attention: data.blockedCount,
+    attentionInInbox: ACTION_ITEM_INBOX_SOURCE,
   }),
   view: ({ data }) => ({
     blocks: [

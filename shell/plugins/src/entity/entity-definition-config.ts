@@ -52,6 +52,16 @@ const entityDateSchema: EntityDateSchema = z.strictObject({
   statuses: z.array(z.string().min(1)).min(1).optional(),
 });
 
+type EntityNextStepSchema = z.ZodObject<
+  { field: z.ZodString; statuses: z.ZodOptional<z.ZodArray<z.ZodString>> },
+  z.core.$strict
+>;
+
+const entityNextStepSchema: EntityNextStepSchema = entityDateSchema.pick({
+  field: true,
+  statuses: true,
+});
+
 /**
  * The entity-type settings a declaration may set: main's `EntityTypeConfig`
  * minus `classification`. Every key is optional, and an omitted key keeps
@@ -99,6 +109,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     consumesSources: FieldNamesSchema;
     supersedesSources: FieldNamesSchema;
     dates: z.ZodOptional<z.ZodArray<EntityDateSchema>>;
+    nextStep: z.ZodOptional<EntityNextStepSchema>;
     freezesReferences: z.ZodOptional<
       z.ZodObject<
         {
@@ -172,6 +183,8 @@ export const entityDefinitionConfigSchema: z.ZodObject<
       "Declare each date once.",
     )
     .optional(),
+  /** What is to be done next about a record, which Tasks shows. */
+  nextStep: entityNextStepSchema.optional(),
   freezesReferences: z
     .strictObject({
       field: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),

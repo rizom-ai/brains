@@ -11,6 +11,7 @@ import {
   dueSoon,
   OPEN_STATUSES,
   opportunityMetadataSchema,
+  PURSUED_STATUSES,
   statusDate,
   today,
   waitingOn,
@@ -105,6 +106,8 @@ export const opportunity: EntityDefinition<
           statuses: ["submitted"],
         },
       ],
+      // Until then it is a lead to judge; after, it waits on them.
+      nextStep: { field: "nextStep", statuses: [...PURSUED_STATUSES] },
       freezesReferences: {
         field: "applications",
         statuses: ["submitted", "won", "lost"],
