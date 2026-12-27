@@ -11,7 +11,8 @@ import {
 } from "@brains/opportunity-pipeline";
 import { capitalize } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
-import type { AgendaEntityService } from "./agenda-context";
+import type { AgendaContext, AgendaEntityService } from "./agenda-context";
+import { agendaScope } from "./agenda-projects";
 import {
   BOARD_STATUSES,
   COLUMN_LIMIT,
@@ -73,6 +74,7 @@ const REACH: readonly { status: OpportunityStatus; label: string }[] = [
 export function agendaLoaderOf(
   service: AgendaEntityService,
   now: () => Date,
+  context?: AgendaContext,
 ): (
   caller: OperatorCaller | null,
   asked: z.output<typeof agendaQuerySchema>,
@@ -270,18 +272,43 @@ export function agendaLoaderOf(
     };
   };
 
-  const list = (
+  const list = async (
     status: OpportunityStatus,
     visibilityScope: Scope,
-  ): ReturnType<AgendaEntityService["listEntities"]> =>
-    service.listEntities({
-      entityType: OPPORTUNITY,
-      options: {
-        filter: { metadata: { status }, visibilityScope },
-        sortFields: [{ field: "updated", direction: "desc" }],
-        limit: STATUS_LIMIT,
-      },
-    });
+  ): Promise<Awaited<ReturnType<AgendaEntityService["listEntities"]>>> => {
+    const filter = { metadata: { status }, visibilityScope };
+    const records: Awaited<ReturnType<AgendaEntityService["listEntities"]>> =
+      [];
+    const seen = new Set<string>();
+    for (;;) {
+      const page = await service.listEntities({
+        entityType: OPPORTUNITY,
+        options: {
+          filter,
+          sortFields: [{ field: "updated", direction: "desc" }],
+          limit: STATUS_LIMIT,
+          offset: records.length,
+        },
+      });
+      for (const record of page) {
+        if (seen.has(record.id))
+          throw new Error("Opportunity selection changed. Refresh to retry.");
+        seen.add(record.id);
+        records.push(record);
+      }
+      if (page.length < STATUS_LIMIT) break;
+    }
+    if (
+      records.length >= STATUS_LIMIT &&
+      records.length !==
+        (await service.countEntities({
+          entityType: OPPORTUNITY,
+          options: { filter },
+        }))
+    )
+      throw new Error("Incomplete opportunity selection");
+    return records;
+  };
 
   /** The record asked for by id, whatever its status. */
   const openedRecord = async (
@@ -348,13 +375,29 @@ export function agendaLoaderOf(
     const visibilityScope = permissionToVisibilityScope(caller.permission);
     const day = today(now());
     const types = new Set(service.getEntityTypes());
+    const scope = context
+      ? await agendaScope(context, caller, asked.project)
+      : undefined;
+    const members = scope?.members;
+    if (
+      asked.project !== undefined &&
+      (!members ||
+        [asked.opportunity, asked.triage].some(
+          (id) => id !== undefined && !members.has(id),
+        ))
+    )
+      throw new Error("Opportunity outside this project");
     const entities = (
       await Promise.all(
         opportunityStatusSchema.options.map((status) =>
           list(status, visibilityScope),
         ),
       )
-    ).flat();
+    )
+      .flat()
+      .filter((entity) => !members || members.has(entity.id));
+    if (new Set(entities.map((e) => e.id)).size !== entities.length)
+      throw new Error("Opportunity selection changed. Refresh to retry.");
     const all = entities.flatMap(asRecord);
     const lens = lensSchema.safeParse(asked.lens);
     const show = showSchema.safeParse(asked.show);
@@ -478,6 +521,8 @@ export function agendaLoaderOf(
 
     return {
       today: day,
+      ...(asked.project !== undefined && { project: asked.project }),
+      ...(scope?.choices.length && { projectChoices: scope.choices }),
       ...(lens.success ? { lens: lens.data } : {}),
       ...(show.success ? { show: show.data } : {}),
       lensCounts: LENSES.map(({ value, kinds }) => ({

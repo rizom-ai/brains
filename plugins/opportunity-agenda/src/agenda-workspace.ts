@@ -100,7 +100,7 @@ function agendaOf(
 } {
   const now = (): Date => deps.now?.() ?? new Date();
   const service = context.entityService;
-  const load = agendaLoaderOf(service, now);
+  const load = agendaLoaderOf(service, now, context);
   const { move, done, decideBy, reword } = agendaWritesOf(service, now);
 
   /**
@@ -111,14 +111,35 @@ function agendaOf(
     caller: OperatorCaller | null,
     input: z.output<typeof readInput>,
   ): Promise<z.input<typeof readOutput>> => {
-    const data = await load(caller, {
-      ...input,
-      ...(input.q || input.status ? { view: "list" } : {}),
-      offset: 0,
-    });
+    const { present, ...asked } = input;
+    const listOnly = Boolean(input.q ?? input.status ?? input.sort);
+    const view = input.view ?? (listOnly ? "list" : "agenda");
+    if ((listOnly && view !== "list") || (present && input.opportunity))
+      throw new Error(
+        "Choose List for search, status or due order. Open a record separately.",
+      );
+    const data = await load(caller, { ...asked, view, offset: 0 });
     const { shown } = data;
     return {
       today: data.today,
+      ...(data.projectChoices && { projectChoices: data.projectChoices }),
+      ...(present && {
+        pageView: {
+          query: Object.fromEntries(
+            Object.entries({ ...asked, view }).filter(
+              (entry): entry is [string, string] =>
+                typeof entry[1] === "string",
+            ),
+          ),
+          total:
+            shown?.list?.total ??
+            shown?.counts.reduce((a, b) => a + b, 0) ??
+            data.actNow.rows.length +
+              data.next.total +
+              data.decide.total +
+              data.waiting.total,
+        },
+      }),
       actNow: data.actNow,
       next: data.next,
       decide: { total: data.decide.total, rows: data.decide.rows },

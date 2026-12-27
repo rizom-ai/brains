@@ -373,7 +373,7 @@ describe("opportunities on one page", () => {
         status: "lost",
         lens: "grants",
       }).input,
-    ).toEqual({ q: "old", status: "lost", lens: "grants" });
+    ).toEqual({ view: "list", q: "old", status: "lost", lens: "grants" });
     // The agenda has no such filters, whatever its address still says.
     expect(
       registration.ask?.reading({ q: "old", status: "lost" }).input,

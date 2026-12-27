@@ -132,6 +132,7 @@ export const headStyles: Record<
     alignSelf: "center",
     justifySelf: "end",
     minWidth: 0,
+    maxWidth: "100%",
     "@media (max-width: 640px)": { gridColumn: "1 / -1", justifySelf: "start" },
   },
   row: {

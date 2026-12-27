@@ -176,12 +176,14 @@ export interface StudioWorkspaceReading {
 
 /** What the brain reads to answer about a page, and who may have it read. */
 export interface StudioWorkspaceAskSurface {
+  readonly presentTool?: string | undefined;
   readonly permission: UserPermissionLevel;
   reading(query: unknown): StudioWorkspaceReading;
 }
 
 type StudioWorkspaceAskSurfaceSchema = z.ZodObject<
   {
+    presentTool: z.ZodOptional<z.ZodString>;
     permission: z.ZodEnum<{
       public: "public";
       trusted: "trusted";
@@ -198,6 +200,7 @@ type StudioWorkspaceAskSurfaceSchema = z.ZodObject<
 const studioWorkspaceAskSurfaceSchema: StudioWorkspaceAskSurfaceSchema =
   z.strictObject({
     permission: z.enum(["public", "trusted", "admin"]),
+    presentTool: z.string().min(1).optional(),
     reading: z.custom<StudioWorkspaceAskSurface["reading"]>(
       (value) => typeof value === "function",
       { message: "Expected Studio workspace reading function" },

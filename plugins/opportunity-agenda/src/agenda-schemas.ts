@@ -380,7 +380,12 @@ const shownSchema: z.ZodObject<{
     .optional(),
 });
 
+const projectFilter = z.string().min(1).max(160);
+const projectChoice: z.ZodObject<{ value: z.ZodString; label: z.ZodString }> =
+  z.object({ value: projectFilter, label: z.string() });
 export const dataSchema: z.ZodObject<{
+  project: z.ZodOptional<z.ZodString>;
+  projectChoices: z.ZodOptional<z.ZodArray<typeof projectChoice>>;
   today: z.ZodString;
   lens: z.ZodOptional<typeof lensSchema>;
   show: z.ZodOptional<typeof showSchema>;
@@ -423,6 +428,8 @@ export const dataSchema: z.ZodObject<{
   themes: z.ZodArray<z.ZodString>;
 }> = z.object({
   /** Today, the date sent a Submitted move offers. */
+  project: projectFilter.optional(),
+  projectChoices: z.array(projectChoice).optional(),
   today: z.string(),
   lens: lensSchema.optional(),
   show: showSchema.optional(),
@@ -466,6 +473,7 @@ export type AgendaData = z.output<typeof dataSchema>;
  * URL. `listAsked` reads those of the list.
  */
 export const agendaQuerySchema: z.ZodObject<{
+  project: z.ZodOptional<z.ZodString>;
   view: z.ZodOptional<z.ZodString>;
   q: z.ZodOptional<z.ZodString>;
   status: z.ZodOptional<z.ZodString>;
@@ -476,6 +484,7 @@ export const agendaQuerySchema: z.ZodObject<{
   opportunity: z.ZodOptional<z.ZodString>;
   triage: z.ZodOptional<z.ZodString>;
 }> = z.object({
+  project: projectFilter.optional(),
   view: z.string().optional(),
   q: z.string().optional(),
   status: z.string().optional(),
@@ -510,13 +519,49 @@ export function listAsked({
   };
 }
 
-export const readInput: z.ZodObject<{
-  lens: z.ZodOptional<typeof lensSchema>;
-  show: z.ZodOptional<typeof showSchema>;
-  q: z.ZodOptional<z.ZodString>;
-  status: z.ZodOptional<typeof opportunityStatusSchema>;
-  opportunity: z.ZodOptional<z.ZodString>;
-}> = z.object({
+const perspective: z.ZodEnum<{
+  agenda: "agenda";
+  list: "list";
+  board: "board";
+}> = z.enum(["agenda", "list", "board"]);
+const pageView: z.ZodObject<
+  { query: z.ZodRecord<z.ZodString, z.ZodString>; total: z.ZodNumber },
+  z.core.$strict
+> = z.strictObject({
+  query: z.record(z.string(), z.string()),
+  total: z.number().int().nonnegative(),
+});
+export const readInput: z.ZodObject<
+  {
+    view: z.ZodOptional<typeof perspective>;
+    project: z.ZodOptional<z.ZodString>;
+    sort: z.ZodOptional<z.ZodLiteral<"due">>;
+    present: z.ZodOptional<z.ZodBoolean>;
+    lens: z.ZodOptional<typeof lensSchema>;
+    show: z.ZodOptional<typeof showSchema>;
+    q: z.ZodOptional<z.ZodString>;
+    status: z.ZodOptional<typeof opportunityStatusSchema>;
+    opportunity: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  view: perspective
+    .optional()
+    .describe(
+      "Agenda groups open work by next step; board shows open statuses; list includes closed records and supports search and order.",
+    ),
+  project: projectFilter
+    .optional()
+    .describe(
+      "Exact project grouping value from projectChoices, never infer from a title. Ask when ambiguous.",
+    ),
+  sort: z.literal("due").optional().describe("Due first, list only."),
+  present: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only true when explicitly asked to show or change the current page. Preserve the active project, lens and filters. Never for an information question.",
+    ),
   lens: lensSchema
     .optional()
     .describe("Only investments, grants and calls, or partners and clients."),
@@ -540,6 +585,8 @@ export const readInput: z.ZodObject<{
     ),
 });
 export const readOutput: z.ZodObject<{
+  pageView: z.ZodOptional<typeof pageView>;
+  projectChoices: z.ZodOptional<z.ZodArray<typeof projectChoice>>;
   today: z.ZodString;
   actNow: z.ZodObject<{
     rows: z.ZodArray<typeof rowSchema>;
@@ -554,6 +601,8 @@ export const readOutput: z.ZodObject<{
   open: z.ZodOptional<typeof focusSchema>;
   themes: z.ZodArray<z.ZodString>;
 }> = z.object({
+  pageView: pageView.optional(),
+  projectChoices: z.array(projectChoice).optional(),
   today: z.string(),
   actNow: z.object({ rows: z.array(rowSchema), late: z.boolean() }),
   next: sectionSchema,

@@ -1043,16 +1043,25 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
     list: { view: "list" },
     globalShortcut: "Opportunity agenda",
   },
-  ask: workspaceAskOf(agendaRead, (query) => {
-    const asked = query.get(agendaQuerySchema);
-    const { q, status } = listAsked(asked) ?? {};
-    return {
-      q,
-      status,
-      lens: readInput.shape.lens.catch(undefined).parse(asked.lens),
-      show: readInput.shape.show.catch(undefined).parse(asked.show),
-    };
-  }),
+  ask: workspaceAskOf(
+    agendaRead,
+    (query) => {
+      const asked = query.get(agendaQuerySchema);
+      const { q, status, sort } = listAsked(asked) ?? {};
+      return {
+        q,
+        status,
+        sort,
+        project: asked.project,
+        ...(asked.view === "board" || asked.view === "list"
+          ? { view: asked.view }
+          : {}),
+        lens: readInput.shape.lens.catch(undefined).parse(asked.lens),
+        show: readInput.shape.show.catch(undefined).parse(asked.show),
+      };
+    },
+    { presents: true },
+  ),
   // The agent reads and moves records through opportunity-agenda_list and _act.
   agent: false,
   view: ({ data }) => {
@@ -1090,6 +1099,23 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
         })),
       },
       blocks: [
+        ...(data.projectChoices?.length
+          ? [
+              {
+                type: "query" as const,
+                id: "opportunity-project-filter",
+                controls: [
+                  {
+                    key: "project",
+                    label: "Project",
+                    allLabel: "All projects",
+                    ...(data.project && { value: data.project }),
+                    options: data.projectChoices,
+                  },
+                ],
+              },
+            ]
+          : []),
         ...(list ? [listFilters(list)] : []),
         ...(shown ? [addBlock] : []),
         {
