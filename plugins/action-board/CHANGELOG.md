@@ -1,5 +1,26 @@
 # @brains/action-board
 
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2058](https://github.com/rizom-ai/brains/pull/2058) [`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards have one page. **Board** and **List** are two ways to see it, and you can move a card in both. The list finds a card by its words, shows one status, dropped cards included, and can put the cards due first on top. The Library no longer has a second, read-only list of the same cards, and links to it lead to this page.
+
+  A project's Board is that same page with only the project's cards. The project's name and tabs stay in view when you open a card, and Back returns you to where you were.
+
+  Each column says how many cards it holds, for everyone or for you alone, and leads to the rest when it shows only some.
+
+  After you move a card from a list, the **Move** window closes by itself. It stays open when the move did not work, and says why.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`f21f08b`](https://github.com/rizom-ai/brains/commit/f21f08b862ab107abff557522d11fdbc291f9775) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Board and Inbox reviews now check what completed work actually settled before recommending a follow-up. Reviews now distinguish a request to finish from a progress check. The assistant is guided to recommend a next step without announcing completion before the reply is checked. The Board list flags cards with notes. Opening a blocker can point to completed cards from the same source without copying their notes or deadlines. Opening a Done card now distinguishes its current status from earlier descriptions of waiting, without rewriting the card.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`2e337f2`](https://github.com/rizom-ai/brains/commit/2e337f2e576e1b69f04287aa29424597902d706f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reviews no longer chase what a Board card has moved past. For a card in Doing, the brain suggests asking how the work is going instead of repeating what the card once waited for. For a card marked Done, it no longer questions the finished task because of the card's old description. Progress answers also stop mentioning a review's "final state".
+- Updated dependencies [[`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8)]:
+  - @brains/contracts@0.2.0-alpha.1260
+  - @brains/sdk@0.2.0-alpha.1260
+  - @brains/action-items@0.2.0-alpha.1260
+  - @brains/utils@0.2.0-alpha.1260
+
 ## 0.2.0-alpha.1259
 
 ### Patch Changes

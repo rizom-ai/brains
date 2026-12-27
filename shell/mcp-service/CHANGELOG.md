@@ -1,5 +1,17 @@
 # @brains/mcp-service
 
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`d14bce9`](https://github.com/rizom-ai/brains/commit/d14bce93719f3e032adcbcb28f54f85411e233ae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The assistant can only advance a guide that was already open when you wrote. It used to try now and then right after starting a review, which did nothing and took an extra step.
+- Updated dependencies [[`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8)]:
+  - @brains/contracts@0.2.0-alpha.1260
+  - @brains/operation-context@0.2.0-alpha.1260
+  - @brains/messaging-service@0.2.0-alpha.1260
+  - @brains/templates@0.2.0-alpha.1260
+  - @brains/utils@0.2.0-alpha.1260
+
 ## 0.2.0-alpha.1259
 
 ### Patch Changes
