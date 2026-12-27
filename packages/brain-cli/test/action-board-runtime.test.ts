@@ -4,6 +4,7 @@ import { join } from "node:path";
 import conversationMemoryPackage from "@brains/conversation-memory";
 import type { EntityTypeConfig } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
+import { computeContentHash } from "@brains/utils/hash";
 import { createActionBoardPlugins } from "./helpers/action-board-plugins";
 import { runActionBoardScenario } from "./helpers/action-board-scenario";
 import {
@@ -85,6 +86,16 @@ function inOnePage(key: string, value: unknown): unknown {
   if (key === "blocks" && blocks.success) {
     const moves = blocks.data.filter(({ id }) => id === "card-moves");
     if (blocks.data.some(({ id }) => id === "card-facts")) {
+      // The form now binds an append to the notes in this captured card.
+      const notes = blocks.data.find(({ id }) => id === "card-notes");
+      const note = blocks.data.find(({ id }) => id === "card-note");
+      if (note && notes) {
+        const line = z.string().parse(notes["text"]);
+        note["input"] = {
+          ...z.looseObject({ id: z.string() }).parse(note["input"]),
+          notesRevision: computeContentHash(`- ${line}`),
+        };
+      }
       return blocks.data
         .filter(({ id }) => id !== "card-moves")
         .flatMap((block) =>

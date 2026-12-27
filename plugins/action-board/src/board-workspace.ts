@@ -735,7 +735,12 @@ export function createBoardHandlers(
           ...(await cards(caller)),
           now,
         },
-        { id: input.id, text: input.text, actorName: caller.actor.displayName },
+        {
+          id: input.id,
+          text: input.text,
+          notesRevision: input.notesRevision,
+          actorName: caller.actor.displayName,
+        },
       );
       return result.status === "noted"
         ? {}
@@ -743,7 +748,7 @@ export function createBoardHandlers(
             status:
               result.status === "not-found"
                 ? "This card is no longer on the board."
-                : "This card changed while you wrote; add the note again.",
+                : "The card changed. Check Notes to see whether your note is already there before adding it again.",
           };
     },
     async reword(caller, input): Promise<MoveOutcome> {

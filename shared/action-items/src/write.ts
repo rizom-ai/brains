@@ -13,6 +13,8 @@ import {
   actionItemAssigneeHash,
   actionItemBodyHash,
   actionItemWordsHash,
+  actionItemNotesHash,
+  actionItemParts,
   isActionItemRevision,
   applyMove,
   applyNote,
@@ -75,6 +77,8 @@ export type ActionItemMoveResult =
 export interface ActionItemNoteRequest {
   id: string;
   text: string;
+  /** The notes shown to the writer, held across retries after a lost reply. */
+  notesRevision?: string | undefined;
   /** The writer's name, as it appears on the note. */
   actorName?: string | undefined;
 }
@@ -196,13 +200,19 @@ export async function addActionItemNote(
   deps: ActionItemMoveDeps,
   request: ActionItemNoteRequest,
 ): Promise<ActionItemNoteResult> {
-  const outcome = await writeActionItem(deps, request.id, (entity, at) =>
-    applyNote(entity, {
+  const outcome = await writeActionItem(deps, request.id, (entity, at) => {
+    if (
+      request.notesRevision !== undefined &&
+      request.notesRevision !==
+        actionItemNotesHash(actionItemParts(entity.content).notes)
+    )
+      return { refused: entity.metadata.status };
+    return applyNote(entity, {
       text: request.text,
       actorName: request.actorName,
       at,
-    }),
-  );
+    });
+  });
   return outcome.status === "written" ? { status: "noted" } : outcome;
 }
 
