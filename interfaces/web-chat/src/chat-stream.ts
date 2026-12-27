@@ -162,7 +162,10 @@ export async function handleStreamedChat(
     );
 
     await deps.handleAgentResponseToolStatuses(response, input.conversationId);
-    if (response.error !== undefined) throw new Error(response.error);
+    if (response.error !== undefined) {
+      writeText(input.writer, response.text, "text", deps.createId);
+      throw new Error(response.error);
+    }
     const deniedCardIds = await deniedArtifactCardIds(
       deps,
       response,
