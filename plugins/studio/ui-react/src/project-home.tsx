@@ -551,10 +551,15 @@ function ProjectKnowledge({
           w.lifecycle.entityType === type.entityType,
       ),
   );
+  // The project's cards are its Board, a tab of its own.
+  const onBoard = (row: Row): boolean =>
+    navigation.workspaces.some(
+      ({ opens }) => opens?.projectBoard && opens.entityType === row.entityType,
+    );
   const records = rows.filter((row) =>
     conversation
       ? ["decision", "insight", "conversation"].includes(row.entityType)
-      : !types.some((t) => t.entityType === row.entityType),
+      : !onBoard(row) && !types.some((t) => t.entityType === row.entityType),
   );
   return (
     <nav aria-label="Project knowledge" className={css("", s.section)}>

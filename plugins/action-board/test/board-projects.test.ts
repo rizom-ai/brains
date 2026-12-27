@@ -23,7 +23,11 @@ import {
 } from "@brains/action-items";
 import { registerBoardWorkspace } from "../src/board-workspace";
 import { boardContextFor, createActionBoardPlugins } from "./board-plugins";
-import { createRefusingEmbeddingService } from "@brains/entity-service/test";
+import {
+  createRefusingEmbeddingService,
+  createTestEntityAdapter,
+} from "@brains/entity-service/test";
+import { baseEntitySchema } from "@brains/contracts";
 
 const NOW = new Date("2026-10-15T12:00:00.000Z");
 
@@ -42,6 +46,7 @@ interface Card {
   text: string;
   status: ActionItemStatus;
   projects?: string[];
+  dueDate?: string;
 }
 
 function metadataFor(status: ActionItemStatus): ActionItemMetadata {
@@ -59,6 +64,7 @@ function contentFor(card: Card, field = "projects"): string {
   return generateMarkdown(
     {
       ...metadataFor(card.status),
+      ...(card.dueDate ? { dueDate: card.dueDate } : {}),
       ...(card.projects ? { [field]: card.projects } : {}),
     },
     `# Action item: ${card.text}\n\n${card.text}\n`,
@@ -84,6 +90,8 @@ async function brain(
     defined?: boolean;
     values?: string[];
     multiple?: boolean;
+    /** A project page for this value of the grouping. */
+    brief?: string;
   } = {},
 ): Promise<Brain> {
   const directory = await createTestDirectory();
@@ -118,6 +126,12 @@ async function brain(
       multiple: options.multiple,
       types: ["action-item"],
     });
+  if (options.brief)
+    registry.registerEntityType(
+      "project",
+      baseEntitySchema,
+      createTestEntityAdapter("project"),
+    );
   await service.initialize();
   close = async (): Promise<void> => {
     service.close();
@@ -130,10 +144,23 @@ async function brain(
         entityType: "action-item",
         visibility: "shared",
         content: contentFor(card, key),
-        metadata: metadataFor(card.status),
+        metadata: {
+          ...metadataFor(card.status),
+          ...(card.dueDate ? { dueDate: card.dueDate } : {}),
+        },
       },
     });
   }
+  if (options.brief)
+    await service.createEntity({
+      entity: {
+        id: "brief",
+        entityType: "project",
+        visibility: "shared",
+        content: `# ${options.brief}`,
+        metadata: { grouping: key, value: options.brief, phase: "active" },
+      },
+    });
 
   const { registered } = recordStudioWorkspaces(shell);
   const boardContext = createServicePluginContext(shell, "action-board");
@@ -141,6 +168,7 @@ async function brain(
     now: () => NOW,
     visibility: "shared",
     projectGrouping: key,
+    projectPages: true,
     members: async () => [
       { id: "u-niels", name: "Niels Ward" },
       { id: "u-sam", name: "Sam Rivera" },
@@ -205,24 +233,70 @@ const projectControlSchema = z.looseObject({
   ),
 });
 
-const rollupSchema = z.looseObject({
-  type: z.literal("card"),
-  label: z.string(),
-  blocks: z.array(z.looseObject({ type: z.string(), id: z.string() })),
+const columnSchema = z.looseObject({
+  id: z.string(),
+  count: z.number(),
+  more: z.object({ label: z.string(), target: z.unknown() }).optional(),
 });
-const countsSchema = z.looseObject({
-  type: z.literal("stats"),
-  items: z.array(
-    z.object({
-      label: z.string(),
-      value: z.number(),
-      tone: z.string().optional(),
-    }),
-  ),
+
+async function columns(
+  registration: StudioWorkspaceRegistration,
+  query?: Record<string, string>,
+): Promise<z.output<typeof columnSchema>[]> {
+  const detail = (await blocks(registration, query)).find(
+    (block) => block.id === "board-detail",
+  );
+  return z
+    .looseObject({ master: z.looseObject({ cells: z.array(columnSchema) }) })
+    .parse(detail).master.cells;
+}
+
+/** How many cards each column says it holds. */
+async function columnCounts(
+  registration: StudioWorkspaceRegistration,
+  query?: Record<string, string>,
+): Promise<Record<string, number>> {
+  return Object.fromEntries(
+    (await columns(registration, query)).map(({ id, count }) => [id, count]),
+  );
+}
+
+const listSchema = z.looseObject({
+  queryKey: z.string(),
+  master: z.looseObject({
+    type: z.literal("list"),
+    items: z.array(
+      z.looseObject({
+        id: z.string(),
+        title: z.string(),
+        badges: z.array(z.looseObject({ label: z.string() })),
+        actions: z.array(z.looseObject({ label: z.string() })),
+      }),
+    ),
+  }),
+  open: z.looseObject({ forId: z.string() }).optional(),
 });
-const blockedListSchema = z.looseObject({
-  items: z.array(z.looseObject({ title: z.string() })),
-});
+
+/** The Board read as a list. */
+async function cardList(
+  registration: StudioWorkspaceRegistration,
+  query: Record<string, string> = {},
+): Promise<z.output<typeof listSchema>> {
+  return listSchema.parse(
+    (await blocks(registration, { view: "list", ...query })).find(
+      (block) => block.id === "board-detail",
+    ),
+  );
+}
+
+async function listTitles(
+  registration: StudioWorkspaceRegistration,
+  query?: Record<string, string>,
+): Promise<string[]> {
+  return (await cardList(registration, query)).master.items.map(
+    ({ title }) => title,
+  );
+}
 
 const CARDS: Card[] = [
   { id: "a", text: "Draft the hub brief", status: "open", projects: ["Hub"] },
@@ -450,7 +524,7 @@ describe("projects on the Board", () => {
 
     const control = projectControlSchema.parse(
       (await blocks(registration)).find(
-        (block) => block.id === "board-projects",
+        (block) => block.id === "board-filters",
       ),
     ).controls[0];
 
@@ -496,56 +570,39 @@ describe("projects on the Board", () => {
     expect(all["open"]).toContain("Water the plants");
   });
 
-  it("rolls a project up into counts per column and its blocked cards", async () => {
-    const { registration } = await brain(CARDS);
-
-    const rollup = rollupSchema.parse(
-      (await blocks(registration, { project: "Hub" })).find(
-        (block) => block.id === "project-rollup",
-      ),
-    );
-
-    expect(rollup.label).toBe("Hub");
-    const counts = countsSchema.parse(
-      rollup.blocks.find((block) => block.id === "project-counts"),
-    );
-    expect(counts.items).toEqual([
-      { label: "To do", value: 2 },
-      { label: "Doing", value: 0 },
-      { label: "Blocked", value: 1, tone: "warn" },
-      { label: "Done", value: 1 },
-    ]);
-    const blocked = blockedListSchema.parse(
-      rollup.blocks.find((block) => block.id === "project-blocked"),
-    );
-    expect(blocked.items.map((item) => item.title)).toEqual(["Ask the city"]);
-  });
-
-  it("counts every finished card of a project, though its column shows the latest", async () => {
+  it("counts every card of a column, though Done shows only the latest, and leads to the rest", async () => {
     const finished = Array.from({ length: 26 }, (_, index) => ({
       id: `done-${index}`,
       text: `Task ${index}`,
       status: "done" as const,
       projects: ["Hub"],
     }));
-    const { registration } = await brain(finished);
+    const { registration } = await brain([...finished, ...CARDS]);
 
-    const rollup = rollupSchema.parse(
-      (await blocks(registration, { project: "Hub" })).find(
-        (block) => block.id === "project-rollup",
-      ),
-    );
-    expect(
-      countsSchema.parse(
-        rollup.blocks.find((block) => block.id === "project-counts"),
-      ).items,
-    ).toContainEqual({ label: "Done", value: 26 });
+    expect(await columnCounts(registration)).toEqual({
+      open: 3,
+      doing: 1,
+      blocked: 1,
+      done: 27,
+    });
+    expect(await columnCounts(registration, { project: "Hub" })).toEqual({
+      open: 2,
+      doing: 0,
+      blocked: 1,
+      done: 27,
+    });
     expect(
       (await boardTitles(registration, { project: "Hub" }))["done"],
     ).toHaveLength(20);
+    const done = (await columns(registration)).at(-1);
+    expect(done?.more).toEqual({
+      label: "All 27 cards",
+      target: { kind: "query", query: { view: "list", status: "done" } },
+    });
+    expect((await columns(registration))[0]?.more).toBeUndefined();
   });
 
-  it("rolls up the whole project while the columns show only my cards", async () => {
+  it("counts my cards where only mine are shown", async () => {
     const { registration } = await brain(CARDS);
     await registration.actionHandler?.(
       { actionId: "take", input: { id: "a", project: "Hub" } },
@@ -559,21 +616,30 @@ describe("projects on the Board", () => {
       blocked: [],
       done: [],
     });
-    const rollup = rollupSchema.parse(
-      (await blocks(registration, query)).find(
-        (block) => block.id === "project-rollup",
-      ),
-    );
+    expect(await columnCounts(registration, query)).toEqual({
+      open: 1,
+      doing: 0,
+      blocked: 0,
+      done: 0,
+    });
+    expect(await columnCounts(registration, { assigned: "me" })).toEqual({
+      open: 1,
+      doing: 0,
+      blocked: 0,
+      done: 0,
+    });
+  });
+
+  it("is a project's own tab without naming, picking or linking to that project again", async () => {
+    const { registration } = await brain(CARDS, { brief: "Hub" });
+    const tab = await blocks(registration, {
+      project: "Hub",
+      projectKey: "projects",
+    });
+    expect(tab.map((block) => block.id)).toEqual(["board-detail"]);
     expect(
-      countsSchema
-        .parse(rollup.blocks.find((block) => block.id === "project-counts"))
-        .items.map(({ value }) => value),
-    ).toEqual([2, 0, 1, 1]);
-    expect(
-      blockedListSchema
-        .parse(rollup.blocks.find((block) => block.id === "project-blocked"))
-        .items.map(({ title }) => title),
-    ).toEqual(["Ask the city"]);
+      (await blocks(registration, { project: "Hub" })).map(({ id }) => id),
+    ).toEqual(["board-filters", "project-page", "board-detail"]);
   });
 
   it("says nothing of when a card was finished where none is", async () => {
@@ -619,7 +685,7 @@ describe("projects on the Board", () => {
 
     const control = projectControlSchema.parse(
       (await blocks(registration)).find(
-        (block) => block.id === "board-projects",
+        (block) => block.id === "board-filters",
       ),
     ).controls[0];
     expect(control?.options.map(({ value }) => value)).toEqual(["Fair", "Hub"]);
@@ -636,14 +702,159 @@ describe("projects on the Board", () => {
       registration.dataProvider(niels, { project: "Hub" }),
     ).rejects.toThrow();
     const ids = (await blocks(registration)).map((block) => block.id);
-    expect(ids).not.toContain("board-projects");
-    expect(ids).not.toContain("project-rollup");
+    expect(ids).not.toContain("board-filters");
+    expect(ids).not.toContain("project-page");
     expect(await boardTitles(registration)).toEqual({
       open: ["Water the plants"],
       doing: [],
       blocked: [],
       done: [],
     });
+  });
+});
+
+describe("the Board as a list", () => {
+  const LISTED: Card[] = [
+    ...CARDS,
+    { id: "g", text: "Rent a boat", status: "dropped", projects: ["Hub"] },
+  ];
+
+  it("is the same page, switched in its head, with the same moves on every card", async () => {
+    const { registration } = await brain(LISTED);
+    const view = async (query?: Record<string, string>): Promise<unknown> =>
+      registration.dataProvider(niels, query);
+    expect(await view()).toMatchObject({
+      view: {
+        viewQuery: {
+          key: "view",
+          label: "View",
+          allLabel: "Board",
+          allFirst: true,
+          options: [{ value: "list", label: "List" }],
+        },
+      },
+    });
+    expect(await view({ view: "list" })).toMatchObject({
+      view: { title: "Board", viewQuery: { value: "list" } },
+    });
+    const { items } = (await cardList(registration)).master;
+    expect(
+      items.find(({ id }) => id === "a")?.actions.map(({ label }) => label),
+    ).toEqual(["Start", "Block", "Mark done", "Drop"]);
+  });
+
+  it("holds every card with where it stands, the dropped ones too", async () => {
+    const { registration } = await brain(LISTED);
+    const { items } = (await cardList(registration)).master;
+    expect(
+      Object.fromEntries(
+        items.map(({ title, badges }) => [title, badges[0]?.label]),
+      ),
+    ).toEqual({
+      "Draft the hub brief": "To do",
+      "Find a venue": "To do",
+      "Ask the city": "Blocked",
+      "Pick a date": "Done",
+      "Print posters": "Doing",
+      "Water the plants": "To do",
+      "Rent a boat": "Dropped",
+    });
+  });
+
+  it.each([{}, { project: "Hub" }])(
+    "finds cards by their words and by where they stand, with %p",
+    async (within) => {
+      const { registration } = await brain(LISTED);
+      expect(
+        await listTitles(registration, { ...within, q: "HUB brief" }),
+      ).toEqual(["Draft the hub brief"]);
+      expect(
+        await listTitles(registration, { ...within, status: "dropped" }),
+      ).toEqual(["Rent a boat"]);
+      expect(
+        await listTitles(registration, {
+          ...within,
+          status: "blocked",
+          q: "boat",
+        }),
+      ).toEqual([]);
+    },
+  );
+
+  it.each([{}, { project: "Hub" }])(
+    "puts what is due first at the top when asked, what has no date last, with %p",
+    async (within) => {
+      const { registration } = await brain([
+        { id: "x", text: "Someday", status: "open", projects: ["Hub"] },
+        {
+          id: "y",
+          text: "Later",
+          status: "open",
+          projects: ["Hub"],
+          dueDate: "2026-11-20",
+        },
+        {
+          id: "z",
+          text: "Soon",
+          status: "open",
+          projects: ["Hub"],
+          dueDate: "2026-10-20",
+        },
+      ]);
+      expect(
+        await listTitles(registration, { ...within, sort: "due" }),
+      ).toEqual(["Soon", "Later", "Someday"]);
+    },
+  );
+
+  it.each([{}, { project: "Hub" }])(
+    "pages through every finished card, with %p",
+    async (within) => {
+      const { registration } = await brain(
+        Array.from({ length: 60 }, (_, index) => ({
+          id: `done-${index}`,
+          text: `Task ${index}`,
+          status: "done" as const,
+          projects: ["Hub"],
+        })),
+      );
+      const query = { ...within, status: "done" };
+      const first = await listTitles(registration, query);
+      const next = await listTitles(registration, { ...query, offset: "50" });
+      expect(first).toHaveLength(50);
+      expect(next).toHaveLength(10);
+      expect(new Set([...first, ...next]).size).toBe(60);
+      expect(
+        (await blocks(registration, { view: "list", ...query })).at(-1),
+      ).toMatchObject({
+        id: "board-pages",
+        pagination: { offset: 0, limit: 50, total: 60 },
+      });
+    },
+  );
+
+  it("keeps the project, and opens a card beside the list as the Board does", async () => {
+    const { registration } = await brain(LISTED, { brief: "Hub" });
+    const inHub = { project: "Hub", projectKey: "projects" };
+    const titles = await listTitles(registration, inHub);
+    // The project's own tab says already where a new card goes.
+    expect(await registration.dataProvider(niels, inHub)).toMatchObject({
+      view: { primaryAction: { label: "New card", input: { project: "Hub" } } },
+    });
+    expect(titles).not.toContain("Print posters");
+    expect(titles).toContain("Rent a boat");
+    expect((await cardList(registration, { card: "e" })).open?.forId).toBe("e");
+  });
+
+  it("ignores a filter it does not know instead of refusing the page", async () => {
+    const { registration } = await brain(LISTED);
+    expect(
+      await listTitles(registration, {
+        status: "archived",
+        sort: "color",
+        offset: "-3",
+      }),
+    ).toHaveLength(7);
   });
 });
 

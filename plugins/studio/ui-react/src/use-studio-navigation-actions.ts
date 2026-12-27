@@ -33,13 +33,13 @@ import { type StudioWorkspaceQuery } from "./queries";
 import {
   isSamePath,
   initialWorkspaceUrlQuery,
-  navigateInboxQuery,
-  replaceWorkspaceUrlQuery,
+  navigateItemQuery,
   workspaceUrlHref,
   workspaceUrlSearch,
 } from "./workspace-url-query";
 
 import { collectionSearch } from "./collection-url-query";
+import { IN_EDITOR } from "./own-page";
 
 import type { WorkspaceQueryState } from "./use-studio-data";
 import type { Dispatch, RefObject, SetStateAction } from "react";
@@ -60,9 +60,6 @@ export interface PendingOpenState {
   pathname: string;
   save: SaveState;
 }
-
-/** Asks for the editor where an entry has a page of its own. */
-export const IN_EDITOR = "in=editor";
 
 export interface StudioNavigationActionsInput {
   history: RouterHistory;
@@ -486,21 +483,6 @@ export function useStudioNavigationActions(
             canonicalUrlQuery = { ...canonicalUrlQuery, projectScope: scope };
         }
       }
-      // An explicit change in the provider's own project picker leaves the
-      // Library binding. Card and owner changes must keep it intact.
-      if (
-        workspace?.lifecycle?.libraryViews?.projectBoard &&
-        query["projectKey"] !== undefined &&
-        query["project"] !== new URLSearchParams(routeSearch).get("project")
-      ) {
-        query = { ...query, projectKey: undefined, projectScope: undefined };
-        if (canonicalUrlQuery)
-          canonicalUrlQuery = {
-            ...canonicalUrlQuery,
-            projectKey: undefined,
-            projectScope: undefined,
-          };
-      }
       // Back from an entry leads to where it was opened, not to the list its
       // page happens to have.
       const { opens } = workspace ?? {};
@@ -519,13 +501,11 @@ export function useStudioNavigationActions(
       if (workspace?.urlQuery === true && canonicalUrlQuery !== undefined) {
         const pathname = studioWorkspacePath(studioBasePath, workspaceId);
         urlSearch = workspaceUrlSearch(canonicalUrlQuery);
-        const navigate =
-          workspaceId === "unified-inbox:inbox"
-            ? navigateInboxQuery
-            : replaceWorkspaceUrlQuery;
-        navigate(
+        navigateItemQuery(
           history,
           pathname,
+          // The key the pages without a kind of their own open an item by.
+          opens?.queryKey ?? "selected",
           canonicalUrlQuery,
           window.location.pathname,
         );

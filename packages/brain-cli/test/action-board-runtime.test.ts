@@ -62,17 +62,24 @@ const main = z
 
 const textBlock = z.object({ id: z.literal("card-text"), text: z.string() });
 const labelled = z.looseObject({ label: z.string() });
+const columns = z.array(z.looseObject({ items: z.array(z.unknown()) }));
 const openBlocks = z.array(z.looseObject({ id: z.string().optional() }));
 
 /**
  * A card has one page: the list no longer leads to the editor beside it, and
- * an open card's text is edited where it stands, its moves under it.
+ * an open card's text is edited where it stands, its moves under it. Each
+ * column says how many it holds.
  */
 function inOnePage(key: string, value: unknown): unknown {
   if (key === "links" && Array.isArray(value)) {
     return value.filter(
       (link) => labelled.parse(link).label !== "Open in editor",
     );
+  }
+  if (key === "cells") {
+    return columns
+      .parse(value)
+      .map((column) => ({ ...column, count: column.items.length }));
   }
   const blocks = openBlocks.safeParse(value);
   if (key === "blocks" && blocks.success) {
@@ -124,10 +131,16 @@ function expectedAnswer(name: string, answer: unknown): unknown {
     .parse(
       // An empty Done column no longer claims a time the board never kept.
       JSON.parse(
-        JSON.stringify(answer).replaceAll(
-          "Nothing finished in the last 14 days.",
-          "Nothing finished yet.",
-        ),
+        JSON.stringify(answer)
+          .replaceAll(
+            "Nothing finished in the last 14 days.",
+            "Nothing finished yet.",
+          )
+          // A dropped card stays in the page's own list.
+          .replaceAll(
+            "the Library keeps it.",
+            "the list keeps it, under Dropped.",
+          ),
         inOnePage,
       ),
     );
@@ -138,6 +151,14 @@ function expectedAnswer(name: string, answer: unknown): unknown {
       .parse(expected.view["blocks"]);
     expected.view["blocks"] = blocks.filter((block) => block.id !== "track");
   }
+  // The same page shows its cards as a list.
+  expected.view["viewQuery"] = {
+    key: "view",
+    label: "View",
+    allLabel: "Board",
+    allFirst: true,
+    options: [{ value: "list", label: "List" }],
+  };
   Object.assign(expected.view.primaryAction.input, {
     expectedVisibility: "restricted",
     sourceNoteId: "",

@@ -88,9 +88,10 @@ const navigation = {
     {
       id: "action-board:board",
       urlQuery: true,
-      lifecycle: {
+      opens: {
         entityType: "action-item",
-        libraryViews: { version: 1, board: true, projectBoard: true },
+        queryKey: "card",
+        projectBoard: true,
       },
     },
     {

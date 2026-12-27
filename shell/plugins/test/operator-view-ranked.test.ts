@@ -66,6 +66,27 @@ describe("a view read as shares", () => {
   });
 });
 
+describe("a page that shows what it holds in more than one way", () => {
+  it("takes the way it shows as a switch of its own beside the head's", () => {
+    const choice = (key: string, options: string[]): object => ({
+      key,
+      label: key,
+      value: options[0],
+      options: options.map((value) => ({ value, label: value })),
+    });
+    const view = {
+      title: "Cards",
+      viewQuery: choice("view", ["board", "list"]),
+      headQuery: choice("whose", ["all", "mine"]),
+      blocks: [],
+    };
+    expect(safeParseRuntimeStudioOperatorView(view, options)).toMatchObject({
+      success: true,
+      data: { viewQuery: view.viewQuery, headQuery: view.headQuery },
+    });
+  });
+});
+
 describe("a head switch whose all choice leads", () => {
   it("keeps all first when the view asks for it", () => {
     const parsed = safeParseRuntimeStudioOperatorView(

@@ -229,7 +229,7 @@ export async function invalidateAfterWorkspaceAction(
   const onBoard = workspaceId === boardId;
   const affected = onBoard ? [boardId, agendaId] : [workspaceId];
   await Promise.all([
-    ...(lifecycle?.libraryViews && lifecycle.entityType
+    ...(lifecycle?.entityType
       ? [
           queryClient.invalidateQueries({
             queryKey: studioKeys.entities(lifecycle.entityType),

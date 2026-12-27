@@ -62,6 +62,18 @@ export const LEAF_AREAS: readonly StudioArea[] = [
   "brain",
 ];
 
+const PROJECTS_ID = "studio:projects";
+
+/** The page the menu marks: a project's own Board or Calendar is in Projects. */
+export function menuWorkspace(
+  activeWorkspace: string | null,
+  query: Readonly<Record<string, unknown>>,
+): string | null {
+  return activeWorkspace !== null && query["projectScope"] !== undefined
+    ? PROJECTS_ID
+    : activeWorkspace;
+}
+
 export interface NavigationModelInput {
   types: EntityTypeInfo[];
   workspaces?: StudioWorkspaceInfo[] | undefined;
@@ -261,6 +273,10 @@ export function deriveNavigationModel(
   const libraryTypes = types.filter(
     (info) =>
       studioTypeGroup(info) === "Content" &&
+      // A page that is the kind's list as well is listed in its place.
+      !workspaces.some(
+        ({ opens }) => opens?.list && opens.entityType === info.entityType,
+      ) &&
       !mediaPages.some((page) => page.entityType === info.entityType),
   );
   const brainTypeGroups = BRAIN_GROUPS.map((label) => {

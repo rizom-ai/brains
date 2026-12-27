@@ -361,6 +361,7 @@ describe("Studio workspace invalidation", () => {
             libraryViews: { version: 1, board: true },
           },
         },
+        { id: "fixture:board", lifecycle: { entityType: "task" } },
       ],
     });
     const keys = [
@@ -373,6 +374,12 @@ describe("Studio workspace invalidation", () => {
     expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual(
       [true, true, false],
     );
+    // A kind whose list is its own page is still listed elsewhere, as in a project.
+    client.setQueryData(studioKeys.entities("task"), {});
+    await invalidateAfterWorkspaceAction(client, "fixture:board");
+    expect(
+      client.getQueryState(studioKeys.entities("task"))?.isInvalidated,
+    ).toBe(true);
   });
   it("refreshes the project, Board, agenda and Memory together after a room pickup or Undo", async () => {
     const client = createStudioQueryClient();

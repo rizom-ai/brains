@@ -20,6 +20,8 @@ export const rendererLayoutStyles: Record<
   | "cellFilters"
   | "cellFilter"
   | "filterCount"
+  | "cellCount"
+  | "cellMore"
   | "compactCaption"
   | "compactMatrix"
   | "compactCell"
@@ -229,6 +231,8 @@ export const rendererLayoutStyles: Record<
     fontSize: 12,
     fontWeight: 500,
   },
+  cellCount: { fontWeight: 400, letterSpacing: 0 },
+  cellMore: { margin: "11px 0 0" },
   compactMatrix: { gap: 12 },
   compactCell: { padding: "10px 10px 4px" },
   compactCaption: { marginBottom: 0, fontSize: 14, fontWeight: 600 },

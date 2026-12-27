@@ -76,8 +76,6 @@ const libraryViews: z.ZodObject<
   {
     version: z.ZodLiteral<1>;
     board: z.ZodLiteral<true>;
-    /** Accepts the exact projectKey/project pair on the workspace’s own Board. */
-    projectBoard: z.ZodOptional<z.ZodLiteral<true>>;
     timeline: z.ZodOptional<z.ZodLiteral<true>>;
     map: z.ZodOptional<
       z.ZodObject<
@@ -94,7 +92,6 @@ const libraryViews: z.ZodObject<
   .strictObject({
     version: z.literal(1),
     board: z.literal(true),
-    projectBoard: z.literal(true).optional(),
     timeline: z.literal(true).optional(),
     map: z
       .strictObject({
