@@ -12,6 +12,7 @@ export const headStyles: Record<
   | "controlAndAction"
   | "control"
   | "switches"
+  | "besideSwitches"
   | "copy"
   | "title"
   | "titleInput"
@@ -315,6 +316,10 @@ export const headStyles: Record<
   },
   // A page with more than one action keeps them apart.
   actions: { display: "flex", alignItems: "center", gap: 8 },
+  // With Ask docked, stack the view and lens rather than splitting the page title.
+  besideSwitches: {
+    width: { default: 360, "@media (max-width: 900px)": "100%" },
+  },
   switches: {
     display: "flex",
     flexWrap: "wrap",

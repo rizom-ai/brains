@@ -343,7 +343,17 @@ export function StudioWorkspacePane(
           activeWorkspaceId
             ? {
                 control: (
-                  <div {...stylex.props(headStyles.switches)}>
+                  <div
+                    {...stylex.props(
+                      headStyles.switches,
+                      !!(
+                        ask?.open &&
+                        beside &&
+                        declarativeWorkspaceData.view.viewQuery &&
+                        declarativeWorkspaceData.view.headQuery
+                      ) && headStyles.besideSwitches,
+                    )}
+                  >
                     {declarativeWorkspaceData.view.viewQuery && (
                       <OperatorQuerySwitch
                         control={declarativeWorkspaceData.view.viewQuery}
