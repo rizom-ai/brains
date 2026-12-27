@@ -46,9 +46,7 @@ async function installed(
       createTestEntityAdapter("note"),
     );
   if (options.webChat)
-    spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
-      id === "web-chat" ? "@brains/web-chat" : undefined,
-    );
+    spyOn(shell, "hasPlugin").mockImplementation((id) => id === "web-chat");
   const plugins = createStudioPlugins();
   const capabilities = await registerAll(shell, plugins, options);
   return { shell, plugins, capabilities };

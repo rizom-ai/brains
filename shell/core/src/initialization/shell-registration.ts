@@ -101,9 +101,13 @@ export async function initializeConfiguredPlugins(options: {
 
   // The worker runs no interfaces; it gets only their channels and senders.
   const executionOnly = initOptions?.registrationContext?.executionOnly;
-  const configuredPlugins = executionOnly
-    ? plugins.filter((plugin) => plugin.type !== "interface")
-    : plugins;
+  const interfaces = executionOnly
+    ? plugins.filter((plugin) => plugin.type === "interface")
+    : [];
+  const configuredPlugins = plugins.filter(
+    (plugin) => !interfaces.includes(plugin),
+  );
+  for (const { id } of interfaces) pluginManager.noteRunElsewhere(id);
   logger.debug(`Found ${configuredPlugins.length} plugins to register`);
 
   for (const plugin of configuredPlugins) {
@@ -114,7 +118,7 @@ export async function initializeConfiguredPlugins(options: {
   await pluginManager.initializePlugins(initOptions?.registrationContext);
   if (executionOnly)
     await pluginManager.registerInterfaceChannels(
-      plugins.filter((plugin) => plugin.type === "interface"),
+      interfaces,
       initOptions.registrationContext,
     );
 

@@ -867,6 +867,9 @@ function Project({
       <span>Unassigned</span>
     );
   const title = entityTitle(brief);
+  const source = next?.from && (
+    <p className={css("", s.small)}>From {entityTitle(next.from)}</p>
+  );
   const status = (
     <div role="status" className={css("", s.small)}>
       {message}
@@ -887,7 +890,10 @@ function Project({
           <div className={css("", s.line)}>{ownership}</div>
           {status}
         </div>
-        <span>{next || "No next step yet"}</span>
+        <div>
+          {next?.step ?? "No next step yet"}
+          {source}
+        </div>
         <div className={css("", s.stack)}>
           <Bar counts={counts} />
           {board && (
@@ -978,8 +984,9 @@ function Project({
             <div className={css("", s.next)}>
               <h2 className={css("", s.eyebrow)}>Next step</h2>
               <div className={css("", s.step)}>
-                {next || "No next step yet"}
+                {next?.step ?? "No next step yet"}
               </div>
+              {source}
             </div>
             <details className={css("", s.section)}>
               <summary>Project records & brief</summary>

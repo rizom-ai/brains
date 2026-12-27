@@ -351,8 +351,7 @@ export function createAnalyticsNamespace(shell: IShell): IAnalyticsNamespace {
 
 export function createPluginsNamespace(shell: IShell): IPluginsNamespace {
   return {
-    has: (pluginId): boolean =>
-      shell.getPluginPackageName(pluginId) !== undefined,
+    has: (pluginId): boolean => shell.hasPlugin(pluginId),
   };
 }
 

@@ -80,7 +80,10 @@ export const actionBoardPackage: ServicePackageDefinition<
     setup: (context): ActionBoardState => {
       const { config } = context;
       const runtime = serviceRuntime(context);
-      runtime.answer(projectGroupingContract, () => config.projectGrouping);
+      // The worker files what it imports under the same key.
+      runtime.answer(projectGroupingContract, () => config.projectGrouping, {
+        everyProcess: true,
+      });
       const board = boardContextOf(runtime);
       runtime.answer(agentContextContract, async ({ request, sender }) => ({
         items:

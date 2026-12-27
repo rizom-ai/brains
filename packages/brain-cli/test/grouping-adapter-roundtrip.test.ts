@@ -167,9 +167,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     const shell = createMockShell({ entityService: service });
     onShell?.(shell);
     if (chat)
-      spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
-        id === "web-chat" ? "@brains/web-chat" : undefined,
-      );
+      spyOn(shell, "hasPlugin").mockImplementation((id) => id === "web-chat");
     const registry = registries.get(service);
     if (!registry) throw new Error("Missing registry");
     spyOn(shell, "getEntityRegistry").mockReturnValue(registry);
