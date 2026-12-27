@@ -173,7 +173,7 @@ describe("the action items widget", () => {
 
     expect(payload).toMatchObject({
       id: "action-items",
-      title: "Open action items",
+      title: "Open tasks",
       // Members read it in Studio Overview, where blockers ask for attention.
       visibility: "trusted",
       group: "knowledge",
@@ -194,7 +194,7 @@ describe("the action items widget", () => {
     // Blockers, not open work, ask for attention.
     expect(digestProvider(data)).toMatchObject({ needsAttention: 1 });
     const view = JSON.stringify(data);
-    expect(view).toContain('"label":"Open the board"');
+    expect(view).toContain('"label":"Open Tasks"');
     expect(view).toContain('"target":"board"');
     expect(Object.hasOwn(payload, "component")).toBe(false);
     expect(Object.hasOwn(payload, "clientStyles")).toBe(false);

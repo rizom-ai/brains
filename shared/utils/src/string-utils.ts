@@ -442,7 +442,8 @@ export function knownNameHint(name: string, known: readonly string[]): string {
 
 /**
  * What people call an entry type: the label the brain's site gives it
- * ("Field note" for posts), else its name in words; a note is a "Note".
+ * ("Field note" for posts), else its name in words. An action item is a "Task",
+ * as its page and its projects call it.
  * Every surface that names a type, Library or Publishing, names it so.
  */
 export function entityTypeLabel(
@@ -450,6 +451,7 @@ export function entityTypeLabel(
   display?: { label?: string | undefined },
 ): string {
   return (
-    display?.label ?? (entityType === "note" ? "Note" : formatLabel(entityType))
+    display?.label ??
+    (entityType === "action-item" ? "Task" : formatLabel(entityType))
   );
 }

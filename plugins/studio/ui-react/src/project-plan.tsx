@@ -44,13 +44,13 @@ function Plan({
   )
     return (
       <small>
-        Some links are unavailable here. Review the original card before
+        Some links are unavailable here. Review the original task before
         editing.
       </small>
     );
   return (
     <details>
-      <summary>Plan my card</summary>
+      <summary>Plan my task</summary>
       <form
         className={css("", s.stack)}
         onSubmit={async (e) => {
@@ -58,7 +58,7 @@ function Plan({
           if (busy || !principal || studioPrincipalId() !== principal) return;
           const data = new FormData(e.currentTarget);
           set(true);
-          tell("Checking card…");
+          tell("Checking task…");
           try {
             const stored = await api.fetchEntity("action-item", card.id);
             if (
@@ -66,7 +66,7 @@ function Plan({
               stored.id !== card.id ||
               principal !== studioPrincipalId()
             ) {
-              tell("Card changed. Refresh the project before saving.");
+              tell("Task changed. Refresh the project before saving.");
               return;
             }
             await api.runWorkspaceAction(board, {
@@ -91,7 +91,7 @@ function Plan({
           } catch {
             // An ambiguous write must be checked against the saved card, never replayed.
             tell(
-              "Could not confirm this plan. Refresh and check the card, shared links and dependencies.",
+              "Could not confirm this plan. Refresh and check the task, shared links and dependencies.",
             );
           }
         }}
@@ -102,7 +102,7 @@ function Plan({
             name="commitment"
             defaultChecked={card.frontmatter["commitment"] === true}
           />{" "}
-          I commit to this card
+          I commit to this task
         </label>
         <label>
           Milestone
@@ -134,11 +134,11 @@ function Plan({
           </fieldset>
         )}
         <small>
-          Changes are visible to readers of this card across its projects. Only
+          Changes are visible to readers of this task across its projects. Only
           shared records can be linked.
         </small>
         <Button size="sm" type="submit" disabled={busy}>
-          Save card plan
+          Save task plan
         </Button>
         <small role="status">{notice}</small>
       </form>
@@ -178,7 +178,7 @@ export function ProjectPlan({
       <h3 className={css("", s.eyebrow)}>Work sequence</h3>
       <p className={css("", s.small)}>
         {cycle.ready.length} without known blockers · {cycle.follow.length} of
-        your commitments need attention. Open a card you own to plan it.
+        your commitments need attention. Open a task you own to plan it.
       </p>
       {cycle.open.map((card) => {
         const owners = peopleOf(card, "assignedTo");

@@ -23,7 +23,7 @@ const CHANNEL = "discord:guild-123:channel-123";
 const request: SpaceNoticeRequest = {
   channelId: CHANNEL,
   interfaceType: "discord",
-  title: "Added to the board",
+  title: "Added to Tasks",
   lines: ["Send INC the proposal · Jo", "Book the venue"],
   actions: [
     { label: "Undo: Send INC the proposal", value: "card-1" },
@@ -56,7 +56,7 @@ describe("ChatInterface space notices", () => {
     expect(channel?.post).toHaveBeenCalledWith({
       card: {
         type: "card",
-        title: "Added to the board",
+        title: "Added to Tasks",
         children: [
           { type: "text", content: "Send INC the proposal · Jo" },
           { type: "text", content: "Book the venue" },
@@ -110,7 +110,7 @@ describe("ChatInterface space notices", () => {
     const channel = MockChatSdk.instances[0]?.channels.get(channelId);
     expect(channel?.post).toHaveBeenCalledWith({
       markdown:
-        "**Added to the board**\n- Send INC the proposal · Jo\n- Book the venue",
+        "**Added to Tasks**\n- Send INC the proposal · Jo\n- Book the venue",
     });
   });
 
@@ -182,7 +182,7 @@ describe("ChatInterface space notices", () => {
       const answer = mock(() => ({
         success: true,
         data: {
-          title: "Added to the board",
+          title: "Added to Tasks",
           lines: ["~~Send INC the proposal~~ · removed by Mira Ops"],
           actions: [],
         },
@@ -204,7 +204,7 @@ describe("ChatInterface space notices", () => {
       expect(editMessage).toHaveBeenCalledWith(CHANNEL, "notice-1", {
         card: {
           type: "card",
-          title: "Added to the board",
+          title: "Added to Tasks",
           children: [
             {
               type: "text",
@@ -229,7 +229,7 @@ describe("ChatInterface space notices", () => {
         await suite.harness.installPlugin(createPlugin());
         const answer = mock(() => ({
           success: true,
-          data: { title: "Added to the board", lines: ["Gone"], actions: [] },
+          data: { title: "Added to Tasks", lines: ["Gone"], actions: [] },
         }));
         suite.harness.subscribe(spaceNoticeActionContract.name, answer);
         space.post.mockClear();

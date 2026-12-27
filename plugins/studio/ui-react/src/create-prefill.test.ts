@@ -153,7 +153,7 @@ describe("Studio create prefill", () => {
         ],
         {
           title: "Poster",
-          source: { label: "Board", href: "/chat?room=%21board" },
+          source: { label: "Tasks", href: "/chat?room=%21board" },
           visibility: asked,
         },
       );
@@ -190,7 +190,7 @@ describe("Studio create prefill", () => {
         ],
         {
           title: "Minutes",
-          source: { label: "Board", href: "/chat?room=%21board" },
+          source: { label: "Tasks", href: "/chat?room=%21board" },
           visibility: "restricted",
           forGroup: "board",
         },

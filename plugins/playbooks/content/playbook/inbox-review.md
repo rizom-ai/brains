@@ -8,7 +8,7 @@ Help someone spend their time well, not chase an empty inbox.
 
 ## Choose what needs attention
 
-Read the live Inbox. Its Action items are blocked Board cards. Open each one to see what it's waiting on. Check the Board for related Done cards and read their notes as evidence, not as more Inbox items.
+Read the live Inbox. Its Blocked tasks are Board cards. Open each one to see what it's waiting on. Check the Board for related Done cards and read their notes as evidence, not as more Inbox items.
 
 Done settles the task it names. Check each requirement on a blocked item against the latest notes and the person's updates. Recommend chasing only what's still missing.
 

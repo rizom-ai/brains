@@ -850,9 +850,9 @@ describe("rich dialogue in Studio Chat", () => {
     };
     await mountChat(new StudioChatDraftStore());
     const tasks = [...document.querySelectorAll("summary")].find((item) =>
-      item.textContent.includes("Background tasks"),
+      item.textContent.includes("Background work"),
     );
-    click(tasks, "Background tasks");
+    click(tasks, "Background work");
     await settle();
     const choose = (name: string): void =>
       click(

@@ -1,6 +1,6 @@
 # Calendar
 
-The calendar shows everything in the brain that has a day on one page in Studio: its events, the calendars it follows, and the deadlines of its cards, opportunities, milestones and assignments. It also gives other calendars an address to follow the brain's events. It is the `calendar` add-on and belongs to no bundle.
+The calendar shows everything in the brain that has a day on one page in Studio: its events, the calendars it follows, and the deadlines of its tasks, opportunities, milestones and assignments. It also gives other calendars an address to follow the brain's events. It is the `calendar` add-on and belongs to no bundle.
 
 ## Enable
 
@@ -20,7 +20,7 @@ The calendar test app (`packages/brain-cli/test-apps/calendar`) is a working exa
 
 ## One page
 
-In Studio, **Library → Calendar** opens on a month, each event and deadline on its day. The buttons above it go to the month before and after.
+In Studio, **Home → Calendar** opens on a month, each event and deadline on its day. The buttons above it go to the month before and after.
 
 - **Month** and **List** are two ways to see the same days. A month shows three things on a day and says how many more there are; choose **+2 more** to see the whole day. The list has each event's details.
 - **Everything**, **Events** and **Deadlines** choose what you see. Your choice stays when you go to another month.
@@ -42,7 +42,7 @@ The brain finds these by itself. There is nothing to add:
 
 - Choosing one opens the entry on its own page. When its date changes, the calendar follows, for everyone who has it open.
 - A deadline that has passed while the entry is still open is marked **Overdue**.
-- You see a deadline when you may read its entry. An opportunity is for Admins unless it is shared, and so are its dates. A card kept for a group is on the calendar of that group's members only.
+- You see a deadline when you may read its entry. An opportunity is for Admins unless it is shared, and so are its dates. A task kept for a group is on the calendar of that group's members only.
 - Deadlines stay in the brain. They are never in the addresses other calendars follow, on the site or in Google Calendar.
 
 A plugin can put dates of its own type of entry on the calendar. See [`dates`](./public-release/AUTHORING_API_0.2.md).

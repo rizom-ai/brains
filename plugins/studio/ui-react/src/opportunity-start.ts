@@ -105,7 +105,7 @@ export async function startOpportunityProject(
         ? "Could not confirm creation. Check Projects for this value before trying again."
         : !linked
           ? "The brief was created. Check the opportunity link before continuing. No tasks were requested."
-          : `Project started. Confirmed ${saved} of ${cards.length} tasks. Check the Board before adding any missing tasks.`,
+          : `Project started. Confirmed ${saved} of ${cards.length} tasks. Check Tasks before adding any missing tasks.`,
     );
   }
 }

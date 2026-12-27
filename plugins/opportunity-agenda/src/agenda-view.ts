@@ -1019,9 +1019,9 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
   description:
     "What to act on now, next steps, what to decide and what waits on others.",
   // Beside the action board, which shares the priority and sorts first by id.
-  priority: 61,
+  priority: 17,
   permission: "admin",
-  section: "library",
+  section: "home",
   keywords: ["Opportunity agenda", "Agenda"],
   entityCatalog: agendaEntries,
   query: agendaQuerySchema,
@@ -1041,7 +1041,6 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
     queryKey: "opportunity",
     // Every record is in the page's own list, so the Library keeps none.
     list: { view: "list" },
-    globalShortcut: "Opportunity agenda",
   },
   ask: workspaceAskOf(agendaRead, (query) => {
     const asked = query.get(agendaQuerySchema);

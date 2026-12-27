@@ -41,10 +41,10 @@ describe("raw note writing", () => {
     expect(action("restricted")).toBeUndefined();
     expect(action("unknown")).toBeUndefined();
     expect(action("shared", true)).toEqual({
-      label: "Save note before creating a card",
+      label: "Save note before creating a task",
     });
     const menu = action("shared");
-    expect(menu?.label).toBe("Create card from note");
+    expect(menu?.label).toBe("Create task from note");
     expect(drafts.hasDrafts()).toBe(false);
     menu?.open?.();
     expect(visits).toBe(1);
@@ -57,7 +57,7 @@ describe("raw note writing", () => {
       hash: "abc",
       visibility: "shared",
     });
-    expect(action("public")?.label).toBe("Resume unfinished card");
+    expect(action("public")?.label).toBe("Resume unfinished task");
   });
   it("gives a card the same writing a post starts from", () => {
     const card = (noteBody: string): unknown => {

@@ -128,7 +128,7 @@ describe("posting a channel's notices", () => {
     expect(notices.post).toHaveBeenCalledWith({
       channelId: "discord:guild-1:1466",
       interfaceType: "discord",
-      title: "Added to the board",
+      title: "Added to Tasks",
       lines: ["Send INC the proposal · Jo", "Book the venue"],
       actions: [
         { label: "Undo: Send INC the proposal", value: "card-1" },
@@ -184,7 +184,7 @@ describe("posting a channel's notices", () => {
 
     expect(notices.post).toHaveBeenCalledWith(
       expect.objectContaining({
-        title: "Board updated",
+        title: "Tasks updated",
         lines: [
           "Updated: Send INC the proposal · Niels",
           "Withdrawn: ~~Book the venue~~",

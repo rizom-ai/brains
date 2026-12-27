@@ -5,7 +5,7 @@ function notice(cards: number, value = "card"): unknown {
   return {
     channelId: "discord:guild-1:1466",
     interfaceType: "discord",
-    title: "Added to the board",
+    title: "Added to Tasks",
     lines: Array.from({ length: cards }, (_, index) => `Card ${index + 1}`),
     actions: Array.from({ length: cards }, (_, index) => ({
       label: `Undo: Card ${index + 1}`,

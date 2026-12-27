@@ -254,8 +254,8 @@ describe("a paused review beside another guide", () => {
       const { activeRun } = await test.start("capture");
       const items = await test.context();
       expect(items.map(({ title }) => title).sort()).toEqual([
-        "Board review",
         "Capture — state: Save it",
+        "Task review",
       ]);
       const progress = await test.harness.sendMessage("playbooks:progress", {
         conversationId: chat,

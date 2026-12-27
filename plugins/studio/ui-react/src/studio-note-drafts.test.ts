@@ -83,7 +83,7 @@ test("Home keeps the exact text and audience until that draft is saved", () => {
   expect(notes.hasDrafts()).toBe(false);
 });
 
-test("New card keeps every field after refusal, supports discard, and clears only on success", async () => {
+test("New task keeps every field after refusal, supports discard, and clears only on success", async () => {
   const notes = new StudioNoteDrafts();
   const fields = {
     title: "Trial",
@@ -161,7 +161,7 @@ test("a slow card submission protects later edits and cannot be repeated", async
   const repeat = await notes
     .submitNewCard(async () => ({}))
     .catch((error: unknown) => error);
-  expect(repeat).toEqual(new Error("This card is already being added."));
+  expect(repeat).toEqual(new Error("This task is already being added."));
   notes.updateNewCard("title", "Next");
   pending.resolve({});
   await request;

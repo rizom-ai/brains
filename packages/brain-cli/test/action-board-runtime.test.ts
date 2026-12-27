@@ -125,11 +125,21 @@ function expectedAnswer(name: string, answer: unknown): unknown {
     return [
       {
         kind: "track-as-action-item",
-        label: "Track as action item",
+        label: "Track as a task",
         href: "/studio/workspaces/action-board%3Aboard?trackSource=contact-requests&trackType=contact-request&trackId=req-2",
       },
     ];
-  if (!name.startsWith("board")) return answer;
+  if (!name.startsWith("board"))
+    return JSON.parse(
+      JSON.stringify(answer)
+        .replaceAll('"summary":"Board",', "")
+        .replaceAll("This card is now", "This task is now")
+        .replaceAll(
+          "This card is no longer on the board.",
+          "This task is no longer here.",
+        )
+        .replaceAll("is already on the board.", "is already in Tasks."),
+    );
   const expected = z
     .looseObject({
       view: z.looseObject({
@@ -151,7 +161,20 @@ function expectedAnswer(name: string, answer: unknown): unknown {
           .replaceAll(
             "the Library keeps it.",
             "the list keeps it, under Dropped.",
-          ),
+          )
+          // The page is Tasks, and what stands on it are tasks.
+          .replaceAll(
+            "Action items from the team's conversations.",
+            "What has to be done, and who does it.",
+          )
+          .replaceAll('"New card"', '"New task"')
+          .replaceAll('"title":"Board"', '"title":"Tasks"')
+          // Where a task came from is said only when it came from somewhere.
+          .replaceAll(',"Board"]', "]")
+          .replaceAll('"value":"Board"', '"value":"Added by hand"')
+          .replaceAll("card is not here", "task is not here")
+          .replaceAll("Select a card", "Select a task")
+          .replaceAll("Drop this action item?", "Drop this task?"),
         inOnePage,
       ),
     );

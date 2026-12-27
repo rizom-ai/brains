@@ -19,7 +19,7 @@ material:
   - from: Open work
     where: To-do lists, issue trackers, sticky notes
     becomes: action-item
-    how: Ask the brain to add an action item
+    how: Ask the brain to add a task
   - from: Reference links
     where: Bookmarks, pinned messages
     becomes: link
@@ -38,7 +38,7 @@ Exact steps: [Your first note](../../packages/brain-cli/docs/getting-started.md#
 
 ## Invite your people
 
-**For administrators.** Make sure teammates can reach the Brain at its own address. In Studio, open **Brain → Administration → Invitations** and choose **Add a person**. Give each person a role: **trusted** members can add and edit notes, links, docs and action items; **admins** also publish and delete. Each invitation carries a single-use link to set up a passkey. Once setup email is configured, the brain emails it; otherwise choose manual delivery, copy the link the invitation shows, send it yourself and mark it delivered.
+**For administrators.** Make sure teammates can reach the Brain at its own address. In Studio, open **Brain → Administration → Invitations** and choose **Add a person**. Give each person a role: **trusted** members can add and edit notes, links, docs and tasks; **admins** also publish and delete. Each invitation carries a single-use link to set up a passkey. Once setup email is configured, the brain emails it; otherwise choose manual delivery, copy the link the invitation shows, send it yourself and mark it delivered.
 
 Exact steps: [Studio](../studio.md#brain), [Getting started](../../packages/brain-cli/docs/getting-started.md).
 
@@ -60,25 +60,25 @@ Exact steps: [Content management](../content-management.md), [Studio](../studio.
 
 ## Keep track of the work
 
-When shared space memory is enabled and the channel is configured, the Brain can pick up action items and decisions as people talk and post a notice of what it recorded. On Discord and Slack each line of the notice has an **Undo**, which removes the record unless someone has changed it. Only team members can use it: a person linked to the Brain at Trusted level or above, or an account the Brain's configuration trusts. Writing in the channel is not enough. In a Matrix room, such as Everyone or a group's room, the notice is plain text: to remove a decision there, an Admin opens it on the **Memory** page, chooses **Edit**, then **Delete entry** in the entry's menu. Trusted people can drop an action item on the **Board**. A [project's room](../studio.md#chat) shows its Undo in Studio. In the team recipe these entries default to Shared, not just the channel's participants. In a channel only the team can read, the Brain records what anyone there says; nobody needs a linked account for that. In a channel guests can read too, it records only what team members say, by the same rule as for Undo. What a guest writes there is never recorded or quoted: when a member agrees with a guest, the record holds the member's own words, so ask them to say what was agreed and not just “yes”. Records made earlier stay as they are. Agree with the team what can be recorded before connecting a space, and [list the team's channels](../interface-setup.md#what-the-brain-shows-in-a-shared-place) if guests can read some of the others. Decisions show on the **Memory** page under **Home**, with who decided and what each replaced.
+When shared space memory is enabled and the channel is configured, the Brain can pick up tasks and decisions as people talk and post a notice of what it recorded. On Discord and Slack each line of the notice has an **Undo**, which removes the record unless someone has changed it. Only team members can use it: a person linked to the Brain at Trusted level or above, or an account the Brain's configuration trusts. Writing in the channel is not enough. In a Matrix room, such as Everyone or a group's room, the notice is plain text: to remove a decision there, an Admin opens it on the **Memory** page, chooses **Edit**, then **Delete entry** in the entry's menu. Trusted people can drop a task on the **Tasks** page. A [project's room](../studio.md#chat) shows its Undo in Studio. In the team recipe these entries default to Shared, not just the channel's participants. In a channel only the team can read, the Brain records what anyone there says; nobody needs a linked account for that. In a channel guests can read too, it records only what team members say, by the same rule as for Undo. What a guest writes there is never recorded or quoted: when a member agrees with a guest, the record holds the member's own words, so ask them to say what was agreed and not just “yes”. Records made earlier stay as they are. Agree with the team what can be recorded before connecting a space, and [list the team's channels](../interface-setup.md#what-the-brain-shows-in-a-shared-place) if guests can read some of the others. Decisions show on the **Memory** page under **Library → Insights**, with who decided and what each replaced.
 
-Ask the brain to add an action item, with an owner from the team and a due date if you have one. The **Board** in Studio, under **Home**, shows open items in To do, Doing and Blocked, and in Done the items finished in the last 14 days, up to 20. Dropped items leave the board. Blocked items also show up in the admins' Inbox, so nothing stalls quietly.
+Ask the brain to add a task, with an owner from the team and a due date if you have one. The **Tasks** page in Studio, under **Home**, shows open tasks in To do, Doing and Blocked, and in Done the ones finished last. Dropped tasks leave the board and stay in the page's list. Blocked tasks also show up in the admins' Inbox, so nothing stalls quietly.
 
-To leave a reminder without moving a card, ask “Add a note to the room booking card: Call the venue after lunch.” If you want to keep the reason for a move, ask for both: “Mark the room booking done and note that the venue confirmed access.”
+To leave a reminder without moving a task, ask “Add a note to the room booking task: Call the venue after lunch.” If you want to keep the reason for a move, ask for both: “Mark the room booking done and note that the venue confirmed access.”
 
-Come back to the same chat and ask “Run our Board review again. What changed, and what’s still at risk?” The review checks the cards it opened last time against the live Board. A reminder to call the venue is not evidence that someone called. A new deadline changes the plan, not the result.
+Come back to the same chat and ask “Run our task review again. What changed, and what’s still at risk?” The review checks the tasks it opened last time against how they stand now. A reminder to call the venue is not evidence that someone called. A new deadline changes the plan, not the result.
 
-To keep work together, choose **Project** on the Board. **New card** on a filtered Board already names that project. On the full Board, enter the exact project value or choose from the allowed list. Open a card to add a project or change one membership without losing the others. To remove a membership, choose **Change** for that project, leave the replacement blank and save. This never deletes the card. In Chat, check the project before confirming a new project card or membership change.
+To keep work together, choose **Project** on the Tasks page. **New task** on a filtered page already names that project. On the full page, enter the exact project value or choose from the allowed list. Open a task to add a project or change one membership without losing the others. To remove a membership, choose **Change** for that project, leave the replacement blank and save. This never deletes the task. In Chat, check the project before confirming a new project task or membership change.
 
-When the Board has a wider audience than the chat, review the proposed card before approving it. Check the title and details for information that should stay private. You can decline and ask for a more general description.
+When tasks have a wider audience than the chat, review the proposed task before approving it. Check the title and details for information that should stay private. You can decline and ask for a more general description.
 
-A request to help with a blocker doesn’t tell the brain to move the card. Ask for the follow-up you want, such as “Draft a message to the venue.” When work can restart, say “Move the posters card to Doing.”
+A request to help with a blocker doesn’t tell the brain to move the task. Ask for the follow-up you want, such as “Draft a message to the venue.” When work can restart, say “Move the posters task to Doing.”
 
-If the task is already on the Board, ask to change that card: “Assign the room booking to me and make it due Thursday.” Check the owner and date before approving. The card stays in its column and keeps its notes. If someone edits it while you’re deciding, open it again to review the latest version.
+If the task is already there, ask to change it: “Assign the room booking to me and make it due Thursday.” Check the owner and date before approving. The task stays in its column and keeps its notes. If someone edits it while you’re deciding, open it again to review the latest version.
 
 You can also ask, “Give Mina until Friday on the room booking and tell me what that changes for everyone else.” After approval, the brain explains what still has to happen. For example, registration may still need the venue to confirm step-free access. Changing the deadline doesn’t open registration or notify the team.
 
-For a decision you already saved as a Shared note, open **More document actions → Create card from note**. Review the audience and wording, choose an assignee and date, then select **Add to To do**. Your teammate can choose **Assigned to me** on the Board and follow **Open source note** to see why the work matters.
+For a decision you already saved as a Shared note, open **More document actions → Create task from note**. Review the audience and wording, choose an assignee and date, then select **Add to To do**. Your teammate can choose **Assigned to me** on the Tasks page and follow **Open source note** to see why the work matters.
 
 Exact steps: [Studio](../studio.md#home), [Entity types](../entity-types-reference.md).
 
@@ -93,7 +93,7 @@ Exact steps: [Feature overview](../feature-overview.md).
 Revisit one decision with a colleague. If the reason has changed, record what replaced it, when and why. Ask again and check that the source reflects the new decision.
 
 - **A new colleague:** can they explain the decision from the [handover note](../handover.md)?
-- **An open task:** does the Board show the right owner and deadline?
+- **An open task:** does Tasks show the right owner and deadline?
 - **A shared record:** can the intended people read it, and only the intended audience?
 
 Exact steps: [Feature overview](../feature-overview.md).

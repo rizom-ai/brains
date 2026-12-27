@@ -410,7 +410,7 @@ describe("projects on the Board", () => {
     });
     expect(await registration.dataProvider(niels, { project })).toMatchObject({
       view: {
-        primaryAction: { label: `New card in ${project}`, input: { project } },
+        primaryAction: { label: `New task in ${project}`, input: { project } },
       },
     });
     expect((await boardTitles(registration))["open"]).toHaveLength(3);
@@ -596,7 +596,7 @@ describe("projects on the Board", () => {
     ).toHaveLength(20);
     const done = (await columns(registration)).at(-1);
     expect(done?.more).toEqual({
-      label: "All 27 cards",
+      label: "All 27 tasks",
       target: { kind: "query", query: { view: "list", status: "done" } },
     });
     expect((await columns(registration))[0]?.more).toBeUndefined();
@@ -735,7 +735,7 @@ describe("the Board as a list", () => {
       },
     });
     expect(await view({ view: "list" })).toMatchObject({
-      view: { title: "Board", viewQuery: { value: "list" } },
+      view: { title: "Tasks", viewQuery: { value: "list" } },
     });
     const { items } = (await cardList(registration)).master;
     expect(
@@ -839,7 +839,7 @@ describe("the Board as a list", () => {
     const titles = await listTitles(registration, inHub);
     // The project's own tab says already where a new card goes.
     expect(await registration.dataProvider(niels, inHub)).toMatchObject({
-      view: { primaryAction: { label: "New card", input: { project: "Hub" } } },
+      view: { primaryAction: { label: "New task", input: { project: "Hub" } } },
     });
     expect(titles).not.toContain("Print posters");
     expect(titles).toContain("Rent a boat");
