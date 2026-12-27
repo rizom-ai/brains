@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   type QueryClient,
+  type QueryKey,
   type UseQueryOptions,
 } from "@tanstack/react-query";
 import {
@@ -217,6 +218,29 @@ export async function invalidateProjectPickup(
   ]);
 }
 
+/** An action receipt and its live notification can arrive in either order.
+ * Combine only requests waiting to start. Once a read starts a later change
+ * always triggers another read, even while the first one is in flight. */
+const pendingReads = new WeakMap<QueryClient, Map<string, Promise<void>>>();
+export function refreshSoon(
+  client: QueryClient,
+  queryKey: QueryKey,
+): Promise<void> {
+  const pending = pendingReads.get(client) ?? new Map<string, Promise<void>>();
+  pendingReads.set(client, pending);
+  const key = JSON.stringify(queryKey);
+  const waiting = pending.get(key);
+  if (waiting) return waiting;
+  const read = new Promise<void>((resolve) => {
+    setTimeout(() => {
+      pending.delete(key);
+      resolve(client.invalidateQueries({ queryKey }));
+    }, 50);
+  });
+  pending.set(key, read);
+  return read;
+}
+
 export async function invalidateAfterWorkspaceAction(
   queryClient: QueryClient,
   workspaceId: string,
@@ -230,16 +254,10 @@ export async function invalidateAfterWorkspaceAction(
   const affected = onBoard ? [boardId, agendaId] : [workspaceId];
   await Promise.all([
     ...(lifecycle?.entityType
-      ? [
-          queryClient.invalidateQueries({
-            queryKey: studioKeys.entities(lifecycle.entityType),
-          }),
-        ]
+      ? [refreshSoon(queryClient, studioKeys.entities(lifecycle.entityType))]
       : []),
     ...affected.map((id) =>
-      queryClient.invalidateQueries({
-        queryKey: studioKeys.workspaceScope(id),
-      }),
+      refreshSoon(queryClient, studioKeys.workspaceScope(id)),
     ),
     ...(onBoard
       ? [
@@ -250,7 +268,7 @@ export async function invalidateAfterWorkspaceAction(
       : []),
     // Rail badges ride the navigation payload, so any workspace action can
     // stale them.
-    queryClient.invalidateQueries({ queryKey: studioKeys.navigation() }),
+    refreshSoon(queryClient, studioKeys.navigation()),
   ]);
 }
 

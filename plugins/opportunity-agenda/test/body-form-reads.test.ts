@@ -67,6 +67,7 @@ describe.each(BODY_OPENING_BLOCK_CASES)(
 
       const data = await agendaLoaderOf(service, () => NOW)(admin, {
         triage: "okf",
+        offset: 0,
       });
 
       expect(data.triage).toMatchObject({

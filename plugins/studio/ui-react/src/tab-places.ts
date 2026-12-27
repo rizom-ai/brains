@@ -26,6 +26,16 @@ export function historyEntry(): string | undefined {
     : undefined;
 }
 
+export function boardColumn(
+  provider: string,
+): ReturnType<typeof tabPlace<string | null>> {
+  const entry = historyEntry();
+  return tabPlace(
+    entry ? `column:${entry}:${provider}` : undefined,
+    z.string().max(80).nullable(),
+  );
+}
+
 function read(owner: string): [string, unknown][] {
   try {
     return places.parse(

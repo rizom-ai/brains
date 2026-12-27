@@ -25,7 +25,7 @@ export const agendaRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the opportunity pipeline: late or due applications, the next steps on records In or Drafting, the watch records to decide (suggestion.reason explains the brain's advice, never a saved decision or the user's reason), what waits on others after submitting, what was passed, and the themes passed for before. Each record has its id and status.",
+    "Read the opportunity pipeline: late or due applications, the next steps on records In or Drafting, the watch records to decide (suggestion.reason explains the brain's advice, never a saved decision or the user's reason), what waits on others after submitting, and the themes passed for before. These leave out won, lost and passed records: give q or status to find those, or any record by its words, in found. Each record has its id and status.",
   permission: "admin",
   input: readInput,
   output: readOutput,
@@ -242,6 +242,11 @@ type AgendaAction =
 export type AgendaBlock = OperatorRegionBlock<AgendaAction>;
 export type ListItem = Extract<AgendaBlock, { type: "list" }>["items"][number];
 export type Move = NonNullable<ListItem["actions"]>[number];
+export type BoardItem = Extract<
+  AgendaBlock,
+  { type: "matrix" }
+>["cells"][number]["items"][number];
+export type BoardMove = NonNullable<BoardItem["actions"]>[number];
 export type Link = Extract<AgendaBlock, { type: "links" }>["items"][number];
 
 type MoveOutcome = z.output<typeof moveResultSchema>;

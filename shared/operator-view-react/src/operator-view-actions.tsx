@@ -120,6 +120,7 @@ interface HeldForm {
   readonly target: string;
   readonly key: string;
   readonly versions: Readonly<Record<string, OperatorJsonValue>>;
+  readonly original: RuntimeOperatorActionControl;
 }
 
 export function OperatorActionButton(props: {
@@ -168,6 +169,7 @@ export function OperatorActionButton(props: {
     setHeld({
       target,
       key: actionKey,
+      original: props.action,
       versions: Object.fromEntries(
         Object.entries(plainRecord(props.action.input) ?? {}).flatMap(
           ([name, value]) =>
@@ -211,7 +213,7 @@ export function OperatorActionButton(props: {
     setResult(null);
     try {
       const output = await props.onAction(invocation);
-      if (mounted.current) setHeld(null);
+      if (mounted.current && !inPlace) setHeld(null);
       if (invocation.launch) {
         const destination = launchDestination(output);
         if (!destination) {
@@ -223,6 +225,7 @@ export function OperatorActionButton(props: {
         return;
       }
       const presented = presentedActionResult(invocation, output);
+      if (mounted.current && inPlace && !presented) setHeld(null);
       // Something to read here, where the action was taken.
       let reported = false;
       if (
@@ -343,7 +346,23 @@ export function OperatorActionButton(props: {
       key={`${actionKey}:${completions}`}
       {...formStyles}
       data-action-form=""
-      onInput={hold}
+      inert={inPlace && pending}
+      onInput={(event) => {
+        hold();
+        if (!inPlace || !holding) return;
+        // Compare with what was opened, not a teammate's later revision.
+        const form = event.currentTarget;
+        const initial = plainRecord(holding.original.input);
+        const data = new FormData(form);
+        const changed = holding.original.form?.fields.some(
+          ({ name, control }) =>
+            control === "checkbox"
+              ? data.has(name) !== (initial?.[name] === true)
+              : data.has(name) &&
+                data.get(name) !== String(initial?.[name] ?? ""),
+        );
+        form.toggleAttribute("data-unsaved", changed);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         const input = actionFormInput(
@@ -360,7 +379,9 @@ export function OperatorActionButton(props: {
       {props.formHint && (
         <p {...stylex.props(formLayout.feedback)}>{props.formHint}</p>
       )}
-      <ActionFormFields action={props.action} />
+      <ActionFormFields
+        action={inPlace && holding ? holding.original : props.action}
+      />
       {props.onDiscardDraft ? (
         <div {...stylex.props(formLayout.feedback, actionLayout.group)}>
           {submit}

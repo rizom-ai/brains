@@ -654,6 +654,22 @@ async function section(
   return card(columns(await view(registration, query)).primary, id);
 }
 
+/** The records of the page's own list, whatever their status. */
+async function listed(
+  registration: StudioWorkspaceRegistration,
+  query: Record<string, string> = {},
+): Promise<Item[]> {
+  const shown = z
+    .object({
+      view: z.object({
+        blocks: z.array(z.looseObject({ type: z.string() })),
+      }),
+    })
+    .parse(await registration.dataProvider(ada, { view: "list", ...query }));
+  const body = shown.view.blocks.find(({ type }) => type === "detail");
+  return listSchema.parse(body?.["master"]).items;
+}
+
 async function overview(
   registration: StudioWorkspaceRegistration,
   id: string,
@@ -1248,6 +1264,7 @@ describe("the opportunity agenda", () => {
         globalShortcut: "Opportunity agenda",
         entityType: "opportunity",
         queryKey: "opportunity",
+        list: { view: "list" },
       });
       const open = await pane(registration, { opportunity: "commons-fund" });
       expect(open.record).toEqual({
@@ -1479,12 +1496,15 @@ describe("the opportunity agenda", () => {
       expect(links(reasons)).toEqual([
         {
           label: "Show the 7 passed records",
-          target: { kind: "query", query: { show: "passed" } },
+          target: {
+            kind: "query",
+            query: { view: "list", status: "passed", show: null },
+          },
         },
       ]);
-      const list = await section(registration, "passed", { show: "passed" });
-      expect(rows(list)).toHaveLength(7);
-      expect(row(rows(list), "p7").description).toBe("Not before 2027");
+      const list = await listed(registration, { status: "passed" });
+      expect(list).toHaveLength(7);
+      expect(row(list, "p7").description).toBe("Not before 2027");
     });
   });
 
@@ -1776,9 +1796,10 @@ describe("the opportunity agenda", () => {
     expect(late?.title.length).toBeLessThanOrEqual(200);
     for (const id of ["next-steps", "decide", "waiting"])
       expect(rows(await section(registration, id))).toHaveLength(1);
+    expect(await listed(registration)).toHaveLength(5);
     expect(
-      rows(await section(registration, "passed", { show: "passed" })),
-    ).toHaveLength(1);
+      await registration.dataProvider(ada, { view: "board" }),
+    ).toBeDefined();
     for (const query of [{ triage: "lead" }, { opportunity: "gone" }]) {
       const open = await pane(registration, query);
       expect(open.title).toStartWith("Payroll relief");

@@ -356,13 +356,23 @@ export function App(): ReactElement {
     shouldBlockFn: ({ action }) => action === "BACK" && dismissStudioPicker(),
     enableBeforeUnload: false,
   });
+  // Read at navigation time: in-place forms own their values, not the router.
+  const unsavedForm = (): boolean =>
+    !!document.querySelector(
+      "[data-studio-shell] form[data-action-form][data-unsaved]",
+    );
   const navigationBlocker = useBlocker({
     shouldBlockFn: ({ next }) =>
       hasUnsavedChanges ||
+      unsavedForm() ||
       (routePathname === STUDIO_CHAT_ROUTE_PATH &&
         shouldBlockChatNavigation(chatWork, next.pathname)),
-    enableBeforeUnload:
-      hasUnsavedChanges || chatWork.hasDraft || hasNotes || chatWork.busy,
+    enableBeforeUnload: () =>
+      hasUnsavedChanges ||
+      chatWork.hasDraft ||
+      hasNotes ||
+      chatWork.busy ||
+      unsavedForm(),
     withResolver: true,
   });
   const [fieldAssistState, setFieldAssistState] = useState<FieldAssistState>({
@@ -614,7 +624,8 @@ export function App(): ReactElement {
     routeSearch,
     currentStudioPathname,
     createMode,
-    entityType,
+    // A kind's own page reads its record. Do not open a second editor en route.
+    entityType: ownPagePath ? null : entityType,
     collectionType,
     activeType,
     entityCollectionQuery,
@@ -1185,7 +1196,7 @@ export function App(): ReactElement {
         draftRecovery={draftRecovery}
         onNavigationProceed={() => {
           // Discarding the edits to leave discards their kept copy too.
-          draftRecovery.forget();
+          if (hasUnsavedChanges) draftRecovery.forget();
           navigationBlocker.proceed?.();
         }}
       />

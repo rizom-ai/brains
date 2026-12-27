@@ -82,6 +82,7 @@ export const cardSchema: z.ZodObject<{
   assignees: z.ZodArray<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodString>;
   overdue: z.ZodBoolean;
+  hasNotes: z.ZodOptional<z.ZodLiteral<true>>;
   age: z.ZodString;
   place: z.ZodString;
   source: z.ZodOptional<
@@ -101,6 +102,7 @@ export const cardSchema: z.ZodObject<{
   dueDate: z.string().optional(),
   /** Still to do and past its due date. */
   overdue: z.boolean(),
+  hasNotes: z.literal(true).optional(),
   age: z.string(),
   place: z.string(),
   /** The entity the card came from; a card added on the board has none. */
@@ -121,6 +123,7 @@ export const openCardSchema: z.ZodObject<{
   title: z.ZodString;
   text: z.ZodOptional<z.ZodString>;
   status: typeof actionItemStatusSchema;
+  statusContext: z.ZodOptional<z.ZodString>;
   assignees: z.ZodArray<z.ZodString>;
   requesters: z.ZodArray<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodString>;
@@ -143,6 +146,7 @@ export const openCardSchema: z.ZodObject<{
   /** The card's own words, when they say more than its title. */
   text: z.string().optional(),
   status: actionItemStatusSchema,
+  statusContext: z.string().optional(),
   assignees: z.array(z.string()),
   requesters: z.array(z.string()),
   dueDate: z.string().optional(),
@@ -477,17 +481,22 @@ export const readInput: z.ZodObject<{
     .optional()
     .describe("A card's id, to read its text and notes as well."),
 });
+const cardRef: z.ZodObject<Pick<typeof cardSchema.shape, "id" | "title">> =
+  cardSchema.pick({ id: true, title: true });
+
 /** A card as it is listed, with the version a change of it names. */
 const listedCardSchema: z.ZodObject<
   (typeof cardSchema)["shape"] & { revision: z.ZodString }
 > = z.object({ ...cardSchema.shape, revision: z.string() });
 export const readOutput: z.ZodObject<{
   cards: z.ZodArray<typeof listedCardSchema>;
+  sameSourceDoneCardsWithNotes: z.ZodOptional<z.ZodArray<typeof cardRef>>;
   members: z.ZodArray<typeof memberSchema>;
   you: z.ZodOptional<z.ZodString>;
   open: z.ZodOptional<typeof openCardSchema>;
 }> = z.object({
   cards: z.array(listedCardSchema),
+  sameSourceDoneCardsWithNotes: z.array(cardRef).optional(),
   /** Who a card can be assigned to: the brain's members. */
   members: z.array(memberSchema),
   /** The caller's own member id, when they are a member. */
@@ -501,7 +510,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "List Board action items (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Open each blocked card before prioritizing blocked work; never guess dependencies from titles.",
+    "List Board action items (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status.",
   permission: "trusted",
   input: readInput,
   output: readOutput,
