@@ -51,6 +51,7 @@ export interface WorkspaceActions {
   ) => Promise<LifecycleStepResult>;
   performDeclarativeAction: (
     action: RuntimeOperatorActionControl,
+    pageId?: string,
   ) => Promise<unknown>;
 }
 
@@ -158,17 +159,20 @@ export function useWorkspaceActions(
   );
 
   const performDeclarativeAction = useCallback(
-    async (action: RuntimeOperatorActionControl): Promise<unknown> => {
-      if (!activeWorkspaceId) {
+    async (
+      action: RuntimeOperatorActionControl,
+      pageId = activeWorkspaceId,
+    ): Promise<unknown> => {
+      if (!pageId) {
         throw new Error("Declarative workspace is unavailable");
       }
       try {
         const result = await declarativeWorkspaceActionMutation.mutateAsync({
-          workspaceId: activeWorkspaceId,
+          workspaceId: pageId,
           action,
         });
         if (action.invocation?.mode !== "prepare")
-          await invalidateAfterWorkspaceAction(queryClient, activeWorkspaceId);
+          await invalidateAfterWorkspaceAction(queryClient, pageId);
         return result;
       } finally {
         declarativeWorkspaceActionMutation.reset();

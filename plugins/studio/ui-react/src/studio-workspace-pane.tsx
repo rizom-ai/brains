@@ -130,7 +130,25 @@ export function NewCardAction(props: {
 }
 
 export function StudioWorkspacePane(
-  props: StudioAppViewProps & { model: StudioAppModel },
+  props: Pick<
+    StudioAppViewProps,
+    | "activeWorkspaceId"
+    | "workspaceError"
+    | "declarativeWorkspaceData"
+    | "workspaceQuery"
+    | "openWorkspaceEntity"
+    | "openWorkspaceLaunch"
+    | "performDeclarativeAction"
+    | "onWorkspaceQueryChange"
+    | "ask"
+    | "workspaces"
+    | "workspaceProject"
+    | "onRetryRead"
+    | "groupings"
+    | "selectWorkspace"
+    | "projectGrouping"
+    | "types"
+  > & { model: Pick<StudioAppModel, "declarativeHead">; besideChat?: boolean },
 ): ReactElement | null {
   const {
     activeWorkspaceId,
@@ -262,15 +280,16 @@ export function StudioWorkspacePane(
       `${window.location.pathname}${window.location.search}`,
     );
   }, [wanted]);
+  const Surface = props.besideChat ? "section" : "main";
   return workspaceError && !declarativeWorkspaceData ? (
-    <main className={workspaceClassName("")}>
+    <Surface className={workspaceClassName("")}>
       <StudioStatus tone="error">
         {workspaceError}
         <Button type="button" variant="ghost" onClick={props.onRetryRead}>
           Retry
         </Button>
       </StudioStatus>
-    </main>
+    </Surface>
   ) : declarativeWorkspaceData && declarativeHead ? (
     // One shape with Ask open or closed, so opening it keeps the page's place.
     <div
@@ -279,7 +298,7 @@ export function StudioWorkspacePane(
         !(ask?.open && beside) && askStyles.closed,
       )}
     >
-      <main
+      <Surface
         ref={frame}
         onInputCapture={(event) => {
           if (!(
@@ -347,8 +366,7 @@ export function StudioWorkspacePane(
                     {...stylex.props(
                       headStyles.switches,
                       !!(
-                        ask?.open &&
-                        beside &&
+                        (props.besideChat ?? (ask?.open && beside)) &&
                         declarativeWorkspaceData.view.viewQuery &&
                         declarativeWorkspaceData.view.headQuery
                       ) && headStyles.besideSwitches,
@@ -474,7 +492,7 @@ export function StudioWorkspacePane(
           query={workspaceQuery}
           onQueryChange={activeWorkspaceId ? changeQuery : undefined}
         />
-      </main>
+      </Surface>
       {ask?.open && record && (
         <AskBesideRecord ask={ask} record={record} types={props.types} />
       )}

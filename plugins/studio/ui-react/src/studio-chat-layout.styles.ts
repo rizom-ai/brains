@@ -119,6 +119,8 @@ export const chatLayout: Record<
   | "shell"
   | "frame"
   | "room"
+  | "withPage"
+  | "pageHidden"
   | "emptyConversation"
   | "picker"
   | "conversations"

@@ -2,7 +2,7 @@
 
 ## Status
 
-**In implementation.** Deliver a working slice beside Opportunities first, then extend it to Chat and other providers. Verify each slice against the real page before merging.
+**In implementation.** Opportunities is the first provider, from Ask and from private Chat. Verify each slice against the real page before merging. Other providers and cross-turn references follow separately.
 
 ## Goal
 
@@ -49,7 +49,7 @@ Browser Back undoes the last change to the page. Closing the page leaves the con
 - Each page declares its filters. The shell checks who may open it.
 - Chat can keep a draft beside the conversation.
 
-## What is missing
+## Gaps at the start of this work
 
 1. **An answer cannot change the page.** The connection goes one way, from the page to the brain.
 2. **A question in Chat cannot open a page beside it.** Chat can show a private selection from the Library, and switches its view for a few fixed English sentences.
