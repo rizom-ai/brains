@@ -265,7 +265,6 @@ export async function runActionBoardScenario(
     trackSource: "contact-requests",
     trackType: "contact-request",
     trackId: "req-2",
-    trackTitle: "Could we share your field notes?",
   });
   const ids = await storedIds(opened);
   const rows: ActionBoardScenario["rows"] = {};

@@ -21,6 +21,7 @@ import type {
   OperationCall,
   ReadOperation,
 } from "../contracts/operation";
+import { entityDisplayTitle } from "../entity/display-title";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import {
   createActionOperations,
@@ -64,12 +65,20 @@ export class ServiceOperations<
         confirmations: this.actionConfirmations,
         shutdownSignal: host.runtimeSignal,
         contextFor: (call, signal) => actionContext(host, call, signal),
-        entryOf: (call, entityType, id) =>
-          host.context().entityService.getEntity({
+        entryOf: async (call, entityType, id) => {
+          const { entityService, entities } = host.context();
+          const entity = await entityService.getEntity({
             entityType,
             id,
             visibilityScope: callerVisibilityScope(operationCaller(call)),
-          }),
+          });
+          return (
+            entity && {
+              title: entityDisplayTitle(entities, entity) ?? entity.id,
+              metadata: entity.metadata,
+            }
+          );
+        },
         runAs: (call, work) =>
           host.calls.toolContext.run(call, () =>
             host.calls.run(host.calls.toolCall(call), work),

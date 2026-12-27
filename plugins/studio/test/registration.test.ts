@@ -46,9 +46,7 @@ async function installed(
       createTestEntityAdapter("note"),
     );
   if (options.webChat)
-    spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
-      id === "web-chat" ? "@brains/web-chat" : undefined,
-    );
+    spyOn(shell, "hasPlugin").mockImplementation((id) => id === "web-chat");
   const plugins = createStudioPlugins();
   const capabilities = await registerAll(shell, plugins, options);
   return { shell, plugins, capabilities };
@@ -141,6 +139,7 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/comments exact",
       "GET /studio/api/comment-news exact",
       "POST /studio/api/comments exact",
+      "GET /studio/api/changes exact",
       "GET /studio/api/cleanup exact",
       "POST /studio/api/cleanup exact",
       "GET /studio/api/shared-records exact",
@@ -176,6 +175,8 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/groups/members exact",
       "GET /studio/api/groups/usage exact",
       "GET /studio/api/collection-members exact",
+      "GET /studio/api/library-context exact",
+      "POST /studio/api/library-context exact",
       "GET /studio/api/hierarchy exact",
       "GET /studio/api/entities exact",
       "PUT /studio/api/entities exact",
@@ -253,9 +254,10 @@ describe("the Studio package's registered surface", () => {
         contribute: expected,
         withdraw: expected,
         jobProgress: expected,
-        created: expected,
-        updated: expected,
-        deleted: expected,
+        // Home's activity, and the pages that are open.
+        created: expected * 2,
+        updated: expected * 2,
+        deleted: expected * 2,
       });
     }
   });

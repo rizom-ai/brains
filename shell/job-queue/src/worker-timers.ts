@@ -9,21 +9,26 @@ export type OperationOutcome<T> =
  */
 export function startHeartbeatLoop(options: {
   intervalMs: number;
+  signal?: AbortSignal | undefined;
   beat: () => Promise<boolean>;
   onStale: () => void;
   onError: (error: unknown) => void;
 }): () => Promise<void> {
   let inFlight: Promise<void> | null = null;
   let stopped = false;
+  const { signal } = options;
+  if (signal?.aborted) return async () => undefined;
   const timer = setInterval(
     () => {
       if (stopped || inFlight) return;
       inFlight = options
         .beat()
         .then((current) => {
-          if (!current) options.onStale();
+          if (!current && !signal?.aborted) options.onStale();
         })
-        .catch(options.onError)
+        .catch((error: unknown) => {
+          if (!signal?.aborted) options.onError(error);
+        })
         .finally(() => {
           inFlight = null;
         });
@@ -31,10 +36,14 @@ export function startHeartbeatLoop(options: {
     Math.max(1, options.intervalMs),
   );
 
-  return async (): Promise<void> => {
-    if (stopped) return;
+  const clear = (): void => {
     stopped = true;
     clearInterval(timer);
+  };
+  signal?.addEventListener("abort", clear, { once: true });
+  return async (): Promise<void> => {
+    signal?.removeEventListener("abort", clear);
+    clear();
     await inFlight;
   };
 }

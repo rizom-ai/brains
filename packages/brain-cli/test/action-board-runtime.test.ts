@@ -60,10 +60,64 @@ const main = z
     ),
   );
 
+const textBlock = z.object({ id: z.literal("card-text"), text: z.string() });
+const labelled = z.looseObject({ label: z.string() });
+const columns = z.array(z.looseObject({ items: z.array(z.unknown()) }));
+const openBlocks = z.array(z.looseObject({ id: z.string().optional() }));
+
+/**
+ * A card has one page: the list no longer leads to the editor beside it, and
+ * an open card's text is edited where it stands, its moves under it. Each
+ * column says how many it holds.
+ */
+function inOnePage(key: string, value: unknown): unknown {
+  if (key === "links" && Array.isArray(value)) {
+    return value.filter(
+      (link) => labelled.parse(link).label !== "Open in editor",
+    );
+  }
+  if (key === "cells") {
+    return columns
+      .parse(value)
+      .map((column) => ({ ...column, count: column.items.length }));
+  }
+  const blocks = openBlocks.safeParse(value);
+  if (key === "blocks" && blocks.success) {
+    const moves = blocks.data.filter(({ id }) => id === "card-moves");
+    if (blocks.data.some(({ id }) => id === "card-facts")) {
+      return blocks.data
+        .filter(({ id }) => id !== "card-moves")
+        .flatMap((block) =>
+          block.id === "card-facts" ? [...moves, block] : [block],
+        );
+    }
+  }
+  const text = textBlock.safeParse(value);
+  return text.success
+    ? {
+        type: "action",
+        id: "card-words",
+        actionId: "reword",
+        label: "Edit text",
+        input: expect.objectContaining({ text: text.data.text }),
+        form: expect.objectContaining({ presentation: "in-place" }),
+      }
+    : value;
+}
+
 /** The captured New card form predates note and project handoffs. Pin the new
  * bindings for a blank draft on this restricted Board; keep all historical
  * controls, tool responses and stored rows in the comparison. */
 function expectedAnswer(name: string, answer: unknown): unknown {
+  // The old link carried private text. Pin the identifier-only replacement.
+  if (name === "followUp")
+    return [
+      {
+        kind: "track-as-action-item",
+        label: "Track as action item",
+        href: "/studio/workspaces/action-board%3Aboard?trackSource=contact-requests&trackType=contact-request&trackId=req-2",
+      },
+    ];
   if (!name.startsWith("board")) return answer;
   const expected = z
     .looseObject({
@@ -77,12 +131,34 @@ function expectedAnswer(name: string, answer: unknown): unknown {
     .parse(
       // An empty Done column no longer claims a time the board never kept.
       JSON.parse(
-        JSON.stringify(answer).replaceAll(
-          "Nothing finished in the last 14 days.",
-          "Nothing finished yet.",
-        ),
+        JSON.stringify(answer)
+          .replaceAll(
+            "Nothing finished in the last 14 days.",
+            "Nothing finished yet.",
+          )
+          // A dropped card stays in the page's own list.
+          .replaceAll(
+            "the Library keeps it.",
+            "the list keeps it, under Dropped.",
+          ),
+        inOnePage,
       ),
     );
+  // A Trusted member following that URL cannot read an Admin Inbox preview.
+  if (name === "boardTrack") {
+    const blocks = z
+      .array(z.looseObject({ id: z.string() }))
+      .parse(expected.view["blocks"]);
+    expected.view["blocks"] = blocks.filter((block) => block.id !== "track");
+  }
+  // The same page shows its cards as a list.
+  expected.view["viewQuery"] = {
+    key: "view",
+    label: "View",
+    allLabel: "Board",
+    allFirst: true,
+    options: [{ value: "list", label: "List" }],
+  };
   Object.assign(expected.view.primaryAction.input, {
     expectedVisibility: "restricted",
     sourceNoteId: "",

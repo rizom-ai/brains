@@ -62,9 +62,7 @@ describe("the action board's registered surface", () => {
     );
     expect(instructions).toContain("separate calls");
     expect(instructions).toContain("without opening the card");
-    expect(instructions).toContain(
-      "revision for owner, date or project changes",
-    );
+    expect(instructions).toContain("one update for all the cards");
     expect(instructions).not.toMatch(/action-board_|system_transition/);
     expect(
       shell
@@ -175,7 +173,9 @@ describe("the action board's registered surface", () => {
     const { registered, withdrawn } = recordStudioWorkspaces(shell);
     for (const plugin of plugins) await plugin.ready?.();
     expect(
-      registered.map(({ id, label, permission, pluginId }) => ({
+      registered.map(({ id, label, permission, pluginId, section, opens }) => ({
+        section,
+        shortcut: opens?.globalShortcut,
         id,
         label,
         permission,
@@ -185,6 +185,8 @@ describe("the action board's registered surface", () => {
       {
         id: "action-board:board",
         label: "Board",
+        section: "library",
+        shortcut: "Board",
         permission: "trusted",
         pluginId: "action-board",
       },

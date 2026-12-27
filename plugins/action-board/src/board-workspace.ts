@@ -12,11 +12,14 @@ import {
   ACTION_ITEM_ENTITY_TYPE,
   actionItemSchema,
   actionItemStatusSchema,
+  actionItemRevision,
   actionItemTitle,
+  isActionItemRevision,
   addActionItemNote,
   createActionItem,
   inboxCardId,
   moveActionItem,
+  rewordActionItem,
   trackInboxItem,
   updateActionItemPlan,
   type ActionItemEntity,
@@ -35,6 +38,7 @@ import {
   createAction,
   dropAction,
   noteAction,
+  rewordAction,
   projectAction,
   planAction,
   takeAction,
@@ -46,6 +50,7 @@ import {
   type noteInput,
   type readInput,
   type readOutput,
+  type rewordInput,
   type trackInput,
   type updateInput,
 } from "./board-actions";
@@ -53,15 +58,21 @@ import {
   COLUMNS,
   boardQuerySchema,
   boardWorkspace,
+  listAsked,
   toCard,
   toOpenCard,
 } from "./board-view";
 
 /** A matrix cell holds at most 100 items. */
 const COLUMN_LIMIT = 100;
-const blockedColumn = COLUMNS.findIndex(({ status }) => status === "blocked");
 /** Done shows only the most recently finished cards. */
 const DONE_LIMIT = 20;
+/** The list shows its cards this many at a time. */
+const PAGE_LIMIT = 50;
+
+function columnLimit(status: ActionItemStatus): number {
+  return status === "done" ? DONE_LIMIT : COLUMN_LIMIT;
+}
 
 function assignedTo(
   entity: ActionItemEntity,
@@ -73,31 +84,139 @@ function assignedTo(
   );
 }
 
-/** Match the member id in the query, before the display limit, so a busy
- * team’s Board reads only that member’s cards. */
+/** Which cards a read is after, before any limit. */
+interface CardFilter {
+  view: CardView;
+  /** Matched in the query, so a busy team's Board reads only that member's. */
+  assignee?: string | undefined;
+  status?: ActionItemStatus | undefined;
+  /** Words the card holds. */
+  text?: string | undefined;
+}
+
+type CardListFilter = NonNullable<
+  NonNullable<
+    Parameters<BoardContext["entityService"]["countEntities"]>[0]["options"]
+  >["filter"]
+>;
+
+function storedFilter({
+  view,
+  assignee,
+  status,
+  text,
+}: CardFilter): CardListFilter {
+  return {
+    ...(status ? { metadata: { status } } : {}),
+    ...(assignee ? { metadataIncludes: { assignedTo: { id: assignee } } } : {}),
+    ...(text ? { contentContains: text } : {}),
+    ...view,
+  };
+}
+
 async function boardColumn(
   context: BoardContext,
-  status: ActionItemStatus,
-  view: CardView,
-  assignee: string | undefined,
+  filter: CardFilter & { status: ActionItemStatus },
 ): Promise<ActionItemEntity[]> {
   return context.entityService.listEntities(
     {
       entityType: ACTION_ITEM_ENTITY_TYPE,
       options: {
-        filter: {
-          metadata: { status },
-          ...(assignee
-            ? { metadataIncludes: { assignedTo: { id: assignee } } }
-            : {}),
-          ...view,
-        },
+        filter: storedFilter(filter),
         sortFields: [{ field: "updated", direction: "desc" }],
-        limit: status === "done" ? DONE_LIMIT : COLUMN_LIMIT,
+        limit: columnLimit(filter.status),
       },
     },
     actionItemSchema,
   );
+}
+
+/** A column's cards and how many it holds, which may be more than it shows. */
+async function countedColumn(
+  context: BoardContext,
+  filter: CardFilter & { status: ActionItemStatus },
+): Promise<{ cards: ActionItemEntity[]; count: number }> {
+  const cards = await boardColumn(context, filter);
+  return {
+    cards,
+    count:
+      cards.length < columnLimit(filter.status)
+        ? cards.length
+        : await context.entityService.countEntities({
+            entityType: ACTION_ITEM_ENTITY_TYPE,
+            options: { filter: storedFilter(filter) },
+          }),
+  };
+}
+
+/** The earliest due date first; a card without one comes after those with. */
+function byDueDate(one: ActionItemEntity, other: ActionItemEntity): number {
+  const [a, b] = [one.metadata.dueDate, other.metadata.dueDate];
+  if (a === b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  return a.localeCompare(b);
+}
+
+/**
+ * One page of the cards a filter leaves, last changed first unless asked by
+ * due date. A project's cards are read by their membership, so they come in
+ * and are narrowed here.
+ */
+async function listedCards(
+  context: BoardContext,
+  filter: CardFilter,
+  page: { offset: number; limit: number; sort?: "due" | undefined },
+  within: ActionItemEntity[] | undefined,
+): Promise<{ cards: ActionItemEntity[]; total: number }> {
+  const { offset, limit, sort } = page;
+  if (within) {
+    const text = filter.text?.toLowerCase();
+    const cards = within.filter(
+      (card) =>
+        assignedTo(card, filter.assignee) &&
+        (!filter.status || card.metadata.status === filter.status) &&
+        (!text || card.content.toLowerCase().includes(text)),
+    );
+    return {
+      cards: (sort ? [...cards].sort(byDueDate) : cards).slice(
+        offset,
+        offset + limit,
+      ),
+      total: cards.length,
+    };
+  }
+  const stored = storedFilter(filter);
+  const [cards, total] = await Promise.all([
+    context.entityService.listEntities(
+      {
+        entityType: ACTION_ITEM_ENTITY_TYPE,
+        options: {
+          filter: stored,
+          sortFields: [
+            ...(sort
+              ? [
+                  {
+                    field: "dueDate",
+                    direction: "asc" as const,
+                    nullsLast: true,
+                  },
+                ]
+              : []),
+            { field: "updated", direction: "desc" },
+          ],
+          limit,
+          offset,
+        },
+      },
+      actionItemSchema,
+    ),
+    context.entityService.countEntities({
+      entityType: ACTION_ITEM_ENTITY_TYPE,
+      options: { filter: stored },
+    }),
+  ]);
+  return { cards, total };
 }
 
 /** A project's members, split into the board's columns in their stored order. */
@@ -105,6 +224,22 @@ function byStatus(entities: ActionItemEntity[]): ActionItemEntity[][] {
   return COLUMNS.map(({ status }) =>
     entities.filter((entity) => entity.metadata.status === status),
   );
+}
+
+/** The move that brings a card to a column; none when it is there already. */
+function moveOf(
+  { metadata: { status: from } }: ActionItemEntity,
+  to: ActionItemStatus | undefined,
+): { from: ActionItemStatus; to: ActionItemStatus } | undefined {
+  if (to === undefined || to === from) return undefined;
+  const leads = ACTION_ITEM_LIFECYCLE.steps.some(
+    (step) => step.to === to && step.from.includes(from),
+  );
+  if (!leads)
+    throw new SdkError("invalid_input", {
+      publicMessage: `A card can't go from ${statusLabel(from)} to ${statusLabel(to)}.`,
+    });
+  return { from, to };
 }
 
 export interface BoardWorkspaceDeps {
@@ -144,6 +279,11 @@ export interface BoardHandlers {
     caller: OperatorCaller | null,
     input: z.output<typeof noteInput>,
   ): Promise<MoveOutcome>;
+  /** Changes a card's title or text, unless someone else did meanwhile. */
+  reword(
+    caller: OperatorCaller | null,
+    input: z.output<typeof rewordInput>,
+  ): Promise<MoveOutcome>;
   prepareTrack(
     caller: OperatorCaller | null,
     input: z.output<typeof trackInput>,
@@ -161,7 +301,10 @@ export interface BoardHandlers {
     caller: OperatorCaller | null,
     input: z.output<typeof createInput>,
   ): Promise<MoveOutcome>;
-  /** The cards by column, newest first, Done only its latest. */
+  /**
+   * The cards by column, newest first, Done only its latest; asked for words
+   * or for what was dropped, the cards wherever they stand.
+   */
   read(
     caller: OperatorCaller | null,
     input: z.output<typeof readInput>,
@@ -316,7 +459,7 @@ export function createBoardHandlers(
           publicMessage: "This card is no longer on the board.",
         });
       }
-      if (input.revision !== card.contentHash) {
+      if (!isActionItemRevision(card, input.revision)) {
         throw new SdkError("conflict", {
           publicMessage: "The card changed. Open it again before editing.",
         });
@@ -334,9 +477,11 @@ export function createBoardHandlers(
       const dateChanges =
         input.dueDate && input.dueDate !== card.metadata.dueDate;
       const membership = await membershipFor(card, input);
-      if (!ownerChanges && !dateChanges && !membership)
+      const move = moveOf(card, input.status);
+      if (!ownerChanges && !dateChanges && !membership && !move)
         throw new SdkError("invalid_input", {
-          publicMessage: "No change to the owner or deadline was requested.",
+          publicMessage:
+            "No change to the owner, deadline or column was requested.",
         });
       const owner = ownerChanges
         ? `${previous} → ${truncateText(assignee.name, 40)}`
@@ -346,10 +491,10 @@ export function createBoardHandlers(
         ? `${due} → ${input.dueDate}`
         : `${due} (unchanged)`;
       return {
-        summary: `${truncateText(actionItemTitle(card), 60)} — owner: ${owner}; due: ${date}${membership ? `; project: ${input.previousProject ?? "none"} → ${input.project ?? "remove"}` : ""}`,
+        summary: `${truncateText(actionItemTitle(card), 60)} — ${move ? `${statusLabel(move.from)} → ${statusLabel(move.to)}; ` : ""}owner: ${owner}; due: ${date}${membership ? `; project: ${input.previousProject ?? "none"} → ${input.project ?? "remove"}` : ""}`,
         revision: JSON.stringify([
           membership,
-          card.contentHash,
+          actionItemRevision(card),
           card.visibility,
           assignee?.name,
         ]),
@@ -360,22 +505,18 @@ export function createBoardHandlers(
       const assignee = await assigneeFor(input.assigneeId);
       if (assignee === false)
         throw new SdkError("invalid_input", { publicMessage: NOT_A_MEMBER });
-      let membership;
-      if (input.project || input.previousProject) {
-        const card = await context.entityService.getEntity(
-          {
-            entityType: ACTION_ITEM_ENTITY_TYPE,
-            id: input.id,
-            ...(await cards(caller)),
-          },
-          actionItemSchema,
-        );
-        if (card?.contentHash !== input.revision)
-          throw new SdkError("conflict", {
-            publicMessage: "The card changed. Open it again before editing.",
-          });
-        membership = await membershipFor(card, input);
-      }
+      const card = await context.entityService.getEntity(
+        {
+          entityType: ACTION_ITEM_ENTITY_TYPE,
+          id: input.id,
+          ...(await cards(caller)),
+        },
+        actionItemSchema,
+      );
+      if (!card || !isActionItemRevision(card, input.revision))
+        throw new SdkError("conflict", {
+          publicMessage: "The card changed. Open it again before editing.",
+        });
       const result = await updateActionItemPlan(
         {
           entityService: context.entityService,
@@ -384,9 +525,10 @@ export function createBoardHandlers(
         {
           id: input.id,
           revision: input.revision,
-          membership,
+          membership: await membershipFor(card, input),
           dueDate: input.dueDate,
           assignee,
+          move: moveOf(card, input.status),
         },
       );
       if (result.status !== "written")
@@ -604,31 +746,64 @@ export function createBoardHandlers(
                 : "This card changed while you wrote; add the note again.",
           };
     },
+    async reword(caller, input): Promise<MoveOutcome> {
+      if (!caller) throw new Error("Editing requires a signed-in member");
+      const { status } = await rewordActionItem(
+        { entityService: context.entityService, ...(await cards(caller)), now },
+        input,
+      );
+      if (status === "not-found")
+        throw new SdkError("not_found", {
+          publicMessage: "This card is no longer on the board.",
+        });
+      if (status === "conflict")
+        throw new SdkError("conflict", {
+          publicMessage:
+            "Someone else changed this text since you opened it, so it was not saved. Keep a copy of yours, then press Cancel to see theirs.",
+        });
+      return {};
+    },
     async read(caller, input): Promise<z.input<typeof readOutput>> {
       if (!caller) throw new Error("The board requires a signed-in member");
       const view = levelView(caller);
       const at = now();
       const grouping = await definition();
-      const filtered = input.project
-        ? byStatus(
-            grouping
-              ? await projectMembers(context, {
-                  grouping: grouping.key,
-                  value: input.project,
-                  view,
-                })
-              : [],
-          )
+      const assignee =
+        input.assigned === "me" ? `user:${caller.actor.id}` : undefined;
+      const inProject = input.project
+        ? grouping
+          ? await projectMembers(context, {
+              grouping: grouping.key,
+              value: input.project,
+              view,
+            })
+          : []
         : undefined;
-      const listed = await Promise.all(
-        COLUMNS.map(async ({ status }, index) => {
-          if (input.status && status !== input.status) return [];
-          const column =
-            filtered?.[index] ??
-            (await boardColumn(context, status, view, undefined));
-          return column.slice(0, status === "done" ? DONE_LIMIT : COLUMN_LIMIT);
-        }),
-      );
+      const filtered =
+        inProject &&
+        byStatus(inProject.filter((entity) => assignedTo(entity, assignee)));
+      const listed =
+        input.q || input.status === "dropped"
+          ? // Neither is a column: read as the page's list reads it.
+            (
+              await listedCards(
+                context,
+                { view, assignee, status: input.status, text: input.q },
+                { offset: 0, limit: COLUMN_LIMIT },
+                inProject,
+              )
+            ).cards
+          : (
+              await Promise.all(
+                COLUMNS.map(async ({ status }, index) => {
+                  if (input.status && status !== input.status) return [];
+                  const column =
+                    filtered?.[index] ??
+                    (await boardColumn(context, { view, assignee, status }));
+                  return column.slice(0, columnLimit(status));
+                }),
+              )
+            ).flat();
       const opened = input.card
         ? await context.entityService.getEntity(
             {
@@ -640,9 +815,10 @@ export function createBoardHandlers(
           )
         : null;
       const everyone = await members();
-      const cards = listed
-        .flat()
-        .map((entity) => toCard(entity, at, grouping?.field));
+      const cards = listed.map((entity) => ({
+        ...toCard(entity, at, grouping?.field),
+        revision: actionItemRevision(entity),
+      }));
       const open = opened ? toOpenCard(opened, grouping?.field) : undefined;
       // Chat omits the columns on a detail read. Keep pointers to possible
       // answers, not other cards' notes or deadlines. A shared source isn't
@@ -675,6 +851,20 @@ export function createBoardHandlers(
   };
 }
 
+/** What the list is narrowed to, and which of its pages it shows. */
+interface ListShown extends NonNullable<ReturnType<typeof listAsked>> {
+  offset: number;
+  limit: number;
+  total: number;
+}
+
+/** The cards a page shows, as columns or as a list. */
+interface CardsShown {
+  shown: ActionItemEntity[];
+  counts: number[];
+  list?: ListShown;
+}
+
 /** Registers the Board workspace; a no-op where Studio does not run. */
 export async function registerBoardWorkspace(
   context: BoardContext,
@@ -686,6 +876,52 @@ export async function registerBoardWorkspace(
     async (caller) => (await context.cardReach(caller)).changes,
   );
   const { now, members } = handlers;
+
+  /** What the columns show and how many each holds. */
+  const readColumns = async (
+    view: CardView,
+    assignee: string | undefined,
+    inProject: ActionItemEntity[] | undefined,
+  ): Promise<CardsShown> => {
+    const columns = inProject
+      ? byStatus(inProject.filter((card) => assignedTo(card, assignee))).map(
+          (cards) => ({ cards, count: cards.length }),
+        )
+      : await Promise.all(
+          COLUMNS.map(({ status }) =>
+            countedColumn(context, { status, view, assignee }),
+          ),
+        );
+    return {
+      // Reads come newest first, so Done keeps the latest finished.
+      shown: COLUMNS.flatMap(
+        ({ status }, index) =>
+          columns[index]?.cards.slice(0, columnLimit(status)) ?? [],
+      ),
+      counts: columns.map(({ count }) => count),
+    };
+  };
+
+  /** The page of the list that was asked for, as it was narrowed. */
+  const readList = async (
+    asked: Omit<ListShown, "limit" | "total">,
+    view: CardView,
+    assignee: string | undefined,
+    inProject: ActionItemEntity[] | undefined,
+  ): Promise<CardsShown> => {
+    const { q, status, sort, offset } = asked;
+    const { cards, total } = await listedCards(
+      context,
+      { view, assignee, status, text: q },
+      { offset, limit: PAGE_LIMIT, sort },
+      inProject,
+    );
+    return {
+      shown: cards,
+      counts: [],
+      list: { ...asked, limit: PAGE_LIMIT, total },
+    };
+  };
 
   if (!context.studio.isAvailable()) return undefined;
   return context.studio.register(
@@ -723,6 +959,13 @@ export async function registerBoardWorkspace(
               (!definition.values || definition.values.includes(asked.project))
                 ? asked.project
                 : undefined;
+            if (
+              (asked.project && !project) ||
+              (asked.projectKey !== undefined && asked.projectKey !== grouping)
+            )
+              throw new Error(
+                "Project unavailable. Open the Board again from the project.",
+              );
             const hasBrief = Boolean(
               project &&
               grouping &&
@@ -741,6 +984,10 @@ export async function registerBoardWorkspace(
                 })
               ).some((brief) => brief.metadata["phase"] !== "archived"),
             );
+            if (asked.projectKey !== undefined && !hasBrief)
+              throw new Error(
+                "Project unavailable. Open the Board again from the project.",
+              );
             const options = grouping
               ? await projectOptions(context, grouping, view, project)
               : [];
@@ -758,63 +1005,40 @@ export async function registerBoardWorkspace(
                     view,
                   })
                 : undefined;
-            // The roll-up is the project's, whosever cards the columns show.
-            const rollup = byStatus(inProject ?? []);
-            const columns = inProject
-              ? byStatus(
-                  inProject.filter((entity) => assignedTo(entity, assignee)),
+            const narrowed = listAsked(asked);
+            const { shown, counts, list } = narrowed
+              ? await readList(
+                  { ...narrowed, offset: asked.offset },
+                  view,
+                  assignee,
+                  inProject,
                 )
-              : await Promise.all(
-                  COLUMNS.map(({ status }) =>
-                    boardColumn(context, status, view, assignee),
-                  ),
-                );
-            const [open = [], doing = [], blocked = [], done = []] = columns;
-            // Both reads come newest first, so Done keeps the latest finished.
-            const finished = done.slice(0, DONE_LIMIT);
-            const shown = [open, doing, blocked, finished];
+              : await readColumns(view, assignee, inProject);
             const selected = asked.card;
-            const track =
-              asked.trackSource && asked.trackType && asked.trackId
-                ? {
-                    sourceId: asked.trackSource,
-                    entityType: asked.trackType,
-                    entityId: asked.trackId,
-                    title: asked.trackTitle ?? "",
-                    summary: asked.trackSummary ?? "",
-                    tracked:
-                      (await context.entityService.getEntity({
-                        entityType: ACTION_ITEM_ENTITY_TYPE,
-                        id: inboxCardId({
-                          sourceId: asked.trackSource,
-                          entityType: asked.trackType,
-                          entityId: asked.trackId,
-                        }),
-                        ...view,
-                      })) !== null,
-                  }
-                : undefined;
+            const track = await inboxPreview(context, caller, asked, view);
             const opened = selected
-              ? await context.entityService.getEntity(
-                  {
-                    entityType: ACTION_ITEM_ENTITY_TYPE,
-                    id: selected,
-                    ...view,
-                  },
-                  actionItemSchema,
-                )
+              ? inProject
+                ? inProject.find((item) => item.id === selected)
+                : await context.entityService.getEntity(
+                    {
+                      entityType: ACTION_ITEM_ENTITY_TYPE,
+                      id: selected,
+                      ...view,
+                    },
+                    actionItemSchema,
+                  )
               : null;
             return {
               members: everyone,
               mine,
               cardVisibility: deps.visibility,
               ...(you ? { you } : {}),
-              cards: shown
-                .flatMap((cards) => cards.slice(0, COLUMN_LIMIT))
-                .map((entity) => ({
-                  ...toCard(entity, at, definition?.field),
-                  readOnly: readOnly(entity),
-                })),
+              cards: shown.map((entity) => ({
+                ...toCard(entity, at, definition?.field),
+                readOnly: readOnly(entity),
+              })),
+              counts,
+              ...(list ? { list } : {}),
               ...(opened
                 ? {
                     open: {
@@ -822,7 +1046,9 @@ export async function registerBoardWorkspace(
                       readOnly: readOnly(opened),
                     },
                   }
-                : {}),
+                : selected
+                  ? { gone: selected }
+                  : {}),
               canTake: canUpdate,
               ...(track ? { track } : {}),
               ...(grouping
@@ -836,18 +1062,8 @@ export async function registerBoardWorkspace(
                             selected: {
                               name: project,
                               hasBrief,
-                              counts: COLUMNS.map((column, index) => ({
-                                status: column.status,
-                                label: column.label,
-                                // Every one, though Done shows its latest.
-                                count: rollup[index]?.length ?? 0,
-                              })),
-                              blocked: (rollup[blockedColumn] ?? []).map(
-                                (entity) => ({
-                                  id: entity.id,
-                                  title: actionItemTitle(entity),
-                                }),
-                              ),
+                              // Studio names the grouping for its own tab.
+                              inside: asked.projectKey !== undefined,
                             },
                           }
                         : {}),
@@ -908,7 +1124,8 @@ export async function registerBoardWorkspace(
               const byId = new Map(cards.map((c) => [c.id, c]));
               const card = byId.get(id);
               if (
-                card?.contentHash !== revision ||
+                !card ||
+                !isActionItemRevision(card, revision) ||
                 card.metadata.assignedTo?.length !== 1 ||
                 !assignedTo(card, `user:${caller.actor.id}`) ||
                 ["done", "dropped"].includes(card.metadata.status)
@@ -1032,6 +1249,9 @@ export async function registerBoardWorkspace(
             noteAction.bind(bindingContext, ({ caller, input }) =>
               handlers.note(caller, input),
             ),
+            rewordAction.bind(bindingContext, ({ caller, input }) =>
+              handlers.reword(caller, input),
+            ),
           ],
         }),
     }),
@@ -1039,13 +1259,59 @@ export async function registerBoardWorkspace(
 }
 export const BOARD_WORKSPACE_ID = "action-board:board";
 
-/** The Board link a "Track as action item" follow-up opens, prefilled from the Inbox item. */
+/** A Board link is not authority to read the Admin Inbox. Look up only
+ * a current item, never text supplied in a URL or an original message. */
+async function inboxPreview(
+  context: BoardContext,
+  caller: OperatorCaller,
+  query: z.output<typeof boardQuerySchema>,
+  view: CardView,
+): Promise<
+  | {
+      sourceId: string;
+      entityType: string;
+      entityId: string;
+      title: string;
+      summary: string;
+      tracked: boolean;
+    }
+  | undefined
+> {
+  const {
+    trackSource: sourceId,
+    trackType: entityType,
+    trackId: entityId,
+  } = query;
+  if (!sourceId || !entityType || !entityId || sourceId === "action-items")
+    return undefined;
+  const ref = { sourceId, entityType, entityId };
+  const card = await context.entityService.getEntity({
+    entityType: ACTION_ITEM_ENTITY_TYPE,
+    id: inboxCardId(ref),
+    ...view,
+  });
+  if (card) return { ...ref, title: "", summary: "", tracked: true };
+  if (caller.permission !== "admin" || caller.conversation) return undefined;
+  const source = context.inbox.getSource(sourceId);
+  if (!source) return undefined;
+  const item = (await source.list()).find(
+    ({ entityRef }) =>
+      entityRef?.entityType === entityType && entityRef.entityId === entityId,
+  );
+  if (!item) return undefined;
+  return {
+    ...ref,
+    title: item.title.slice(0, 160),
+    summary: (item.summary ?? "").slice(0, 500),
+    tracked: false,
+  };
+}
+
+/** Only the item's identity travels in the link. */
 export function trackHref(
   boardUrl: string,
   sourceId: string,
   item: {
-    title: string;
-    summary?: string | undefined;
     entityRef?: { entityType: string; entityId: string } | undefined;
   },
 ): string | undefined {
@@ -1054,8 +1320,6 @@ export function trackHref(
     trackSource: sourceId,
     trackType: item.entityRef.entityType,
     trackId: item.entityRef.entityId,
-    trackTitle: item.title.slice(0, 160),
-    trackSummary: (item.summary ?? "").slice(0, 500),
   });
   return `${boardUrl}?${query.toString()}`;
 }

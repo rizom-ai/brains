@@ -1,5 +1,202 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1259
+  - @brains/dashboard@0.2.0-alpha.1259
+  - @brains/action-items@0.2.0-alpha.1259
+  - @rizom/brain-ui@0.2.0-alpha.1259
+  - @brains/content-formatters@0.2.0-alpha.1259
+  - @brains/contracts@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+  - @brains/conversation-service@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1258
+  - @brains/dashboard@0.2.0-alpha.1258
+  - @brains/action-items@0.2.0-alpha.1258
+  - @rizom/brain-ui@0.2.0-alpha.1258
+  - @brains/content-formatters@0.2.0-alpha.1258
+  - @brains/contracts@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+  - @brains/conversation-service@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- Updated dependencies [[`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13)]:
+  - @brains/contracts@0.2.0-alpha.1257
+  - @brains/sdk@0.2.0-alpha.1257
+  - @rizom/brain-ui@0.2.0-alpha.1257
+  - @brains/dashboard@0.2.0-alpha.1257
+  - @brains/action-items@0.2.0-alpha.1257
+  - @brains/content-formatters@0.2.0-alpha.1257
+  - @brains/conversation-service@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- [#2054](https://github.com/rizom-ai/brains/pull/2054) [`890bbc4`](https://github.com/rizom-ai/brains/commit/890bbc4674e11f782c2632c051ac1e432201db68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find Memory and Comments in Library. Filter opportunities by place, follow deadlines on a Timeline, or see supplied coordinates on a Map with an accessible list. Records without a deadline or coordinates stay available. Plugins can offer these views without adding actions.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1256
+  - @brains/dashboard@0.2.0-alpha.1256
+  - @brains/action-items@0.2.0-alpha.1256
+  - @rizom/brain-ui@0.2.0-alpha.1256
+  - @brains/content-formatters@0.2.0-alpha.1256
+  - @brains/contracts@0.2.0-alpha.1256
+  - @brains/utils@0.2.0-alpha.1256
+  - @brains/conversation-service@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1255
+  - @brains/dashboard@0.2.0-alpha.1255
+  - @brains/action-items@0.2.0-alpha.1255
+  - @rizom/brain-ui@0.2.0-alpha.1255
+  - @brains/content-formatters@0.2.0-alpha.1255
+  - @brains/contracts@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+  - @brains/conversation-service@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1254
+  - @brains/dashboard@0.2.0-alpha.1254
+  - @brains/action-items@0.2.0-alpha.1254
+  - @rizom/brain-ui@0.2.0-alpha.1254
+  - @brains/content-formatters@0.2.0-alpha.1254
+  - @brains/contracts@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+  - @brains/conversation-service@0.2.0-alpha.1254
+
+## 0.2.0-alpha.1253
+
+### Patch Changes
+
+- Updated dependencies [[`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277)]:
+  - @brains/contracts@0.2.0-alpha.1253
+  - @brains/action-items@0.2.0-alpha.1253
+  - @brains/sdk@0.2.0-alpha.1253
+  - @brains/dashboard@0.2.0-alpha.1253
+  - @rizom/brain-ui@0.2.0-alpha.1253
+  - @brains/content-formatters@0.2.0-alpha.1253
+  - @brains/conversation-service@0.2.0-alpha.1253
+  - @brains/utils@0.2.0-alpha.1253
+
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1252
+  - @brains/dashboard@0.2.0-alpha.1252
+  - @brains/action-items@0.2.0-alpha.1252
+  - @rizom/brain-ui@0.2.0-alpha.1252
+  - @brains/content-formatters@0.2.0-alpha.1252
+  - @brains/contracts@0.2.0-alpha.1252
+  - @brains/utils@0.2.0-alpha.1252
+  - @brains/conversation-service@0.2.0-alpha.1252
+
+## 0.2.0-alpha.1251
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1251
+  - @rizom/brain-ui@0.2.0-alpha.1251
+  - @brains/dashboard@0.2.0-alpha.1251
+  - @brains/action-items@0.2.0-alpha.1251
+  - @brains/content-formatters@0.2.0-alpha.1251
+  - @brains/contracts@0.2.0-alpha.1251
+  - @brains/utils@0.2.0-alpha.1251
+  - @brains/conversation-service@0.2.0-alpha.1251
+
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- Updated dependencies [[`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540)]:
+  - @brains/contracts@0.2.0-alpha.1250
+  - @brains/sdk@0.2.0-alpha.1250
+  - @brains/dashboard@0.2.0-alpha.1250
+  - @brains/action-items@0.2.0-alpha.1250
+  - @rizom/brain-ui@0.2.0-alpha.1250
+  - @brains/content-formatters@0.2.0-alpha.1250
+  - @brains/conversation-service@0.2.0-alpha.1250
+  - @brains/utils@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/action-items@0.2.0-alpha.1249
+  - @brains/contracts@0.2.0-alpha.1249
+  - @brains/sdk@0.2.0-alpha.1249
+  - @brains/dashboard@0.2.0-alpha.1249
+  - @rizom/brain-ui@0.2.0-alpha.1249
+  - @brains/content-formatters@0.2.0-alpha.1249
+  - @brains/conversation-service@0.2.0-alpha.1249
+  - @brains/utils@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1248
+  - @brains/dashboard@0.2.0-alpha.1248
+  - @brains/action-items@0.2.0-alpha.1248
+  - @rizom/brain-ui@0.2.0-alpha.1248
+  - @brains/content-formatters@0.2.0-alpha.1248
+  - @brains/contracts@0.2.0-alpha.1248
+  - @brains/utils@0.2.0-alpha.1248
+  - @brains/conversation-service@0.2.0-alpha.1248
+
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1247
+  - @brains/sdk@0.2.0-alpha.1247
+  - @rizom/brain-ui@0.2.0-alpha.1247
+  - @brains/action-items@0.2.0-alpha.1247
+  - @brains/content-formatters@0.2.0-alpha.1247
+  - @brains/contracts@0.2.0-alpha.1247
+  - @brains/utils@0.2.0-alpha.1247
+  - @brains/conversation-service@0.2.0-alpha.1247
+
+## 0.2.0-alpha.1246
+
+### Patch Changes
+
+- Updated dependencies [[`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3)]:
+  - @brains/contracts@0.2.0-alpha.1246
+  - @brains/sdk@0.2.0-alpha.1246
+  - @brains/dashboard@0.2.0-alpha.1246
+  - @brains/action-items@0.2.0-alpha.1246
+  - @rizom/brain-ui@0.2.0-alpha.1246
+  - @brains/content-formatters@0.2.0-alpha.1246
+  - @brains/conversation-service@0.2.0-alpha.1246
+  - @brains/utils@0.2.0-alpha.1246
+
 ## 0.2.0-alpha.1245
 
 ### Patch Changes

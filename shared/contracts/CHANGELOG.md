@@ -1,5 +1,128 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- [#2055](https://github.com/rizom-ai/brains/pull/2055) [`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask in Chat about a filtered Library selection. Use its private views, ask to see the same entries on a calendar and reopen them in Library. Studio rechecks access on each turn. Selection references are account-bound, encrypted and short-lived; they cannot be shared as a team conversation.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1256
+  - @brains/utils@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+
+## 0.2.0-alpha.1253
+
+### Patch Changes
+
+- [#2050](https://github.com/rizom-ai/brains/pull/2050) [`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask the brain about a whole page. On the Board, Opportunities and Calendar, **Ask** with nothing open is about everything the page shows, at the filters you chose: "What is stuck here?" It can change several items at once, and one approval names each item and what happens to it. Moving cards and giving them an owner or a date is now one change. Lists in the brain's answers no longer lose their marks at the edge of the panel, an approval you gave is no longer offered again there, and a page opened from a link with a plain colon in its address follows your clicks.
+
+  A plugin's page can take part with `ask: workspaceAskOf(read, (query) => input)` on its Studio workspace.
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1253
+  - @brains/utils@0.2.0-alpha.1253
+
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1252
+  - @brains/utils@0.2.0-alpha.1252
+
+## 0.2.0-alpha.1251
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1251
+  - @brains/utils@0.2.0-alpha.1251
+
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- [#2048](https://github.com/rizom-ai/brains/pull/2048) [`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell Ask what to change in an open note, post or any other entry, and the brain changes the text itself, with **Undo**. It works on what you have not saved yet, and leaves the text alone when you changed it meanwhile. Ideas still wait for **Apply**, now replace only the passage they are about, and can be undone too. An event has one page as well: it opens beside the calendar, is edited or cancelled there, and follows when someone else or the brain changes it; the brain changes its title, notes, place, link and repeating directly instead of asking for approval. The Calendar page no longer fails in a month with events on more than 30 days. For plugin authors, a workspace that `opens` an entity type now refreshes when an entry of that type changes, and a month block takes the `chosen` day. In `calendar_list`, each time an event happens is told apart by `occurrence` instead of `id`; `event` is the id a change names.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1250
+  - @brains/utils@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- A Board card and an opportunity each have one page in Studio, shared by you, others and the brain. A link or search result opens it there, beside the list it belongs to, and the page follows when someone else or the brain changes it. Edit its title and text where they stand; if someone changed the text meanwhile, Studio says so and keeps your words. Ask is one button for whatever is open, and the brain moves or rewrites a card or an opportunity itself when you ask. Selecting an opportunity in the agenda opens it instead of the editor, **Start triage** uses the same page, and **Close** brings the overview back. Plugin authors can make a workspace the page of an entity type with `opens`, edit text with an `in-place` form, and open an item beside a page of sections.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1249
+  - @brains/utils@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1248
+  - @brains/utils@0.2.0-alpha.1248
+
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1247
+  - @brains/utils@0.2.0-alpha.1247
+
+## 0.2.0-alpha.1246
+
+### Patch Changes
+
+- [#2044](https://github.com/rizom-ai/brains/pull/2044) [`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can compare older generated files in Studio → Brain → Operations → Cleanup, confirm removal of selected unused copies and see why other files are kept. Cleanup rechecks each file before removal and leaves draft and published links alone.
+
+  Remove verified empty generation attempts without waiting 30 days, or retry eligible recent Studio refinements after a fresh confirmation. Saved history and submitted work no longer appear in Cleanup.
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1246
+  - @brains/utils@0.2.0-alpha.1246
+
 ## 0.2.0-alpha.1245
 
 ### Patch Changes

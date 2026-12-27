@@ -104,7 +104,7 @@ export function publicEvents(
     entries: events.map(entryOfEvent),
   };
   const shown = (item: AgendaItem): PublicEvent => ({
-    id: item.event ?? item.id,
+    id: item.event ?? item.occurrence,
     title: item.title,
     day: item.day,
     lastDay: lastDayOf(item),
@@ -121,9 +121,9 @@ export function publicEvents(
     ...items
       .reduce(
         (found, item) =>
-          found.has(item.event ?? item.id)
+          found.has(item.event ?? item.occurrence)
             ? found
-            : found.set(item.event ?? item.id, item),
+            : found.set(item.event ?? item.occurrence, item),
         new Map<string, AgendaItem>(),
       )
       .values(),

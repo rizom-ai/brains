@@ -70,6 +70,8 @@ export interface OperatorDisclosureProps {
   triggerVariant?: "outline" | "link" | "primary" | undefined;
   /** Open from the start, as when a page is reached to fill this in. */
   defaultOpen?: boolean | undefined;
+  /** Open or not as the caller says, who then follows `onOpenChange`. */
+  open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
   /** CSS-host presentation; app hosts retain their dialog presentation. */
   presentation?: "action" | undefined;
@@ -154,7 +156,7 @@ function CssDisclosure(props: OperatorDisclosureProps): ReactElement {
       triggerVariant={props.triggerVariant}
       presentation={props.presentation}
       onToggle={(event) => props.onOpenChange?.(event.currentTarget.open)}
-      {...(props.defaultOpen ? { open: true } : {})}
+      {...((props.open ?? props.defaultOpen) ? { open: true } : {})}
     >
       {props.children}
     </OperatorDisclosure>
@@ -289,6 +291,11 @@ export const OperatorRendererHostContext: Context<OperatorRendererHost> =
  */
 export const OpenDetailContext: Context<((itemId: string) => void) | null> =
   createContext<((itemId: string) => void) | null>(null);
+
+/** The row that is open beside the collection, for a list deep in its sections. */
+export const OpenItemContext: Context<string | undefined> = createContext<
+  string | undefined
+>(undefined);
 
 /**
  * A query link changes the workspace's own query, which the renderer holds,

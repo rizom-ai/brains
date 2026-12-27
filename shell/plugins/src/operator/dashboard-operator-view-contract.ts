@@ -90,7 +90,7 @@ export interface DashboardOperatorTableBlock extends Omit<
 
 export interface DashboardOperatorMatrixCell extends Omit<
   OperatorMatrixCell<never>,
-  "items"
+  "items" | "more"
 > {
   readonly items: readonly DashboardOperatorListItem[];
 }

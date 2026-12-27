@@ -71,6 +71,8 @@ export function StudioPageHead(props: {
   /** An item of the page is open: on a phone it has the screen, and the bar
    * leads back to the page without offering the page's action. */
   readonly itemOpen?: boolean | undefined;
+  /** What the phone's top bar offers for the open item. */
+  readonly itemAction?: ReactNode;
   /** What the phone's top bar calls the page, when not its title: "3 picked"
    * while entries are picked. */
   readonly barTitle?: string | undefined;
@@ -93,6 +95,9 @@ export function StudioPageHead(props: {
           ...(props.back ? { back: props.back } : {}),
           // The page's action (New card) is not the open item's.
           ...(props.action && !props.itemOpen ? { action: props.action } : {}),
+          ...(props.itemAction && props.itemOpen
+            ? { action: props.itemAction }
+            : {}),
         }
       : null,
   );

@@ -41,8 +41,6 @@ describe("the action board", () => {
       trackSource: "contact-requests",
       trackType: "contact-request",
       trackId: "req-1",
-      trackTitle: "Could we share your field notes?",
-      trackSummary: "Grace asks about our field notes.",
     });
     expect(await tracking("action-items", contact)).toBeUndefined();
     const { entityRef: _entityRef, ...unreferenced } = contact;

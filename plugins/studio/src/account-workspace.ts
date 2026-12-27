@@ -150,7 +150,8 @@ export function listBuiltInStudioWorkspaces(
             ...connections,
             id: STUDIO_APPEARANCE_ID,
             rendererName: STUDIO_APPEARANCE_RENDERER,
-            label: "Appearance",
+            // Apart from Account's Appearance, which is this device's light or dark.
+            label: "Dashboard appearance",
             priority: 38,
           } satisfies StudioPrivateWorkspaceDescriptor,
         ]

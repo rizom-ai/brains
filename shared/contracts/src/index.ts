@@ -738,12 +738,22 @@ export {
   studioEntryContextContract,
   entryCommentText,
   ENTRY_COMMENT_REMARKS,
+  ENTRY_CHANGED_BY_ACTIONS,
   ENTRY_COMMENT_THREADS,
   type StudioEntryComment,
   studioEntryContextItemId,
   studioEntryAttachment,
   type StudioEntryContext,
 } from "./studio-entry-context";
+export {
+  STUDIO_LIBRARY_SOURCE,
+  studioLibraryContextContract,
+} from "./studio-library-context";
+export {
+  STUDIO_PAGE_CONTEXT_SOURCE,
+  studioPageContextContract,
+  type StudioPageContext,
+} from "./studio-page-context";
 export {
   topicSourceTypesContract,
   type TopicSourceTypesResponse,

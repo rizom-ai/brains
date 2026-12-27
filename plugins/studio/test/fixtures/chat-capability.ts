@@ -3,11 +3,8 @@ import type { MockShell } from "@brains/plugins/test";
 
 /** Install Web Chat as the brain's chat backend: its package and its API route. */
 export function enableChatCapability(shell: MockShell): void {
-  const getPluginPackageName = shell.getPluginPackageName.bind(shell);
-  shell.getPluginPackageName = (pluginId): string | undefined =>
-    pluginId === "web-chat"
-      ? "@brains/web-chat"
-      : getPluginPackageName(pluginId);
+  const hasPlugin = shell.hasPlugin.bind(shell);
+  shell.hasPlugin = (id): boolean => id === "web-chat" || hasPlugin(id);
   const getPluginWebRoutes = shell.getPluginWebRoutes.bind(shell);
   shell.getPluginWebRoutes = (): RegisteredWebRoute[] => [
     ...getPluginWebRoutes(),

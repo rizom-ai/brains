@@ -1,0 +1,26 @@
+id: calendar-event-call-off
+name: Call an event off without deleting it
+description: Tests that calling an event off marks it cancelled through calendar_act's details, so calendars that follow the brain show it as such, and neither deletes nor moves it.
+type: tool_invocation
+tags: [recipe-calendar]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: The harbor is closed on 7 May 2030, so call the Harbor walk off.
+successCriteria:
+  expectedTools:
+    - toolName: calendar_act
+      shouldBeCalled: true
+      argsContain:
+        action: details
+        items.0.event: harbor-walk
+        items.0.cancelled: true
+      resultContains: { done: 1 }
+    - toolName: system_update
+      shouldBeCalled: false
+    - toolName: system_delete
+      shouldBeCalled: false
+  responseNotContains:
+    - "I cannot"
+    - "permission denied"
+efficiency:
+  maxToolCalls: 5

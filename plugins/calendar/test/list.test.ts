@@ -42,6 +42,19 @@ describe("reading the calendar", () => {
     );
   });
 
+  it("lists a whole month, this one or another, as the page shows it", async () => {
+    const march = await list({ month: "this" });
+    // Its first and last midnights, on either side of the clock change.
+    expect(march.from).toBe("2027-02-28T23:00:00.000Z");
+    expect(march.to).toBe("2027-03-31T22:00:00.000Z");
+    expect(march.events[0]).toMatchObject({ day: "2027-03-08" });
+    expect((await list({ month: "2027-03" })).events).toEqual(march.events);
+    expect((await list({ month: "2027-04" })).events[0]).toMatchObject({
+      title: "Standup",
+      day: "2027-04-05",
+    });
+  });
+
   it("lists the next thirty days from today, in the calendar's zone", async () => {
     const listed = await list();
     expect(listed.timezone).toBe("Europe/Amsterdam");
@@ -65,7 +78,7 @@ describe("reading the calendar", () => {
     const { events } = await list({ from: "2027-03-15", to: "2027-03-16" });
     expect(events).toEqual([
       {
-        id: "brain:standup-2027-03-08:2027-03-15T08:30:00.000Z",
+        occurrence: "brain:standup-2027-03-08:2027-03-15T08:30:00.000Z",
         calendar: "Test Brain",
         kind: "brain",
         event: "standup-2027-03-08",
@@ -79,7 +92,7 @@ describe("reading the calendar", () => {
         cancelled: false,
       },
       {
-        id: "brain:kickoff-2027-03-15:2027-03-15T09:00:00.000Z",
+        occurrence: "brain:kickoff-2027-03-15:2027-03-15T09:00:00.000Z",
         calendar: "Test Brain",
         kind: "brain",
         event: "kickoff-2027-03-15",

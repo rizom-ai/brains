@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import type { SelectWorkspace } from "./use-studio-navigation-actions";
 import { tabBarStyles } from "./studio-tab-bar.styles";
 import { libraryStyles as library } from "./studio-library.styles";
 import { Button, useAppFetch, useFollowTail } from "@brains/app-ui-react";
@@ -64,7 +65,7 @@ import { useChatDelete } from "./use-chat-delete";
 import { useChatHandoff } from "./use-chat-handoff";
 import { useChatQuestion } from "./use-chat-question";
 import { useChatReaders } from "./use-chat-readers";
-import { studioCreatePath } from "../../src/studio-paths";
+import { studioCreatePath, studioEntityPath } from "../../src/studio-paths";
 import { createStudioCreatePrefillState } from "../../src/create-prefill-contract";
 import { useChatThread } from "./use-chat-thread";
 import { useChatViewport } from "./use-chat-viewport";
@@ -77,6 +78,7 @@ import { BatchReview, reviewQueue } from "./studio-chat-batch";
 import { ChatEntryTools, DocumentEditor } from "./studio-chat-document";
 import { CanvasSession } from "./chat-canvas-session";
 import { studioPrincipalId } from "./ui-utils";
+import { PrivateSelection } from "./private-selection";
 import { useStudioApi } from "./studio-api-context";
 import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
 import { ChatTasks, TaskCenter } from "./studio-chat-tasks";
@@ -100,22 +102,13 @@ import { StudioChatReviewDialog } from "./studio-chat-review-dialog";
 import { StudioChatHistoryState } from "./studio-chat-history-state";
 import { UncitedLookup, uncitedLookup } from "./studio-chat-uncited-lookup";
 
-/** Studio's address for an entry, under its base path. */
-function entryHref(
-  studioBasePath: string,
-  entityType: string,
-  entityId: string,
-): string {
-  const base = studioBasePath === "/" ? "" : studioBasePath.replace(/\/+$/, "");
-  return `${base}/entities/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`;
-}
-
 export interface StudioChatWorkspaceProps {
   libraryNavigation?: LibraryNavigation;
   apiPath?: string | undefined;
   canSearchEntries?: boolean;
   /** Whether they may connect rooms to other chat apps. */
   isAdmin?: boolean;
+  noteAudiences?: string[];
   draftStore?: StudioChatDraftStore | undefined;
   onNavigationStateChange?:
     ((state: StudioChatNavigationState) => void) | undefined;
@@ -136,7 +129,7 @@ export interface StudioChatWorkspaceProps {
     options?: { preserveWork?: boolean; state?: Record<string, unknown> },
   ) => void;
   selectEntityType: (entityType: string) => void;
-  selectWorkspace: (workspaceId: string) => void;
+  selectWorkspace: SelectWorkspace;
 }
 
 export function StudioChatWorkspace(
@@ -272,6 +265,10 @@ export function StudioChatWorkspace(
   };
   const canMakeNotes = props.types.some(
     (type) => type.entityType === "note" && type.capabilities.canCreate,
+  );
+  const post = props.types.find(
+    (type) =>
+      type.entityType === "post" && type.capabilities.canCreate && type.hasBody,
   );
   const openRoom = rooms.find(({ id }) => id === props.roomId);
   const everybody = rooms.flatMap(({ people }) => people);
@@ -511,10 +508,25 @@ export function StudioChatWorkspace(
   });
   const workspaceBadges = workspaceRailBadges(props.workspaces);
   // Ways to start sit above the composer while the conversation is empty.
-  const starters =
-    !historyFailed &&
-    (!props.sessionId || !historyOpening) &&
-    visibleMessages.length === 0
+  const privateHandoff =
+    props.sessionId &&
+    !props.roomId &&
+    chatSessions.currentSession?.id === props.sessionId &&
+    !chatSessions.currentSession.shared &&
+    chatSessions.currentSession.contextHandoff?.sourceId === "studio-library"
+      ? chatSessions.currentSession.contextHandoff
+      : null;
+  const lastSelectionQuestion = privateHandoff
+    ? visibleMessages
+        .slice()
+        .reverse()
+        .find((message) => message.role === "user")
+    : undefined;
+  const starters = privateHandoff
+    ? []
+    : !historyFailed &&
+        (!props.sessionId || !historyOpening) &&
+        visibleMessages.length === 0
       ? chatStarters({
           types: props.types.map((type) => type.entityType),
           workspaces: props.workspaces.map((workspace) => workspace.id),
@@ -821,9 +833,7 @@ export function StudioChatWorkspace(
                     jump={jump}
                     uploads={sentFiles}
                     progress={stream?.progress ?? []}
-                    entryHref={(entityType, entityId) =>
-                      entryHref(props.studioBasePath, entityType, entityId)
-                    }
+                    studioBasePath={props.studioBasePath}
                     onOpenEntry={(href) => props.navigate(href)}
                     onAccount={() =>
                       props.selectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID)
@@ -865,16 +875,34 @@ export function StudioChatWorkspace(
                         chatLayout.manuscript,
                       )}
                     >
-                      <StudioChatHistoryState
-                        sessionId={props.sessionId}
-                        messageCount={visibleMessages.length}
-                        historyFailed={historyFailed}
-                        isGone={isGone}
-                        historyOpening={historyOpening}
-                        historyReading={historyReading}
-                        hasStoredHistory={hasStoredHistory}
-                        retryHistory={retryHistory}
-                      />
+                      {props.sessionId && !props.roomId && privateHandoff && (
+                        <PrivateSelection
+                          key={JSON.stringify([
+                            props.sessionId,
+                            lastSelectionQuestion?.id,
+                          ])}
+                          session={props.sessionId}
+                          id={privateHandoff.itemId}
+                          workspaces={props.workspaces}
+                          navigate={props.navigate}
+                          question={lastSelectionQuestion?.content ?? ""}
+                        />
+                      )}
+                      {(!privateHandoff ||
+                        historyFailed ||
+                        historyOpening ||
+                        isGone) && (
+                        <StudioChatHistoryState
+                          sessionId={props.sessionId}
+                          messageCount={visibleMessages.length}
+                          historyFailed={historyFailed}
+                          isGone={isGone}
+                          historyOpening={historyOpening}
+                          historyReading={historyReading}
+                          hasStoredHistory={hasStoredHistory}
+                          retryHistory={retryHistory}
+                        />
+                      )}
                       {visibleMessages.map((message, index) => (
                         <ChatTurn
                           resolvedApprovals={resolvedApprovals}
@@ -902,6 +930,21 @@ export function StudioChatWorkspace(
                               <MessageActions
                                 message={message}
                                 previous={visibleMessages[index - 1]}
+                                writing={{
+                                  note: canMakeNotes
+                                    ? props.noteAudiences
+                                    : undefined,
+                                  post: post?.noteDraftAudiences,
+                                  open: (type, id) =>
+                                    props.navigate(
+                                      studioEntityPath(
+                                        props.studioBasePath,
+                                        type,
+                                        id,
+                                      ),
+                                      { preserveWork: true },
+                                    ),
+                                }}
                                 disabled={stageBlocked}
                                 onDraft={stagePrompt}
                                 bookmarked={bookmarks.includes(message.id)}

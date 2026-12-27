@@ -18,7 +18,7 @@ import { ConversationContext } from "./studio-chat-context-panel";
 import { CHAT_UPLOAD_GUIDANCE } from "./studio-chat-contracts";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { isPlainLinkClick } from "./link-click";
-import { conversationEntry } from "./chat-conversations";
+import { conversationSubject } from "./chat-conversations";
 import { StudioChatSessionRename } from "./studio-chat-session-rename";
 import type { ChatSessions } from "./use-chat-sessions";
 import type { ChatDelete } from "./use-chat-delete";
@@ -55,8 +55,7 @@ export function StudioChatThreadHead(props: {
   progress: StudioChatStreamState["progress"];
   /** Whether a phone shows the thread rather than the conversations. */
   phoneShown: boolean;
-  /** Studio's address for an entry, which the head opens. */
-  entryHref: (entityType: string, entityId: string) => string;
+  studioBasePath: string;
   onOpenEntry: (href: string) => void;
   onAccount: () => void;
   readers: ChatReadersState;
@@ -77,12 +76,11 @@ export function StudioChatThreadHead(props: {
     : props.draftPending
       ? "Send or clear the draft before archiving or deleting."
       : undefined;
-  const entry = currentSession ? conversationEntry(currentSession) : null;
-  const about =
-    entry?.title ?? currentSession?.contextHandoff?.titleSeed ?? undefined;
-  const entryHref = entry
-    ? props.entryHref(entry.entityType, entry.entityId)
-    : undefined;
+  const subject = currentSession
+    ? conversationSubject(currentSession, props.studioBasePath)
+    : null;
+  const about = subject?.title ?? currentSession?.contextHandoff?.titleSeed;
+  const entryHref = subject?.href;
   const title =
     currentSession?.title ??
     (props.sessionId ? "Conversation" : "New conversation");

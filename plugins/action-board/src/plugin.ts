@@ -20,6 +20,7 @@ import {
   boardDrop,
   boardFinish,
   boardNote,
+  boardReword,
   boardRead,
   boardReopen,
   boardStart,
@@ -62,7 +63,7 @@ export interface ActionBoardState {
 
 /** Where the agent adds and moves cards: the Board's own tools. */
 const BOARD_INSTRUCTIONS =
-  "List the Board once for ids. For a note about Board work, open relevant cards marked hasNotes, including Done cards. Card notes aren't standalone notes. When the card is unambiguous, move it or append a note directly from the list without opening the card. If both are requested, use separate calls with the same listed id. Open the card to get its revision for owner, date or project changes. If also asked what the change means, propose the edit; explain the impact in chat after approval, not as a note or another review. Use card operations, not generic creation or editing. An Inbox Action item is already a card; never duplicate it. If it already matches, say so. Finish directly even from Blocked. Only act on explicit decisions, not suggestions or hypotheticals. A request to take care of blockers is not a status change: ask which follow-up they want. Avoid copying private details onto wider cards. A plain-text record ID is not a clickable link.";
+  "List the Board once for ids. For a note about Board work, open relevant cards marked hasNotes, including Done cards. Card notes aren't standalone notes. When the card is unambiguous, move it or append a note directly from the list without opening the card. If both are requested, send separate calls together in one step, both with the same listed id; neither waits for the other. Change owner, date or project with one update for all the cards asked about, straight from the list. A move asked together with that is part of it, as status; a card moved separately still belongs in it. An approval ends your turn: what is not in it is lost. If also asked what the change means, propose the edit; explain the impact in chat after approval, not as a note or another review. Use card operations, not generic creation or editing. An Inbox Action item is already a card; never duplicate it. If it already matches, say so. Finish directly even from Blocked. Only act on explicit decisions, not suggestions or hypotheticals. A request to take care of blockers is not a status change: ask which follow-up they want. Avoid copying private details onto wider cards. A plain-text record ID is not a clickable link.";
 
 /**
  * The team's working surfaces over action items: the Studio Board, blocked
@@ -79,7 +80,10 @@ export const actionBoardPackage: ServicePackageDefinition<
     setup: (context): ActionBoardState => {
       const { config } = context;
       const runtime = serviceRuntime(context);
-      runtime.answer(projectGroupingContract, () => config.projectGrouping);
+      // The worker files what it imports under the same key.
+      runtime.answer(projectGroupingContract, () => config.projectGrouping, {
+        everyProcess: true,
+      });
       const board = boardContextOf(runtime);
       runtime.answer(agentContextContract, async ({ request, sender }) => ({
         items:
@@ -155,6 +159,9 @@ export const actionBoardPackage: ServicePackageDefinition<
         ),
         boardNote.bind(context, ({ caller, input }) =>
           handlers.note(caller, input),
+        ),
+        boardReword.bind(context, ({ caller, input }) =>
+          handlers.reword(caller, input),
         ),
         boardTrack.bind(
           context,

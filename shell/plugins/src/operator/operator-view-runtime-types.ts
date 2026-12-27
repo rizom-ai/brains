@@ -169,6 +169,7 @@ export interface RuntimeOperatorMonthBlock {
   readonly label: string;
   readonly month: string;
   readonly today?: string | undefined;
+  readonly chosen?: string | undefined;
   readonly items: readonly RuntimeOperatorMonthItem[];
 }
 
@@ -320,8 +321,12 @@ export interface RuntimeOperatorMatrixCell<
   readonly id: string;
   readonly label: string;
   readonly tone?: RuntimeOperatorTone | undefined;
+  readonly count?: number | undefined;
   readonly empty: string;
   readonly items: readonly TItem[];
+  readonly more?:
+    | { readonly label: string; readonly target: RuntimeOperatorLinkTarget }
+    | undefined;
 }
 
 export interface RuntimeOperatorMatrixBlock<
@@ -494,7 +499,7 @@ export interface RuntimeWorkspaceActionFormField {
 }
 
 export interface RuntimeWorkspaceActionForm {
-  readonly presentation?: "inline" | "disclosure" | undefined;
+  readonly presentation?: "inline" | "disclosure" | "in-place" | undefined;
   readonly submitLabel?: string | undefined;
   readonly fields: readonly RuntimeWorkspaceActionFormField[];
 }
@@ -632,7 +637,8 @@ export interface RuntimeStudioOperatorDetailBlock {
   readonly master:
     | RuntimeStudioOperatorListBlock
     | RuntimeStudioOperatorTableBlock
-    | RuntimeOperatorMatrixBlock<RuntimeStudioOperatorListItem>;
+    | RuntimeOperatorMatrixBlock<RuntimeStudioOperatorListItem>
+    | RuntimeStudioOperatorColumnsBlock;
   readonly open?:
     | {
         readonly forId: string;
@@ -692,6 +698,7 @@ export interface RuntimeStudioOperatorView {
   readonly facts?: readonly RuntimeStudioOperatorViewFact[] | undefined;
   readonly primaryAction?: RuntimeOperatorActionControl | undefined;
   readonly headQuery?: RuntimeOperatorQueryControl | undefined;
+  readonly viewQuery?: RuntimeOperatorQueryControl | undefined;
   readonly blocks: readonly RuntimeStudioOperatorBlock[];
 }
 

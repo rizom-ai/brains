@@ -491,6 +491,27 @@ blocks for authenticated Studio operations. Studio-only capabilities include:
 - semantic view heads and status plus bounded `card` groups and primary/aside
   `columns`; cards contain panels, columns contain panels or cards, and nested
   containers are rejected;
+- a `detail` block, one collection beside what is open in it: `master` is a
+  list, table, matrix or `columns` of sections, whose `aside` makes way while
+  something is open. `queryKey` names the query field that holds the open id,
+  `open.forId` repeats it, and `open.record` names the entry shown, so Studio
+  offers Share and Ask beside it;
+- `opens: { entityType, queryKey }`, which makes the workspace the page for one
+  entity type: Studio opens an entry of that type there, with its id in
+  `queryKey`, for everyone who may open the workspace. The page changes the
+  entry through its actions, which the agent should have too, and links to the
+  editor for the rest. The page is read again when an entry changes;
+- `ask: workspaceAskOf(read, (query) => input)`, which lets people ask the brain
+  about the whole page: `read` is one of the plugin's own reads that the page's
+  readers may run, and the function turns the page's filters into its input.
+  The brain runs that read as the person asking, each time they ask, and
+  changes things through the plugin's actions; Studio never sends it what the
+  page shows;
+- a form `presentation`: `inline`, `disclosure` behind its button, or
+  `in-place`, which shows the text in its `textarea` fields and turns
+  it into the form where it stands. An input whose name ends in `revision` is
+  the version the person read: a form being written in keeps it while the page
+  is read again, so the action can refuse to write over someone else's change;
 - typed `defineWorkspaceAction()` inputs/outputs and permission floors; an
   action's `execute` writes the service's own entity types through its
   `entities`, as the operator who invoked it and held to the action policy,

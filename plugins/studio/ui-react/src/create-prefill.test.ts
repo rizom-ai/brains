@@ -13,6 +13,15 @@ const titleField: FieldDescriptor = {
   required: false,
 };
 
+const readers: FieldDescriptor = {
+  name: "visibility",
+  label: "Visibility",
+  widget: "select",
+  required: true,
+  default: "shared",
+  options: ["public", "shared", "restricted"],
+};
+
 const validPrefill = {
   version: 3,
   entityType: "note",
@@ -40,8 +49,11 @@ describe("Studio create prefill", () => {
       body: "A collaboration proposal needs an operator decision.",
       source: validPrefill.source,
     });
-    expect(createPrefilledDraft([titleField], prefill)).toEqual({
-      draft: { title: "Review the proposal" },
+    expect(() => createPrefilledDraft([titleField], prefill)).toThrow(
+      "Restricted note",
+    );
+    expect(createPrefilledDraft([titleField, readers], prefill)).toEqual({
+      draft: { title: "Review the proposal", visibility: "restricted" },
       body: [
         "A collaboration proposal needs an operator decision.",
         "",
@@ -190,7 +202,7 @@ describe("Studio create prefill", () => {
 
   it("renders a readable source section when no summary is available", () => {
     expect(
-      createPrefilledDraft([], {
+      createPrefilledDraft([readers], {
         title: "Review the proposal",
         source: {
           label: "Open the Inbox item",
@@ -198,7 +210,7 @@ describe("Studio create prefill", () => {
         },
       }),
     ).toEqual({
-      draft: {},
+      draft: { visibility: "restricted" },
       body: "# Review the proposal\n\n## Source\n\n[Open the Inbox item](entity://mail-item/mail-1)",
     });
   });

@@ -762,10 +762,6 @@ export class Shell implements IShell {
 
   // Plugin, daemon, and endpoint registration
 
-  public getPluginPackageName(pluginId: string): string | undefined {
-    return this.services.pluginManager.getPluginPackageName(pluginId);
-  }
-
   public hasPlugin(id: string): boolean {
     return this.services.pluginManager.hasPlugin(id);
   }

@@ -277,6 +277,10 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/comments", { cookie, method: "POST", body: {} }),
     },
     {
+      routePath: "/studio/api/changes",
+      request: (cookie) => request("/studio/api/changes", { cookie }),
+    },
+    {
       routePath: "/studio/api/cleanup",
       request: (cookie) => request("/studio/api/cleanup", { cookie }),
     },
@@ -495,6 +499,20 @@ function apiRouteRequests(): RouteRequest[] {
       routePath: "/studio/api/collection-members",
       request: (cookie) =>
         request("/studio/api/collection-members", { cookie }),
+    },
+    {
+      routePath: "/studio/api/library-context",
+      request: (cookie) => request("/studio/api/library-context", { cookie }),
+    },
+    {
+      routePath: "/studio/api/library-context",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/library-context", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
     },
     {
       routePath: "/studio/api/hierarchy",

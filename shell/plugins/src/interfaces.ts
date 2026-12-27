@@ -334,7 +334,6 @@ export interface IShell {
   unregisterPluginCapabilities?(pluginId: string): void | Promise<void>;
 
   // Plugin information
-  getPluginPackageName(pluginId: string): string | undefined;
   hasPlugin(id: string): boolean;
 
   // Job operations namespace

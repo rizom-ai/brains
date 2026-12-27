@@ -1,4 +1,4 @@
-import type { ActorRef } from "@brains/contracts";
+import type { ActorRef, EntitySharingTarget } from "@brains/contracts";
 import type { OperatorConversation } from "../operator/operator-context-contract";
 import type { ContentVisibility } from "@brains/entity-service";
 import type { UserPermissionLevel } from "@brains/templates";
@@ -38,6 +38,20 @@ export type StudioWorkspaceEntityTypesResolver = (
 export type StudioWorkspaceAccessHandler = (
   actor: StudioWorkspaceActor,
 ) => boolean | Promise<boolean>;
+/** A one-shot read of the current Library selection. The host owns paging,
+ * filters and projection; the provider supplies its own caller's reach. */
+export type LibrarySelectionRead = (
+  entityType: string,
+  view: {
+    readonly visibilityScope: ContentVisibility;
+    readonly keptTargets?: readonly EntitySharingTarget[];
+  },
+) => Promise<void>;
+export type LibraryProvider = (
+  actor: StudioWorkspaceActor,
+  read: LibrarySelectionRead,
+  signal: AbortSignal,
+) => Promise<void>;
 export type StudioWorkspaceDataProvider = (
   actor: StudioWorkspaceActor,
   query?: unknown,
@@ -122,6 +136,73 @@ export const STUDIO_SECTIONS = [
 ] as const;
 
 export type StudioSection = (typeof STUDIO_SECTIONS)[number];
+
+type StudioWorkspaceOpensSchema = z.ZodObject<
+  {
+    entityType: z.ZodString;
+    queryKey: z.ZodString;
+    projectCalendar: z.ZodOptional<z.ZodLiteral<true>>;
+    projectBoard: z.ZodOptional<z.ZodLiteral<true>>;
+    list: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+    globalShortcut: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+>;
+
+const studioWorkspaceOpensSchema: StudioWorkspaceOpensSchema = z.strictObject({
+  entityType: z.string().trim().min(1).max(100),
+  queryKey: z.string().trim().min(1).max(60),
+  /** Offers a month/list view of the exact project membership supplied by Studio. */
+  projectCalendar: z.literal(true).optional(),
+  /** Offers a Board of one project, named by the exact projectKey/project pair. */
+  projectBoard: z.literal(true).optional(),
+  /**
+   * The page state that lists every entry of the kind, for a page that is
+   * their list as well: Studio then has no list of its own for them.
+   */
+  list: z.record(z.string().trim().min(1), z.string()).optional(),
+  /** Label for a direct, unfiltered launch from Home and Projects. */
+  globalShortcut: z.string().trim().min(1).max(60).optional(),
+});
+
+/** The kind of entry a workspace is the page for, and the query field that names one. */
+export type StudioWorkspaceOpens = z.output<typeof studioWorkspaceOpensSchema>;
+
+/** The read a page shows, as the brain calls it, for the page's URL state. */
+export interface StudioWorkspaceReading {
+  readonly tool: string;
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
+/** What the brain reads to answer about a page, and who may have it read. */
+export interface StudioWorkspaceAskSurface {
+  readonly permission: UserPermissionLevel;
+  reading(query: unknown): StudioWorkspaceReading;
+}
+
+type StudioWorkspaceAskSurfaceSchema = z.ZodObject<
+  {
+    permission: z.ZodEnum<{
+      public: "public";
+      trusted: "trusted";
+      admin: "admin";
+    }>;
+    reading: z.ZodCustom<
+      StudioWorkspaceAskSurface["reading"],
+      StudioWorkspaceAskSurface["reading"]
+    >;
+  },
+  z.core.$strict
+>;
+
+const studioWorkspaceAskSurfaceSchema: StudioWorkspaceAskSurfaceSchema =
+  z.strictObject({
+    permission: z.enum(["public", "trusted", "admin"]),
+    reading: z.custom<StudioWorkspaceAskSurface["reading"]>(
+      (value) => typeof value === "function",
+      { message: "Expected Studio workspace reading function" },
+    ),
+  });
 
 /** One retired workspace id and the stable query state of its replacement. */
 export type StudioWorkspaceAlias = z.output<typeof studioWorkspaceAliasSchema>;
@@ -270,7 +351,10 @@ type StudioWorkspaceRegistrationSchema = z.ZodObject<{
     >
   >;
   lifecycle: z.ZodOptional<EntityLifecycleSchema>;
+  opens: z.ZodOptional<StudioWorkspaceOpensSchema>;
+  ask: z.ZodOptional<StudioWorkspaceAskSurfaceSchema>;
   section: z.ZodOptional<z.ZodEnum<{ [K in StudioSection]: K }>>;
+  libraryProvider: z.ZodOptional<z.ZodCustom<LibraryProvider, LibraryProvider>>;
   accessHandler: z.ZodCustom<
     StudioWorkspaceAccessHandler,
     StudioWorkspaceAccessHandler
@@ -328,7 +412,12 @@ export const studioWorkspaceRegistrationSchema: StudioWorkspaceRegistrationSchem
       ])
       .default([]),
     lifecycle: entityLifecycleSchema.optional(),
+    opens: studioWorkspaceOpensSchema.optional(),
+    ask: studioWorkspaceAskSurfaceSchema.optional(),
     section: z.enum(STUDIO_SECTIONS).optional(),
+    libraryProvider: z
+      .custom<LibraryProvider>((value) => typeof value === "function")
+      .optional(),
     accessHandler: z.custom<StudioWorkspaceAccessHandler>(
       (value) => typeof value === "function",
       { message: "Expected Studio workspace access handler function" },

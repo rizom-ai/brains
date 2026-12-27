@@ -1,5 +1,10 @@
 import type { EntitySummary as Row } from "./api";
-import { overturned, peopleOf, projectProgress } from "./project-home-model";
+import {
+  activeCards,
+  overturned,
+  peopleOf,
+  projectProgress,
+} from "./project-home-model";
 
 /** The Board links a card to an active decision the whole team reads, only. */
 export function linkableDecision({ frontmatter }: Row): boolean {
@@ -21,8 +26,9 @@ export function coordination(rows: Row[], today: string): Report {
     risks: [],
     decisions: [],
   };
-  const { take, todo, doing, done } = projectProgress(rows);
-  const open = [...take, ...todo, ...doing];
+  const progress = projectProgress(rows);
+  const { done } = progress;
+  const open = activeCards(rows, progress);
   const day = 86400000;
   const now = Date.parse(today);
   for (const card of open) {

@@ -82,7 +82,7 @@ const commentsWorkspace = defineStudioWorkspace({
   description: "What people said on entries, and what waits for you.",
   priority: 17,
   permission: "trusted",
-  section: "home",
+  section: "library",
   // The agent reads comments through comments_list.
   agent: false,
   entityCatalog: commented,

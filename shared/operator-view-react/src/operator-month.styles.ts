@@ -31,7 +31,14 @@ export const monthStyles: Record<
   | "wholeTitle",
   stylex.StyleXStyles
 > = stylex.create({
-  root: { display: "grid", gap: 10, minWidth: 0 },
+  // Narrow is the room the month has: a phone, or beside an open event.
+  root: {
+    display: "grid",
+    gap: 10,
+    minWidth: 0,
+    containerType: "inline-size",
+    containerName: "month",
+  },
   // Hairlines between days are the grid's own background showing through.
   grid: {
     display: "grid",
@@ -51,7 +58,10 @@ export const monthStyles: Record<
     letterSpacing: "0.04em",
     textTransform: "uppercase",
     color: "var(--console-text-muted)",
-    "@media (max-width: 640px)": { padding: "6px 4px", textAlign: "center" },
+    "@container month (max-width: 640px)": {
+      padding: "6px 4px",
+      textAlign: "center",
+    },
   },
   day: {
     display: "grid",
@@ -63,7 +73,7 @@ export const monthStyles: Record<
     padding: 6,
     backgroundColor: "var(--console-bg)",
     // A narrow day is a control: its number over its dots.
-    "@media (max-width: 640px)": {
+    "@container month (max-width: 640px)": {
       position: "relative",
       justifyItems: "center",
       minHeight: 56,
@@ -74,14 +84,17 @@ export const monthStyles: Record<
   pickedDay: {
     backgroundColor: {
       default: null,
-      "@media (max-width: 640px)": "var(--console-accent-soft)",
+      "@container month (max-width: 640px)": "var(--console-accent-soft)",
     },
   },
   outsideDay: { backgroundColor: "var(--console-bg-deep)" },
   number: {
     display: "inline-grid",
     placeItems: "center",
-    justifySelf: { default: "start", "@media (max-width: 640px)": "center" },
+    justifySelf: {
+      default: "start",
+      "@container month (max-width: 640px)": "center",
+    },
     minWidth: 24,
     height: 24,
     borderRadius: 12,
@@ -107,10 +120,10 @@ export const monthStyles: Record<
     padding: 0,
     listStyle: "none",
     // No room for words in a narrow day: its dots stand in for them.
-    "@media (max-width: 640px)": { display: "none" },
+    "@container month (max-width: 640px)": { display: "none" },
   },
   dots: {
-    display: { default: "none", "@media (max-width: 640px)": "flex" },
+    display: { default: "none", "@container month (max-width: 640px)": "flex" },
     justifyContent: "center",
     gap: 3,
   },
@@ -123,7 +136,10 @@ export const monthStyles: Record<
   },
   // Covers its day on a narrow screen, and is not there on a wide one.
   pick: {
-    display: { default: "none", "@media (max-width: 640px)": "block" },
+    display: {
+      default: "none",
+      "@container month (max-width: 640px)": "block",
+    },
     position: "absolute",
     inset: 0,
     width: "100%",
@@ -136,7 +152,7 @@ export const monthStyles: Record<
   },
   // The chosen day's events, whole, under a narrow grid.
   agenda: {
-    display: { default: "none", "@media (max-width: 640px)": "grid" },
+    display: { default: "none", "@container month (max-width: 640px)": "grid" },
     gap: 8,
     minWidth: 0,
   },
@@ -168,11 +184,15 @@ export const monthStyles: Record<
     padding: "8px 10px",
     borderRadius: 6,
     fontSize: 14,
-    "@media (max-width: 640px)": { gap: 8, padding: "8px 10px", fontSize: 14 },
+    "@container month (max-width: 640px)": {
+      gap: 8,
+      padding: "8px 10px",
+      fontSize: 14,
+    },
   },
   wholeTime: {
     fontSize: 12,
-    "@media (max-width: 640px)": { display: "inline" },
+    "@container month (max-width: 640px)": { display: "inline" },
   },
   wholeTitle: {
     overflow: "visible",
@@ -196,7 +216,11 @@ export const monthStyles: Record<
     fontFamily: "var(--console-ui)",
     fontSize: 12,
     textAlign: "left",
-    "@media (max-width: 640px)": { gap: 3, padding: "2px 3px", fontSize: 11 },
+    "@container month (max-width: 640px)": {
+      gap: 3,
+      padding: "2px 3px",
+      fontSize: 11,
+    },
   },
   // An event that points at a row can be chosen.
   chosen: {
@@ -247,7 +271,7 @@ export const monthStyles: Record<
     fontFamily: "var(--console-mono)",
     fontSize: 11,
     color: "var(--console-text-muted)",
-    "@media (max-width: 640px)": { display: "none" },
+    "@container month (max-width: 640px)": { display: "none" },
   },
   title: {
     minWidth: 0,

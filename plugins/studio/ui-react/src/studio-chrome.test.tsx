@@ -18,7 +18,15 @@ beforeEach(() => {
   restoreGlobals = installDomGlobals(windowInstance, {
     Event: windowInstance.Event,
     CustomEvent: windowInstance.CustomEvent,
+    KeyboardEvent: windowInstance.KeyboardEvent,
     MutationObserver: windowInstance.MutationObserver,
+    ResizeObserver: windowInstance.ResizeObserver,
+    NodeFilter: windowInstance.NodeFilter,
+    requestAnimationFrame:
+      windowInstance.requestAnimationFrame.bind(windowInstance),
+    cancelAnimationFrame:
+      windowInstance.cancelAnimationFrame.bind(windowInstance),
+    getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
   });
   const mount = document.createElement("div");
   mount.setAttribute("data-studio-root", "");
@@ -119,6 +127,56 @@ describe("Studio's top bar", () => {
     const form = document.querySelector<HTMLFormElement>("header form");
     expect(form?.method).toBe("post");
     expect(form?.getAttribute("action")).toBe(action);
+  });
+
+  /** Opens the account menu and reads its rows, without their hints. */
+  async function menu(): Promise<HTMLElement[]> {
+    await act(async () => {
+      document
+        .querySelector(".studio-chrome-identity")
+        ?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+        );
+    });
+    return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  }
+
+  it("leads from the account menu straight to the parts of the account", async () => {
+    document
+      .querySelector("[data-studio-root]")
+      ?.setAttribute("data-studio-mcp-url", "https://rover.test/mcp");
+    const opened: unknown[][] = [];
+    await chrome({
+      contextLabel: "Home",
+      navigation: {
+        types: [],
+        workspaces: [],
+        activeEntityType: null,
+        activeWorkspaceId: null,
+        workspaceBadges: {},
+        selectEntityType: () => {},
+        selectWorkspace: (...args) => opened.push(args),
+      },
+    });
+    const rows = await menu();
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Your account→",
+      "Security",
+      "Connected accounts",
+      "Apps & devices",
+      "Public sitenew tab ↗",
+      "Public dashboardnew tab ↗",
+      "Sign out",
+    ]);
+    await act(async () => rows[1]?.click());
+    expect(opened).toEqual([["studio:account", { section: "security" }]]);
+  });
+
+  it("offers no apps in the account menu on a brain with none", async () => {
+    await chrome({ contextLabel: "Home" });
+    expect((await menu()).map((row) => row.textContent)).not.toContain(
+      "Apps & devices",
+    );
   });
 
   it("names the account by the person, with their initial", async () => {

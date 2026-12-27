@@ -77,7 +77,11 @@ export type WorkspaceActionFormFieldMap<TSchema extends OperatorSchema> =
 export interface WorkspaceActionFormDefinition<
   TSchema extends OperatorSchema = OperatorSchema,
 > {
-  readonly presentation?: "inline" | "disclosure" | undefined;
+  /**
+   * Where the form is: on the page, behind its button, or in place of the
+   * text it edits, which is read there until someone edits it.
+   */
+  readonly presentation?: "inline" | "disclosure" | "in-place" | undefined;
   readonly submitLabel?: string | undefined;
   readonly fields: WorkspaceActionFormFieldMap<TSchema>;
 }
@@ -324,8 +328,13 @@ export interface OperatorMatrixCell<
   readonly id: string;
   readonly label: string;
   readonly tone?: OperatorTone | undefined;
+  /** How many it holds, when it shows fewer or to say so beside its name. */
+  readonly count?: number | undefined;
   readonly empty: string;
   readonly items: readonly OperatorMatrixItem<TAction>[];
+  /** Where the rest are, under the items shown. Studio only. */
+  readonly more?:
+    { readonly label: string; readonly target: OperatorLinkTarget } | undefined;
 }
 
 export interface OperatorMatrixBlock<
@@ -364,6 +373,8 @@ export interface OperatorMonthBlock {
   readonly month: string;
   /** The day to mark as today, where the view's reader is. */
   readonly today?: string | undefined;
+  /** The day a narrow month lists the events of, until its reader picks one. */
+  readonly chosen?: string | undefined;
   readonly items: readonly OperatorMonthItem[];
 }
 
@@ -425,7 +436,7 @@ export interface OperatorRecordRef {
 }
 
 /**
- * One collection plus the panels of whichever row is open. The open row is
+ * One collection, or a page of them, plus the panels of whichever row is open. The open row is
  * identified by `forId` rather than flagged per item, so the host derives
  * selection from the content it is actually showing.
  */
@@ -441,7 +452,9 @@ export interface OperatorDetailBlock<
   readonly master:
     | OperatorListBlock<TAction>
     | StudioOperatorTableBlock<TAction>
-    | OperatorMatrixBlock<TAction>;
+    | OperatorMatrixBlock<TAction>
+    /** Sections beside standing facts, which make way for the open row. */
+    | OperatorColumnsBlock<TAction>;
   readonly open?:
     | {
         readonly forId: string;
@@ -516,6 +529,11 @@ export interface OperatorView<
   readonly primaryAction?: OperatorActionControl<TAction> | undefined;
   /** One choice shown as a switch in the head, such as a period. */
   readonly headQuery?: OperatorQuerySelectControl | undefined;
+  /**
+   * How the page shows what it holds, such as Board or List: the first
+   * switch in the head.
+   */
+  readonly viewQuery?: OperatorQuerySelectControl | undefined;
   readonly blocks: readonly OperatorViewBlock<TAction>[];
 }
 

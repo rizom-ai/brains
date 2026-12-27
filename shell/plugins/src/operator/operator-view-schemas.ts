@@ -163,6 +163,8 @@ const monthBlockSchema = z
     month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
     /** The day to mark as today, where the view's reader is. */
     today: z.iso.date().optional(),
+    /** The day a narrow month lists the events of, until its reader picks one. */
+    chosen: z.iso.date().optional(),
     items: z
       .array(
         z
@@ -414,6 +416,8 @@ const matrixCellObjectSchema = z
     id: identifierSchema,
     label: labelSchema,
     tone: toneSchema.optional(),
+    /** How many it holds, when it shows fewer or to say so beside its name. */
+    count: z.number().int().nonnegative().optional(),
     empty: shortTextSchema,
     items: z.array(listItemSchema).max(100),
   })
@@ -578,7 +582,7 @@ const actionFormFieldSchema = z
   .strict();
 const actionFormSchema = z
   .object({
-    presentation: z.enum(["inline", "disclosure"]).optional(),
+    presentation: z.enum(["inline", "disclosure", "in-place"]).optional(),
     submitLabel: labelSchema.optional(),
     fields: z.record(identifierSchema, actionFormFieldSchema),
   })
@@ -662,7 +666,14 @@ const studioMatrixItemSchema = listItemSchema.extend({
   actions: z.array(studioMatrixActionControlSchema).max(20).optional(),
 });
 const studioMatrixCellSchema = matrixCellObjectSchema
-  .extend({ items: z.array(studioMatrixItemSchema).max(100) })
+  .extend({
+    items: z.array(studioMatrixItemSchema).max(100),
+    /** Where the rest are, under the items shown. */
+    more: z
+      .object({ label: labelSchema, target: linkTargetSchema })
+      .strict()
+      .optional(),
+  })
   .superRefine(refineMatrixCell);
 
 /**
@@ -828,6 +839,22 @@ const studioCardBlockSchema = z
     },
   );
 
+/* The composition every operator surface wants: a column of work beside a rail
+   of standing facts. Regions hold panels and cards, one level deep. */
+const studioColumnsBlockSchema = z
+  .object({
+    type: z.literal("columns"),
+    id: identifierSchema,
+    primary: z
+      .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
+      // As many as a month's six weeks have days, each a section of its own.
+      .max(50),
+    aside: z
+      .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
+      .max(12),
+  })
+  .strict();
+
 const studioDetailBlockSchema = z
   .object({
     type: z.literal("detail"),
@@ -839,6 +866,7 @@ const studioDetailBlockSchema = z
       studioListBlockSchema,
       studioTableBlockSchema,
       studioMatrixBlockSchema,
+      studioColumnsBlockSchema,
     ]),
     open: z
       .object({
@@ -864,21 +892,6 @@ const studioDetailBlockSchema = z
    whose row is not in the current window, and losing the reading pane because
    the operator turned a page would be worse than an unmarked list. */
 
-/* The composition every operator surface wants: a column of work beside a rail
-   of standing facts. Regions hold panels and cards, one level deep. */
-const studioColumnsBlockSchema = z
-  .object({
-    type: z.literal("columns"),
-    id: identifierSchema,
-    primary: z
-      .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
-      .max(20),
-    aside: z
-      .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
-      .max(12),
-  })
-  .strict();
-
 const studioViewSourceSchema = z
   .object({
     kicker: labelSchema.optional(),
@@ -902,6 +915,9 @@ const studioViewSourceSchema = z
     primaryAction: sourceActionControlSchema.optional(),
     // One choice shown as a switch in the head, such as a period.
     headQuery: queryControlSchema.optional(),
+    // How the page shows what it holds, such as Board or List: the first
+    // switch in the head.
+    viewQuery: queryControlSchema.optional(),
     blocks: z
       .array(
         z.union([

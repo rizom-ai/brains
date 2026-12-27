@@ -174,6 +174,20 @@ describe("ViewBlock", () => {
     await expectWired(calls, "aside", {});
   });
 
+  it("keeps no room beside a column that has nothing beside it", async () => {
+    await render([
+      {
+        type: "columns",
+        id: "columns",
+        primary: [{ type: "text", id: "grid", text: "The month" }],
+        aside: [],
+      },
+    ]);
+    const columns = container.querySelector("[data-columns]");
+    expect(columns?.textContent).toBe("The month");
+    expect(columns?.children).toHaveLength(1);
+  });
+
   it("wires every handler into an open detail and keeps its query", async () => {
     const query = { selected: "row-1" };
     const calls = await render(

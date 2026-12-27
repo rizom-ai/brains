@@ -22,7 +22,8 @@ loaders/actions bind once inside the typed service factories after setup:
 - an independently declared schema-validated Studio workspace with typed query
   state, an entity catalog, a durable-job action, prepared confirmation, and a
   form action that writes the package's own `queued-reading` type as the
-  operator who submitted it; and
+  operator who submitted it; its `ask` names that saved-readings read, so a
+  question about the page is answered from it at the chosen tag; and
 - a provider connection: a launch action claims a single-use state for the
   operator's account and Studio session and sends their browser to the
   provider's consent page, and the provider's `protocol` callback route

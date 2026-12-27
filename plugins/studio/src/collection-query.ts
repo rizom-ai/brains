@@ -2,6 +2,8 @@ import { z } from "@brains/utils/zod";
 import { STUDIO_ENTITY_PAGE_LIMIT } from "./editor-contracts";
 
 export const studioCollectionQuerySchema: z.ZodObject<{
+  place: z.ZodOptional<z.ZodString>;
+  projectId: z.ZodOptional<z.ZodString>;
   prefix: z.ZodDefault<z.ZodNullable<z.ZodTuple<[z.ZodString], z.ZodString>>>;
   scope: z.ZodDefault<
     z.ZodEnum<{ folder: "folder"; collection: "collection" }>
@@ -27,6 +29,8 @@ export const studioCollectionQuerySchema: z.ZodObject<{
   offset: z.ZodDefault<z.ZodCoercedNumber>;
   limit: z.ZodDefault<z.ZodCoercedNumber>;
 }> = z.object({
+  place: z.string().trim().min(1).max(240).optional(),
+  projectId: z.string().max(80).optional(),
   prefix: z.tuple([z.string()], z.string()).nullable().default(null),
   scope: z.enum(["folder", "collection"]).default("folder"),
   q: z.string().trim().max(200).default(""),
@@ -49,6 +53,26 @@ export const studioCollectionQuerySchema: z.ZodObject<{
     .default(STUDIO_ENTITY_PAGE_LIMIT),
 });
 
+export function hierarchyParams(
+  entityType: string,
+  query: StudioCollectionQuery,
+): URLSearchParams {
+  const page = studioCollectionQuerySchema.parse(query);
+  const params = new URLSearchParams({
+    type: entityType,
+    offset: String(page.offset),
+    limit: String(page.limit),
+  });
+  if (page.prefix) params.set("prefix", JSON.stringify(page.prefix));
+  if (page.place) params.set("place", page.place);
+  if (page.projectId !== undefined) params.set("projectId", page.projectId);
+  if (page.scope !== "folder") params.set("scope", page.scope);
+  if (page.q) params.set("q", page.q);
+  if (page.visibility !== "all") params.set("visibility", page.visibility);
+  if (page.status) params.set("status", page.status);
+  if (page.sort !== "updated-desc") params.set("sort", page.sort);
+  return params;
+}
 export function studioCollectionQueryFromParams(
   params: URLSearchParams,
 ): unknown {
@@ -62,6 +86,8 @@ export function studioCollectionQueryFromParams(
     } // Preserve invalid input for the transport schema to reject.
   }
   return {
+    ...(params.has("place") && { place: params.get("place") }),
+    ...(params.has("projectId") && { projectId: params.get("projectId") }),
     prefix,
     scope: params.get("scope") ?? undefined,
     q: params.get("q") ?? undefined,

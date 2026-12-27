@@ -300,6 +300,7 @@ describe("public authoring 0.2 golden packages", () => {
       "defineRead",
       "defineAction",
       "workspaceActionOf",
+      "workspaceAskOf",
       "operations: (context) =>",
       "defineStudioWorkspace",
       "defineDashboardWidget",

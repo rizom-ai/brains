@@ -138,9 +138,7 @@ export async function quizBrain(
     },
   );
   // The brain's other plugins, unified-inbox among them, are installed.
-  spyOn(shell, "getPluginPackageName").mockImplementation(
-    (id) => `@brains/${id}`,
-  );
+  spyOn(shell, "hasPlugin").mockReturnValue(true);
   spyOn(shell, "getPluginWebRoutes").mockReturnValue([
     {
       pluginId: "studio",

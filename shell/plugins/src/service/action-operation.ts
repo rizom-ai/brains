@@ -5,6 +5,7 @@ import {
   toSdkError,
   type JsonValue,
 } from "@brains/contracts";
+import { truncateText } from "@brains/utils/string-utils";
 import { formatZodIssues } from "@brains/utils/zod-issues";
 import { z } from "@brains/utils/zod";
 import {
@@ -23,7 +24,12 @@ import {
 } from "../operator/action-definition-contract";
 import { meetsPermission } from "../operator/contract-assertions";
 import { routeOf } from "../operator/agent-capability";
-import { lifecycleStepRefusal } from "../operator/entity-lifecycle";
+import {
+  lifecycleStateOf,
+  lifecycleStepRefusal,
+  lifecycleStepWords,
+  type EntityLifecycle,
+} from "../operator/entity-lifecycle";
 import type { PreparedConfirmationStore } from "../operator/prepared-confirmation-store";
 import type { WorkspaceActionContext } from "../operator/workspace-action-definition-contract";
 
@@ -45,6 +51,12 @@ export type ActionRunContext<
   O extends AnyEntityDefinition,
 > = Omit<WorkspaceActionContext<C, S, A, O, unknown>, "input" | "confirmed">;
 
+/** An entry an action names, with the title people know it by. */
+interface ActionEntry {
+  readonly title: string;
+  readonly metadata: Record<string, unknown>;
+}
+
 interface ActionHost<
   C,
   S extends object,
@@ -62,7 +74,7 @@ interface ActionHost<
     call: OperationCall,
     entityType: string,
     id: string,
-  ): Promise<{ readonly metadata: Record<string, unknown> } | null>;
+  ): Promise<ActionEntry | null>;
   runAs<T>(call: OperationCall, work: () => Promise<T>): Promise<T>;
   readonly logger: { debug(message: string, data?: unknown): void };
 }
@@ -131,12 +143,18 @@ export function createActionOperations<
               signal,
               async prepare(input): Promise<Prepared> {
                 signal.throwIfAborted();
-                if (definition.lifecycle) {
+                const { lifecycle } = definition;
+                const stepping = new Set<ActionEntry>();
+                if (lifecycle) {
                   const refusal = await lifecycleStepRefusal(
-                    definition.lifecycle,
+                    lifecycle,
                     definition.name,
                     input,
-                    (entityType, id) => host.entryOf(call, entityType, id),
+                    async (entityType, id) => {
+                      const entry = await host.entryOf(call, entityType, id);
+                      if (entry) stepping.add(entry);
+                      return entry;
+                    },
                   );
                   if (refusal)
                     throw new SdkError(refusal.code, {
@@ -144,7 +162,12 @@ export function createActionOperations<
                     });
                 }
                 signal.throwIfAborted();
-                if (!executor.prepare) return null;
+                if (!executor.prepare) {
+                  const [entry] = stepping;
+                  return lifecycle && entry
+                    ? preparedStep(lifecycle, definition.name, entry)
+                    : null;
+                }
                 const prepared = preparedSchema.parse(
                   await executor.prepare({ ...context, input }),
                 );
@@ -176,6 +199,22 @@ export function createActionOperations<
       },
     };
   });
+}
+
+/** A step nobody described: which entry, and from where to where. */
+function preparedStep(
+  lifecycle: EntityLifecycle,
+  action: string,
+  entry: ActionEntry,
+): Prepared {
+  const state = lifecycleStateOf(lifecycle, entry.metadata);
+  const words = lifecycleStepWords(lifecycle, state, action);
+  return words === undefined
+    ? null
+    : {
+        summary: `${truncateText(entry.title, 120)} — ${words}`,
+        revision: state,
+      };
 }
 
 /** Bind approval to original JSON, not values after defaults and transforms. */
@@ -252,7 +291,7 @@ async function runBatch(batch: Batch): Promise<ActionOutcome> {
       } catch (error) {
         const failure = toSdkError(error, "handler_failed").toJSON();
         throw new SdkError(failure.code, {
-          publicMessage: `Item ${index + 1}: ${failure.message}. Nothing ran.`,
+          publicMessage: `Nothing ran${items.length > 1 ? ", for none of the items" : ""}. Item ${index + 1}: ${failure.message.replace(/\.$/, "")}.${items.length > 1 ? " Send the others again without it." : ""}`,
           cause: error,
         });
       }

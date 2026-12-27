@@ -19,10 +19,12 @@ import { OperatorRendererHostContext } from "./operator-view-host";
 import { plainRecord } from "./operator-action-values";
 import type {
   OperatorControlVariant,
+  OperatorJsonValue,
   OperatorViewComponents,
   PresentedActionResult,
 } from "./operator-view-host";
 
+import { OperatorSource } from "./operator-source";
 import {
   ActionResult,
   actionFailureMessage,
@@ -98,6 +100,28 @@ function actionVariant(
   return subordinate ? "link" : primary ? "primary" : "secondary";
 }
 
+/** Input that says which version was read, rather than what is acted on. */
+const isVersion = (name: string): boolean =>
+  /^idempotencyKey$|revision$/i.test(name);
+
+/** What a form acts on, whatever anyone changed about it since. */
+function formTarget(action: RuntimeOperatorActionControl): string {
+  const fields = new Set(action.form?.fields.map(({ name }) => name));
+  return JSON.stringify([
+    action.actionId,
+    Object.entries(plainRecord(action.input) ?? {}).filter(
+      ([name]) => !fields.has(name) && !isVersion(name),
+    ),
+  ]);
+}
+
+/** A form someone is writing in, and the version of its subject they read. */
+interface HeldForm {
+  readonly target: string;
+  readonly key: string;
+  readonly versions: Readonly<Record<string, OperatorJsonValue>>;
+}
+
 export function OperatorActionButton(props: {
   action: RuntimeOperatorActionControl;
   onAction: (action: RuntimeOperatorActionControl) => Promise<unknown>;
@@ -114,6 +138,8 @@ export function OperatorActionButton(props: {
    * menu keeps its title and every action stays a row alike.
    */
   inMenu?: boolean | undefined;
+  /** It succeeded, with nothing to read here: the change is the feedback. */
+  onDone?: (() => void) | undefined;
 }): ReactElement {
   const host = useContext(OperatorRendererHostContext);
   const components = props.components ?? host.components;
@@ -122,12 +148,36 @@ export function OperatorActionButton(props: {
   // A refreshed disclosure gets a fresh request key for the next submit.
   // It is not a different form: keep the sheet and its one-time receipt open.
   // Only the React identity omits the key, never the submitted input.
+  const inPlace = props.action.form?.presentation === "in-place";
   const identity =
     props.action.form?.presentation === "disclosure"
       ? plainRecord(props.action.input)
       : undefined;
   if (identity) delete identity["idempotencyKey"];
-  const actionKey = `${props.action.actionId}:${JSON.stringify(identity ?? props.action.input)}`;
+  // Someone else may change what the form is about while it is written in. It
+  // then stays as it is, written against what was read, so nothing typed is
+  // lost and nothing unread is overwritten.
+  const [held, setHeld] = useState<HeldForm | null>(null);
+  const target = formTarget(props.action);
+  const holding = held?.target === target ? held : undefined;
+  const actionKey =
+    holding?.key ??
+    `${props.action.actionId}:${JSON.stringify(identity ?? props.action.input)}`;
+  const hold = (): void => {
+    if (holding) return;
+    setHeld({
+      target,
+      key: actionKey,
+      versions: Object.fromEntries(
+        Object.entries(plainRecord(props.action.input) ?? {}).flatMap(
+          ([name, value]) =>
+            value !== undefined && name !== "idempotencyKey" && isVersion(name)
+              ? [[name, value]]
+              : [],
+        ),
+      ),
+    });
+  };
   const mounted = useRef(true);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -161,6 +211,7 @@ export function OperatorActionButton(props: {
     setResult(null);
     try {
       const output = await props.onAction(invocation);
+      if (mounted.current) setHeld(null);
       if (invocation.launch) {
         const destination = launchDestination(output);
         if (!destination) {
@@ -172,6 +223,8 @@ export function OperatorActionButton(props: {
         return;
       }
       const presented = presentedActionResult(invocation, output);
+      // Something to read here, where the action was taken.
+      let reported = false;
       if (
         presented &&
         !invocation.form &&
@@ -189,6 +242,7 @@ export function OperatorActionButton(props: {
             output !== null &&
             "accepted" in output &&
             output.accepted === true;
+          reported = accepted || presented !== null;
           // A returned result may describe a refusal. Let it speak for
           // itself instead of announcing success above it.
           if (accepted) setMessage("Request accepted.");
@@ -200,6 +254,7 @@ export function OperatorActionButton(props: {
       } else if (presented) {
         host.onDetachedActionResult?.(presented);
       }
+      if (!reported) props.onDone?.();
     } catch (error) {
       if (mounted.current) {
         setMessage(actionFailureMessage(error));
@@ -255,13 +310,14 @@ export function OperatorActionButton(props: {
   };
 
   const dismissResult = (): void => {
+    setHeld(null);
     setResult(null);
     setMessage("");
     setCompletions((count) => count + 1);
   };
   const ActionControl = props.action.form ? "div" : "span";
   const quick =
-    components.compactMatrix &&
+    components.compactMatrix === true &&
     props.action.form?.presentation !== "disclosure" &&
     props.action.form?.fields.length === 1 &&
     props.action.form.fields[0]?.control === "text";
@@ -287,6 +343,7 @@ export function OperatorActionButton(props: {
       key={`${actionKey}:${completions}`}
       {...formStyles}
       data-action-form=""
+      onInput={hold}
       onSubmit={(event) => {
         event.preventDefault();
         const input = actionFormInput(
@@ -294,7 +351,10 @@ export function OperatorActionButton(props: {
           new FormData(event.currentTarget),
         );
         clearSecretFormFields(props.action, event.currentTarget);
-        void start({ ...props.action, input });
+        void start({
+          ...props.action,
+          input: { ...input, ...holding?.versions },
+        });
       }}
     >
       {props.formHint && (
@@ -311,6 +371,21 @@ export function OperatorActionButton(props: {
             onClick={() => setDiscarding(true)}
           >
             Discard draft
+          </Button>
+        </div>
+      ) : inPlace ? (
+        <div {...stylex.props(formLayout.feedback, actionLayout.group)}>
+          {submit}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => {
+              dismissResult();
+              setExpanded(false);
+            }}
+          >
+            Cancel
           </Button>
         </div>
       ) : (
@@ -350,11 +425,23 @@ export function OperatorActionButton(props: {
     <OperatorRendererHostContext.Provider value={{ ...host, components }}>
       <>
         <ActionControl
-          {...stylex.props(rendererLayout.control, quick && formLayout.full)}
+          {...stylex.props(
+            rendererLayout.control,
+            (quick || inPlace) && formLayout.full,
+          )}
           data-control-engine={components.engine}
         >
           {props.action.form ? (
-            props.action.form.presentation === "disclosure" && props.inMenu ? (
+            inPlace && !expanded ? (
+              <WordsInPlace
+                action={props.action}
+                onEdit={() => {
+                  hold();
+                  setExpanded(true);
+                }}
+              />
+            ) : props.action.form.presentation === "disclosure" &&
+              props.inMenu ? (
               <>
                 <Button
                   type="button"
@@ -471,6 +558,7 @@ export function Actions(props: {
   menu?: boolean | undefined;
 }): ReactElement | null {
   const { Disclosure } = useContext(OperatorRendererHostContext).components;
+  const [open, setOpen] = useState(false);
   if (props.actions.length === 0) return null;
   const grouped =
     props.subordinate === true && (props.menu ?? props.actions.length > 1);
@@ -487,6 +575,7 @@ export function Actions(props: {
           onAction={props.onAction}
           subordinate={props.subordinate === true && !grouped}
           inMenu={grouped}
+          onDone={() => setOpen(false)}
         />
       ))}
     </div>
@@ -497,10 +586,44 @@ export function Actions(props: {
       triggerLabel={props.triggerLabel ?? "Options"}
       triggerVariant="link"
       className="operator-actions-options"
+      open={open}
+      onOpenChange={setOpen}
     >
       {content}
     </Disclosure>
   ) : (
     content
+  );
+}
+
+/** The text an in-place form edits, read where it will be written. */
+function WordsInPlace(props: {
+  action: RuntimeOperatorActionControl;
+  onEdit: () => void;
+}): ReactElement {
+  const { components } = useContext(OperatorRendererHostContext);
+  const { Button, density } = components;
+  const input = plainRecord(props.action.input) ?? {};
+  const words = (props.action.form?.fields ?? []).flatMap((field) => {
+    const value = input[field.name];
+    return field.control === "textarea" && typeof value === "string" && value
+      ? [{ name: field.name, value }]
+      : [];
+  });
+  return (
+    <>
+      {words.map(({ name, value }) => (
+        <OperatorSource key={name} text={value} density={density} prose />
+      ))}
+      <Button
+        type="button"
+        xstyle={formLayout.submit}
+        variant="secondary"
+        disabled={props.action.disabled === true}
+        onClick={props.onEdit}
+      >
+        {props.action.label}
+      </Button>
+    </>
   );
 }

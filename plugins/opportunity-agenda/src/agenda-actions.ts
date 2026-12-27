@@ -58,7 +58,7 @@ type StepShape = typeof stepInput.shape;
 
 type AgendaStep<
   TName extends string,
-  TShape extends StepShape = StepShape,
+  TShape extends Omit<StepShape, "from"> = StepShape,
 > = ActionDefinition<TName, z.ZodObject<TShape>, typeof moveResultSchema>;
 
 const TAKES_RECORD =
@@ -160,6 +160,33 @@ export const agendaDecideBy: AgendaStep<
   output: moveResultSchema,
 });
 
+/** The longest text a record's page edits; a longer one is for the editor. */
+export const RECORD_TEXT_LENGTH = 20_000;
+/** The record's own words: its title and its text. */
+export const agendaReword: AgendaStep<
+  "reword",
+  Omit<StepShape, "from"> & {
+    wordsRevision: z.ZodString;
+    title: z.ZodOptional<z.ZodString>;
+    text: z.ZodOptional<z.ZodString>;
+  }
+> = defineAction({
+  name: "reword",
+  description: `Change the words of a record's title or text, never its status. List the agenda for its id, never guess it; then list again with that id as opportunity, for open.wordsRevision and its current words. Send only what changes; text replaces the whole text. ${TAKES_RECORD}`,
+  agentRequest:
+    "Did the user explicitly ask to change, correct or rewrite this opportunity's title or text? A question about the wording, or a suggestion they have not accepted, is not a request.",
+  permission: "admin",
+  input: stepInput.omit({ from: true }).extend({
+    wordsRevision: z
+      .string()
+      .min(1)
+      .describe("Copy open.wordsRevision from the record's details."),
+    title: z.string().trim().min(1).max(500).optional(),
+    text: z.string().max(RECORD_TEXT_LENGTH).optional(),
+  }),
+  output: moveResultSchema,
+});
+
 /** A Studio action, as the action definition it presents. */
 type WorkspaceActionOf<T> =
   T extends ActionDefinition<infer TName, infer TInput, infer TOutput>
@@ -193,6 +220,9 @@ export const decideByAction: WorkspaceActionOf<typeof agendaDecideBy> =
     label: "Set date…",
   });
 
+export const rewordAction: WorkspaceActionOf<typeof agendaReword> =
+  workspaceActionOf(agendaReword, { label: "Edit text" });
+
 export const PLAIN_ACTIONS: readonly [
   typeof pursueAction,
   typeof draftAction,
@@ -206,7 +236,8 @@ type AgendaAction =
   | typeof submitAction
   | typeof passAction
   | typeof doneAction
-  | typeof decideByAction;
+  | typeof decideByAction
+  | typeof rewordAction;
 
 export type AgendaBlock = OperatorRegionBlock<AgendaAction>;
 export type ListItem = Extract<AgendaBlock, { type: "list" }>["items"][number];
@@ -236,5 +267,10 @@ export interface AgendaHandlers {
   decideBy(
     caller: OperatorCaller | null,
     input: z.output<typeof agendaDecideBy.input>,
+  ): Promise<MoveOutcome>;
+  /** Changes a record's title or text, unless someone else did meanwhile. */
+  reword(
+    caller: OperatorCaller | null,
+    input: z.output<typeof agendaReword.input>,
   ): Promise<MoveOutcome>;
 }

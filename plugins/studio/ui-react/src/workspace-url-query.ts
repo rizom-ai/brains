@@ -11,9 +11,17 @@ export function initialWorkspaceUrlQuery(
 ): StudioWorkspaceQuery {
   if (workspace?.urlQuery !== true) return {};
   const query: Record<string, string> = {};
-  for (const [key, value] of new URLSearchParams(rawSearch)) {
+  const params = new URLSearchParams(rawSearch);
+  for (const [key, value] of params) {
     if (!TRANSIENT_WORKSPACE_QUERY_KEYS.has(key)) query[key] = value;
   }
+  if (
+    params.has("projectScope") &&
+    ["projectScope", "project", "projectKey"].some(
+      (key) => params.getAll(key).length > 1,
+    )
+  )
+    query["projectScope"] = "";
   return query;
 }
 
@@ -40,24 +48,38 @@ export function workspaceUrlHref(
   return `${pathname}${workspaceUrlSearch(query)}`;
 }
 
-/** A message opens above its list. Switching messages stays on that one
- * step; only go back if we actually came from the requested list. */
-export function navigateInboxQuery(
+function decoded(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
+/** Whether two paths are one page: a pasted link spells its ":" either way. */
+export function isSamePath(one: string, other: string): boolean {
+  return decoded(one) === decoded(other);
+}
+
+/** An item, such as a message or a card, opens above its list. Switching
+ * items stays on that one step; only go back if we actually came from the
+ * requested list. */
+export function navigateItemQuery(
   history: RouterHistory,
   pathname: string,
+  itemKey: string,
   query: StudioWorkspaceQuery,
   currentPathname: string,
 ): void {
-  if (currentPathname !== pathname) return;
+  if (!isSamePath(currentPathname, pathname)) return;
   const { search, state } = history.location;
   const href = workspaceUrlHref(pathname, query);
-  if (query["selected"]) {
-    if (new URLSearchParams(search).has("selected"))
-      history.replace(href, state);
-    else history.push(href, { studioInboxList: `${pathname}${search}` });
+  if (query[itemKey]) {
+    if (new URLSearchParams(search).has(itemKey)) history.replace(href, state);
+    else history.push(href, { studioItemList: `${pathname}${search}` });
   } else if (
-    "studioInboxList" in state &&
-    state.studioInboxList === href &&
+    "studioItemList" in state &&
+    state.studioItemList === href &&
     history.canGoBack()
   ) {
     history.back();
@@ -78,6 +100,6 @@ export function replaceWorkspaceUrlQuery(
   query: StudioWorkspaceQuery,
   currentPathname: string,
 ): void {
-  if (currentPathname !== pathname) return;
+  if (!isSamePath(currentPathname, pathname)) return;
   history.replace(workspaceUrlHref(pathname, query));
 }

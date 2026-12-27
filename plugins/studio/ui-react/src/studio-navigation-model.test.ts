@@ -4,6 +4,8 @@ import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import {
   deriveNavigationModel,
   libraryShelves,
+  globalDestinations,
+  menuWorkspace,
   sectionHasList,
 } from "./studio-navigation-model";
 import { studioTypeHierarchy } from "../../src/config";
@@ -84,6 +86,37 @@ describe("deriveNavigationModel", () => {
     expect(listed).not.toContain("matrix-server:matrix");
   });
 
+  it("lists a kind only on the page that is its list, for whoever has that page", () => {
+    const board: StudioWorkspaceInfo = {
+      ...workspace("tasks:board", "library"),
+      opens: {
+        entityType: "task",
+        queryKey: "card",
+        list: { view: "list" },
+        globalShortcut: "Board",
+      },
+    };
+    const types = [type("post"), type("task")];
+    const listed = (workspaces: StudioWorkspaceInfo[]): string[] =>
+      deriveNavigationModel({
+        types,
+        workspaces,
+        active: null,
+      }).libraryTypes.map((info) => info.entityType);
+    expect(listed([board])).toEqual(["post"]);
+    expect(listed([])).toEqual(["post", "task"]);
+  });
+
+  it("stays on Projects while a project's own Board or Calendar shows", () => {
+    expect(menuWorkspace("tasks:board", { projectScope: "harbor" })).toBe(
+      "studio:projects",
+    );
+    expect(menuWorkspace("tasks:board", { project: "Harbor" })).toBe(
+      "tasks:board",
+    );
+    expect(menuWorkspace(null, {})).toBeNull();
+  });
+
   it("lists a contained type only inside its container", () => {
     const model = deriveNavigationModel({
       types: [type("book"), { ...type("book-section"), containedIn: "book" }],
@@ -96,28 +129,89 @@ describe("deriveNavigationModel", () => {
     expect(model.currentArea).toBe("library");
   });
 
-  it("distinguishes the public Dashboard from site settings without renaming a standalone page", () => {
-    const appearance = {
-      ...workspace("studio:appearance", "brain"),
-      label: "Appearance",
-    };
+  it("groups Brain by what a person comes to do, with no group for the rest", () => {
     const model = deriveNavigationModel({
-      types: [type("settings", "system")],
-      workspaces: [appearance],
+      types: [
+        "agent",
+        "anchor-profile",
+        "grouping-definitions",
+        "playbook",
+        "prompt",
+        "site-info",
+      ].map((id) => type(id, "system")),
+      workspaces: [
+        "admin:administration",
+        "directory-sync:sync",
+        "studio:appearance",
+        "studio:models",
+        "studio:connections",
+        "studio:capabilities",
+        "notifications:notifications",
+        "public-spend:spending",
+        "web-chat:guest-chat",
+        "studio:capacity",
+        "studio:cleanup",
+        "studio:history",
+      ].map((id) => workspace(id, "brain")),
       active: null,
     });
-    expect(model.brainTypeGroups[0]?.workspaces?.[0]?.label).toBe(
-      "Dashboard appearance",
-    );
-    const alone = deriveNavigationModel({
-      types: [],
-      workspaces: [appearance],
-      active: null,
-    });
-    expect(alone.brainTypeGroups[0]?.workspaces?.[0]?.label).toBe("Appearance");
+    expect(
+      model.brainTypeGroups.map((group) => [
+        group.label,
+        [
+          ...(group.workspaces ?? []).map((page) => page.id),
+          ...group.types.map((info) => info.entityType),
+        ],
+      ]),
+    ).toEqual([
+      ["Identity", ["anchor-profile"]],
+      [
+        "Intelligence",
+        [
+          "studio:models",
+          "studio:capabilities",
+          "grouping-definitions",
+          "playbook",
+          "prompt",
+        ],
+      ],
+      ["Site & dashboard", ["studio:appearance", "site-info"]],
+      [
+        "People & access",
+        ["admin:administration", "web-chat:guest-chat", "agent"],
+      ],
+      [
+        "Services",
+        [
+          "directory-sync:sync",
+          "studio:connections",
+          "notifications:notifications",
+        ],
+      ],
+      [
+        "Upkeep",
+        [
+          "public-spend:spending",
+          "studio:capacity",
+          "studio:cleanup",
+          "studio:history",
+        ],
+      ],
+    ]);
   });
 
-  it("places Projects in Chat rather than duplicating them under Operations", () => {
+  it("lists a page a plugin adds to Brain with the services", () => {
+    const model = deriveNavigationModel({
+      types: [],
+      workspaces: [workspace("fixture:settings", "brain")],
+      active: null,
+    });
+    expect(model.brainTypeGroups.map((group) => group.label)).toEqual([
+      "Services",
+    ]);
+  });
+
+  it("places Projects in Chat rather than duplicating them under Brain", () => {
     const types = [type("project", "system")];
     const model = deriveNavigationModel({
       types,
@@ -143,7 +237,7 @@ describe("deriveNavigationModel", () => {
       "topic",
     ]);
     expect(model.brainTypeGroups).toEqual([
-      { label: "Operations", types: [type("custom-machine", "system")] },
+      { label: "Upkeep", types: [type("custom-machine", "system")] },
     ]);
     expect(studioTypeGroup(type("site-info"))).toBe("Content");
     expect(studioTypeGroup(type("site-info", "system"))).toBe("Site");
@@ -170,6 +264,38 @@ describe("deriveNavigationModel", () => {
     expect(shelves.more).toEqual([]);
   });
 
+  it("offers only declared shortcuts as clean links and keeps independent Library and Home tools", () => {
+    const exhibits = {
+      ...workspace("visiting:shows", "library"),
+      opens: {
+        entityType: "show",
+        queryKey: "show",
+        globalShortcut: "All exhibitions",
+      },
+    };
+    const tools = [
+      workspace("outside:news", "home"),
+      workspace("paperstage:work", "library"),
+      exhibits,
+    ];
+    expect(globalDestinations(tools, "/studio")).toEqual([
+      {
+        id: exhibits.id,
+        label: "All exhibitions",
+        href: "/studio/workspaces/visiting%3Ashows",
+      },
+    ]);
+    expect(globalDestinations(tools.slice(0, 2), "/studio")).toEqual([]);
+    const model = deriveNavigationModel({
+      types: [],
+      active: null,
+      workspaces: tools,
+    });
+    expect(model.homeWorkspaces.map((w) => w.id)).toEqual(["outside:news"]);
+    expect(model.libraryWorkspaces.map((w) => w.label)).toContain(
+      "All exhibitions",
+    );
+  });
   it("places each workspace in the section it names", () => {
     const model = deriveNavigationModel({
       types: [type("post")],
@@ -203,8 +329,8 @@ describe("deriveNavigationModel", () => {
         ids(group.workspaces ?? []),
       ]),
     ).toEqual([
-      ["Access & visitors", ["admin:administration", "web-chat:guest-chat"]],
-      ["Operations", ["directory-sync:sync"]],
+      ["People & access", ["admin:administration", "web-chat:guest-chat"]],
+      ["Services", ["directory-sync:sync"]],
     ]);
     expect(model.chatWorkspaces).toEqual([]);
   });

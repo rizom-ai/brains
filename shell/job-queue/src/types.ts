@@ -457,6 +457,9 @@ export interface IJobQueueService {
    */
   getRegisteredTypes(): string[];
 
+  /** Database-backed queues signal when close starts, before closing the client. */
+  readonly closeSignal?: AbortSignal;
+
   /**
    * Close the underlying database connection.
    */

@@ -30,12 +30,124 @@ const host = {
 };
 
 describe("StudioWorkspaceRegistry", () => {
+  it("discovers one authorized Library provider per lifecycle and removes it with the plugin", async () => {
+    const registry = new StudioWorkspaceRegistry();
+    const actor = {
+      interfaceType: "studio",
+      userId: "usr_viewer",
+      actor: { kind: "user", userId: "usr_viewer" },
+      userPermissionLevel: "admin",
+      visibilityScope: "restricted",
+      isAnchor: true,
+    } as const;
+    const lifecycle = {
+      entityType: "story",
+      field: "status",
+      initial: "draft",
+      states: [
+        { id: "draft", label: "Draft" },
+        { id: "ready", label: "Ready" },
+      ],
+      steps: [
+        { action: "finish", label: "Finish", from: ["draft"], to: "ready" },
+      ],
+      libraryViews: { version: 1, board: true } as const,
+    };
+    expect(() =>
+      registry.register({ ...workspace("fixture:unbound"), lifecycle }),
+    ).toThrow("Library");
+    const input = {
+      ...workspace("fixture:stories"),
+      libraryProvider: async (): Promise<void> => {},
+      permission: "admin" as const,
+      lifecycle,
+    };
+    expect(() =>
+      registry.register({
+        ...input,
+        lifecycle: { ...lifecycle, entityType: undefined },
+      }),
+    ).toThrow();
+    registry.register(input);
+    expect(() =>
+      registry.register({ ...input, id: "fixture:duplicate" }),
+    ).toThrow("already registered");
+    expect(
+      await registry.listDescriptors({
+        ...actor,
+        userPermissionLevel: "trusted",
+        visibilityScope: "shared",
+      }),
+    ).toEqual([]);
+    expect(
+      (await registry.listDescriptors(actor))[0]?.lifecycle?.libraryViews,
+    ).toEqual(lifecycle.libraryViews);
+    expect(await registry.listAttention(actor)).toEqual([]);
+    expect(await registry.listPaletteActions(actor)).toEqual([]);
+    expect(await registry.listForAgent(actor)).toEqual([]);
+    expect(registry.withdraw("fixture")).toBe(true);
+    expect(await registry.listDescriptors(actor)).toEqual([]);
+    expect(registry.register(input).id).toBe(input.id);
+  });
+
   it("keeps a workspace without a host, served at no URL", () => {
     const registry = new StudioWorkspaceRegistry();
     registry.register(workspace("fixture:tasks"));
 
     expect(registry.get("fixture:tasks")?.label).toBe("fixture:tasks");
     expect(registry.workspaceUrlOf("fixture:tasks")).toBeUndefined();
+  });
+
+  it("knows which kinds of entry have a page of their own", () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.register(workspace("fixture:tasks"));
+    expect(registry.hasPageFor("task")).toBe(false);
+    registry.register({
+      ...workspace("fixture:board"),
+      opens: { entityType: "task", queryKey: "task" },
+    });
+    expect(registry.hasPageFor("task")).toBe(true);
+    expect(registry.hasPageFor("note")).toBe(false);
+  });
+
+  it("tells what the brain reads for a page, to who may open and read it", async () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.register({
+      ...workspace("fixture:tasks"),
+      permission: "trusted",
+      ask: {
+        permission: "admin",
+        reading: (query) => ({ tool: "fixture_list", input: { query } }),
+      },
+    });
+    registry.register(workspace("fixture:notes"));
+
+    expect(registry.readingOf("fixture:tasks", "admin", { mine: "1" })).toEqual(
+      {
+        label: "fixture:tasks",
+        tool: "fixture_list",
+        input: { query: { mine: "1" } },
+      },
+    );
+    expect(registry.readingOf("fixture:tasks", "trusted", {})).toBeUndefined();
+    expect(registry.readingOf("fixture:notes", "admin", {})).toBeUndefined();
+    expect(registry.readingOf("fixture:none", "admin", {})).toBeUndefined();
+
+    const asks = async (
+      userPermissionLevel: "trusted" | "admin",
+    ): Promise<unknown[]> =>
+      (
+        await registry.listDescriptors({
+          interfaceType: "studio",
+          visibilityScope: "restricted",
+          userId: "u1",
+          actor: { kind: "user", userId: "u1" },
+          isAnchor: false,
+          userPermissionLevel,
+        })
+      ).map(({ asks: can }) => can);
+    expect(await asks("admin")).toEqual([undefined, true]);
+    expect(await asks("trusted")).toEqual([undefined, undefined]);
   });
 
   it("serves workspaces at the mounted host's URLs until it unmounts", () => {

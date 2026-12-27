@@ -615,6 +615,14 @@ describe("an action that is a lifecycle step", () => {
     input: z.object({ entityType: z.string(), entityId: z.string() }),
     output: z.object({ started: z.string() }),
   });
+  const finish = defineAction({
+    name: "finish",
+    description: "Finish a card.",
+    permission: "trusted",
+    lifecycle,
+    input: z.object({ entityType: z.string(), entityId: z.string() }),
+    output: z.object({}),
+  });
 
   async function installCards(statuses: Record<string, string>): Promise<{
     readonly tool: PluginCapabilities["tools"][number];
@@ -630,6 +638,7 @@ describe("an action that is a lifecycle step", () => {
             started.push(`${input.entityId}${confirmed ? " confirmed" : ""}`);
             return { started: input.entityId };
           }),
+          finish.bind(context, () => ({})),
         ],
       },
     );
@@ -646,7 +655,7 @@ describe("an action that is a lifecycle step", () => {
         id,
         entityType: "card",
         content: "",
-        metadata: { status },
+        metadata: { status, title: `Card ${id}` },
         visibility: "public" as const,
       };
       const current = await entities.getEntity({ entityType: "card", id });
@@ -682,6 +691,21 @@ describe("an action that is a lifecycle step", () => {
     expect(started).toEqual(["c1"]);
   });
 
+  it("asks about several by their names, and what happens to each", async () => {
+    const { tool } = await installCards({ c1: "open", c2: "doing" });
+
+    const asked = await tool.handler(
+      { action: "finish", items: [card("c1"), card("c2")] },
+      trusted,
+    );
+
+    expect(asked).toMatchObject({
+      needsConfirmation: true,
+      summary: "2 items, each as listed?",
+      preview: "1. Card c1 — To do → Done\n2. Card c2 — Doing → Done",
+    });
+  });
+
   it("refuses the batch when one entry's state does not allow the step, and runs nothing", async () => {
     const { tool, started } = await installCards({ c1: "open", c2: "done" });
 
@@ -691,9 +715,11 @@ describe("an action that is a lifecycle step", () => {
     );
 
     expect(response).toMatchObject({ success: false, code: "conflict" });
-    expect(JSON.stringify(response)).toContain(
-      "Item 2: Start isn't possible while it's done",
-    );
+    // What did not happen comes first, and what to do about the rest last.
+    expect(response).toMatchObject({
+      error:
+        "Nothing ran, for none of the items. Item 2: Start isn't possible while it's done. Send the others again without it.",
+    });
     expect(started).toEqual([]);
   });
 

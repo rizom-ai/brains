@@ -20,6 +20,7 @@ export type BoardEntityService = Pick<
   ServiceClassEntityService,
   | "getEntity"
   | "listEntities"
+  | "countEntities"
   | "createEntity"
   | "updateEntity"
   | "deleteEntity"
@@ -56,6 +57,7 @@ export interface BoardContext {
    */
   cardReach(caller: OperatorCaller): Promise<CardReach>;
   readonly entityService: BoardEntityService;
+  readonly inbox: Pick<ServiceRuntime["inbox"], "getSource">;
   readonly groupings: ServiceGroupingReads;
   readonly studio: ServiceStudio;
 }
@@ -111,6 +113,7 @@ export function boardContextOf(runtime: ServiceRuntime): BoardContext {
       ...classEntityServiceOf(runtime),
       getEntityTypes: () => runtime.entityReads.getEntityTypes(),
     } satisfies BoardEntityService),
+    inbox: runtime.inbox,
     groupings: runtime.groupingReads,
     studio: runtime.studio,
   });

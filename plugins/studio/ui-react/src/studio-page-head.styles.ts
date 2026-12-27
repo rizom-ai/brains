@@ -11,6 +11,7 @@ export const headStyles: Record<
   | "hasAction"
   | "controlAndAction"
   | "control"
+  | "switches"
   | "copy"
   | "title"
   | "titleInput"
@@ -33,6 +34,7 @@ export const headStyles: Record<
   | "totalLabel"
   | "totalValue"
   | "action"
+  | "actions"
   | "navigation"
   | "intro",
   stylex.StyleXStyles
@@ -309,6 +311,15 @@ export const headStyles: Record<
     fontFamily: "var(--console-mono)",
     fontSize: 12,
     fontWeight: 600,
+  },
+  // A page with more than one action keeps them apart.
+  actions: { display: "flex", alignItems: "center", gap: 8 },
+  switches: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+    minWidth: 0,
   },
   action: {
     position: "relative",
