@@ -8,7 +8,7 @@ import type { EntityContentForm } from "@brains/sdk/internal/entity-runtime";
 import { formatShortDate } from "@brains/utils/date";
 import { parseEntryAddress } from "@brains/utils/entry-address";
 import { formatAmount, parseAmount, sumAmounts } from "./amount";
-import type { OpenStatus } from "./agenda-schemas";
+import type { Faulty, OpenStatus } from "./agenda-schemas";
 import { suggestionBasis } from "./suggestion-basis";
 
 export interface Record_ {
@@ -39,6 +39,21 @@ export function asRecord(entity: {
         },
       ]
     : [];
+}
+
+/** Of a record the rules cannot read, what it can still be found by. */
+export function asFaulty(entity: {
+  id: string;
+  metadata: Record<string, unknown>;
+}): Faulty[] {
+  if (opportunityMetadataSchema.safeParse(entity.metadata).success) return [];
+  const title = entity.metadata["title"];
+  return [
+    {
+      id: entity.id,
+      title: typeof title === "string" && title.length > 0 ? title : entity.id,
+    },
+  ];
 }
 
 /** "in 7 days", "today", "3 days late": how far the date is, when it matters. */
@@ -94,10 +109,18 @@ export interface Dated {
 }
 
 /** Soonest first, undated last. */
-export function byDate(a: Dated, b: Dated): number {
-  if (a.date.date === undefined) return b.date.date === undefined ? 0 : 1;
-  if (b.date.date === undefined) return -1;
-  return a.date.date.localeCompare(b.date.date);
+export function byDate(
+  { date: a }: { date?: StatusDate | undefined },
+  { date: b }: { date?: StatusDate | undefined },
+): number {
+  if (a?.date === undefined) return b?.date === undefined ? 0 : 1;
+  if (b?.date === undefined) return -1;
+  return a.date.localeCompare(b.date);
+}
+
+/** Last changed first. */
+export function byChanged(a: Record_, b: Record_): number {
+  return b.updated.localeCompare(a.updated) || a.id.localeCompare(b.id);
 }
 
 export function byTitle(a: Dated, b: Dated): number {

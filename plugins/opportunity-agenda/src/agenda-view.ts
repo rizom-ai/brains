@@ -11,20 +11,26 @@ import {
 import { truncateText } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
 import {
+  BOARD_STATUSES,
   LENSES,
   LINKABLE_ID_LENGTH,
   OPPORTUNITY,
   OPPORTUNITY_LIFECYCLE,
   OPPORTUNITY_LIFECYCLE_INPUT,
+  PAGE_LIMIT,
   SECTION_LIMIT,
   agendaQuerySchema,
   dataSchema,
+  listAsked,
+  openStatusSchema,
   readInput,
   statusLabel,
   type AgendaData,
   type AgendaRow,
   type EntryLink,
   type Focus,
+  type ListedRow,
+  type OpenStatus,
   type showSchema,
 } from "./agenda-schemas";
 import { proposeProject } from "./project-proposal";
@@ -43,6 +49,8 @@ import {
   submitAction,
   winAction,
   type AgendaBlock,
+  type BoardItem,
+  type BoardMove,
   type Link,
   type ListItem,
   type Move,
@@ -318,13 +326,11 @@ function suggestionBadge(suggestion: NonNullable<AgendaRow["suggestion"]>): {
     : { label: "Suggested: pass", tone: "error" };
 }
 
-/** A row led by its next step, or its title without one. */
-function rowItem(
-  row: AgendaRow,
-  options: { leadBy: "next-step" | "title"; moves: Move[]; lead: number },
-): ListItem {
-  const led = options.leadBy === "next-step" && row.nextStep !== undefined;
-  const badges = [
+/** The row's date, and the call prepared for it. */
+function rowBadges(
+  row: Pick<AgendaRow, "when" | "suggestion">,
+): { label: string; tone?: "good" | "warn" | "error" }[] {
+  return [
     ...(row.when
       ? [
           {
@@ -335,6 +341,15 @@ function rowItem(
       : []),
     ...(row.suggestion ? [suggestionBadge(row.suggestion)] : []),
   ];
+}
+
+/** A row led by its next step, or its title without one. */
+function rowItem(
+  row: AgendaRow,
+  options: { leadBy: "next-step" | "title"; moves: Move[]; lead: number },
+): ListItem {
+  const led = options.leadBy === "next-step" && row.nextStep !== undefined;
+  const badges = rowBadges(row);
   return {
     id: row.id,
     title: short(led && row.nextStep ? row.nextStep : row.title, LINE_LENGTH),
@@ -504,46 +519,169 @@ function sections(data: AgendaData): AgendaBlock[] {
     ),
     links: moreLinks("waiting", data.waiting.total, data.show),
   });
-  return [
-    actNow,
-    next,
-    decide,
-    waiting,
-    ...(data.show === "passed" ? [passedCard(data)] : []),
-  ];
+  return [actNow, next, decide, waiting];
 }
 
-function passedCard(data: AgendaData): AgendaBlock {
+const COLUMN_EMPTY: Record<OpenStatus, string> = {
+  watch: "Nothing to decide.",
+  in: "Nothing you said yes to is waiting to start.",
+  drafting: "Nothing is being drafted.",
+  submitted: "Nothing is out for a decision.",
+};
+
+/** What the board and the list say of a record alike. */
+function listedItem(row: ListedRow): Pick<
+  BoardItem,
+  "id" | "title" | "link" | "metadata" | "links"
+> & {
+  description?: string;
+} {
+  const says =
+    row.reason ??
+    row.suggestion?.reason ??
+    (row.nextStep ? `Next: ${row.nextStep}` : undefined);
   return {
-    type: "card",
-    id: "passed",
-    label: "Passed",
-    presentation: "section",
-    metadata: [String(data.passed.length), "what you decided against, and why"],
-    blocks: [
+    id: row.id,
+    title: short(row.title, LINE_LENGTH),
+    ...openLink(row.id),
+    metadata: [row.kind, row.organization ?? "", row.amount ?? ""]
+      .filter((segment) => segment.length > 0)
+      .map((segment) => short(segment, LINE_LENGTH)),
+    ...(says ? { description: short(says, DESCRIPTION_LENGTH) } : {}),
+    links: [...projectLinks(row), ...(row.from ? catalogLink(row.from) : [])],
+  };
+}
+
+/** The board's moves: one that asks nothing first also runs by its column. */
+function boardMoves(row: ListedRow, data: AgendaData): BoardMove[] {
+  const steps = lifecycleStepsFrom(OPPORTUNITY_LIFECYCLE, row.status);
+  return recordMoves(row, data).map((move) => {
+    const to = openStatusSchema.safeParse(
+      steps.find(({ action }) => action === move.action.name)?.to,
+    );
+    return to.success && !move.form ? { ...move, dropTarget: to.data } : move;
+  });
+}
+
+/** Everything still on its way, in a column for where it stands. */
+function boardBlock(
+  { rows, counts }: NonNullable<AgendaData["shown"]>,
+  data: AgendaData,
+): Extract<AgendaBlock, { type: "matrix" }> {
+  return {
+    type: "matrix",
+    id: "opportunity-board",
+    columns: 4,
+    cells: BOARD_STATUSES.map((status, index) => {
+      const column = rows.filter((row) => row.status === status);
+      const total = counts[index] ?? column.length;
+      return {
+        id: status,
+        label: statusLabel(status),
+        count: total,
+        empty: COLUMN_EMPTY[status],
+        items: column.map((row) => {
+          const badges = rowBadges(row);
+          return {
+            ...listedItem(row),
+            ...(badges.length > 0 ? { badges } : {}),
+            actions: boardMoves(row, data),
+            actionsLabel: "Move",
+          };
+        }),
+        ...(total > column.length
+          ? {
+              more: {
+                label: `All ${total}`,
+                target: { query: { view: "list", status } },
+              },
+            }
+          : {}),
+      };
+    }),
+  };
+}
+
+/** Every record, and where each stands, as no column says it. */
+function listBlock(
+  { rows, faulty, list }: NonNullable<AgendaData["shown"]>,
+  data: AgendaData,
+): Extract<AgendaBlock, { type: "list" }> {
+  return {
+    type: "list",
+    id: "opportunity-list",
+    empty:
+      (list?.q ?? list?.status ?? data.lens)
+        ? "No opportunity like that."
+        : "No opportunities yet.",
+    items: [
+      ...faulty.map(({ id, title }) => ({
+        id,
+        title: short(title, LINE_LENGTH),
+        ...openLink(id),
+        badges: [{ label: "Needs correcting", tone: "error" as const }],
+      })),
+      ...rows.map((row): ListItem => {
+        const moves = recordMoves(row, data);
+        const tone = OPPORTUNITY_LIFECYCLE.states.find(
+          ({ id }) => id === row.status,
+        )?.tone;
+        return {
+          ...listedItem(row),
+          badges: [
+            {
+              label: statusLabel(row.status),
+              ...(tone === "warn" || tone === "good" ? { tone } : {}),
+            },
+            ...rowBadges(row),
+          ],
+          ...(moves.length > 0 ? { actions: moves, actionsLabel: "Move" } : {}),
+        };
+      }),
+    ],
+  };
+}
+
+/** What the list can be narrowed to, and its order. */
+function listFilters(
+  list: NonNullable<NonNullable<AgendaData["shown"]>["list"]>,
+): AgendaBlock {
+  return {
+    type: "query",
+    id: "opportunity-filters",
+    search: {
+      key: "q",
+      label: "Find an opportunity",
+      ...(list.q ? { value: list.q } : {}),
+    },
+    controls: [
       {
-        type: "list",
-        id: "passed-rows",
-        empty: "Nothing passed.",
-        items: data.passed.map((record) => ({
-          id: record.id,
-          title: short(record.title, LINE_LENGTH),
-          metadata: record.metadata.map((text) => short(text, LINE_LENGTH)),
-          description: short(record.reason, DESCRIPTION_LENGTH),
-          ...openLink(record.id),
+        key: "status",
+        label: "Status",
+        allLabel: "Any status",
+        ...(list.status ? { value: list.status } : {}),
+        options: OPPORTUNITY_LIFECYCLE.states.map(({ id, label }) => ({
+          value: id,
+          label,
         })),
       },
       {
-        type: "links",
-        id: "passed-more",
-        items: [queryLink("Hide passed records", { show: null })],
+        key: "sort",
+        label: "Order",
+        allLabel: "Last changed",
+        allFirst: true,
+        ...(list.sort ? { value: list.sort } : {}),
+        options: [{ value: "due", label: "Due first" }],
       },
     ],
   };
 }
 
 /** Every move open to a record, the one it is waiting for first. */
-function recordMoves(record: Focus, data: AgendaData): Move[] {
+function recordMoves(
+  record: Pick<Focus, "id" | "status">,
+  data: AgendaData,
+): Move[] {
   const { id, status } = record;
   return [
     ...(status === "in" || status === "drafting" ? [doneMove(id, status)] : []),
@@ -803,7 +941,7 @@ function overviewBlocks(data: AgendaData): AgendaBlock[] {
               : []),
           ],
         },
-        ...(overview.passed > 0 && data.show !== "passed"
+        ...(overview.passed > 0
           ? [
               {
                 type: "links" as const,
@@ -811,7 +949,7 @@ function overviewBlocks(data: AgendaData): AgendaBlock[] {
                 items: [
                   queryLink(
                     `Show the ${count(overview.passed, "passed record", "passed records")}`,
-                    { show: "passed" },
+                    { view: "list", status: "passed", show: null },
                   ),
                 ],
               },
@@ -819,23 +957,25 @@ function overviewBlocks(data: AgendaData): AgendaBlock[] {
           : []),
       ],
     },
-    {
-      type: "links",
-      id: "add",
-      items: [
-        {
-          label: "Add an opportunity in chat",
-          target: {
-            launch: {
-              target: "ask-in-chat" as const,
-              question: "Add an opportunity: ",
-            },
-          },
-        },
-      ],
-    },
+    addBlock,
   ];
 }
+
+const addBlock: AgendaBlock = {
+  type: "links",
+  id: "add",
+  items: [
+    {
+      label: "Add an opportunity in chat",
+      target: {
+        launch: {
+          target: "ask-in-chat",
+          question: "Add an opportunity: ",
+        },
+      },
+    },
+  ],
+};
 
 /** "3 to act on now · 25 next steps · 29 to decide"; zero parts drop, only act-now is toned. */
 function headFacts(
@@ -895,26 +1035,22 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
     decideByAction,
     rewordAction,
   ],
-  lifecycle: {
-    ...OPPORTUNITY_LIFECYCLE_INPUT,
-    libraryViews: {
-      version: 1,
-      board: true,
-      calendar: { field: "deadline", label: "Deadline" },
-      timeline: true,
-      map: { place: "place", latitude: "latitude", longitude: "longitude" },
-    },
-  },
+  lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
   opens: {
     entityType: OPPORTUNITY,
     queryKey: "opportunity",
+    // Every record is in the page's own list, so the Library keeps none.
+    list: { view: "list" },
     globalShortcut: "Opportunity agenda",
   },
   ask: workspaceAskOf(agendaRead, (query) => {
-    const { lens, show } = query.get(agendaQuerySchema);
+    const asked = query.get(agendaQuerySchema);
+    const { q, status } = listAsked(asked) ?? {};
     return {
-      lens: readInput.shape.lens.catch(undefined).parse(lens),
-      show: readInput.shape.show.catch(undefined).parse(show),
+      q,
+      status,
+      lens: readInput.shape.lens.catch(undefined).parse(asked.lens),
+      show: readInput.shape.show.catch(undefined).parse(asked.show),
     };
   }),
   // The agent reads and moves records through opportunity-agenda_list and _act.
@@ -922,9 +1058,22 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
   view: ({ data }) => {
     const facts = headFacts(data);
     const open = openedPane(data);
+    const { shown } = data;
+    const list = shown?.list;
     return {
       title: "Opportunities",
       ...(facts.length > 0 ? { facts } : {}),
+      viewQuery: {
+        key: "view",
+        label: "View",
+        allLabel: "Agenda",
+        allFirst: true,
+        ...(shown ? { value: list ? "list" : "board" } : {}),
+        options: [
+          { value: "board", label: "Board" },
+          { value: "list", label: "List" },
+        ],
+      },
       // The lens as a switch in the head, beside the title.
       headQuery: {
         key: "lens",
@@ -941,20 +1090,40 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
         })),
       },
       blocks: [
+        ...(list ? [listFilters(list)] : []),
+        ...(shown ? [addBlock] : []),
         {
           type: "detail" as const,
           id: "agenda-detail",
           // Closing what is open leaves the walk, or the record.
           queryKey: data.triage ? "triage" : "opportunity",
           empty: "Select an opportunity to read it.",
-          master: {
-            type: "columns" as const,
-            id: "agenda",
-            primary: sections(data),
-            aside: overviewBlocks(data),
-          },
+          master: shown
+            ? list
+              ? listBlock(shown, data)
+              : boardBlock(shown, data)
+            : {
+                type: "columns" as const,
+                id: "agenda",
+                primary: sections(data),
+                aside: overviewBlocks(data),
+              },
           ...(open ? { open } : {}),
         },
+        ...(list && list.total > PAGE_LIMIT
+          ? [
+              {
+                type: "query" as const,
+                id: "opportunity-pages",
+                controls: [],
+                pagination: {
+                  offset: list.offset,
+                  limit: PAGE_LIMIT,
+                  total: list.total,
+                },
+              },
+            ]
+          : []),
       ],
     };
   },
