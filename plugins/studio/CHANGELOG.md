@@ -1,5 +1,51 @@
 # @brains/studio
 
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- [#2060](https://github.com/rizom-ai/brains/pull/2060) [`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities have one page. **Agenda**, **Board** and **List** are three ways to see it, and you can move an opportunity in all of them. The list holds every opportunity, won, lost and passed ones included. It finds one by its words, shows one status, and can put the first due on top. The Library no longer has a second, read-only list of the same opportunities, and links to it lead to this page.
+
+  The lens for investments, grants and calls, or partners and clients narrows all three, and its counts follow what you see.
+
+  Ask reads what the list is narrowed to, and the brain can now find won, lost and passed opportunities by their words or status.
+
+  The Library's map and deadline calendar of opportunities are gone. An opportunity's place shows among its facts.
+
+- Updated dependencies [[`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c)]:
+  - @brains/utils@0.2.0-alpha.1261
+  - @brains/sdk@0.2.0-alpha.1261
+  - @brains/contracts@0.2.0-alpha.1261
+  - @brains/document@0.2.0-alpha.1261
+  - @brains/operator-view-react@0.2.0-alpha.1261
+  - @brains/app-ui-react@0.2.0-alpha.1261
+  - @brains/console-theme@0.2.0-alpha.1261
+  - @brains/brand-rizom@0.2.0-alpha.1261
+  - @brains/installable@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2058](https://github.com/rizom-ai/brains/pull/2058) [`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards have one page. **Board** and **List** are two ways to see it, and you can move a card in both. The list finds a card by its words, shows one status, dropped cards included, and can put the cards due first on top. The Library no longer has a second, read-only list of the same cards, and links to it lead to this page.
+
+  A project's Board is that same page with only the project's cards. The project's name and tabs stay in view when you open a card, and Back returns you to where you were.
+
+  Each column says how many cards it holds, for everyone or for you alone, and leads to the rest when it shows only some.
+
+  After you move a card from a list, the **Move** window closes by itself. It stays open when the move did not work, and says why.
+
+- Updated dependencies [[`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb), [`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8)]:
+  - @brains/operator-view-react@0.2.0-alpha.1260
+  - @brains/app-ui-react@0.2.0-alpha.1260
+  - @brains/contracts@0.2.0-alpha.1260
+  - @brains/sdk@0.2.0-alpha.1260
+  - @brains/document@0.2.0-alpha.1260
+  - @brains/brand-rizom@0.2.0-alpha.1260
+  - @brains/console-theme@0.2.0-alpha.1260
+  - @brains/installable@0.2.0-alpha.1260
+  - @brains/utils@0.2.0-alpha.1260
+
 ## 0.2.0-alpha.1259
 
 ### Patch Changes

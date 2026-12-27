@@ -352,7 +352,8 @@ export async function handleGetEntityHierarchy(
       toStudioWorkspaceActor(access),
     );
     const field = workspaces?.find(
-      (w) => w.lifecycle?.entityType === entityType,
+      ({ lifecycle }) =>
+        lifecycle?.entityType === entityType && lifecycle.libraryViews?.map,
     )?.lifecycle?.libraryViews?.map?.place;
     if (!field || field === "status")
       return jsonResponse({ error: "Place filter unavailable" }, 404);

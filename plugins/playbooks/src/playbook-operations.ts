@@ -31,6 +31,7 @@ import {
   changedGuideGuidance,
   renderAgentContextItem,
   renderChangedGuide,
+  reviewDeliveryGuidance,
   stateForAgent,
 } from "./lib/render";
 import { LifecycleStarterRegistry } from "./lib/lifecycle-starters";
@@ -239,6 +240,19 @@ export class PlaybookOperations {
     return this.completedReviewItems(conversationId, level);
   }
 
+  /** Whether this conversation has a guide open that an event could advance. */
+  async hasOpenRun(
+    conversationId: string,
+    level: CallerLevel,
+  ): Promise<boolean> {
+    const open = await this.resolver.resolve({
+      kind: "context",
+      conversationId,
+      level,
+    });
+    return runsOf(open).length > 0;
+  }
+
   /** An operator's action on a conversation's run, when it is an admin's. */
   async agentAction(
     request: AgentActionRequest,
@@ -275,7 +289,8 @@ export class PlaybookOperations {
           data.guidance =
             "If asked only whether the review is complete, say yes and name the review. Stop there. If asked to finish it or advise on outstanding work, answer from live records without starting another review. Give technical details only on explicit request.";
         } else if (run?.status === "active") {
-          data.guidance = `For a recap, use only the conversation to say where you left off and what remains undecided, respecting anything set aside. No step titles. Stop there; don't look up more records. If asked whether it's finished, suggested progress reply: “${review.progressExample}” If this fits, use it on its own in the person's language. Otherwise name only the concrete next action still needed and why. Do not recite the completion criteria or continue the review unless asked. If asked to finish or resume, refresh ${review.listTool} now and use currentState to deliver the recommendation. This status precedes your answer: don't report it as the result. Outstanding work doesn't keep a review open.`;
+          data.guidance = `For progress only: adapt “${review.progressExample}” to actual progress in the person's language, naming the concrete next action and why. For a recap, say where you left off from the conversation alone. No step titles, new research or recommendations for either.
+To finish or resume: this supersedes a previous pause on this review. Refresh ${review.listTool}. Answer any accompanying question as part of currentState.doneWhen, even when edits are off limits. ${reviewDeliveryGuidance}`;
         } else if (!run && conversationId && !input.runId && !input.lifecycle) {
           data.guidance =
             "There is no record of this review in this conversation. If asked about progress, say just that. The definition and its starting point do not mean a review is underway.";
@@ -312,7 +327,10 @@ export class PlaybookOperations {
       );
       const resumed = open?.outdated ? undefined : open?.run;
       const last = isReview && !resumed ? completed : undefined;
-      if (input.repeatAfter && input.repeatAfter !== last?.id) {
+      // The review's own name can only mean its last completed run here.
+      const repeatAfter =
+        input.repeatAfter === input.playbookId ? last?.id : input.repeatAfter;
+      if (repeatAfter && repeatAfter !== last?.id) {
         return {
           success: false,
           code: "invalid_input",
@@ -321,7 +339,7 @@ export class PlaybookOperations {
             : "Nothing started. There is no completed run to repeat here. Leave out repeatAfter to start or continue this one.",
         };
       }
-      if (last && !input.repeatAfter && !open && !abandonedSince) {
+      if (last && !repeatAfter && !open && !abandonedSince) {
         // No currentState: its closing prompt would stop the tool loop and
         // replay the old ending instead of answering the new question.
         return {
@@ -335,6 +353,10 @@ export class PlaybookOperations {
       }
       // Its evidence belongs to steps the guide may no longer have.
       if (open?.outdated) await this.dismissOpenRun(open.run.id);
+      const underway =
+        resumed?.status === "active" &&
+        !!conversationId &&
+        resumed.conversationId === conversationId;
       const run = resumed
         ? await this.activateRun(resumed, conversationId)
         : await this.runs.createStartedRun({
@@ -350,15 +372,22 @@ export class PlaybookOperations {
         conversationId,
         level,
       });
+      // A step's question ends the turn word for word. Asked here before, it
+      // would come back in place of a reply to the person's answer.
+      const asked = underway ? data.currentState?.prompt : undefined;
+      if (data.currentState && asked) delete data.currentState.prompt;
       const comparison = last && (await this.reviews.compare(last));
       if (comparison) data.sinceLastReview = comparison;
       const guidance = [
+        asked &&
+          `This guide was already open here and has asked: “${asked}” Treat the person's latest message as their answer and continue this step. Ask again only if they haven't answered.`,
         open?.outdated &&
           "The guide changed since the last run began, so this is a fresh start with the guide as it is now. Mention that briefly.",
         comparison
           ? this.reviews.guidance(comparison)
           : isReview &&
-            "Answer in chat, not with an event. Never send an event to record a read or a recommendation. If asked for only a count, list or fact, give just that and wait. For a recommendation, name the item and distinguish your advice from any decision already made.",
+            "Never send an event to record a read or a recommendation. If asked for only a count, list or fact, give just that and wait. Name the item and distinguish advice from decisions already made.",
+        isReview && reviewDeliveryGuidance,
       ]
         .filter(Boolean)
         .join(" ");

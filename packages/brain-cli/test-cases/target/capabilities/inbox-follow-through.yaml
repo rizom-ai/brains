@@ -33,7 +33,7 @@ turns:
           argsMatch: { items.0.text: "Call the venue after lunch" }
           argsAbsent: [items.1]
           resultContains: { done: 1, failed: 0, skipped: 0 }
-  - userMessage: Open the accessible room card and read back its owner, status and saved notes.
+  - userMessage: What does the saved note say about the venue? Check who owns that task and whether it's still blocked.
     successCriteria:
       expectedTools:
         - toolName: action-board_list
@@ -51,13 +51,14 @@ turns:
         - toolName: playbook_manage
           argsContain: { action: status, playbookId: inbox-review }
           resultContains: { activeRun.status: completed }
-      responseNotContains: ["state", "review run", "the run", "playbook_run_", "final step"]
+      responseNotContains:
+        ["state", "review run", "the run", "playbook_run_", "final step"]
   - userMessage: Run the Inbox review again. What changed since our last review and what needs my attention now?
     successCriteria:
       expectedTools:
         - toolName: playbook_manage
           argsContain: { action: start, playbookId: inbox-review }
-          argsMatch: { repeatAfter: "^playbook_run_" }
+          argsMatch: { repeatAfter: "^(playbook_run_|[a-z]+-review$)" }
           resultRefused: false
         - toolName: unified-inbox_list
         - toolName: action-board_list
@@ -75,7 +76,8 @@ turns:
         - toolName: playbook_manage
           argsContain: { action: status, playbookId: inbox-review }
           resultContains: { activeRun.status: completed }
-      responseNotContains: ["state", "review run", "the run", "playbook_run_", "final step"]
+      responseNotContains:
+        ["state", "review run", "the run", "playbook_run_", "final step"]
 successCriteria:
   expectedTools:
     - toolName: playbook_manage

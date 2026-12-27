@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   agentActionContract,
   agentContextContract,
+  replyDraftContract,
   lifecycleStarterRegistrationContract,
   playbookSeedContract,
 } from "@brains/contracts";
@@ -141,6 +142,7 @@ describe("the playbooks package's registered surface", () => {
           "playbooks:progress",
           agentContextContract.name,
           agentActionContract.name,
+          replyDraftContract.name,
           conversationMessageAddedChannel.name,
           entityCreatedChannel.name,
           entityUpdatedChannel.name,
@@ -153,6 +155,7 @@ describe("the playbooks package's registered surface", () => {
       "playbooks:progress": 1,
       "agent:context:request": 1,
       "agent:action:request": 1,
+      "agent:reply-draft:check": 1,
       "conversation:messageAdded": 1,
       "entity:created": 1,
       "entity:updated": 1,

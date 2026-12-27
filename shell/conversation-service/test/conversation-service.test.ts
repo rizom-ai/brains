@@ -7,14 +7,13 @@ import {
   setSystemTime,
   spyOn,
 } from "bun:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { guestInterfaceType } from "@brains/contracts/chat";
 import { ConversationService } from "../src/conversation-service";
 import {
   CONVERSATION_GUEST_MESSAGE_ADDED_CHANNEL,
   CONVERSATION_MESSAGE_ADDED_CHANNEL,
 } from "../src/types";
-import { createSilentLogger } from "@brains/test-utils";
+import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import type { Logger } from "@brains/utils/logger";
 import type { ConversationDB } from "../src/database";
 import type {
@@ -104,12 +103,15 @@ describe("ConversationService", () => {
             () => ({ completed: true }),
             (error: unknown) => ({ error }),
           );
-        await sleep(25);
+        // The write has met the lock once it reconnects to try again.
+        await waitUntil(
+          () => reconnect.mock.calls.length > 0,
+          "the write to meet the lock",
+        );
         await held.commit();
         const outcome = await pending;
         if ("error" in outcome) throw outcome.error;
         expect(outcome.completed).toBe(true);
-        expect(reconnect.mock.calls.length).toBeGreaterThan(0);
         expect(await service.countMessages(guestRequest.sessionId)).toBe(1);
         expect(await service.getMessages(guestRequest.sessionId)).toHaveLength(
           1,

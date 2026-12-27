@@ -8,7 +8,8 @@ import {
 } from "@brains/sdk/services";
 import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import { z } from "@brains/utils/zod";
-import { queryInteger } from "@brains/utils/query";
+import { queryOffsetSchema } from "@brains/utils/query";
+import { definedFields } from "@brains/utils/strip-undefined";
 import { truncateText } from "@brains/utils/string-utils";
 import {
   ACTION_ITEM_ENTITY_TYPE,
@@ -186,11 +187,6 @@ const dataSchema: z.ZodObject<{
   projects: projectsSchema.optional(),
 });
 
-/** Where the list starts; an address that says something else starts over. */
-const offsetSchema: z.ZodCatch<
-  z.ZodPipe<z.core.$ZodTransform<unknown, unknown>, z.ZodNumber>
-> = z.preprocess(queryInteger, z.number().int().min(0).max(100_000)).catch(0);
-
 /**
  * The open card, the view and its filters live in the URL, so a reload shows
  * the same. `listAsked` reads those of the list.
@@ -200,7 +196,7 @@ export const boardQuerySchema: z.ZodObject<{
   q: z.ZodOptional<z.ZodString>;
   status: z.ZodOptional<z.ZodString>;
   sort: z.ZodOptional<z.ZodString>;
-  offset: typeof offsetSchema;
+  offset: typeof queryOffsetSchema;
   assigned: z.ZodOptional<z.ZodString>;
   card: z.ZodOptional<z.ZodString>;
   projectKey: z.ZodOptional<z.ZodString>;
@@ -213,7 +209,7 @@ export const boardQuerySchema: z.ZodObject<{
   q: z.string().optional(),
   status: z.string().optional(),
   sort: z.string().optional(),
-  offset: offsetSchema,
+  offset: queryOffsetSchema,
   assigned: z.string().optional(),
   card: z.string().optional(),
   projectKey: z.string().optional(),
@@ -1025,6 +1021,7 @@ export function toCard(
     ),
     ...(entity.metadata.dueDate ? { dueDate: entity.metadata.dueDate } : {}),
     overdue: isOverdue(entity, now),
+    ...(actionItemParts(entity.content).notes ? { hasNotes: true } : {}),
     age: formatAge(actionItemCapturedAt(entity), now),
     place: source.place,
     ...(source.link
@@ -1058,9 +1055,26 @@ export function toOpenCard(entity: ActionItemEntity, field?: string): OpenCard {
     ...(entity.metadata.dueDate ? { dueDate: entity.metadata.dueDate } : {}),
     channel: actionItemSource(entity).place,
     ...(notes ? { notes } : {}),
+    // A move changes status, not the description. Keep the distinction
+    // alongside the live read, never in the author's text or notes.
+    ...definedFields({
+      statusContext: STATUS_CONTEXT.get(entity.metadata.status),
+    }),
     ...cardSource(entity),
   };
 }
+
+/** How far a card's own words still hold once it has moved on from them. */
+const STATUS_CONTEXT: ReadonlyMap<ActionItemStatus, string> = new Map([
+  [
+    "doing",
+    "Work on this card is under way, so whatever its text or notes say it waits for or lacks may already be settled. Don't report that as a blocker or recommend chasing it. The first move for this card is to ask how the work is going and whether those points are settled.",
+  ],
+  [
+    "done",
+    "The named task is complete. Waiting described in its text is historical: don't call it a risk, question it or recommend verifying it. That settles only the named task. Other requirements need separate evidence.",
+  ],
+]);
 
 /** The entity a card came from, for its open view's links. */
 function cardSource(entity: ActionItemEntity): Pick<OpenCard, "source"> {

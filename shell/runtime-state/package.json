@@ -1,7 +1,7 @@
 {
   "name": "@brains/runtime-state",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1259",
+  "version": "0.2.0-alpha.1261",
   "dependencies": {
     "@brains/db": "workspace:*",
     "@brains/utils": "workspace:*",

@@ -1,5 +1,22 @@
 # @brains/onboarding
 
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1261
+  - @brains/contracts@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`5db94fe`](https://github.com/rizom-ai/brains/commit/5db94fe053b306291cf2ce7312950d5b5ab18b22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Board, Inbox and Opportunity review guides are a quarter shorter and say the same thing once. Onboarding offers to remember a preference in the same reply as your finished work, instead of sometimes leaving the offer out. Brains that already have these guides keep their own copies.
+- Updated dependencies [[`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8)]:
+  - @brains/contracts@0.2.0-alpha.1260
+  - @brains/sdk@0.2.0-alpha.1260
+
 ## 0.2.0-alpha.1259
 
 ### Patch Changes

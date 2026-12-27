@@ -1,5 +1,45 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- [#2060](https://github.com/rizom-ai/brains/pull/2060) [`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities have one page. **Agenda**, **Board** and **List** are three ways to see it, and you can move an opportunity in all of them. The list holds every opportunity, won, lost and passed ones included. It finds one by its words, shows one status, and can put the first due on top. The Library no longer has a second, read-only list of the same opportunities, and links to it lead to this page.
+
+  The lens for investments, grants and calls, or partners and clients narrows all three, and its counts follow what you see.
+
+  Ask reads what the list is narrowed to, and the brain can now find won, lost and passed opportunities by their words or status.
+
+  The Library's map and deadline calendar of opportunities are gone. An opportunity's place shows among its facts.
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`6d1b323`](https://github.com/rizom-ai/brains/commit/6d1b323213868460fd4c30ad2a1dfd1bc9e36965) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat question that needs many lookups now always gets an answer. The brain used to stop without a word when it ran out of steps; it now keeps the last step for its reply and says what it could not do or check.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`d14bce9`](https://github.com/rizom-ai/brains/commit/d14bce93719f3e032adcbcb28f54f85411e233ae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The assistant can only advance a guide that was already open when you wrote. It used to try now and then right after starting a review, which did nothing and took an extra step.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`5db94fe`](https://github.com/rizom-ai/brains/commit/5db94fe053b306291cf2ce7312950d5b5ab18b22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guides follow your answers better. A step is now checked against what you asked, so a guide no longer stays open after a good answer, or moves on after one that argued for the wrong option. A guide also no longer repeats its opening question instead of replying to your answer.
+
+- [#2042](https://github.com/rizom-ai/brains/pull/2042) [`d04be14`](https://github.com/rizom-ai/brains/commit/d04be145429f9d96330da1282cf27b7fd048efe3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A question sent in Studio while the brain is still starting up no longer disappears. Studio now says the brain is still getting ready and lets you put the question back to send it again.
+
+- [#2058](https://github.com/rizom-ai/brains/pull/2058) [`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards have one page. **Board** and **List** are two ways to see it, and you can move a card in both. The list finds a card by its words, shows one status, dropped cards included, and can put the cards due first on top. The Library no longer has a second, read-only list of the same cards, and links to it lead to this page.
+
+  A project's Board is that same page with only the project's cards. The project's name and tabs stay in view when you open a card, and Back returns you to where you were.
+
+  Each column says how many cards it holds, for everyone or for you alone, and leads to the rest when it shows only some.
+
+  After you move a card from a list, the **Move** window closes by itself. It stays open when the move did not work, and says why.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`f21f08b`](https://github.com/rizom-ai/brains/commit/f21f08b862ab107abff557522d11fdbc291f9775) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Board and Inbox reviews now check what completed work actually settled before recommending a follow-up. Reviews now distinguish a request to finish from a progress check. The assistant is guided to recommend a next step without announcing completion before the reply is checked. The Board list flags cards with notes. Opening a blocker can point to completed cards from the same source without copying their notes or deadlines. Opening a Done card now distinguishes its current status from earlier descriptions of waiting, without rewriting the card.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking to finish a review now gets a recommendation, even when the request also asks what is still blocking. Before a reply is sent, the brain checks that it delivers the review you asked for. If the recommendation is missing, it writes the reply once more from the records it already read, without using any tools. Questions about progress, pauses and requests for a single fact are answered as before.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`2e337f2`](https://github.com/rizom-ai/brains/commit/2e337f2e576e1b69f04287aa29424597902d706f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reviews no longer chase what a Board card has moved past. For a card in Doing, the brain suggests asking how the work is going instead of repeating what the card once waited for. For a card marked Done, it no longer questions the finished task because of the card's old description. Progress answers also stop mentioning a review's "final state".
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`5db94fe`](https://github.com/rizom-ai/brains/commit/5db94fe053b306291cf2ce7312950d5b5ab18b22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Board, Inbox and Opportunity review guides are a quarter shorter and say the same thing once. Onboarding offers to remember a preference in the same reply as your finished work, instead of sometimes leaving the offer out. Brains that already have these guides keep their own copies.
+
 ## 0.2.0-alpha.1259
 
 ### Patch Changes
