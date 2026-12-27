@@ -13,12 +13,13 @@ import {
   type CleanupPage,
 } from "./cleanup-contract";
 import { originalRefinement, canRetryRefine } from "./cleanup-retry";
+import { updatedDraft, type DraftVersion } from "./cleanup-draft";
 import { entityTypeLabels } from "./config";
 import { storedFormat } from "./document-file";
 import { canPerformEntityAction } from "./editor-access";
 import type { StudioRequestAccess } from "./editor-contracts";
 import { entityDisplayTitle } from "./entity-display-title";
-import type { StudioContext } from "./studio-context";
+import type { ArtifactReview, StudioContext } from "./studio-context";
 
 export { STUDIO_CLEANUP_WORKSPACE_ID };
 
@@ -38,8 +39,6 @@ export function createStudioCleanupWorkspace(): StudioWorkspaceRegistration {
   };
 }
 
-type Review = NonNullable<Awaited<ReturnType<StudioContext["reviewArtifact"]>>>;
-export type Removable = Exclude<Review, { kind: "used" }>;
 export interface Candidate {
   entityType: string;
   id: string;
@@ -153,7 +152,7 @@ export async function inspectCandidate(
   context: StudioContext,
   access: StudioRequestAccess,
   candidate: Candidate,
-): Promise<Review | null> {
+): Promise<ArtifactReview | null> {
   const review = await context.reviewArtifact({
     ...candidate,
     visibilityScope: access.visibilityScope,
@@ -181,7 +180,11 @@ export async function cleanupPage(
   access: StudioRequestAccess,
   offset: number,
   signal: AbortSignal,
-  issue: (candidate: Candidate, review: Removable) => string,
+  issue: (
+    candidate: Candidate,
+    review: ArtifactReview,
+    draft?: DraftVersion,
+  ) => string,
 ): Promise<CleanupPage> {
   const page: CleanupPage = {
     copies: [],
@@ -201,24 +204,46 @@ export async function cleanupPage(
     }
     const { entity } = review;
     if (review.kind === "used") {
-      const uses = [];
+      const uses: CleanupPage["protected"][number]["uses"] = [];
       for (const address of review.uses) {
         if (
           !context.entityService.getEntityTypes().includes(address.entityType)
         )
           continue;
-        const source = await context.entityService.getEntityRaw({
+        const request = {
           ...address,
           visibilityScope: access.visibilityScope,
           source: true,
+        };
+        const snapshot =
+          address.entityType === "social-post"
+            ? await context.getEntityWriteSnapshot(request)
+            : null;
+        const source =
+          snapshot?.entity ??
+          (await context.entityService.getEntityRaw(request));
+        if (!source) continue;
+        const replaceTicket =
+          snapshot && (await updatedDraft(context, access, source, review))
+            ? issue(candidate, review, {
+                id: source.id,
+                created: source.created,
+                revision: snapshot.revision,
+              })
+            : undefined;
+        uses.push({
+          ...address,
+          title: entityDisplayTitle(context, source) ?? source.id,
+          ...(replaceTicket && { replaceTicket }),
         });
-        if (source)
-          uses.push({
-            ...address,
-            title: entityDisplayTitle(context, source) ?? source.id,
-          });
       }
-      page.protected.push({ file: file(entity), uses });
+      page.protected.push({
+        file: file(entity),
+        uses,
+        ...(uses.some((use) => use.replaceTicket) && {
+          newer: file(review.replacement.entity),
+        }),
+      });
     } else if (review.kind === "failed") {
       if (entity.entityType === "refined-note")
         jobs ??= await context.recentRefinements();
