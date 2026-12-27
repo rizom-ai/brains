@@ -164,8 +164,8 @@ export function OperatorActionButton(props: {
   const actionKey =
     holding?.key ??
     `${props.action.actionId}:${JSON.stringify(identity ?? props.action.input)}`;
-  const hold = (): void => {
-    if (holding) return;
+  const hold = (newDraft = false): void => {
+    if (holding && !newDraft) return;
     setHeld({
       target,
       key: actionKey,
@@ -325,6 +325,11 @@ export function OperatorActionButton(props: {
     props.action.form?.fields.length === 1 &&
     props.action.form.fields[0]?.control === "text";
   const formStyles = stylex.props(formLayout.form, quick && formLayout.quick);
+  const external = props.action.form && components.formState?.(props.action);
+  const submitting = pending || external?.pending === true;
+  const disabled =
+    submitting || external?.disabled === true || props.action.disabled === true;
+  const hint = props.formHint ?? external?.review;
   const submit = props.action.form && (
     <Button
       xstyle={formLayout.submit}
@@ -334,10 +339,12 @@ export function OperatorActionButton(props: {
         props.subordinate === true,
         props.primary === true,
       )}
-      disabled={pending || props.action.disabled === true}
+      disabled={disabled}
     >
-      {pending
-        ? "Working…"
+      {submitting
+        ? inPlace
+          ? "Saving…"
+          : "Working…"
         : (props.action.form.submitLabel ?? props.action.label)}
     </Button>
   );
@@ -347,8 +354,23 @@ export function OperatorActionButton(props: {
       {...formStyles}
       data-action-form=""
       inert={inPlace && pending}
+      onFocus={(event) => {
+        if (!inPlace || !event.target.matches("input, textarea, select"))
+          return;
+        event.currentTarget
+          .querySelector("[data-last-field]")
+          ?.removeAttribute("data-last-field");
+        event.target.setAttribute("data-last-field", "");
+      }}
       onInput={(event) => {
-        hold();
+        // Editing after checking an uncertain append starts a new draft
+        // against the visible revision, without replacing the focused input.
+        const newDraft = !!external?.review && !inPlace;
+        if (newDraft) {
+          setMessage("");
+          setResult(null);
+        }
+        hold(newDraft);
         if (!inPlace || !holding) return;
         // Compare with what was opened, not a teammate's later revision.
         const form = event.currentTarget;
@@ -365,6 +387,7 @@ export function OperatorActionButton(props: {
       }}
       onSubmit={(event) => {
         event.preventDefault();
+        if (disabled) return;
         const input = actionFormInput(
           props.action,
           new FormData(event.currentTarget),
@@ -376,8 +399,10 @@ export function OperatorActionButton(props: {
         });
       }}
     >
-      {props.formHint && (
-        <p {...stylex.props(formLayout.feedback)}>{props.formHint}</p>
+      {hint && (
+        <p role="status" {...stylex.props(formLayout.feedback)}>
+          {hint}
+        </p>
       )}
       <ActionFormFields
         action={inPlace && holding ? holding.original : props.action}
@@ -412,7 +437,7 @@ export function OperatorActionButton(props: {
       ) : (
         submit
       )}
-      {message && (
+      {message && !external?.review && (
         <small
           className={[
             failed ? "status status-error" : "status",

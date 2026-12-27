@@ -101,6 +101,10 @@ export interface OperatorViewComponents {
   /** Let the whole record open its title destination, except for trailing controls. */
   readonly stretchRows?: boolean;
   readonly Button: ComponentType<OperatorControlButtonProps>;
+  /** Submission state owned by the host when a form can close and reopen. */
+  readonly formState?: (
+    action: RuntimeOperatorActionControl,
+  ) => { pending: boolean; disabled?: boolean; review?: string } | undefined;
   /** Host-controlled drafts for non-secret text, textarea, date and select fields. */
   readonly textDraft?: (
     action: RuntimeOperatorActionControl,
