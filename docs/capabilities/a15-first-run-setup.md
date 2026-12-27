@@ -10,6 +10,6 @@ packages:
 bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
-note: "Off by default. When enabled, ask to start onboarding. Existing saved guides are not replaced."
-checkedAt: 0.2.0-alpha.1240 # Review changes do not alter onboarding or replace saved guides. Guide routing review: onboarding is for admins, so it moves on only in a chat that only admins read; its steps and optional preference are unchanged. Changed: before a public entry leaves the site because it uses what another brain shared, the approval says so, and a site build names the section texts it leaves out; the claim holds as written.
+note: "Off by default. When enabled, ask to start onboarding. A saved guide you edited is never replaced."
+checkedAt: 0.2.0-alpha.1262 # Review changes do not alter onboarding or replace saved guides. Guide routing review: onboarding is for admins, so it moves on only in a chat that only admins read; its steps and optional preference are unchanged. Changed: before a public entry leaves the site because it uses what another brain shared, the approval says so, and a site build names the section texts it leaves out; the claim holds as written. Changed: a saved onboarding nobody edited becomes the newer version at the next start; an edited one is still not replaced, which the note now says.
 ---

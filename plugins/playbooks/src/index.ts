@@ -48,6 +48,7 @@ export {
   PLAYBOOKS_LIFECYCLE_STARTERS,
   lifecycleStartersContract,
 } from "./lifecycle-starters-contract";
+export { guideFingerprint } from "./lib/guide-fingerprint";
 export type { PlaybooksConfig, PlaybooksConfigInput } from "./playbooks-config";
 export {
   playbookManageOutputSchema,
