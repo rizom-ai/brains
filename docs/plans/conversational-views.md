@@ -1,139 +1,116 @@
-# Conversational views and capabilities
+# Conversational views
 
 ## Status
 
-**Draft for review.** This is a proposal, not an approved implementation or delivery commitment. The next step is an interactive mockup covering all six phases, followed by an audit of the existing SDK and a detailed implementation plan before production changes.
+**Draft for review.** Nothing here is approved or built. The first step below ends in a working version to try before it is merged.
 
 ## Goal
 
-People should be able to talk to Rizom about their world without knowing how Rizom is organized internally. Conversation is the interface, knowledge is the foundation, and plugins provide capabilities. The brain is a participant, not a management interface.
+You can talk to your brain about your work and see what it is talking about. Ask for something, and the real page opens beside the conversation, showing what you asked for. Say "only River Voices" and that page narrows. What you do on the page yourself, the brain knows too.
 
-Make conversation a natural way to explore, understand and work with knowledge. Keep Studio available for direct exploration and specialist work. A view is a way to see the same knowledge, not a separate application.
+There is one page per thing. The conversation never makes a second list, board or calendar of its own.
 
-## Intended experience
+## What it is like
 
-An illustrative private conversation, starting without a Library handoff:
+You are in Chat.
 
 > **You:** What opportunities do we have coming up?
 >
-> **Rizom:** I found 12 open opportunities. Three have deadlines next month.
+> **Rizom:** Twelve are open. Three are due next month: the Harbor Fund first, on the 4th.
 >
-> **Upcoming opportunities** · List · Board · **Timeline** · Calendar · Map · Open in Library
+> _Opportunities opens beside the conversation, as a list, the first due on top._
 >
-> **You:** Only show me the ones relevant to River Voices.
+> **You:** Only the ones for River Voices.
 >
-> **Rizom:** Four are linked to River Voices. One doesn't have a deadline yet. Should I also look for related opportunities that aren't linked?
+> **Rizom:** Four. One has no deadline yet.
 >
-> **You:** Just the four. Put those on a map.
+> _The same page now shows those four._
 >
-> **Rizom:** Two have recorded coordinates. The other two are listed below the map.
+> **You:** Who are we waiting for?
 >
-> **You:** Let's prepare an application for the first one.
+> **Rizom:** Only the City Office, on the second one. They have not said when they decide.
 >
-> **Rizom:** Do you mean the first marker or the first opportunity in the list?
+> _The page stays as it is: this was a question, not a request to see something else._
 >
-> **You:** The first marker.
+> **You:** Show them as a board.
 >
-> **Rizom:** I've drafted an application using the opportunity requirements and our project brief.
+> _The page switches to its board. You drag one to Drafting yourself._
 >
-> **Application draft** · Editable canvas · Review · Save as document
+> **You:** What is left before I can send that one?
+>
+> **Rizom:** The budget and one letter. Shall I draft the letter?
 
-No copied records, repeated setup or silent submission. A person can inspect the sources, correct an interpretation, change the view or stop at any point.
+Browser Back undoes the last change to the page. Closing the page leaves the conversation where it was.
 
-## Starting point and architecture
+## What exists
 
-Studio already has plugin discovery, authorized selections, project membership, private selection references, shared representations, editable canvases and reviewed actions. Explicit Library handoffs support limited conversational view switching. The missing pieces are discovery from ordinary conversation, natural-language selections, reliable multi-turn references and cross-plugin composition.
+- Board, Opportunities and Calendar are pages with their filters, view and open item in the address. People and the brain change them, and everyone sees the change.
+- **Ask** beside such a page tells the brain which page it is and how it is filtered. The brain reads the page through the page's own read, as the person who asks.
+- Each page declares its filters. The shell checks who may open it.
+- Chat can keep a draft beside the conversation.
 
-Reuse the existing SDK, workspace registry, typed contracts, Studio controls and Chat turn boundaries. The language model interprets intent; the runtime validates what exists, what the caller may see and what can be executed. Plugin descriptions, model output and stored references never grant access.
+## What is missing
 
-| Contribution | Plugin responsibility                                                    | Examples                               |
-| ------------ | ------------------------------------------------------------------------ | -------------------------------------- |
-| Standard     | Describe knowledge, filters, relationships and supported representations | Opportunities, exhibitions, events     |
-| Composed     | Combine authorized knowledge for a specific purpose                      | Project overview, opportunity agenda   |
-| Specialized  | Supply purpose-built interactions and workflows                          | Publishing, Inbox, Rooms, integrations |
+1. **An answer cannot change the page.** The connection goes one way, from the page to the brain.
+2. **A question in Chat cannot open a page beside it.** Chat can show a private selection from the Library, and switches its view for a few fixed English sentences.
+3. **Opportunities has no project filter.** The Board has one.
 
-A plugin need not implement every level. Studio owns presentation, navigation, selection and focus. Plugins retain domain semantics, permissions, lifecycle rules, actions and confirmations. Do not invent a second framework or a new persistent entity for every view.
+The Library's own board, calendar, timeline and map are not a base for this. Once cards and opportunities each have their one page, nothing in the brain uses them.
 
-## Proposed phases
+## How it works
 
-### 1. Capability discovery — medium complexity
+1. You ask to see or narrow something.
+2. The brain names a page and the filters for it, from the pages you may open and the filters they declare.
+3. The shell checks both.
+   - You may not open the page: the brain answers in words from what you may read, and names no hidden page.
+   - The page has no such filter or value: the page stays as it is, and the brain says what it can filter by. It never shows a wider result as if it were what you asked.
+4. The brain reads the page at the new filters. The number in the answer is the page's own total, never a count of the rows in sight.
+   - The read fails: the page stays as it is, and the brain says so.
+5. Studio changes the page beside the conversation, as if you had chosen the filters yourself.
+   - You are typing on the page: it does not move. The answer carries a link that opens the new view.
+   - You are on a phone: the answer carries the link, and Back returns to the conversation.
+   - You are in a room, or in another chat app: nobody's page moves. The answer can carry a link, and each person's own access decides what it opens.
 
-Let the brain discover installed capabilities available to the current caller. Reuse existing workspace declarations and `lifecycle.libraryViews` before adding metadata. Describe what a provider knows, supported filters and relationships, available representations, proposed actions and approval requirements.
+A plugin's page takes part by declaring what it declares today: its filters, and what the brain reads for it. There is no second framework, no new kind of record and no list of pages in the prompt.
 
-For example, an opportunity provider might describe funding and collaboration opportunities, filtering by status, deadline, place and project, and actions such as reviewing or preparing an application. Only offer operations the provider actually implements. Discoverability does not grant tool access.
+## Steps
 
-**Exit:** installing or withdrawing a provider changes what the brain can offer without edits to Chat, central prompts or domain-specific routing.
+Each step is one pull request that a person can use.
 
-### 2. Conversational knowledge selections — high complexity
+1. **Opportunities, from Ask beside it.** "Only River Voices", "show them as a board" and "due first" change the page. This adds the project filter. Shown as a working version before it is merged.
+2. **Opportunities, from Chat.** The page opens beside the conversation. The conversation stays the same one.
+3. **Board and Calendar.** The same, with no code for either page in Chat. Calendar comes after it shows everything that has a date.
+4. **"The first one", "those", "go back".** The brain is told what is open and in which order the page shows it. If someone changed the page's contents in the meantime, the brain says what changed before it acts on "the first one". If it is still unclear which one you mean, it asks.
+5. **Remove what this replaces:** the fixed sentences and the private selection in Chat. The Library's own views are a separate decision, because plugin authors can use them.
 
-Translate natural language into a structured selection that the runtime validates and the provider executes.
+## Rules
 
-| Request                                      | Proposed interpretation                                                            |
-| -------------------------------------------- | ---------------------------------------------------------------------------------- |
-| “Show me upcoming grants.”                   | Filter opportunities by kind and deadline, clarifying the time window when needed. |
-| “What are we working on?”                    | Show accessible active projects, not an administrative report.                     |
-| “Show me everything linked to River Voices.” | Resolve the exact project binding and authorized membership.                       |
-| “Which decisions did we make last month?”    | Filter Memory by kind and date, retaining standing and sources.                    |
-| “What am I responsible for?”                 | Resolve responsibilities for the signed-in person within authorized sources.       |
+- Access is checked at every question and every time a page opens. A conversation never grants any.
+- "Linked to River Voices" means linked to that project. What only seems relevant is offered separately and labeled so.
+- What is missing is said: "one has no deadline" is not the same as none found.
+- Nothing from a private conversation goes into a room.
+- Changing what a page shows changes no record. Changing records, sending and publishing keep the approvals they have now.
 
-Distinguish exact filters from semantic relevance, explicit membership from related material, partial results from complete results, and missing information from zero matches. Ask when the intended project, audience or meaning is ambiguous. Authorize before filtering, counting or paging. Never infer totals from displayed rows or broaden an invalid scope.
+## Proposed answers to the open questions
 
-**Exit:** equivalent Chat and Library selections return the same authorized records and totals.
+1. **When to show a page instead of answering in words?** When you ask to see, list or narrow something, or when the answer is more than a few items. Otherwise words. A page that is already right stays as it is.
+2. **How to tell linked from relevant?** The page only ever shows linked items. Related ones are named in the answer, and you choose whether to look at them.
+3. **How do you see that something changed since an earlier answer?** The page is live, so it is always current. The earlier answer keeps its words. The brain mentions the difference when you refer back to it.
+4. **What stays on its own page?** Everything. The conversation opens and narrows pages, and asks for approval where the page would.
 
-### 3. Interactive conversational responses — medium complexity
+## Not in this plan
 
-Reuse Studio's List, Board, Calendar, Timeline, Map, project overview and document surfaces in Chat. Explore comparison and source collections where supported. Keep occurrence dates distinct from deadlines, and never invent coordinates or dates.
+- **Understanding across everything**, such as "what is happening with River Voices?" with its sources.
+- **Doing the work**, such as writing the application from the requirements and the brief.
 
-Responses should explain the selection, show scope and filters, identify missing or incomplete information, link to original records and offer alternative representations. Preserve context in **Open in Library** or the appropriate specialist workspace. Make interactive responses collapsible, responsive and keyboard accessible. Sometimes a short answer is better than a view.
+Both need this plan's first steps, and each deserves a plan of its own once people use them.
 
-**Exit:** a person can request a supported view in an ordinary conversation without opening Library first.
+## How we know it works
 
-### 4. Conversational continuity — high complexity
-
-Support “those”, “the first one”, “only the ones in Amsterdam”, “include last year”, “compare these two” and “go back to the previous selection”. Retain bounded, encrypted references to the active and previous selections, selected records, explicit ordering, project and representation. Bind them to the account and thread.
-
-Distinguish a live selection from an earlier result. If records or ordering have changed, explain the difference or ask for clarification before resolving a reference. Recheck access on each turn and return to the tab. Expired, removed or forbidden contexts must never trigger a global search. Do not carry private context into a room.
-
-**Exit:** follow-ups retain their meaning across filters, representations and navigation without leaking information between accounts, tabs, conversations or rooms.
-
-### 5. Cross-plugin understanding — high complexity
-
-For “Tell me what is happening with River Voices”, combine the accessible brief, decisions, explicitly available conversations, commitments, documents, opportunities and events. Respond with a concise explanation and inspectable evidence, not a dashboard. Label recorded facts, interpretations, conflicting evidence and uncertainty separately.
-
-Other examples: “How has our thinking changed?”, “Which opportunities fit our projects?”, “What connects these documents?”, “What have we already tried?” and “Where do these decisions contradict each other?”
-
-**Exit:** the brain can produce evidence-backed answers across multiple plugins without a bespoke integration for every combination. A missing source is reported as unavailable, not empty.
-
-### 6. Reviewed conversational agency — high complexity
-
-Move from understanding to doing when asked. Draft an application, turn decisions into a brief, prepare a meeting agenda, suggest a division of work, write an article or propose a calendar event.
-
-1. Understand the request and gather authorized context.
-2. Prepare an editable proposal with sources, intended audience and consequences.
-3. Obtain explicit approval for consequential actions.
-4. Revalidate permissions, source revisions and scope through the owning plugin.
-5. Execute once and show the authoritative receipt. Preserve drafts and uncertain outcomes without automatic replay.
-
-**Exit:** supported workflows can be completed conversationally with the same safeguards as their specialist workspaces.
-
-## Boundaries
-
-No new dashboard, parallel plugin framework, conversational database, autonomous task manager or automatic analysis of private room history. Do not hardcode domain integrations for each supported representation. No silent posting, publishing, reassignment, shared record creation or external execution. A source, correction or request to listen is not an instruction to create work.
-
-## Validation and delivery
-
-For each approved phase: failing behavior tests → implementation → hardening → integration → release → deployment → verification. Keep contributions independently reversible without removing existing routes, records or specialist capabilities.
-
-- Compare admin, trusted and restricted access, private and shared contexts, revoked permissions, expired selections, hidden sources and missing plugins.
-- Exercise ambiguous references, changed ordering, large datasets, partial results, interruptions, uncertain writes, drafts, history and approvals.
-- Test two accounts, two tabs, room switching and no private-to-room transfer.
-- Verify keyboard access, accessibility and responsive behavior at 320, 390, 768 and 1440 pixels in both Studio climates.
-- Use the independent Exhibitions fixture to check discovery, opening dates, maps, project membership, conversational follow-ups and draft preparation. Withdraw and restore the provider while open; verify access is rechecked and source data retained.
-- Verify published assets in signed-in fixtures. Record production observations separately from fixture results.
-
-## Questions for review
-
-1. When should the brain offer a view rather than answer in prose?
-2. How should Chat distinguish explicitly linked records from a broader relevance search?
-3. How should a person recognize that a live selection has changed since an earlier turn?
-4. Which workflows should remain in a specialist workspace after the brain prepares a proposal?
+- The number in the answer equals the page's total, for an admin and for a member.
+- A member who asks for opportunities learns nothing about them, and no page opens.
+- An unknown project, a removed page and a failed read each leave the page as it was, with a sentence that says why.
+- Typing on the page is never lost.
+- Two people looking at the same page never move each other's view.
+- A page from a plugin the brain has never seen works without a change to Chat.
+- It works by keyboard, on a phone and on a desktop, in light and dark.
