@@ -120,6 +120,17 @@ describe("retired frontmatter fields", () => {
   });
 });
 
+describe("registering a type's dates", () => {
+  it("refuses a date its metadata does not declare", () => {
+    const registry = EntityRegistry.createFresh(createSilentLogger());
+    expect(() =>
+      registry.registerEntityType("post", postSchema, new PostAdapter(), {
+        dates: [{ field: "due", label: "Due" }],
+      }),
+    ).toThrow("post declares the date due, which its metadata schema does not");
+  });
+});
+
 describe("registering retired fields", () => {
   it("refuses a field the type's metadata still declares", () => {
     const registry = EntityRegistry.createFresh(createSilentLogger());

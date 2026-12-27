@@ -87,9 +87,9 @@ describe("the Google Calendar connection", () => {
   it("asks for the Google app until an Admin adds it under Connections", async () => {
     expect(await status()).toMatchObject({ status: "not-set-up" });
     expect((await start()).headers.get("Location")).toContain("google=failed");
-    expect(JSON.stringify((await brain.page()).view)).toContain(
-      "Add the Google app",
-    );
+    expect(
+      JSON.stringify((await brain.page(undefined, { view: "setup" })).view),
+    ).toContain("Add the Google app");
   });
 
   it("sends the Anchor to Google's consent page for events only, with renewal", async () => {
@@ -159,7 +159,7 @@ describe("the Google Calendar connection", () => {
     await connect();
     const shown = JSON.stringify([
       await status(),
-      await brain.page(),
+      await brain.page(undefined, { view: "setup" }),
       await listing(),
     ]);
     expect(shown).not.toContain("refresh-1");
@@ -177,7 +177,7 @@ describe("the Google Calendar connection", () => {
     ).toContain("google=declined");
     expect(await status()).toMatchObject({ status: "disconnected" });
     const page = JSON.stringify(
-      (await brain.page(undefined, { google: "declined" })).view,
+      (await brain.page(undefined, { view: "setup", google: "declined" })).view,
     );
     expect(page).toContain("Google Calendar was not connected.");
     expect(page).toContain("Connect Google Calendar");
@@ -245,9 +245,9 @@ describe("the Google Calendar connection", () => {
     expect((await listing()).events.map(({ title }) => title)).toContain(
       "Dentist",
     );
-    expect(JSON.stringify((await brain.page()).view)).toContain(
-      "Google could not be reached",
-    );
+    expect(
+      JSON.stringify((await brain.page(undefined, { view: "setup" })).view),
+    ).toContain("Google could not be reached");
   });
 
   it("asks to connect again once Google stops honoring the connection", async () => {

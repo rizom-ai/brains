@@ -287,8 +287,9 @@ export interface ServiceRuntime {
   readonly reviewArtifact: ServicePluginContext["reviewArtifact"];
   /**
    * The records kept for a signed-in person's groups, for the drive, which
-   * authenticates each request itself, and the Board, whose cards a group may
-   * keep; any other package is refused. Ask for the person a request was
+   * authenticates each request itself, the Board, whose cards a group may
+   * keep, and the Calendar, which shows when those are due; any other package
+   * is refused. Ask for the person a request was
    * resolved to, and once per request.
    */
   groupRecords(): ServiceGroupRecords;

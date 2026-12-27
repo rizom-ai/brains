@@ -354,6 +354,8 @@ export interface OperatorMonthItem {
   readonly title: string;
   /** When on that day, as the view words it, such as `09:30`. */
   readonly time?: string | undefined;
+  /** What the day is to it, when it is a date and no event: `Due`. */
+  readonly label?: string | undefined;
   readonly tone?: OperatorTone | undefined;
   /** What choosing the event opens. */
   readonly link?: OperatorLinkTarget | undefined;

@@ -206,5 +206,12 @@ export const actionItem: EntityDefinition<
     // A card is only whole with its origin, capture time and status, which
     // only the action-item writers set: never system_create.
     actionPolicy: { create: "never" },
+    dates: [
+      {
+        field: "dueDate",
+        label: "Due",
+        statuses: ["open", "doing", "blocked"],
+      },
+    ],
   },
 });
