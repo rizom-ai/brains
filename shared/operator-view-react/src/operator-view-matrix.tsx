@@ -40,7 +40,10 @@ export function MatrixBlock(props: {
   const [failure, setFailure] = useState("");
   const compact = host.components.compactMatrix === true;
   const { cells } = props.block;
-  const [filter, setFilter] = useState<string | null>(null);
+  const { matrixColumn } = host.components;
+  const [filter, setFilter] = useState<string | null>(
+    matrixColumn?.saved ?? null,
+  );
   const filterable = compact && cells.length > 1;
   const selected =
     filterable && cells.some((cell) => cell.id === filter) ? filter : null;
@@ -83,7 +86,10 @@ export function MatrixBlock(props: {
               key={id === null ? "all" : `cell:${id}`}
               type="button"
               aria-pressed={selected === id}
-              onClick={() => setFilter(id)}
+              onClick={() => {
+                setFilter(id);
+                matrixColumn?.save(id);
+              }}
               {...stylex.props(rendererLayout.cellFilter)}
             >
               <span>{label}</span>

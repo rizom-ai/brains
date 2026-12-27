@@ -21,6 +21,45 @@ import {
 } from "./page";
 import { verifyCollectionFiltersFit } from "./studio-checks";
 
+export async function verifyBoardLeave(page: Bun.WebView): Promise<void> {
+  await clickText(page, "[data-matrix-cell] [data-row-link]", "Fix RSS");
+  const pane = "[data-operator-detail-pane]";
+  await waitForSelector(page, `${pane} button`);
+  await waitForPage("edit card text", () =>
+    evaluatePage(page, () =>
+      [...document.querySelectorAll("[data-operator-detail-pane] button")].some(
+        (button) => /^(Edit|Add) text$/.test(button.textContent.trim()),
+      ),
+    ),
+  );
+  await clickText(page, `${pane} button`, " text");
+  await fillLabel(page, "Text", "Check the feed first.");
+  await evaluatePage(page, () => history.back());
+  await waitForSelector(page, "#discard-navigation-title");
+  await clickText(page, "button", "Keep editing");
+  await waitForPage("unsaved card kept", () =>
+    evaluatePage(
+      page,
+      () =>
+        !document.querySelector("#discard-navigation-title") &&
+        document.querySelector<HTMLTextAreaElement>(
+          '[data-operator-detail-pane] textarea[name="text"]',
+        )?.value === "Check the feed first.",
+    ),
+  );
+  await evaluatePage(page, () => history.back());
+  await waitForSelector(page, "#discard-navigation-title");
+  await clickText(page, "button", "Discard and continue");
+  await waitForPage("returned to Board", () =>
+    evaluatePage(
+      page,
+      () =>
+        !new URLSearchParams(location.search).has("card") &&
+        !document.querySelector("[data-operator-detail-pane]"),
+    ),
+  );
+}
+
 export async function verifyInboxHistory(page: Bun.WebView): Promise<void> {
   const item = "Could we share your field notes?";
   const detail = '[aria-label="Back to Inbox"]';

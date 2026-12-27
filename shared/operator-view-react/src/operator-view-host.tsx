@@ -87,6 +87,13 @@ export interface OperatorViewComponents {
   readonly density: "compact" | "comfortable";
   /** A narrow matrix can show one cell at a time, with compact card actions. */
   readonly compactMatrix?: boolean;
+  /** Optional host memory for the column of a single compact matrix. */
+  readonly matrixColumn?:
+    | {
+        saved: string | null | undefined;
+        save: (id: string | null) => void;
+      }
+    | undefined;
   /** Keep button outcomes at view level when a refresh can replace the button. */
   readonly persistButtonResults?: boolean;
   /** Fit a readable summary and its action alongside one another on narrow lists. */

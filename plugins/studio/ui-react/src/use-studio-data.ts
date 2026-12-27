@@ -9,6 +9,7 @@ import { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
 import { STUDIO_CLEANUP_WORKSPACE_ID } from "../../src/cleanup-contract";
 import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
 import {
+  ApiError,
   type AgentTarget,
   type EntityDetail,
   type StudioWorkspaceInfo,
@@ -195,7 +196,9 @@ export function useStudioData(input: StudioDataInput): StudioData {
   });
   const workspaceResponse =
     workspaceQuery.isError &&
-    workspaceRequestQuery["projectScope"] !== undefined
+    (workspaceRequestQuery["projectScope"] !== undefined ||
+      (workspaceQuery.error instanceof ApiError &&
+        [401, 403, 404].includes(workspaceQuery.error.status)))
       ? null
       : (workspaceQuery.data ?? null);
   const workspaceData = workspaceResponse?.data ?? null;

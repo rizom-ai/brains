@@ -8,7 +8,7 @@ import {
   type EditorWorkflowAction,
   type EditorWorkflowState,
 } from "./editor-workflow";
-import { studioKeys } from "./queries";
+import { refreshSoon, studioKeys } from "./queries";
 
 type Page = Pick<StudioWorkspaceInfo, "id" | "entityTypes">;
 
@@ -32,16 +32,12 @@ export async function readAgain(
         queryKey: studioKeys.entity(entityType, entityId),
       }),
     ),
-    ...[...types].map((type) =>
-      client.invalidateQueries({ queryKey: studioKeys.entities(type) }),
-    ),
+    ...[...types].map((type) => refreshSoon(client, studioKeys.entities(type))),
     // A page says which kinds of entry it shows; none of them is named here.
     ...pages
       .filter((page) => page.entityTypes.some((type) => types.has(type)))
-      .map(({ id }) =>
-        client.invalidateQueries({ queryKey: studioKeys.workspaceScope(id) }),
-      ),
-    client.invalidateQueries({ queryKey: studioKeys.navigation() }),
+      .map(({ id }) => refreshSoon(client, studioKeys.workspaceScope(id))),
+    refreshSoon(client, studioKeys.navigation()),
   ]);
 }
 

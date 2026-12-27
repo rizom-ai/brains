@@ -48,11 +48,12 @@ describe("OperatorViewRenderer matrix cards", () => {
   async function render(
     compactMatrix: boolean,
     done: Partial<MatrixCell> = {},
+    matrixColumn?: { saved: string | null; save: (id: string | null) => void },
   ): Promise<void> {
     await act(async () =>
       root.render(
         <OperatorViewRenderer
-          components={{ ...CSS_COMPONENTS, compactMatrix }}
+          components={{ ...CSS_COMPONENTS, compactMatrix, matrixColumn }}
           data={{
             view: {
               blocks: [
@@ -202,6 +203,20 @@ describe("OperatorViewRenderer matrix cards", () => {
     expect(visible()).toEqual(["Done"]);
     await act(async () => filters()[0]?.click());
     expect(visible()).toEqual(["Drafting", "Done"]);
+  });
+
+  it("restores only a present column, and lets the host remember All", async () => {
+    const chosen: (string | null)[] = [];
+    for (const saved of ["done", "gone"]) {
+      await act(async () => root.render(null));
+      await render(true, {}, { saved, save: (id) => chosen.push(id) });
+      const group = container.querySelector('[aria-label="Filter by column"]');
+      expect(group?.querySelector('[aria-pressed="true"]')?.textContent).toBe(
+        saved === "done" ? "Done0" : "All1",
+      );
+      await act(async () => group?.querySelector("button")?.click());
+    }
+    expect(chosen).toEqual([null, null]);
   });
 
   it("says how many a column holds where it shows fewer, and where the rest are", async () => {

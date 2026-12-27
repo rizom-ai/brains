@@ -95,6 +95,7 @@ import {
   exerciseStudioAccount,
   exerciseStudioLibrary,
   exerciseStudioNavigation,
+  verifyBoardLeave,
   verifyInboxHistory,
   verifyLibraryReturn,
   exerciseStudioPublishing,
@@ -275,6 +276,11 @@ async function captureSurface(
   if (surface === "studio-chat") await verifyChatAttachments(visualCase);
   if (surface === "studio-library" && viewport.width === 1440)
     await verifyLibraryReturn(page);
+  if (
+    surface === "studio-board" &&
+    (viewport.width === 390 || viewport.width === 1440)
+  )
+    await verifyBoardLeave(page);
   if (surface === "studio-inbox" && viewport.width === 390)
     await verifyInboxHistory(page);
 }

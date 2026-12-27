@@ -21,6 +21,7 @@ import { usePhoneLayout } from "./use-phone-layout";
 import { ForYou } from "./for-you";
 import { studioPrincipalId } from "./ui-utils";
 import { phoneInbox } from "./studio-inbox";
+import { boardColumn } from "./tab-places";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
@@ -381,6 +382,10 @@ export function StudioWorkspacePane(
           components={{
             ...STUDIO_OPERATOR_COMPONENTS,
             compactMatrix: compactBoard,
+            matrixColumn:
+              activeWorkspaceId === "action-board:board"
+                ? boardColumn(activeWorkspaceId)
+                : undefined,
             persistButtonResults: activeWorkspaceId === "action-board:board",
             compactRows,
             stretchRows: phone,
