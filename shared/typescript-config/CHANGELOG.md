@@ -1,5 +1,9 @@
 # @brains/typescript-config
 
+## 0.2.0-alpha.1267
+
+No changes in this release.
+
 ## 0.2.0-alpha.1266
 
 No changes in this release.
