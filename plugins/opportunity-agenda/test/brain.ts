@@ -180,9 +180,13 @@ export async function brain(
         ): Promise<{ object: T }> => ({
           object: schema.parse({
             goal: "Prepare a bid",
-            cards: prompt.includes("building open tools")
-              ? ["Review eligibility"]
-              : [],
+            // One that repeats the next step, as a model may.
+            cards: [
+              ...(prompt.includes("building open tools")
+                ? ["Review eligibility"]
+                : []),
+              ...(prompt.includes("Read the terms") ? ["read the terms."] : []),
+            ],
           }),
         }),
       },

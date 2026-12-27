@@ -154,6 +154,17 @@ export class EntityRegistry implements IEntityRegistry {
       );
     }
 
+    const stepField = config?.nextStep?.field;
+    if (
+      stepField !== undefined &&
+      declared.size > 0 &&
+      !declared.has(stepField)
+    ) {
+      throw new Error(
+        `Entity type registration failed: ${type} declares the next step ${stepField}, which its metadata schema does not`,
+      );
+    }
+
     // A markdown file's header is flat; a YAML file's may nest.
     if (
       config?.storage !== "yaml" &&

@@ -5,6 +5,7 @@ import type {
   OverviewActivity,
 } from "./overview-workspace";
 import type { StudioWorkspaceAttention } from "@brains/sdk/internal/service-runtime";
+import { waitingContributions } from "./waiting-contributions";
 
 /*
  * Home answers three questions in order: what needs me, what was I in the
@@ -49,8 +50,7 @@ function plural(count: number, one: string, many: string): string {
 function contributionItem(
   loaded: LoadedContribution,
   paths: StudioHomePaths,
-): StudioHomeAttention | undefined {
-  if (loaded.attention === 0 && !loaded.failed) return undefined;
+): StudioHomeAttention {
   const { contribution } = loaded;
   const warnings = loaded.digest
     .filter((line) => line.tone === "warn")
@@ -149,11 +149,9 @@ export function composeStudioHome(input: StudioHomeInput): StudioHome {
       },
     })),
   );
-  const fromWidgets = input.contributions
-    .filter(
-      (loaded) => !input.pluginsWithAttention.has(loaded.contribution.pluginId),
-    )
-    .flatMap((loaded) => contributionItem(loaded, input.paths) ?? []);
+  const fromWidgets = waitingContributions(input).map((loaded) =>
+    contributionItem(loaded, input.paths),
+  );
   const fromJobs = input.failedJobs.map((job): StudioHomeAttention => ({
     id: `job:${job.id}`,
     title: job.title,

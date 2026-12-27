@@ -5,6 +5,7 @@ import {
   opportunityStatusSchema,
   today,
   type OpportunityStatus,
+  PURSUED_STATUSES,
 } from "@brains/opportunity-pipeline";
 import type { z } from "@brains/utils/zod";
 import type { AgendaEntityService } from "./agenda-context";
@@ -168,7 +169,7 @@ export function agendaWritesOf(
     caller: OperatorCaller | null,
     input: z.output<typeof doneAction.input>,
   ): Promise<Record<string, never>> =>
-    edit(caller, input, ["in", "drafting"], (entity) => {
+    edit(caller, input, PURSUED_STATUSES, (entity) => {
       const nextStep = input.nextStep?.trim() ?? "";
       if (nextStep.length === 0) {
         throw new SdkError("invalid_input", {

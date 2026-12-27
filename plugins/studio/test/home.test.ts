@@ -197,6 +197,54 @@ describe("Home", () => {
     expect(home.needsYou).toEqual([]);
   });
 
+  it("counts what the Inbox holds once: the widget steps back for whoever has it in their Inbox", () => {
+    const waiting = pipeline(2);
+    const blocked: typeof waiting = {
+      ...waiting,
+      data: {
+        view: { blocks: [] },
+        digest: { items: [], attention: 2, attentionInInbox: "action-items" },
+      },
+    };
+    const inbox = (inboxSources: string[]): StudioHomeInput =>
+      input({
+        contributions: [blocked],
+        workspaceAttention: [
+          {
+            workspaceId: "inbox",
+            pluginId: "unified-inbox",
+            label: "Inbox",
+            items: [
+              {
+                id: "open",
+                title: "2 items in your inbox",
+                severity: "info",
+                inboxSources,
+                action: { label: "Open inbox" },
+              },
+            ],
+          },
+        ],
+      });
+    expect(
+      composeStudioHome(inbox(["action-items"])).needsYou.map(
+        ({ title }) => title,
+      ),
+    ).toEqual(["2 items in your inbox"]);
+    // The Inbox holds other things, or the person has no Inbox.
+    expect(composeStudioHome(inbox(["mail"])).needsYou).toHaveLength(2);
+    expect(
+      composeStudioHome(input({ contributions: [blocked] })).needsYou,
+    ).toHaveLength(1);
+    // One that cannot be read says so, wherever its things are listed.
+    expect(
+      composeStudioHome({
+        ...inbox(["action-items"]),
+        contributions: [{ ...blocked, failed: true }],
+      }).needsYou,
+    ).toHaveLength(2);
+  });
+
   it("leaves out sources with nothing waiting", () => {
     expect(
       composeStudioHome(input({ contributions: [pipeline(0)] })).needsYou,

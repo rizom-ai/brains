@@ -492,14 +492,30 @@ const cardRef: z.ZodObject<Pick<typeof cardSchema.shape, "id" | "title">> =
 const listedCardSchema: z.ZodObject<
   (typeof cardSchema)["shape"] & { revision: z.ZodString }
 > = z.object({ ...cardSchema.shape, revision: z.string() });
+/** Work another entry waits for: that entry's own, so no card. */
+const listedStepSchema: z.ZodObject<{
+  nextStep: z.ZodString;
+  entityType: z.ZodString;
+  entityId: z.ZodString;
+  title: z.ZodString;
+}> = z.object({
+  nextStep: z.string(),
+  entityType: z.string(),
+  entityId: z.string(),
+  title: z.string(),
+});
+
 export const readOutput: z.ZodObject<{
   cards: z.ZodArray<typeof listedCardSchema>;
+  nextSteps: z.ZodOptional<z.ZodArray<typeof listedStepSchema>>;
   sameSourceDoneCardsWithNotes: z.ZodOptional<z.ZodArray<typeof cardRef>>;
   members: z.ZodArray<typeof memberSchema>;
   you: z.ZodOptional<z.ZodString>;
   open: z.ZodOptional<typeof openCardSchema>;
 }> = z.object({
   cards: z.array(listedCardSchema),
+  /** To do as well, but for the entry each belongs to: change it there. */
+  nextSteps: z.array(listedStepSchema).optional(),
   sameSourceDoneCardsWithNotes: z.array(cardRef).optional(),
   /** Who a card can be assigned to: the brain's members. */
   members: z.array(memberSchema),
@@ -514,7 +530,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "List Board action items, which people also call tasks (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status.",
+    "List Board action items, which people also call tasks (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status. `nextSteps` are to do too, for the entries they name: change them there, never as cards.",
   permission: "trusted",
   input: readInput,
   output: readOutput,

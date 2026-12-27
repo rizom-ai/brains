@@ -7,6 +7,7 @@ import {
 import {
   ACT_NOW_DAYS,
   type OpportunityStatus,
+  PURSUED_STATUSES,
 } from "@brains/opportunity-pipeline";
 import { truncateText } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
@@ -684,7 +685,7 @@ function recordMoves(
 ): Move[] {
   const { id, status } = record;
   return [
-    ...(status === "in" || status === "drafting" ? [doneMove(id, status)] : []),
+    ...(PURSUED_STATUSES.includes(status) ? [doneMove(id, status)] : []),
     ...(status === "submitted" ? [decideByMove(id)] : []),
     ...lifecycleMoves(id, status, data.today, data.themes),
   ];

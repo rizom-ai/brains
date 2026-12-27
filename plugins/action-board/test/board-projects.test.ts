@@ -49,6 +49,16 @@ interface Card {
   dueDate?: string;
 }
 
+/** A type the Board has never heard of. */
+interface Permit {
+  id: string;
+  title: string;
+  todo?: string;
+  status?: "asked" | "granted";
+  visibility?: "restricted" | "shared";
+  projects?: string[];
+}
+
 function metadataFor(status: ActionItemStatus): ActionItemMetadata {
   return {
     conversationId: "conv-1",
@@ -90,6 +100,8 @@ async function brain(
     defined?: boolean;
     values?: string[];
     multiple?: boolean;
+    /** Permits, a type that declares its next step, and their projects. */
+    permits?: Permit[];
     /** A project page for this value of the grouping. */
     brief?: string;
   } = {},
@@ -117,6 +129,12 @@ async function brain(
     actionItemSchema,
     actionItemAdapter,
   );
+  registry.registerEntityType(
+    "permit",
+    baseEntitySchema,
+    createTestEntityAdapter("permit"),
+    { nextStep: { field: "todo", statuses: ["asked"] } },
+  );
   if (options.defined !== false)
     registry.registerGrouping({
       key,
@@ -124,7 +142,7 @@ async function brain(
       label: "Projects",
       values: options.values,
       multiple: options.multiple,
-      types: ["action-item"],
+      types: ["action-item", "permit"],
     });
   if (options.brief)
     registry.registerEntityType(
@@ -148,6 +166,22 @@ async function brain(
           ...metadataFor(card.status),
           ...(card.dueDate ? { dueDate: card.dueDate } : {}),
         },
+      },
+    });
+  }
+  for (const permit of options.permits ?? []) {
+    const { id, status = "asked", visibility = "shared", projects } = permit;
+    const metadata = { title: permit.title, status, todo: permit.todo };
+    await service.createEntity({
+      entity: {
+        id,
+        entityType: "permit",
+        visibility,
+        content: generateMarkdown(
+          { ...metadata, ...(projects ? { [key]: projects } : {}) },
+          "",
+        ),
+        metadata,
       },
     });
   }
@@ -946,5 +980,144 @@ describe("projects on the installed Board, by the caller's visibility", () => {
       projects: ["Fair", "Retreat"],
       titles: ["Announce the fair", "Book the tent"],
     });
+  });
+});
+
+describe("the next steps of other entries", () => {
+  const rowSchema = z.looseObject({
+    id: z.string(),
+    title: z.string(),
+    metadata: z.array(z.string()),
+    badges: z.array(z.object({ label: z.string() })).optional(),
+    link: z.unknown().optional(),
+    actions: z.array(z.unknown()).optional(),
+  });
+  const detail = z.object({
+    master: z.union([
+      z.looseObject({ type: z.literal("list"), items: z.array(rowSchema) }),
+      z.looseObject({
+        type: z.literal("matrix"),
+        cells: z.array(
+          z.looseObject({
+            id: z.string(),
+            count: z.number(),
+            items: z.array(rowSchema),
+          }),
+        ),
+      }),
+    ]),
+  });
+  /** What the page lists: under To do, or in the whole list. */
+  async function shown(
+    { registration }: Brain,
+    query: Record<string, string> = {},
+  ): Promise<{ rows: z.output<typeof rowSchema>[]; count?: number }> {
+    const block = (await blocks(registration, query)).find(
+      ({ type }) => type === "detail",
+    );
+    const { master } = detail.parse(block);
+    if (master.type === "list") return { rows: master.items };
+    const todo = master.cells.find(({ id }) => id === "open");
+    return { rows: todo?.items ?? [], count: todo?.count ?? 0 };
+  }
+  const titles = async (
+    of: Brain,
+    query?: Record<string, string>,
+  ): Promise<string[]> => (await shown(of, query)).rows.map((row) => row.title);
+
+  const harbor: Permit = {
+    id: "harbor",
+    title: "Harbor permit",
+    todo: "Send the drawings",
+    projects: ["Harbor"],
+  };
+  const cards: Card[] = [
+    { id: "a", text: "Book the choir", status: "open", projects: ["Harbor"] },
+    { id: "b", text: "Print the maps", status: "done" },
+  ];
+
+  it("stand in To do and lead to the entry they belong to, which is where they are done", async () => {
+    const { rows, count } = await shown(
+      await brain(cards, { permits: [harbor] }),
+    );
+    expect(count).toBe(2);
+    const step = rows.find(({ title }) => title === "Send the drawings");
+    expect(step).toMatchObject({
+      metadata: ["Permit: Harbor permit"],
+      badges: [{ label: "Harbor" }],
+      link: { entityType: "permit", id: "harbor" },
+    });
+    expect(step?.actions).toBeUndefined();
+  });
+
+  it("are only those still to do, of entries this reader may read", async () => {
+    const team = await brain(cards, {
+      permits: [
+        harbor,
+        { id: "granted", title: "Granted", todo: "Old", status: "granted" },
+        { id: "none", title: "Nothing to do" },
+        {
+          id: "secret",
+          title: "Secret",
+          todo: "Call the lawyer",
+          visibility: "restricted",
+        },
+      ],
+    });
+    expect((await titles(team)).sort()).toEqual([
+      "Book the choir",
+      "Send the drawings",
+    ]);
+  });
+
+  it("are in the list too, found by their own words or their entry's, never among finished or my own", async () => {
+    const team = await brain(cards, { permits: [harbor] });
+    const list = { view: "list" };
+    expect(await titles(team, list)).toContain("Send the drawings");
+    expect(await titles(team, { ...list, q: "drawings" })).toEqual([
+      "Send the drawings",
+    ]);
+    expect(await titles(team, { ...list, q: "harbor permit" })).toEqual([
+      "Send the drawings",
+    ]);
+    expect(await titles(team, { ...list, status: "done" })).toEqual([
+      "Print the maps",
+    ]);
+    expect(await titles(team, { assigned: "me" })).toEqual([]);
+  });
+
+  it("follow the project the page is about", async () => {
+    const team = await brain(cards, {
+      permits: [
+        harbor,
+        { ...harbor, id: "other", todo: "Ask the mayor", projects: ["Tower"] },
+      ],
+    });
+    expect((await titles(team, { project: "Harbor" })).sort()).toEqual([
+      "Book the choir",
+      "Send the drawings",
+    ]);
+  });
+
+  it("shift no card from one page of the list to the next", async () => {
+    const many = Array.from({ length: 54 }, (_, index): Card => ({
+      id: `card-${index}`,
+      text: `Task ${index}`,
+      status: "open",
+      ...(index % 2 ? { dueDate: `2026-11-${10 + (index % 18)}` } : {}),
+    }));
+    const team = await brain(many, {
+      permits: [harbor, { ...harbor, id: "second", todo: "Ask the mayor" }],
+    });
+    for (const sort of ["due", "changed"]) {
+      const list = { view: "list", sort };
+      const [first, second] = await Promise.all([
+        titles(team, list),
+        titles(team, { ...list, offset: "50" }),
+      ]);
+      expect(first).toHaveLength(50);
+      expect(second).toHaveLength(6);
+      expect(new Set([...first, ...second]).size).toBe(56);
+    }
   });
 });

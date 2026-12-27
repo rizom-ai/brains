@@ -315,7 +315,19 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       member,
       `workspace?${new URLSearchParams({ id: board, project: value })}`,
     );
-    expect(await filtered.text()).toContain("Review budget");
+    const forTeam = await filtered.text();
+    expect(forTeam).toContain("Review budget");
+    // The offer's next step is a task of this project, for who may read it.
+    const tasks = async (project: string): Promise<string> =>
+      (
+        await request(
+          admin,
+          `workspace?${new URLSearchParams({ id: board, project })}`,
+        )
+      ).text();
+    expect(await tasks(value)).toContain("Review the terms");
+    expect(await tasks("Tender")).not.toContain("Review the terms");
+    expect(forTeam).not.toContain("Review the terms");
     const openBoard = (projectValue: string, card: string): Promise<Response> =>
       request(
         member,

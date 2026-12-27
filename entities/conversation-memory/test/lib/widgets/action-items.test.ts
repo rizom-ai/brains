@@ -193,6 +193,10 @@ describe("the action items widget", () => {
     });
     // Blockers, not open work, ask for attention.
     expect(digestProvider(data)).toMatchObject({ needsAttention: 1 });
+    // The same blockers are Inbox items, for whoever has an Inbox.
+    expect(data).toMatchObject({
+      digest: { attentionInInbox: "action-items" },
+    });
     const view = JSON.stringify(data);
     expect(view).toContain('"label":"Open Tasks"');
     expect(view).toContain('"target":"board"');

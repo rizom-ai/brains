@@ -8,6 +8,7 @@ export {
   suggestionOf,
   suggestedCallSchema,
   OPEN_STATUSES,
+  PURSUED_STATUSES,
   type OpportunityKind,
   type OpportunityStatus,
   type OpportunityMetadata,

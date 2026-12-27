@@ -85,6 +85,7 @@ export const studioAttentionItemSchema: z.ZodObject<
       },
       z.core.$strict
     >;
+    inboxSources: z.ZodOptional<z.ZodArray<z.ZodString>>;
   },
   z.core.$strict
 > = z.strictObject({
@@ -96,6 +97,11 @@ export const studioAttentionItemSchema: z.ZodObject<
     label: z.string().trim().min(1).max(40),
     query: z.record(z.string().min(1).max(60), z.string().max(500)).optional(),
   }),
+  /**
+   * The Inbox sources whose items this one counts. A dashboard widget that
+   * counts the same things (`attentionInInbox`) is then not listed beside it.
+   */
+  inboxSources: z.array(z.string().min(1).max(120)).max(100).optional(),
 });
 
 export type StudioAttentionItem = z.output<typeof studioAttentionItemSchema>;

@@ -22,6 +22,14 @@ export interface EntityDate {
   readonly statuses?: readonly string[] | undefined;
 }
 
+/** Where a type's records say what is to be done next about them. */
+export interface EntityNextStep {
+  /** The metadata field holding it, in words: `Send the budget`. */
+  readonly field: string;
+  /** The statuses in which it is work to do; every one when left out. */
+  readonly statuses?: readonly string[] | undefined;
+}
+
 export type ProjectionSourceRole =
   "canonical" | "primary" | "secondary" | "supporting" | "ambient" | "excluded";
 
@@ -160,6 +168,11 @@ export interface EntityTypeConfig {
    * each on its day, to whoever may read the record, without knowing the type.
    */
   dates?: readonly EntityDate[];
+  /**
+   * What is to be done next about a record. Tasks shows it among the tasks,
+   * to whoever may read the record, and leads to the record, where it is done.
+   */
+  nextStep?: EntityNextStep;
   /** While in one of these statuses, hold the local entries addressed by this array field read-only. */
   freezesReferences?: {
     field: string;

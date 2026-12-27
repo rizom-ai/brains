@@ -8,8 +8,9 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { BoardContext } from "./board-context";
 import { truncateText } from "@brains/utils/string-utils";
-import { ACTION_ITEM_ENTITY_TYPE } from "@brains/action-items";
 import {
+  ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   actionItemBody,
   actionItemSource,
   actionItemTitle,
@@ -32,7 +33,7 @@ const LIST_LIMIT = 100;
  * and daily digest. Every action goes through the board's move path.
  */
 export class ActionItemInboxSource implements InboxSource {
-  readonly sourceId: string = "action-items";
+  readonly sourceId: string = ACTION_ITEM_INBOX_SOURCE;
   readonly watchedEntityType: string = ACTION_ITEM_ENTITY_TYPE;
   readonly displayName: string = "Blocked tasks";
   private readonly context: Pick<BoardContext, "entityService">;

@@ -56,6 +56,7 @@ import {
   type OpenCard,
 } from "./board-actions";
 
+import { nextStepSchema, type NextStep } from "./next-steps";
 import { cardProjects } from "./projects";
 
 /** The board's actions, in the order the workspace declares them. */
@@ -136,6 +137,10 @@ const pageOpenCardSchema: z.ZodObject<
   (typeof openCardSchema)["shape"] & { readOnly: z.ZodBoolean }
 > = z.object({ ...openCardSchema.shape, readOnly: z.boolean() });
 
+/** What stands in a column or the list: a card, or another entry's next step. */
+const rowSchema: z.ZodUnion<[typeof pageCardSchema, typeof nextStepSchema]> =
+  z.union([pageCardSchema, nextStepSchema]);
+
 /** What the list is narrowed to and which of its pages shows. */
 const listSchema: z.ZodObject<{
   q: z.ZodOptional<z.ZodString>;
@@ -154,7 +159,7 @@ const listSchema: z.ZodObject<{
 });
 
 const dataSchema: z.ZodObject<{
-  cards: z.ZodArray<typeof pageCardSchema>;
+  rows: z.ZodArray<typeof rowSchema>;
   counts: z.ZodArray<z.ZodNumber>;
   list: z.ZodOptional<typeof listSchema>;
   canTake: z.ZodBoolean;
@@ -167,7 +172,7 @@ const dataSchema: z.ZodObject<{
   track: z.ZodOptional<typeof trackSchema>;
   projects: z.ZodOptional<typeof projectsSchema>;
 }> = z.object({
-  cards: z.array(pageCardSchema),
+  rows: z.array(rowSchema),
   /** How many each column holds, which may be more than it shows. */
   counts: z.array(z.number()),
   /** Present when the page shows its cards as a list. */
@@ -717,15 +722,15 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                   (data.list.q ?? data.list.status)
                     ? "No task like that."
                     : "No tasks yet.",
-                items: data.cards.map((card) => listItem(card, selected)),
+                items: data.rows.map((row) => listItem(row, selected)),
               }
             : {
                 type: "matrix",
                 id: "board",
                 columns: 4,
                 cells: COLUMNS.map((column, index) => {
-                  const items = data.cards.filter(
-                    (card) => card.status === column.status,
+                  const items = data.rows.filter(
+                    (row) => row.status === column.status,
                   );
                   const count = data.counts[index] ?? items.length;
                   return {
@@ -736,7 +741,11 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                       : {}),
                     count,
                     empty: column.empty,
-                    items: items.map((card) => cardItem(card, selected)),
+                    items: items.map((row) =>
+                      "entry" in row
+                        ? stepItem(row, selected)
+                        : cardItem(row, selected),
+                    ),
                     ...(count > items.length
                       ? {
                           more: {
@@ -935,6 +944,48 @@ function cardButtons(card: Pick<BoardCard, "id" | "status">): CardButton[] {
   });
 }
 
+/** Another entry's next step: read like a task, and opened where it is done. */
+interface StepRow {
+  id: string;
+  title: string;
+  metadata: string[];
+  badges?: { label: string }[];
+  link?: { catalog: typeof boardSources; entityType: string; id: string };
+}
+
+function stepItem(
+  { id, title, projects, entry }: NextStep,
+  project: string | undefined,
+): StepRow {
+  const badges = projectBadges(projects, project);
+  return {
+    id,
+    title,
+    metadata: [`${entry.kind}: ${truncateText(entry.title, 160)}`],
+    ...(badges.length > 0 ? { badges } : {}),
+    ...(entry.id.length <= LINKABLE_ID_LENGTH
+      ? {
+          link: {
+            catalog: boardSources,
+            entityType: entry.entityType,
+            id: entry.id,
+          },
+        }
+      : {}),
+  };
+}
+
+/** The projects a row is in, without the one the whole page is about. */
+function projectBadges(
+  projects: readonly string[],
+  project: string | undefined,
+): { label: string }[] {
+  return projects
+    .filter((name) => name !== project)
+    .slice(0, 8)
+    .map((label) => ({ label }));
+}
+
 interface CardRow<TMove> {
   id: string;
   title: string;
@@ -948,9 +999,13 @@ interface CardRow<TMove> {
 
 /** A card in the list: where it stands first, as no column says it. */
 function listItem(
-  card: z.output<typeof pageCardSchema>,
+  card: z.output<typeof rowSchema>,
   project: string | undefined,
-): CardRow<CardButton> {
+): CardRow<CardButton> | StepRow {
+  if ("entry" in card) {
+    const { badges = [], ...row } = stepItem(card, project);
+    return { ...row, badges: [{ label: statusLabel(card.status) }, ...badges] };
+  }
   const { badges = [], ...row } = cardItem(card, project);
   const tone = ACTION_ITEM_LIFECYCLE.states.find(
     ({ id }) => id === card.status,
@@ -991,7 +1046,7 @@ function cardItem(
             ...(card.overdue
               ? [{ label: "Overdue", tone: "warn" as const }]
               : []),
-            ...projects.slice(0, 8).map((label) => ({ label })),
+            ...projectBadges(projects, project),
           ],
         }
       : {}),
