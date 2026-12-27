@@ -289,6 +289,7 @@ export {
   type AgentContextItem,
   type AgentContextResponse,
 } from "./agent-context";
+export { replyDraftContract, type ReplyDraftRequest } from "./reply-draft";
 export {
   PRECEDING_MESSAGE_INSTRUCTION,
   precedingAssistantMessage,

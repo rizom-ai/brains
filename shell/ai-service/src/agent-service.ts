@@ -193,6 +193,7 @@ export class AgentService implements IAgentService {
       canonicalIdentityResolver: config.canonicalIdentityResolver,
       memberGroupIds: config.memberGroupIds,
       agentContextProvider: config.agentContextProvider,
+      replyDraftCheck: config.replyDraftCheck,
       uploadAttachmentResolver: config.uploadAttachmentResolver,
       guestAnswerSources: config.guestAnswerSources,
       guestAskedBefore: config.guestAskedBefore,

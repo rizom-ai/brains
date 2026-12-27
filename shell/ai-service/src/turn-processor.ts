@@ -19,6 +19,7 @@ import {
   consultationInterfaceType,
   precedingAssistantMessage,
   type AgentContextItem,
+  type AssistantTurn,
 } from "@brains/contracts";
 import {
   getGuestDisplayCards,
@@ -96,6 +97,7 @@ import {
   composeConfirmationReply,
   withoutConfirmationRequest,
 } from "./confirmation-reply";
+import { draftRevisionPrompt } from "./reply-draft";
 import { toTokenUsage } from "./generation-options";
 import { aiProviderDeclinedMessage } from "./errors";
 import { fetchAgentContext } from "./agent-context-fetch";
@@ -119,6 +121,7 @@ export interface TurnProcessorDeps {
   canonicalIdentityResolver: AgentConfig["canonicalIdentityResolver"];
   memberGroupIds: AgentConfig["memberGroupIds"];
   agentContextProvider: AgentConfig["agentContextProvider"];
+  replyDraftCheck: AgentConfig["replyDraftCheck"];
   uploadAttachmentResolver: AgentConfig["uploadAttachmentResolver"];
   guestAnswerSources: AgentConfig["guestAnswerSources"];
   entityLinks: AgentConfig["entityLinks"];
@@ -187,6 +190,35 @@ function offerPlaybookSave(
     action.playbookStep = offer.step;
     action.playbookLabel = card.playbookLabel = offer.label;
   }
+}
+
+/** One answer the model needed two calls for: the second's text, both calls' work. */
+function joinedAnswers(
+  first: GenerateResult,
+  second: GenerateResult,
+): GenerateResult {
+  const sum = (key: keyof GenerateResult["usage"]): number =>
+    (first.usage[key] ?? 0) + (second.usage[key] ?? 0);
+  return {
+    ...second,
+    steps: [...first.steps, ...second.steps],
+    usage: {
+      inputTokens: sum("inputTokens"),
+      outputTokens: sum("outputTokens"),
+      totalTokens: sum("totalTokens"),
+    },
+  };
+}
+
+function assistantTurnOf(
+  turn: AdmittedTurn,
+  toolResults: ExtractedToolResults["toolResults"],
+): AssistantTurn {
+  return {
+    startedAt: turn.startedAt,
+    retrieved: buildRetrievedEntityRefs(toolResults),
+    toolCalls: buildTurnToolCalls(toolResults),
+  };
 }
 
 /** A visitor's reply also reports what the turn cost and how it was screened. */
@@ -368,10 +400,11 @@ export class TurnProcessor {
 
     const generate = async (
       messages: PreparedTurn["messages"],
+      extra: { disableTools?: true } = {},
     ): Promise<GenerateResult> => {
       const result = await this.deps.getAgent(input.interfaceType).generate({
         messages,
-        options: this.callOptions(turn, prepared),
+        options: { ...this.callOptions(turn, prepared), ...extra },
         ...(signal ? { abortSignal: signal } : {}),
       });
       signal?.throwIfAborted();
@@ -379,18 +412,33 @@ export class TurnProcessor {
     };
     const answer = async (): Promise<AgentResponse> => {
       const result = await generate(prepared.messages);
+      if (turn.guest) return this.recordResponse(turn, prepared, result);
+      const again = (
+        draft: GenerateResult,
+        reminder: string,
+        extra?: { disableTools: true },
+      ): Promise<GenerateResult> =>
+        generate(
+          [
+            ...prepared.messages,
+            { role: "assistant", content: draft.text },
+            { role: "user", content: reminder },
+          ],
+          extra,
+        );
+      const backed = await this.withBackedConfirmation(turn, result, () =>
+        again(result, MISSING_APPROVAL_REMINDER),
+      );
       return this.recordResponse(
         turn,
         prepared,
-        turn.guest
-          ? result
-          : await this.withBackedConfirmation(turn, result, () =>
-              generate([
-                ...prepared.messages,
-                { role: "assistant", content: result.text },
-                { role: "user", content: MISSING_APPROVAL_REMINDER },
-              ]),
-            ),
+        await this.withDeliveredRequest(
+          turn,
+          prepared,
+          backed,
+          (reminder) => again(backed, reminder, { disableTools: true }),
+          signal,
+        ),
       );
     };
     const response = await answer();
@@ -434,19 +482,57 @@ export class TurnProcessor {
     });
     if (this.mayHaveWritten(turn, first)) return withdrawn(first);
     const second = await askAgain();
-    const both: GenerateResult = {
-      ...second,
-      steps: [...first.steps, ...second.steps],
-      usage: {
-        inputTokens:
-          (first.usage.inputTokens ?? 0) + (second.usage.inputTokens ?? 0),
-        outputTokens:
-          (first.usage.outputTokens ?? 0) + (second.usage.outputTokens ?? 0),
-        totalTokens:
-          (first.usage.totalTokens ?? 0) + (second.usage.totalTokens ?? 0),
-      },
-    };
+    const both = joinedAnswers(first, second);
     return unbacked(second) ? withdrawn(both) : both;
+  }
+
+  /**
+   * A reply is checked against the request before anyone sees it, and written
+   * once more when it leaves something out. The second answer has no tools: it
+   * rewords what the turn already read, so nothing runs twice. Whether the
+   * saved reply completes anything is still decided after it is saved.
+   */
+  private async withDeliveredRequest(
+    turn: AdmittedTurn,
+    prepared: PreparedTurn,
+    draft: GenerateResult,
+    askAgain: (reminder: string) => Promise<GenerateResult>,
+    signal: AbortSignal | undefined,
+  ): Promise<GenerateResult> {
+    const check = this.deps.replyDraftCheck;
+    if (!check || draft.declined || !draft.text.trim()) return draft;
+    const { toolResults, pendingConfirmations } = extractToolResults(
+      draft.steps,
+      draft.text,
+      this.deps.entityLinks,
+      this.deps.entityReadForm,
+    );
+    if (pendingConfirmations.length > 0) return draft;
+    const { conversationId, userPermissionLevel } = turn.input;
+    try {
+      const missing = await check({
+        conversationId,
+        userPermissionLevel,
+        question: prepared.effectiveMessage,
+        precedingMessage: precedingAssistantMessage(prepared.history.at(-1)),
+        reply: draft.text,
+        turn: assistantTurnOf(turn, toolResults),
+      });
+      if (!missing) return draft;
+      const second = await askAgain(draftRevisionPrompt(missing, draft.steps));
+      const both = joinedAnswers(draft, second);
+      return second.declined || !second.text.trim()
+        ? { ...draft, usage: both.usage }
+        : both;
+    } catch (error) {
+      // The draft is a whole answer. Only a cancelled turn takes it back.
+      signal?.throwIfAborted();
+      this.deps.logger.warn("Reply draft check failed", {
+        conversationId,
+        error: getErrorMessage(error),
+      });
+      return draft;
+    }
   }
 
   /** Whether a call of the turn may have changed something. */
@@ -938,11 +1024,7 @@ export class TurnProcessor {
       : {
           entityMemoryRefs: buildEntityMemoryRefs(toolResults),
           agentContactCandidates: buildAgentContactCandidates(toolResults),
-          assistantTurn: {
-            startedAt: turn.startedAt,
-            retrieved: buildRetrievedEntityRefs(toolResults),
-            toolCalls: buildTurnToolCalls(toolResults),
-          },
+          assistantTurn: assistantTurnOf(turn, toolResults),
         };
 
     // An answer that builds on an earlier one stays with that one's groups.

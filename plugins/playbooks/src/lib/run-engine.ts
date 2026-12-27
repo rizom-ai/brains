@@ -42,15 +42,34 @@ import {
 } from "./run-machine";
 import type { RunResolver, TurnTargets } from "./run-resolver";
 
+/** A question to a review, and what the assistant said just before it. */
+export interface ReviewRequest {
+  request: string;
+  precedingMessage?: string | undefined;
+}
+
+/** A reply about to be sent, or just saved, and the turn that wrote it. */
+interface TurnReply {
+  conversationId: string;
+  level: z.output<typeof agentContextPermissionLevelSchema>;
+  turn: AssistantTurn;
+  content: string;
+  messageId?: string;
+}
+
 // The event's snapshot travels only to this check, never into run history.
 interface GateTrigger {
   evidenceId: string;
+  /** When the turn behind a saved reply began, to find what it answered. */
+  turnStartedAt?: string | undefined;
   reviewTurn?:
     | {
         startedAt: string;
         intent: string;
         readSource: boolean;
         statuses: { entityId: string; status: string }[];
+        /** Set for a draft; a saved reply is paired with its saved question. */
+        asked?: ReviewRequest;
       }
     | undefined;
   playbookStep?: string | undefined;
@@ -62,12 +81,15 @@ export interface GoalCheckInput {
   state: PlaybookState;
   goal: string[];
   evidence: PlaybookRunEvidence[];
+  turnStartedAt?: string | undefined;
   reviewTurn?: GateTrigger["reviewTurn"];
   written?: { content: string; visibility: string };
 }
 
 export interface GoalCheckResult {
   met: boolean;
+  /** False when the turn did not ask for the outcome, so nothing is missing. */
+  requested?: false;
   reason: string;
 }
 
@@ -330,21 +352,71 @@ export class RunEngine {
       reply.metadata?.[ASSISTANT_TURN_METADATA_KEY],
     );
     if (!recordedTurn.success) return { recorded: false };
-    const turn = recordedTurn.data;
     const { conversationId, messageId, content } = reply;
-
     const { userPermissionLevel: level } = replyLevelSchema.parse(
       reply.metadata,
     );
+    const judged = await this.judgedReply({
+      conversationId,
+      level,
+      turn: recordedTurn.data,
+      content,
+      messageId,
+    });
+    if (!judged) return { recorded: false };
+    const updatedRun = await this.deps.store.appendEvidence(
+      judged.run.id,
+      judged.evidence,
+    );
+    await this.evaluateGateAfterEvidence(updatedRun.id, {
+      evidenceId: judged.evidence.id,
+      turnStartedAt: recordedTurn.data.startedAt,
+      reviewTurn: judged.reviewTurn,
+    });
+    return { recorded: true };
+  }
+
+  /**
+   * What a review's request still needs from a reply nobody has seen. Judged
+   * exactly as the saved reply will be, and recorded nowhere: only the saved
+   * reply can complete a review.
+   */
+  public async missingFromDraft(
+    draft: Omit<TurnReply, "messageId"> & { asked: ReviewRequest },
+  ): Promise<string | undefined> {
+    const judged = await this.judgedReply(draft);
+    if (!judged?.reviewTurn) return undefined;
+    const { run, state, evidence, reviewTurn } = judged;
+    const result = await this.deps.goalCheck.evaluate({
+      run,
+      state,
+      goal: state.doneWhen,
+      evidence: [evidence],
+      reviewTurn: { ...reviewTurn, asked: draft.asked },
+    });
+    return result.met || result.requested === false ? undefined : result.reason;
+  }
+
+  /** The step a reply can prove, with the evidence it would leave there. */
+  private async judgedReply(reply: TurnReply): Promise<
+    | {
+        run: PlaybookRun;
+        state: PlaybookState;
+        evidence: PlaybookRunEvidence;
+        reviewTurn: GateTrigger["reviewTurn"];
+      }
+    | undefined
+  > {
+    const { conversationId, messageId, content, level, turn } = reply;
     const resolved = await this.deps.resolver.resolve({
       kind: "reply",
       conversationId,
       level,
       targets: turnTargets(turn),
     });
-    if (resolved.kind !== "one") return { recorded: false };
+    if (resolved.kind !== "one") return undefined;
     const { run, guide, state } = resolved.found;
-    if (!run.stateEnteredAt) return { recorded: false };
+    if (!run.stateEnteredAt) return undefined;
     if (run.stateEnteredAt > turn.startedAt) {
       const startedHere =
         run.currentState === guide?.body.initialState &&
@@ -356,9 +428,9 @@ export class RunEngine {
             call.ok &&
             call.startedRunId === run.id,
         );
-      if (!startedHere) return { recorded: false };
+      if (!startedHere) return undefined;
     }
-    if (!state?.provenBy?.includes("reply")) return { recorded: false };
+    if (!state?.provenBy?.includes("reply")) return undefined;
 
     // A progress check can describe a plausible first move without delivering
     // the review. Keep management-only follow-ups out of the reply judge.
@@ -370,22 +442,21 @@ export class RunEngine {
         (call) => call.toolName === "playbook_manage" && !call.startedRunId,
       )
     ) {
-      return { recorded: false };
+      return undefined;
     }
 
-    const evidenceId = createPrefixedId("playbook_evidence");
     const review = await this.deps.reviews?.capture(
       run.playbookId,
       turn.retrieved,
     );
-    const updatedRun = await this.deps.store.appendEvidence(run.id, {
-      id: evidenceId,
+    const evidence: PlaybookRunEvidence = {
+      id: createPrefixedId("playbook_evidence"),
       kind: "assistant_reply",
       stateId: run.currentState,
       observedAt: new Date().toISOString(),
       data: {
         conversationId,
-        messageId,
+        ...(messageId ? { messageId } : {}),
         // The judge only sees this step. Link exact reads to earlier saves
         // without leaking the earlier steps' content into the judge prompt.
         ...(review?.length ? { review } : {}),
@@ -403,9 +474,11 @@ export class RunEngine {
         }),
         reply: content.slice(0, MAX_REPLY_EVIDENCE_CHARACTERS),
       },
-    });
-    await this.evaluateGateAfterEvidence(updatedRun.id, {
-      evidenceId,
+    };
+    return {
+      run,
+      state,
+      evidence,
       reviewTurn: definition
         ? {
             startedAt: turn.startedAt,
@@ -422,8 +495,7 @@ export class RunEngine {
               ) ?? false,
           }
         : undefined,
-    });
-    return { recorded: true };
+    };
   }
 
   private async evaluateGateAfterEvidence(
@@ -466,6 +538,7 @@ export class RunEngine {
           state,
           goal: state.doneWhen,
           evidence: [candidate],
+          turnStartedAt: trigger?.turnStartedAt,
           reviewTurn: trigger?.reviewTurn,
         });
       } else if (state.verifyWrite) {
