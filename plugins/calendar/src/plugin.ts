@@ -9,7 +9,6 @@ import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime"
 import {
   BunSchedulerBackend,
   serviceRuntime,
-  permissionToVisibilityScope,
   withWebRoutes,
   type ScheduledJob,
   type SchedulerBackend,
@@ -27,6 +26,14 @@ import {
 } from "./workspace";
 import type { CalendarSource } from "./agenda";
 import { calendarConfigSchema } from "./config";
+import {
+  datedEntries,
+  datedTypes,
+  datesOfAll,
+  levelReach,
+  pageReach,
+  type Reach,
+} from "./dates";
 import { entryOfEvent, type StoredEvent } from "./entity/entry";
 import { eventEntity } from "./entity/event-entity";
 import { EVENT_ENTITY_TYPE, eventMetadataSchema } from "./entity/schema";
@@ -79,6 +86,7 @@ import {
   calendarList,
   listingOf,
   type CalendarListing,
+  type ReadDates,
   type listInput,
 } from "./reading";
 
@@ -100,15 +108,18 @@ export interface CalendarDeps {
 
 /** What the calendar holds once set up. */
 export interface CalendarState {
-  /** The calendar as a caller may read it. */
+  /** The calendar as a caller may read it: by their level, unless told more. */
   read(
     caller: OperatorCaller | null,
     entities: EntityReader,
     input: z.output<typeof listInput>,
+    reach?: Reach,
   ): Promise<CalendarListing>;
   readonly feed: CalendarFeed;
   readonly subscriptions: Subscriptions;
   readonly google: GoogleConnection;
+  /** The types whose dates it shows, whichever package they come from. */
+  datedTypes(): string[];
   /** Read the followed calendars again and bring Google in step, now. */
   refresh(): Promise<{ read: number; failed: number }>;
   /** What the Calendar page shows a caller for a month; this one unless named. */
@@ -119,6 +130,7 @@ export interface CalendarState {
       month?: string | undefined;
       view?: CalendarData["tab"] | undefined;
       projectScope?: string | undefined;
+      show?: CalendarData["show"] | undefined;
       event?: string | undefined;
     },
     outcome?: CalendarData["outcome"],
@@ -140,6 +152,13 @@ export async function brainCalendar(
   };
 }
 
+/** How many of a project's records one read takes in. */
+const PROJECT_PAGE = 100;
+
+type GroupingMember = Awaited<
+  ReturnType<ServiceRuntime["groupingReads"]["queryGroupingMembers"]>
+>["entities"][number];
+
 /** Project membership is resolved by Studio. Expand recurrences only after
  * reading all matching events; unrelated feeds never enter this calendar. */
 async function projectCalendar(
@@ -147,41 +166,59 @@ async function projectCalendar(
   caller: OperatorCaller | null,
   scope: string,
   name: string,
-): Promise<CalendarSource> {
+): Promise<{ source: CalendarSource; dates: ReadDates }> {
   if (!caller) throw new Error("Project calendar unavailable");
   const binding = z
     .strictObject({ grouping: z.string().min(1), value: z.string().min(1) })
     .parse(JSON.parse(scope));
-  const entries: CalendarEntry[] = [];
-  const seen = new Set<string>();
+  const { keptTargets = [], ...level } = await pageReach(runtime, caller);
+  const kept = keptTargets.filter(
+    ({ entityType }) => entityType !== EVENT_ENTITY_TYPE,
+  );
+  const members = new Map<string, GroupingMember>();
   let total: number | undefined;
+  let offset = 0;
   do {
     const page = await runtime.groupingReads.queryGroupingMembers({
       ...binding,
-      visibilityScope: permissionToVisibilityScope(caller.permission),
-      entityTypes: [EVENT_ENTITY_TYPE],
+      ...level,
+      ...(kept.length > 0 && { keptTargets: kept }),
+      entityTypes: [EVENT_ENTITY_TYPE, ...datedTypes(runtime)],
       sort: "updated-desc",
-      offset: entries.length,
-      limit: 100,
+      offset,
+      limit: PROJECT_PAGE,
     });
+    offset += PROJECT_PAGE;
     total ??= page.total;
-    if (
-      total !== page.total ||
-      (!page.entities.length && entries.length < total)
-    )
-      throw new Error("Project calendar changed");
+    if (total !== page.total) throw new Error("Project calendar changed");
+    // A record that does not read is counted and not returned: it is left
+    // out, as the whole calendar leaves it out.
     for (const item of page.entities) {
-      if (seen.has(item.id)) throw new Error("Project calendar changed");
-      seen.add(item.id);
-      entries.push(
-        entryOfEvent({
-          ...item,
-          metadata: eventMetadataSchema.parse(item.metadata),
-        }),
-      );
+      const key = `${item.entityType}:${item.id}`;
+      if (members.has(key)) throw new Error("Project calendar changed");
+      members.set(key, item);
     }
-  } while (entries.length < total);
-  return { id: "brain", kind: "brain", name, entries };
+  } while (offset < total);
+  const all = [...members.values()];
+  return {
+    source: {
+      id: "brain",
+      kind: "brain",
+      name,
+      entries: all
+        .filter(({ entityType }) => entityType === EVENT_ENTITY_TYPE)
+        .map((item) =>
+          entryOfEvent({
+            ...item,
+            metadata: eventMetadataSchema.parse(item.metadata),
+          }),
+        ),
+    },
+    dates: async (days, today) => ({
+      entries: datesOfAll(runtime, all, days, today),
+      more: false,
+    }),
+  };
 }
 
 /** Stored records as events, without those whose fields do not read. */
@@ -326,7 +363,12 @@ export function createCalendarPackage(
         });
         // What the brain follows is its Admins': a member reads the
         // brain's own events, at their visibility, and nothing else.
-        const read: CalendarState["read"] = async (caller, entities, input) =>
+        const read: CalendarState["read"] = async (
+          caller,
+          entities,
+          input,
+          reach = levelReach(caller),
+        ) =>
           listingOf(
             [
               await brainCalendar(entities, name()),
@@ -337,6 +379,7 @@ export function createCalendarPackage(
                   ]
                 : []),
             ],
+            (days, today) => datedEntries(runtime, reach, days, today),
             input,
             timezone,
             now(),
@@ -364,7 +407,9 @@ export function createCalendarPackage(
             const open =
               asked.event === undefined ||
               (project &&
-                !project.entries.some((entry) => entry.uid === asked.event))
+                !project.source.entries.some(
+                  (entry) => entry.uid === asked.event,
+                ))
                 ? undefined
                 : await openEvent(entities, asked.event, timezone);
             const thisMonth = today.slice(0, 7);
@@ -375,10 +420,26 @@ export function createCalendarPackage(
               asked.month ??
               (open?.recurrence && starts < thisMonth ? thisMonth : starts);
             const grid = gridOf(month);
-            const window = { from: grid.from, to: grid.until, limit: 500 };
+            const window = {
+              from: grid.from,
+              to: grid.until,
+              ...(asked.show ? { show: asked.show } : {}),
+              limit: 500,
+            };
             const listing = project
-              ? listingOf([project], window, timezone, now())
-              : await read(caller, entities, window);
+              ? await listingOf(
+                  [project.source],
+                  project.dates,
+                  window,
+                  timezone,
+                  now(),
+                )
+              : await read(
+                  caller,
+                  entities,
+                  window,
+                  await pageReach(runtime, caller),
+                );
             return {
               timezone,
               today,
@@ -387,6 +448,8 @@ export function createCalendarPackage(
               tab: tab === "setup" && !admin ? "month" : tab,
               admin,
               events: listing.events,
+              dates: listing.dates,
+              ...(asked.show ? { show: asked.show } : {}),
               more: listing.more,
               calendars: admin ? listing.calendars : [],
               links: admin ? (await feed.read()).links : [],
@@ -399,6 +462,7 @@ export function createCalendarPackage(
           feed,
           subscriptions,
           google,
+          datedTypes: () => datedTypes(runtime),
           refresh: refreshAll,
           routes: [feed.route(), feed.publicRoute(), ...google.routes],
         };
@@ -423,6 +487,8 @@ export function createCalendarPackage(
               const { google, ...asked } = query.get(calendarQuerySchema);
               return state.page(caller, entities, asked, google);
             },
+            // What the page shows, so a change to any of it is seen here.
+            listEntityTypes: () => [EVENT_ENTITY_TYPE, ...state.datedTypes()],
             actions: [
               add.bind(context, ({ entities, input, config }) =>
                 addEvent(entities, input, config.timezone),

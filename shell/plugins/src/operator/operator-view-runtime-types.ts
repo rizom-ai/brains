@@ -159,6 +159,7 @@ export interface RuntimeOperatorMonthItem {
   readonly day: string;
   readonly title: string;
   readonly time?: string | undefined;
+  readonly label?: string | undefined;
   readonly tone?: RuntimeOperatorTone | undefined;
   readonly link?: RuntimeOperatorLinkTarget | undefined;
   readonly target?: string | undefined;

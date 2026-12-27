@@ -32,10 +32,15 @@ import opportunityPackage from "@brains/opportunity";
 import notePackage, { noteSchema } from "@brains/note";
 import { declaredType } from "./helpers/declared-type";
 import blogPackage, { blogPostSchema } from "@brains/blog";
+import calendarPackage from "@brains/calendar";
 import conversationMemoryPackage from "@brains/conversation-memory";
 import { createActionBoardPlugins } from "./helpers/action-board-plugins";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
-import { createMockShell, registerAll } from "@brains/plugins/test";
+import {
+  createMockShell,
+  isDeclaredEntityType,
+  registerAll,
+} from "@brains/plugins/test";
 import webdavPackage from "@brains/webdav";
 import {
   createSilentLogger,
@@ -164,7 +169,18 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       role?: "admin" | "trusted" | "public" | null,
     ) => Promise<Response>
   > {
-    const shell = createMockShell({ entityService: service });
+    const levels = new Map<string, "admin" | "trusted" | "public">();
+    const shell = createMockShell({
+      entityService: service,
+      // Who is signed in, as the runtime looks an account up.
+      resolvePrincipal: async (actor) => {
+        const level =
+          actor.kind === "user" ? levels.get(actor.userId) : undefined;
+        return actor.kind === "user" && level
+          ? { userId: actor.userId, permissionLevel: level }
+          : null;
+      },
+    });
     onShell?.(shell);
     if (chat)
       spyOn(shell, "hasPlugin").mockImplementation((id) => id === "web-chat");
@@ -199,6 +215,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       await authDirectory.cleanup();
     });
     const sessions = new Map<string, string>();
+    const accounts = new Map<string, string>();
     for (const role of ["admin", "trusted", "public"] as const) {
       const user = await authServiceOf(shell.getAuthRegistry()).createUser({
         displayName: `${role} editor`,
@@ -208,6 +225,8 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         shell.getAuthRegistry(),
       ).createAuthSession(user.userId);
       sessions.set(role, session.cookie);
+      accounts.set(role, user.userId);
+      levels.set(user.userId, role);
       onSession?.(authServiceOf(shell.getAuthRegistry()), role, user.userId);
     }
     // Core-only cases use static declarations. UI cases instead author a
@@ -260,6 +279,10 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           method,
           headers: {
             Cookie: role === null ? "" : (sessions.get(role) ?? ""),
+            // As Studio's pages send it: who the page was drawn for.
+            ...(role !== null && {
+              "X-Studio-Principal": accounts.get(role) ?? "",
+            }),
             "Content-Type": "application/json",
             Origin: "https://studio.test",
           },
@@ -709,6 +732,10 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       board(): Promise<string>;
       /** What the agent's own Board tool lists for the member. */
       listed(): Promise<string>;
+      /** The Calendar page of the card's month, on its project when asked. */
+      calendar(project?: string): Promise<string>;
+      /** What the agent's own Calendar tool lists for the member. */
+      due(): Promise<string>;
       leave(): Promise<void>;
       rows(): Promise<Record<string, unknown>[]>;
       card(): Promise<{ assignedTo?: unknown; visibility: string }>;
@@ -724,7 +751,18 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       );
       registries
         .get(service)
-        ?.registerEntityType("action-item", item.schema, item.adapter);
+        ?.registerEntityType("action-item", item.schema, item.adapter, {
+          dates: [{ field: "dueDate", label: "Due" }],
+        });
+      const event = declaredType(
+        calendarPackage,
+        "@brains/calendar",
+        "calendar",
+        "event",
+      );
+      registries
+        .get(service)
+        ?.registerEntityType("event", event.schema, event.adapter);
       const users = new Map<string, string>();
       let shell: ReturnType<typeof createMockShell> | undefined;
       let auth: AuthService | undefined;
@@ -748,6 +786,17 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         .find(({ name }) => name === "action-board_list");
       if (!list) throw new Error("No Board tool");
       for (const plugin of board) await plugin.ready?.();
+      const calendar = instantiatePluginPackageDefinition(
+        calendarPackage,
+        {},
+        { name: "@brains/calendar", version: "0.0.0-test" },
+        { pluginId: "calendar" },
+      ).filter((plugin) => !isDeclaredEntityType(plugin));
+      const days = (await registerAll(shell, calendar))
+        .flatMap(({ tools }) => tools)
+        .find(({ name }) => name === "calendar_list");
+      if (!days) throw new Error("No Calendar tool");
+      for (const plugin of calendar) await plugin.finalizeRegistration?.();
       const adminId = users.get("admin") ?? "";
       const memberId = users.get("trusted") ?? "";
       const people = await auth.listUsers();
@@ -794,6 +843,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
               capturedAt: "2026-12-01T00:00:00.000Z",
               status: "open",
               projects: ["Harbor"],
+              dueDate: "2027-03-18",
               visibility: "restricted",
             },
             `# Action item: Read the terms\n\nRead the terms\n${ownerText}`,
@@ -818,6 +868,25 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           expect(page.status).toBe(200);
           return page.text();
         },
+        calendar: async (project): Promise<string> => {
+          const page = await request(
+            "GET",
+            `workspace?id=calendar:calendar&month=2027-03${project ? `&projectScope=${project}` : ""}`,
+          );
+          expect(page.status).toBe(200);
+          return page.text();
+        },
+        due: async (): Promise<string> =>
+          JSON.stringify(
+            await days.handler(
+              { month: "2027-03" },
+              {
+                interfaceType: "mcp",
+                actor: { kind: "user", userId: memberId },
+                userPermissionLevel: "trusted",
+              },
+            ),
+          ),
         // An MCP client: no conversation, and nobody says who reads along.
         listed: async (): Promise<string> =>
           JSON.stringify(
@@ -997,6 +1066,19 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       expect(page).toContain('"value":"Harbor","label":"Harbor","count":0');
       expect((await send("workspace", start)).status).not.toBe(200);
       expect(await card()).toMatchObject({ status: "open" });
+    });
+
+    test("the Calendar shows when the card is due to the group alone, and only on the page", async () => {
+      const { id, calendar, due, leave } = await kept(false);
+      expect(await calendar()).toContain('"label":"Due"');
+      expect(await calendar()).toContain("Read the terms");
+      expect(await calendar(id)).toContain("Read the terms");
+      const listed = await due();
+      expect(listed).toContain('"dates":[]');
+      expect(listed).not.toContain("terms");
+      await leave();
+      expect(await calendar()).not.toContain("terms");
+      expect(await calendar(id)).not.toContain("terms");
     });
 
     test("a member who may not update cards reads it on the Board, with nothing to change", async () => {

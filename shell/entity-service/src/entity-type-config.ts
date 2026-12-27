@@ -12,6 +12,16 @@ export interface FreezeRegistry {
   getReferenceFreezes(): ReadonlyMap<string, ReferenceFreeze>;
 }
 
+/** One date a type's records hold that people plan by. */
+export interface EntityDate {
+  /** The metadata field holding the day: `2027-03-15`. */
+  readonly field: string;
+  /** What the date is to people, such as Due or Deadline. */
+  readonly label: string;
+  /** The statuses in which it still counts; every one when left out. */
+  readonly statuses?: readonly string[] | undefined;
+}
+
 export type ProjectionSourceRole =
   "canonical" | "primary" | "secondary" | "supporting" | "ambient" | "excluded";
 
@@ -145,6 +155,11 @@ export interface EntityTypeConfig {
   consumesSources?: readonly string[];
   /** Keep these sources as history after generation, under their update policy. */
   supersedesSources?: readonly string[];
+  /**
+   * The dates people plan by, such as when a card is due. A calendar shows
+   * each on its day, to whoever may read the record, without knowing the type.
+   */
+  dates?: readonly EntityDate[];
   /** While in one of these statuses, hold the local entries addressed by this array field read-only. */
   freezesReferences?: {
     field: string;

@@ -9,6 +9,7 @@ import {
   startOfDay,
   type CalendarSource,
 } from "./agenda";
+import { datedEntrySchema, type DatedEntry, type Days } from "./dates";
 import { DAY_MS, utcDay } from "./model";
 import { openedEventSchema } from "./opened-event";
 
@@ -33,6 +34,10 @@ export function monthFrom(month: string, months: number): string {
   return utcDay(new Date(Date.UTC(year, number - 1 + months, 1))).slice(0, 7);
 }
 
+type ShowSchema = z.ZodEnum<{ events: "events"; deadlines: "deadlines" }>;
+/** One half of what the calendar holds; both when left out. */
+export const showSchema: ShowSchema = z.enum(["events", "deadlines"]);
+
 type ListInputSchema = z.ZodObject<{
   month: z.ZodOptional<
     z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"this">]>
@@ -40,6 +45,7 @@ type ListInputSchema = z.ZodObject<{
   from: z.ZodOptional<typeof moment>;
   to: z.ZodOptional<typeof moment>;
   event: z.ZodOptional<z.ZodString>;
+  show: z.ZodOptional<ShowSchema>;
   limit: z.ZodOptional<z.ZodNumber>;
 }>;
 export const listInput: ListInputSchema = z.object({
@@ -65,6 +71,11 @@ export const listInput: ListInputSchema = z.object({
     .optional()
     .describe(
       "An event record's id, to read that event alone: open has its whole notes and the version a change needs.",
+    ),
+  show: showSchema
+    .optional()
+    .describe(
+      "Only the events, or only the deadlines and other due days of cards, opportunities and the rest. Both when left out.",
     ),
   limit: z.number().int().min(1).max(500).optional(),
 });
@@ -98,6 +109,7 @@ type ListOutputSchema = z.ZodObject<{
   from: z.ZodString;
   to: z.ZodString;
   events: z.ZodArray<typeof agendaItemSchema>;
+  dates: z.ZodArray<typeof datedEntrySchema>;
   more: z.ZodBoolean;
   calendars: z.ZodArray<CalendarSummarySchema>;
   open: z.ZodOptional<typeof openedEventSchema>;
@@ -107,6 +119,11 @@ export const listOutput: ListOutputSchema = z.object({
   from: z.string(),
   to: z.string(),
   events: z.array(agendaItemSchema),
+  dates: z
+    .array(datedEntrySchema)
+    .describe(
+      "Days other entries wait for in the window: when a card is due, an opportunity's deadline, a milestone. They take no time of day and are no events",
+    ),
   more: z.boolean().describe("Whether the window holds more than was listed"),
   calendars: z.array(calendarSummarySchema),
   open: openedEventSchema.optional().describe("The event asked for, whole"),
@@ -120,7 +137,7 @@ export const calendarList: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the calendar between two moments: each time an event happens, in order, with its day and clock times in the calendar's zone. Repeating events are listed once per occurrence. Covers the brain's own event records and, for an Admin, the calendars the brain subscribes to. Use it for what is planned, what happens on a day, and when someone is free.",
+    "Read the calendar between two moments: each time an event happens, in order, with its day and clock times in the calendar's zone, and under dates the deadlines, due days and milestones of cards, opportunities and other entries. Repeating events are listed once per occurrence. Covers the brain's own event records and, for an Admin, the calendars the brain subscribes to. Use it for what is planned or due, what happens on a day, and when someone is free, which only events decide.",
   permission: "trusted",
   input: listInput,
   output: listOutput,
@@ -169,24 +186,46 @@ export function windowOf(
   return { from, to };
 }
 
-/** The calendars' events within a window, as a reader is told them. */
-export function listingOf(
+/** The dates other entries hold within some days, and whether there are more. */
+export type ReadDates = (
+  days: Days,
+  today: string,
+) => Promise<{ entries: readonly DatedEntry[]; more: boolean }>;
+
+/** The calendars' events and the brain's dates within a window, as a reader is told them. */
+export async function listingOf(
   sources: readonly CalendarSource[],
+  readDates: ReadDates,
   input: z.output<ListInputSchema>,
   timezone: string,
   now: Date,
-): CalendarListing {
+): Promise<CalendarListing> {
   const { from, to } = windowOf(input, timezone, now);
-  const events = agendaOf(sources, { from, to, timezone }).filter(
-    ({ event }) => input.event === undefined || event === input.event,
-  );
+  const events =
+    input.show === "deadlines"
+      ? []
+      : agendaOf(sources, { from, to, timezone }).filter(
+          ({ event }) => input.event === undefined || event === input.event,
+        );
+  // One event read by itself is about that event alone.
+  const dates =
+    input.show === "events" || input.event !== undefined
+      ? { entries: [], more: false }
+      : await readDates(
+          {
+            first: dayIn(from, timezone),
+            last: dayIn(new Date(to.getTime() - 1), timezone),
+          },
+          dayIn(now, timezone),
+        );
   const limit = input.limit ?? DEFAULT_LIMIT;
   return {
     timezone,
     from: from.toISOString(),
     to: to.toISOString(),
     events: events.slice(0, limit),
-    more: events.length > limit,
+    dates: dates.entries.slice(0, limit),
+    more: events.length > limit || dates.more || dates.entries.length > limit,
     calendars: sources.map((source) => ({
       id: source.id,
       name: source.name,

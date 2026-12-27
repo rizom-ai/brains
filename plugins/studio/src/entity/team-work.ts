@@ -1,4 +1,9 @@
-import { defineEntity, z, type EntityDefinition } from "@brains/sdk/entities";
+import {
+  defineEntity,
+  z,
+  type EntityDefinition,
+  type EntityDefinitionConfig,
+} from "@brains/sdk/entities";
 import { withPersistValidator } from "@brains/sdk/internal/entity-runtime";
 
 // These records describe work. A change in a record is never permission to run it.
@@ -64,6 +69,7 @@ function record<T extends string, S extends z.ZodObject>(
   type: T,
   metadata: S,
   purpose: string,
+  dates?: EntityDefinitionConfig["dates"],
 ): EntityDefinition<T, S> {
   return withPersistValidator(
     defineEntity({
@@ -81,6 +87,7 @@ function record<T extends string, S extends z.ZodObject>(
           publish: "never",
           extract: "never",
         },
+        ...(dates && { dates }),
       },
     }),
     ({ visibility }) => {
@@ -107,10 +114,18 @@ export const assignmentEntity: EntityDefinition<
   "assignment",
   assignment,
   "A record of delegated brain work, its human coordinator and reviewed progress. Editing it does not run the brain.",
+  [
+    {
+      field: "dueDate",
+      label: "Due",
+      statuses: ["proposed", "working", "in-review"],
+    },
+  ],
 );
 export const milestoneEntity: EntityDefinition<"milestone", typeof milestone> =
   record(
     "milestone",
     milestone,
     "A dated project outcome, its coordinator and acceptance criteria.",
+    [{ field: "target", label: "Milestone", statuses: ["planned", "active"] }],
   );
