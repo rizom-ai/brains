@@ -1,5 +1,24 @@
 # @brains/studio
 
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- [#2057](https://github.com/rizom-ai/brains/pull/2057) [`d672f95`](https://github.com/rizom-ai/brains/commit/d672f9591f5e48231b3bd74950600e0b6268a5b2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards, notes and opportunities stay in their project when their file is changed outside Studio, for example in Obsidian or on the drive. Entries that had dropped out return when the brain restarts.
+
+  A project shows its own next step to everyone. Without one, an opportunity's step still shows, with the opportunity named.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1259
+  - @brains/operator-view-react@0.2.0-alpha.1259
+  - @brains/app-ui-react@0.2.0-alpha.1259
+  - @brains/brand-rizom@0.2.0-alpha.1259
+  - @brains/console-theme@0.2.0-alpha.1259
+  - @brains/contracts@0.2.0-alpha.1259
+  - @brains/document@0.2.0-alpha.1259
+  - @brains/installable@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+
 ## 0.2.0-alpha.1258
 
 ### Patch Changes
