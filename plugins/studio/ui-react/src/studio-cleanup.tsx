@@ -2,6 +2,7 @@
 import { Button, ConfirmDialog } from "@brains/app-ui-react";
 import {
   Fragment,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -19,17 +20,47 @@ import { cleanupStyles as s } from "./studio-cleanup.styles";
 import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
 import { headStyles } from "./studio-page-head.styles";
 
-const date = (value: string | number): string =>
-  new Date(value).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const timestamp = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "medium",
+});
 const moment = (value: string | number): string =>
-  new Date(value).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  timestamp.format(new Date(value));
+type CleanupFile = CleanupCopy["older"];
+const fileLabel = (file: CleanupFile): string =>
+  `${file.title} · ${moment(file.created)}`;
+
+/** Two renders can even share a second. Keep the same distinguishing name
+ * from selection through results, without counting a shared replacement twice. */
+function distinguishFiles(page: CleanupPage): CleanupPage {
+  const ids = new Map<string, Set<string>>();
+  for (const file of [
+    ...page.copies.flatMap(({ older, newer }) => [older, newer]),
+    ...page.protected.map(({ file }) => file),
+  ]) {
+    const label = fileLabel(file);
+    const matches = ids.get(label) ?? new Set<string>();
+    matches.add(file.id);
+    ids.set(label, matches);
+  }
+  const named = (file: CleanupFile): CleanupFile =>
+    (ids.get(fileLabel(file))?.size ?? 0) > 1
+      ? { ...file, title: `${file.title} (${file.id})` }
+      : file;
+  return {
+    ...page,
+    copies: page.copies.map(({ older, newer, ticket }) => ({
+      ticket,
+      older: named(older),
+      newer: named(newer),
+    })),
+    protected: page.protected.map(({ file, uses }) => ({
+      file: named(file),
+      uses,
+    })),
+  };
+}
+
 const quantity = (n: number, one: string, many = one + "s"): string =>
   `${n} ${n === 1 ? one : many}`;
 const detail = css("", s.detail);
@@ -37,10 +68,14 @@ interface Choice {
   ticket: string;
   label: string;
 }
-interface Review {
-  items: Choice[];
-  attempt: boolean;
-}
+type Review =
+  | { kind: "copies" | "attempt"; items: Choice[] }
+  | {
+      kind: "retry";
+      ticket: string;
+      details?: { summary: string; preview: string };
+    };
+type OpenReview = (value: Review, trigger: HTMLButtonElement) => void;
 
 function Comparison({
   copy,
@@ -62,6 +97,7 @@ function Comparison({
           </p>
           <a
             href={studioDocumentsPath(basePath, file.id)}
+            aria-label={`Open ${fileLabel(file)}, ${file === copy.older ? "older copy" : "newer copy kept"}`}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -80,7 +116,7 @@ function Copies({
 }: {
   copies: CleanupCopy[];
   basePath: string;
-  review: (value: Review) => void;
+  review: OpenReview;
 }): ReactElement {
   const [picked, setPicked] = useState(new Set<string>());
   const [compare, setCompare] = useState<string>();
@@ -154,8 +190,7 @@ function Copies({
           const { older, newer, ticket } = copy;
           const pickedHere = picked.has(ticket);
           const show = compare === ticket;
-          const sameDay = date(older.created) === date(newer.created);
-          const showDate = sameDay ? moment : date;
+          const label = fileLabel(older);
           return (
             <Fragment key={ticket}>
               <div className={css("", s.row, pickedHere && s.selected)}>
@@ -164,7 +199,7 @@ function Copies({
                     type="checkbox"
                     className={css("", s.check)}
                     checked={pickedHere}
-                    aria-label={`Select ${older.title}, ${moment(older.created)}`}
+                    aria-label={`Select ${label}`}
                     onChange={() => {
                       const next = new Set(picked);
                       if (pickedHere) next.delete(ticket);
@@ -180,17 +215,17 @@ function Copies({
                 </label>
                 <span className={css("", s.date)}>
                   <span className={css("", s.narrow)}>Older: </span>
-                  {showDate(older.created)}
+                  {moment(older.created)}
                 </span>
                 <span className={css("", s.date, s.keep)}>
                   ✓ <span className={css("", s.narrow)}>Keep: </span>
-                  {showDate(newer.created)}
+                  {moment(newer.created)}
                 </span>
                 <div className={css("", s.compare)}>
                   <Button
                     variant="ghost"
                     aria-expanded={show}
-                    aria-label={`${show ? "Close comparison for" : "Compare"} ${older.title}`}
+                    aria-label={`${show ? "Close comparison for" : "Compare"} ${label}`}
                     onClick={() => setCompare(show ? undefined : ticket)}
                   >
                     {show ? "Close" : "Compare"}
@@ -214,14 +249,17 @@ function Copies({
           </div>
           <Button
             disabled={!checked.length}
-            onClick={() =>
-              review({
-                attempt: false,
-                items: checked.map(({ ticket, older }) => ({
-                  ticket,
-                  label: `${older.title} · ${moment(older.created)}`,
-                })),
-              })
+            onClick={(event) =>
+              review(
+                {
+                  kind: "copies",
+                  items: checked.map(({ ticket, older }) => ({
+                    ticket,
+                    label: fileLabel(older),
+                  })),
+                },
+                event.currentTarget,
+              )
             }
           >
             Review removal →
@@ -236,12 +274,10 @@ function OtherTasks({
   page,
   basePath,
   review,
-  retry,
 }: {
-  retry: (ticket: string) => void;
   page: CleanupPage;
   basePath: string;
-  review: (value: Review) => void;
+  review: OpenReview;
 }): ReactElement {
   const [attempts, showAttempts] = useState(false);
   const [protectedFiles, showProtected] = useState(false);
@@ -287,7 +323,12 @@ function OtherTasks({
                       <Button
                         variant="outline"
                         aria-label={`Retry ${label}`}
-                        onClick={() => retry(a.ticket)}
+                        onClick={(event) =>
+                          review(
+                            { kind: "retry", ticket: a.ticket },
+                            event.currentTarget,
+                          )
+                        }
                       >
                         Retry
                       </Button>
@@ -295,11 +336,14 @@ function OtherTasks({
                     <Button
                       variant="outline"
                       aria-label={`Remove entry ${label}`}
-                      onClick={() =>
-                        review({
-                          attempt: true,
-                          items: [{ ticket: a.ticket, label }],
-                        })
+                      onClick={(event) =>
+                        review(
+                          {
+                            kind: "attempt",
+                            items: [{ ticket: a.ticket, label }],
+                          },
+                          event.currentTarget,
+                        )
                       }
                     >
                       Remove entry
@@ -334,9 +378,7 @@ function OtherTasks({
           {protectedFiles &&
             page.protected.map(({ file, uses }) => (
               <div key={file.id} className={css("", s.item)}>
-                <strong>
-                  {file.title} · {moment(file.created)}
-                </strong>
+                <strong>{fileLabel(file)}</strong>
                 {uses.length ? (
                   <ul>
                     {uses.map((entry) => (
@@ -380,11 +422,12 @@ export default function StudioCleanup({
   const [refresh, setRefresh] = useState(0);
   const [page, setPage] = useState<CleanupPage>();
   const [review, setReview] = useState<Review>();
-  const [retry, setRetry] = useState<{
-    ticket: string;
-    summary: string;
-    preview: string;
-  }>();
+  const returnFocus = useRef<HTMLButtonElement | null>(null);
+  const openReview: OpenReview = (value, trigger) => {
+    if (review) return;
+    returnFocus.current = trigger;
+    setReview(value);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [results, setResults] = useState<string[]>([]);
@@ -395,7 +438,7 @@ export default function StudioCleanup({
     setPage(undefined);
     void api.cleanupPage(offset, controller.signal).then(
       (value) => {
-        if (!controller.signal.aborted) setPage(value);
+        if (!controller.signal.aborted) setPage(distinguishFiles(value));
       },
       () => {
         if (!controller.signal.aborted) setError(true);
@@ -404,38 +447,59 @@ export default function StudioCleanup({
     return (): void => controller.abort();
   }, [api, offset, refresh]);
   useEffect(() => {
+    if (!review) {
+      returnFocus.current?.focus();
+      returnFocus.current = null;
+    }
+  }, [review]);
+  useEffect(() => {
     if (results.length) result.current?.focus();
   }, [results]);
-  const reload = (start: number): void => {
+  const reload = useCallback((start: number): void => {
     setPage(undefined);
     setOffset(start);
     setRefresh((x) => x + 1);
-  };
-  async function retryAttempt(ticket: string, confirm = false): Promise<void> {
-    if (busy) return;
+  }, []);
+  useEffect(() => {
+    if (review?.kind !== "retry" || review.details) return;
+    // A cancelled preview must not reopen over a later review, even for the same ticket.
+    let cancelled = false;
+    void api.reviewCleanupRetry(review.ticket).then(
+      (details) => {
+        if (!cancelled) setReview({ ...review, details });
+      },
+      () => {
+        if (cancelled) return;
+        setReview(undefined);
+        setResults([
+          "This attempt can’t be retried. Check the original notes.",
+        ]);
+        reload(0);
+      },
+    );
+    return (): void => {
+      cancelled = true;
+    };
+  }, [api, review, reload]);
+  async function retryAttempt(): Promise<void> {
+    if (review?.kind !== "retry" || !review.details || busy) return;
     setBusy(true);
     try {
-      if (!confirm) {
-        setRetry({ ticket, ...(await api.reviewCleanupRetry(ticket)) });
-        return;
-      }
-      await api.retryCleanup(ticket);
+      await api.retryCleanup(review.ticket);
       setResults(["Retry queued. The refined note is not ready yet."]);
     } catch {
       // A lost confirmation response may mean a paid retry is already queued. Never resend it automatically.
       setResults([
-        confirm
-          ? "Couldn’t confirm whether the retry started. Check before trying again."
-          : "This attempt can’t be retried. Check the original notes.",
+        "Couldn’t confirm whether the retry started. Check before trying again.",
       ]);
     } finally {
       setBusy(false);
+      setReview(undefined);
+      reload(0);
     }
-    setRetry(undefined);
-    reload(0);
   }
   async function remove(): Promise<void> {
-    if (!review || busy) return;
+    if (!review || review.kind === "retry" || busy) return;
     setBusy(true);
     try {
       const response = await api.removeCleanup(
@@ -509,7 +573,7 @@ export default function StudioCleanup({
             <Copies
               copies={page.copies}
               basePath={basePath}
-              review={setReview}
+              review={openReview}
             />
           ) : (
             !page.attempts.length && (
@@ -522,12 +586,7 @@ export default function StudioCleanup({
               </div>
             )
           )}
-          <OtherTasks
-            page={page}
-            basePath={basePath}
-            review={setReview}
-            retry={(ticket) => void retryAttempt(ticket)}
-          />
+          <OtherTasks page={page} basePath={basePath} review={openReview} />
           {(offset > 0 || page.more) && (
             <nav aria-label="Cleanup pages" className={css("", s.bar)}>
               <Button
@@ -558,38 +617,46 @@ export default function StudioCleanup({
           </details>
         </>
       )}
-      {retry && (
+      {review?.kind === "retry" && (
         <ConfirmDialog
           mark="↻"
           title="Retry this refinement?"
           titleId="cleanup-retry"
           pending={busy}
           cancelLabel="Cancel"
-          confirmLabel="Queue retry"
-          onCancel={() => setRetry(undefined)}
-          onConfirm={() => void retryAttempt(retry.ticket, true)}
+          confirmLabel={review.details ? "Queue retry" : null}
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void retryAttempt()}
         >
-          <p>{retry.summary}</p>
-          <div className={css("", s.list)}>
-            {retry.preview.split("\n").map((line, i) => (
-              <div key={i}>{line}</div>
-            ))}
+          <div aria-live="polite">
+            {review.details ? (
+              <>
+                <p>{review.details.summary}</p>
+                <div className={css("", s.list)}>
+                  {review.details.preview.split("\n").map((line, i) => (
+                    <div key={i}>{line}</div>
+                  ))}
+                </div>
+                <p>This uses the current notes and may incur AI charges.</p>
+              </>
+            ) : (
+              <p>Checking the original request…</p>
+            )}
           </div>
-          <p>This uses the current notes and may incur AI charges.</p>
         </ConfirmDialog>
       )}
-      {review && (
+      {review && review.kind !== "retry" && (
         <ConfirmDialog
           mark="!"
           titleId="cleanup-confirmation"
           title={
-            review.attempt
+            review.kind === "attempt"
               ? "Remove this empty entry?"
               : `Remove ${quantity(review.items.length, "older file")}?`
           }
           cancelLabel="Cancel"
           confirmLabel={
-            review.attempt
+            review.kind === "attempt"
               ? "Remove entry"
               : `Remove ${quantity(review.items.length, "file")}`
           }
@@ -599,7 +666,7 @@ export default function StudioCleanup({
           onConfirm={() => void remove()}
         >
           <p>
-            {review.attempt
+            {review.kind === "attempt"
               ? "Only the empty entry will be removed. Your source material stays."
               : "Only these older copies will be removed. The newer files and source documents stay."}
           </p>
