@@ -54,6 +54,7 @@ export interface WorkspaceActions {
   ) => Promise<LifecycleStepResult>;
   performDeclarativeAction: (
     action: RuntimeOperatorActionControl,
+    pageId?: string,
   ) => Promise<unknown>;
 }
 
@@ -162,28 +163,28 @@ export function useWorkspaceActions(
 
   const api = useStudioApi();
   const performDeclarativeAction = useCallback(
-    async (action: RuntimeOperatorActionControl): Promise<unknown> => {
-      if (!activeWorkspaceId) {
+    async (
+      action: RuntimeOperatorActionControl,
+      pageId = activeWorkspaceId,
+    ): Promise<unknown> => {
+      if (!pageId) {
         throw new Error("Declarative workspace is unavailable");
       }
       try {
         const principal = studioPrincipalId();
         const result = await declarativeWorkspaceActionMutation
           .mutateAsync({
-            workspaceId: activeWorkspaceId,
+            workspaceId: pageId,
             action,
           })
           .catch(async (error: unknown) => {
-            if (
-              activeWorkspaceId !== "action-board:board" ||
-              action.actionId !== "reword"
-            )
+            if (pageId !== "action-board:board" || action.actionId !== "reword")
               throw error;
             await checkCardSave(api, action, principal, error);
             return {};
           });
         if (action.invocation?.mode !== "prepare")
-          await invalidateAfterWorkspaceAction(queryClient, activeWorkspaceId);
+          await invalidateAfterWorkspaceAction(queryClient, pageId);
         return result;
       } finally {
         declarativeWorkspaceActionMutation.reset();

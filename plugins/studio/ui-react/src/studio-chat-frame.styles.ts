@@ -8,6 +8,8 @@ export const chatFrameStyles: Record<
   | "root"
   | "frame"
   | "room"
+  | "withPage"
+  | "pageHidden"
   | "threadHidden"
   | "phoneGoneFlex"
   | "starters"
@@ -81,6 +83,13 @@ export const chatFrameStyles: Record<
     minWidth: 0,
     overflow: "hidden",
   },
+  withPage: {
+    gridTemplateColumns: {
+      default: "minmax(0, 1fr) minmax(360px, 36%)",
+      "@media (max-width: 900px)": "minmax(0,1fr)",
+    },
+  },
+  pageHidden: { display: "none" },
   threadHidden: {
     display: {
       default: "flex",
