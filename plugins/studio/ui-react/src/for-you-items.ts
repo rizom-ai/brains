@@ -120,7 +120,45 @@ export function forYouItems({
         ]
       : [];
   });
-  return [decisions, asks, promises, briefing(plan), matches, answers]
+  const replies = (plan?.replies ?? []).flatMap((r): ForYouItem[] => {
+    const room = heard.get(r.roomId);
+    return room?.directRecipient === r.recipient
+      ? [
+          {
+            key: `reply:${r.roomId}/${r.id}`,
+            title: `${room.name} replied`,
+            detail: "Open the reply to your request",
+            at: r.at,
+            url: studioRoomPath(r.roomId, r.id),
+          },
+        ]
+      : [];
+  });
+  const follow = plan?.monitoring;
+  const changes: ForYouItem[] =
+    follow?.changed && follow.session && follow.expires > Date.now()
+      ? [
+          {
+            key: `evidence:${follow.id}/${follow.changed}`,
+            title: "Project evidence changed",
+            detail: follow.requirements?.length
+              ? `Recheck requirements ${follow.requirements.join(", ")} in Chat`
+              : "Check the requirements again in Chat",
+            url: studioChatWorkspacePath("", follow.session),
+            at: follow.changed,
+          },
+        ]
+      : [];
+  return [
+    decisions,
+    replies,
+    changes,
+    asks,
+    promises,
+    briefing(plan),
+    matches,
+    answers,
+  ]
     .flatMap((items) => [...items].sort((a, b) => b.at - a.at))
     .filter(({ key }) => !done.has(key));
 }

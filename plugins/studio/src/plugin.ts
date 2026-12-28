@@ -257,18 +257,37 @@ const studioService = defineServicePlugin(
       const assignments = new RoomAssignments(vault);
       const roomPreferences = vault ? new RoomPreferences(vault) : undefined;
       const roomPlan = vault
-        ? new RoomPlan(vault, (principal, id) =>
-            projectFacts(
-              context,
-              () =>
-                definitionSource?.getEffectiveSnapshot() ?? {
-                  groupings: {},
-                  issues: [],
-                  excludedTypes: [],
-                },
-              principal,
-              id,
-            ),
+        ? new RoomPlan(
+            vault,
+            (principal, id, evidence) =>
+              projectFacts(
+                context,
+                () =>
+                  definitionSource?.getEffectiveSnapshot() ?? {
+                    groupings: {},
+                    issues: [],
+                    excludedTypes: [],
+                  },
+                principal,
+                id,
+                evidence,
+              ),
+            async (owner, session) => {
+              const chat = await runtime.conversations.get(session);
+              if (
+                chat?.interfaceType !== "web-chat" ||
+                chat.personId !== owner.personId
+              )
+                return false;
+              const meta = z
+                .record(z.string(), z.unknown())
+                .safeParse(
+                  typeof chat.metadata === "string"
+                    ? JSON.parse(chat.metadata)
+                    : chat.metadata,
+                );
+              return meta.success && meta.data["sharedWith"] == null;
+            },
           )
         : undefined;
       if (vault && !runtime.executionOnly) {

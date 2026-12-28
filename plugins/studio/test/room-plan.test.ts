@@ -24,6 +24,83 @@ const room: Room = {
   ],
 };
 const owner = { userId: "ada", personId: "p" };
+it("binds requests to a private conversation, exact audience and receipt, never retrying an uncertain send", async () => {
+  let allowed = true;
+  const plan = new RoomPlan(
+    vault(),
+    undefined,
+    async (_, session) => allowed && session === "chat",
+  );
+  const maria = { id: "@m", name: "Maria" };
+  const dm: Room = {
+    ...room,
+    kind: "person",
+    directRecipient: maria.id,
+    people: [{ id: "@me", name: "Me", is: "you" }, maria],
+  };
+  const input = {
+    kind: "prepare",
+    session: "chat",
+    roomId: room.id,
+    recipient: maria.id,
+    text: "Budget?",
+  } as const;
+  const prepared = await plan.request(owner, [dm], input);
+  if (!prepared?.proposal) throw new Error("No proposal");
+  const send = {
+    kind: "send",
+    session: "chat",
+    id: prepared.proposal.id,
+  } as const;
+  let sent = 0;
+  const deliver = async (): Promise<string> => {
+    sent++;
+    return "$receipt";
+  };
+  expect(await plan.request(owner, [room], send, deliver)).toBeNull();
+  expect(
+    await plan.request(
+      owner,
+      [{ ...dm, people: [...dm.people, { id: "eve", name: "Eve" }] }],
+      send,
+      deliver,
+    ),
+  ).toBeNull();
+  expect(
+    await plan.request({ ...owner, userId: "bob" }, [dm], send, deliver),
+  ).toBeNull();
+  allowed = false;
+  expect(await plan.request(owner, [dm], send, deliver)).toBeNull();
+  allowed = true;
+  expect(sent).toBe(0);
+  await Promise.all([
+    plan.request(owner, [dm], send, deliver),
+    plan.request(owner, [dm], send, deliver),
+  ]);
+  expect(sent).toBe(1);
+  const reply = {
+    id: "r",
+    from: maria.id,
+    sentAt: Date.now(),
+    preview: "OK",
+    mentioned: false,
+    fresh: true,
+    replyTo: "$receipt",
+  };
+  expect(
+    (await plan.change(owner, [dm], { kind: "read" }))?.replies,
+  ).toBeUndefined();
+  expect(
+    (await plan.change(owner, [{ ...dm, recent: [reply] }], { kind: "read" }))
+      ?.replies?.[0]?.id,
+  ).toBe("r");
+  const next = await plan.request(owner, [dm], input);
+  if (!next?.proposal) throw new Error("No proposal");
+  const retry = { ...send, id: next.proposal.id };
+  await plan.request(owner, [dm], retry, async () => undefined);
+  expect(await plan.request(owner, [dm], retry, deliver)).toBeNull();
+  expect(sent).toBe(1);
+});
 it("prepares private editions without a room, rechecks access and lets stop win against a delayed check", async () => {
   const p = {
     ...owner,
@@ -45,6 +122,45 @@ it("prepares private editions without a room, rechecks access and lets stop win 
   const store = vault();
   const plan = new RoomPlan(store, async () => (denied ? null : rows));
   const now = Date.parse("2026-02-01");
+  const following = new RoomPlan(
+    vault(),
+    async () => rows,
+    async () => true,
+  );
+  await following.change(
+    p,
+    [],
+    {
+      kind: "monitor",
+      project: "work",
+      revision: 0,
+      first: now + 1000,
+      weekly: now + 1000,
+      follow: {
+        session: "chat",
+        sources: [{ entityType: "action-item", id: "a", requirements: [2, 3] }],
+      },
+    },
+    now,
+  );
+  expect((await following.view(p, [])).monitoring?.changed).toBeUndefined();
+  for (const row of rows) row.updated = "2026-01-02";
+  await following.monitor(p, now + 1000);
+  expect((await following.view(p, [])).monitoring).toMatchObject({
+    changed: now + 1000,
+    requirements: [2, 3],
+  });
+  await following.monitor(p, now + 1000000);
+  expect((await following.view(p, [])).monitoring?.changed).toBe(now + 1000);
+  rows.push({
+    id: "new",
+    entityType: "note",
+    updated: "today",
+    frontmatter: { status: "new" },
+  });
+  await following.monitor(p, now + 2000000);
+  expect((await following.view(p, [])).monitoring?.changed).toBe(now + 2000000);
+  rows.pop();
   const start = await plan.change(
     p,
     [],

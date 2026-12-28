@@ -1,14 +1,41 @@
 import { z } from "@brains/utils/zod";
 import { askSchema, type RoomAsk } from "./room-asks";
 import { monitorSchema, scheduleSchema, type Monitor } from "./project-monitor";
+import { proposal, reply, type Proposal } from "./chat-request";
 const revision = z.number().int().nonnegative();
 const roomId = z.string().min(1).max(500);
+export const followSchema: z.ZodType<{
+  session: string;
+  sources: {
+    entityType: string;
+    id: string;
+    updated?: string | undefined;
+    requirements?: number[] | undefined;
+  }[];
+}> = z.strictObject({
+  session: roomId,
+  sources: z
+    .array(
+      z.strictObject({
+        entityType: z.string().min(1).max(60),
+        id: roomId,
+        updated: z.string().max(80).optional(),
+        requirements: z
+          .array(z.number().int().min(1).max(30))
+          .max(30)
+          .optional(),
+      }),
+    )
+    .min(1)
+    .max(41),
+});
 export type PlanAction =
   | { kind: "read" }
   /** Take something off their list, or put it back. */
   | { kind: "done"; key: string; on: boolean }
   | {
       kind: "monitor";
+      follow?: z.infer<typeof followSchema> | undefined;
       revision: number;
       project: string;
       first: number;
@@ -36,6 +63,7 @@ export const planAction: z.ZodType<PlanAction> = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     kind: z.literal("monitor"),
+    follow: followSchema.optional(),
     revision,
     project: z.string().min(1).max(160),
     first: z.number().int().positive(),
@@ -107,6 +135,8 @@ export const ruleSchema: z.ZodType<Rule> = z.object({
   skipped: z.boolean().optional(),
 });
 export interface PlanView {
+  proposal?: Proposal | undefined;
+  replies?: z.infer<typeof reply>[] | undefined;
   monitoring?:
     | (Pick<
         Monitor,
@@ -114,6 +144,9 @@ export interface PlanView {
       > & {
         /** When the latest daily briefing was prepared, once there is one. */
         ready?: number | undefined;
+        changed?: number | undefined;
+        requirements?: number[] | undefined;
+        session?: string | undefined;
       })
     | undefined;
   report?: Monitor | undefined;
@@ -128,9 +161,18 @@ export interface PlanView {
 }
 export const planView: z.ZodType<PlanView> = z.object({
   monitoring: scheduleSchema
-    .and(z.object({ ready: z.number().optional() }))
+    .and(
+      z.object({
+        ready: z.number().optional(),
+        changed: z.number().optional(),
+        requirements: z.number().array().optional(),
+        session: roomId.optional(),
+      }),
+    )
     .optional(),
   report: monitorSchema.optional(),
+  proposal: proposal.optional(),
+  replies: reply.array().optional(),
   revision,
   profile: z.string(),
   rules: ruleSchema.array(),

@@ -357,6 +357,12 @@ Room results stay private by default. **Save as review** copies reviewed text fr
 
 ## Coordinating work in rooms and Projects
 
+After a review in private Studio Chat or Project Conversation:
+
+- **Prepare request** opens a proposed question. Choose a joined one-to-one conversation, edit the words, then review the exact recipient and message. Only **Send** delivers it. Review expires after ten minutes. If delivery is uncertain, check the conversation before trying again. For seven days, explicit replies in the room’s recent messages can appear in Chat and **For you**. A reply is not a commitment.
+- **Work on draft** opens checked application sections in a private Canvas. It never replaces an open canvas or edits the opportunity. Check referenced versions, or select text to review a rewrite. A new project review does not incorporate your Canvas edits automatically.
+- **Follow this** offers the existing 28-day private project monitor, with daily and weekly briefings. **Start following** checks the selected sources and membership every 15 minutes. A change flags affected requirements for another look; it does not decide whether they are met. One project at a time, up to 500 contributors. **Stop following this** ends the checks.
+
 Under [Ask privately](#ask-privately), **Who promised what?** finds possible promises and unanswered questions. Expand one to check its source. **Copy reminder** prepares a draft, not a delivery. A response may be outside the recent messages. For an action, choose **Review as task** to edit the wording, project, due date and owner in the shared task form. Only submitting creates a task. The message link and excerpt are not attached; remove private details from the proposed title before sharing.
 
 To work on something with the brain together, agree on the question in the room. One person asks it under **Ask privately**. In a local team room, **Share with the room** lets that person edit and post a progress message or result. Confirm the exact text for everyone in the named room. If the brain finishes while you edit, your text stays and you can start again from the answer. A later update from the same open panel replies in that thread. Teammates can discuss it there. Closing the panel loses the thread shortcut, not posted messages. Clearing private work does not retract posts. There is no automatic sharing, shared control of the private run or update button in connected or cross-team rooms.
