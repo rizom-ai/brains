@@ -6,7 +6,7 @@ import { getFileHistory, showFileAtCommit } from "./git-history";
 import { initializeGitRepository } from "./git-init";
 import type { GitNetwork } from "./git-stall";
 import type { OwnerGitTarget } from "../owner-git-policy";
-import { pullGitChanges } from "./git-pull";
+import { commitWithoutPull, pullGitChanges } from "./git-pull";
 import { purgeDeletedHistory } from "./git-purge";
 import { acknowledgePullConflicts } from "./pull-conflict-spool";
 import {
@@ -144,6 +144,10 @@ export class CheckoutOperationExecutor {
    * stalled to the role waiting on it while transferring perfectly well.
    */
   #netFor(runOptions: OperationRunOptions): GitNetwork {
+    // The one way to the network, so local history can never take it.
+    if (!this.#options.remoteUrl) {
+      throw new Error("This Brain has no remote to sync its content with");
+    }
     return {
       baseDir: this.#options.dataDir,
       timeoutMs: this.#options.timeoutMs,
@@ -241,14 +245,16 @@ export class CheckoutOperationExecutor {
         if (status.hasChanges) {
           await commitGitChanges(this.#client, logger);
         }
-        await pushGitChanges(
-          logger,
-          branch,
-          this.#netFor(runOptions),
-          runOptions.signal,
-        );
+        if (remoteUrl) {
+          await pushGitChanges(
+            logger,
+            branch,
+            this.#netFor(runOptions),
+            runOptions.signal,
+          );
+        }
         return {
-          pushed: true,
+          pushed: remoteUrl.length > 0,
           checkpoint: await getConfirmedReconciliationCheckpoint(
             this.#client,
             this.identity,
@@ -258,6 +264,9 @@ export class CheckoutOperationExecutor {
       }
 
       case "pull":
+        if (!remoteUrl) {
+          return commitWithoutPull(this.#client, logger, this.#options.dataDir);
+        }
         return pullGitChanges(
           this.#client,
           logger,

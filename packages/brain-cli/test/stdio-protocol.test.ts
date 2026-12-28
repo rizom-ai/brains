@@ -290,7 +290,13 @@ describe("brain start on a brain that serves MCP over stdio", () => {
     const migrate = fakeChild();
     const web = fakeChild();
     const worker = fakeChild();
-    const { spawned, spawnImpl } = recordingSpawn([migrate, web, worker]);
+    const broker = fakeChild();
+    const { spawned, spawnImpl } = recordingSpawn([
+      migrate,
+      broker,
+      web,
+      worker,
+    ]);
     const signals = fakeSignals();
     const stdout = spyOn(console, "log").mockImplementation(() => {});
     const stderr = spyOn(console, "error").mockImplementation(() => {});
@@ -309,11 +315,13 @@ describe("brain start on a brain that serves MCP over stdio", () => {
       await Bun.sleep(0);
       migrate.emit("close", 0, null);
       await Bun.sleep(0);
+      broker.emit("message", { type: "broker-ready" });
       web.emit("message", { type: "runtime-ready" });
       worker.emit("message", { type: "worker-ready" });
       signals.emit("SIGTERM");
       worker.emit("close", null, "SIGTERM");
       web.emit("close", null, "SIGTERM");
+      broker.emit("close", null, "SIGTERM");
       expect(await started).toEqual({ success: true });
 
       return {
@@ -340,6 +348,10 @@ describe("brain start on a brain that serves MCP over stdio", () => {
         stdio: ["ignore", 2, 2],
       },
       {
+        args: ["/tmp/brain.js", "start", "--child=git-broker"],
+        stdio: KEPT_OFF_THE_STREAM,
+      },
+      {
         args: ["/tmp/brain.js", "start", "--child=web"],
         stdio: OWNS_THE_STREAM,
       },
@@ -350,7 +362,11 @@ describe("brain start on a brain that serves MCP over stdio", () => {
     ]);
     expect(readyLines).toEqual({
       stdout: [],
-      stderr: ["Brain web runtime ready", "Brain worker runtime ready"],
+      stderr: [
+        "Brain git-broker runtime ready",
+        "Brain web runtime ready",
+        "Brain worker runtime ready",
+      ],
     });
   });
 
@@ -362,6 +378,7 @@ describe("brain start on a brain that serves MCP over stdio", () => {
     const { spawned, readyLines } = await superviseOnce();
     expect(spawned.map(({ stdio }) => stdio)).toEqual([
       ["ignore", 2, 2],
+      KEPT_OFF_THE_STREAM,
       OWNS_THE_STREAM,
       KEPT_OFF_THE_STREAM,
     ]);
@@ -380,9 +397,14 @@ describe("brain start on a brain that serves MCP over stdio", () => {
       "inherit",
       OWNS_THE_STREAM,
       OWNS_THE_STREAM,
+      OWNS_THE_STREAM,
     ]);
     expect(readyLines).toEqual({
-      stdout: ["Brain web runtime ready", "Brain worker runtime ready"],
+      stdout: [
+        "Brain git-broker runtime ready",
+        "Brain web runtime ready",
+        "Brain worker runtime ready",
+      ],
       stderr: [],
     });
   });

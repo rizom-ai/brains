@@ -127,6 +127,19 @@ export async function pullGitChanges(
   }
 }
 
+/**
+ * A pull without a remote: what the directory holds is committed, and the
+ * remote texts of an earlier merge still wait to be recorded.
+ */
+export async function commitWithoutPull(
+  git: SimpleGit,
+  logger: Logger,
+  baseDir: string,
+): Promise<PullResult> {
+  await commitGitChanges(git, logger);
+  return withUnacknowledgedConflicts({ files: [] }, baseDir);
+}
+
 /** What a pull attempt knew before it failed. */
 interface PullAttempt {
   git: SimpleGit;

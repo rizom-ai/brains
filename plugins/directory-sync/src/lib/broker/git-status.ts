@@ -19,9 +19,11 @@ export async function getGitStatus(
     } catch {
       // No commits yet
     }
+    // Without a remote nothing is ahead or behind, whatever branch of a
+    // former one the checkout still tracks.
     const divergence = remoteUrl
       ? await getExplicitRemoteDivergence(git, branch)
-      : undefined;
+      : { ahead: 0, behind: 0 };
     return {
       isRepo: true,
       hasChanges: !status.isClean(),
@@ -30,7 +32,7 @@ export async function getGitStatus(
       branch: status.current ?? branch,
       lastCommit,
       remote: remoteUrl || undefined,
-      connected: !(await awaitsRepository(dataDir)),
+      connected: !remoteUrl || !(await awaitsRepository(dataDir)),
       files: status.files.map((f) => ({
         path: f.path,
         status: f.working_dir + f.index,

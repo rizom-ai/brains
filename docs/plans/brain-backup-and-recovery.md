@@ -143,7 +143,7 @@ The fleet provisioner does not establish a snapshot-capable filesystem, and [Het
 
 **Fleet size and cost:** the latest predeploy snapshots of 15 fleet brains total about 850 MB, the largest 202 MB. At 1.8 times that size, 30 nightly copies come to about 45 GB, under $1 a month on R2. A capture can hold more than a predeploy snapshot, so check the first real uploads.
 
-**Without a content repository a brain makes no Git commits.** With the `git` setting removed from `brain.yaml`, edits still reach the files, but the checkout stops at its last commit. Decide whether brains without a repository need local file history before removing any repository.
+**Without a content repository a brain keeps local Git history.** With the `git` setting removed from `brain.yaml`, it goes on committing in the same checkout and never contacts the former repository. Backups hold that history, since they include `.git`. See [History without a repository](../directory-sync-git.md#local-history).
 
 **If upload fails:** keep the last verified point until its normal expiry, retry boundedly from staging and alert. A local snapshot is not off-server protection. Do not weaken the existing deploy gate. Litestream is an optional later experiment for shorter loss windows: test libSQL/WAL compatibility and restore across files first. Independent streams alone cannot establish a whole-brain recovery point.
 

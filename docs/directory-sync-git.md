@@ -2,7 +2,7 @@
 
 Start with a private repository. Its readers can see files and history outside Studio’s access rules, including Restricted material. Git is not a [full backup](./guides/self-hosting.md#back-up-and-recover-a-local-brain).
 
-[Connect a repository in Studio](#connect-a-private-github-repository-in-studio) · [Resolve conflicting edits](#conflict-resolution) · [Check why the site still shows old text](./troubleshooting.md#old-site)
+[Keep history without a repository](#local-history) · [Connect a repository in Studio](#connect-a-private-github-repository-in-studio) · [Resolve conflicting edits](#conflict-resolution) · [Check why the site still shows old text](./troubleshooting.md#old-site)
 
 ## Mental model
 
@@ -16,6 +16,44 @@ Brain DB  <->  brain-data/ files  <->  git remote
 - **Git sync** means normal git operations around the sync directory, usually `brain-data/`.
 
 The sync directory is the git working tree. The Brain database is another view of that same content.
+
+## <a name="local-history"></a>History without a repository
+
+A brain with no `git` setting keeps the history of its content on its own server. The content directory is a Git checkout there too, with commits and no remote. It needs no token and no network.
+
+```text
+entry saved, changed or deleted in the brain
+  -> its file is written or removed, and the change is committed
+file changed by hand in the directory
+  -> committed by the next periodic sync, Sync now or commit
+```
+
+`directory-sync_history` reads the earlier versions of an entry. `directory-sync_status` reports `git.localHistory` with the branch and last commit, and **Content sync** in Studio shows the remote as none. A deleted entry leaves its file's earlier versions in the history, except for types whose [deleted files are purged](#purging-deleted-files-from-history).
+
+This history lives on the same disk as the brain. It is not a [backup](./guides/self-hosting.md#back-up-and-recover-a-local-brain), but backups include it.
+
+**Taking the `git` setting out** of a brain that had one: remove `plugins.directory-sync.git` from `brain.yaml` and restart. The brain commits what was not committed yet, and goes on with the same history on the same branch. It never contacts the former repository again. The checkout still names it as `origin`; nothing uses that.
+
+**Adding a `git` setting** to a brain with local history is a first connection:
+
+```text
+the repository is empty
+  -> it receives the whole local history
+the repository holds the history this one came from
+  -> the two are merged; the local commits are pushed with the brain's next change
+the repository holds other content
+  -> refused, unless whenBothHaveContent says which side to keep
+files were purged from the local history since
+  -> refused in the same way, because the repository still holds them
+```
+
+If `git.branch` is another branch than the local history is on, the history moves to that branch. When a branch of that name in the checkout holds other commits, the brain does not start and the error names both branches; nothing is changed.
+
+**When no history is kept**, the brain runs on its files alone, as it does without a checkout:
+
+- The content directory holds a Git repository the brain did not make, such as a vault you keep in Git yourself, or its checkout is on no branch. The brain leaves it alone. The reason is shown under **Content sync**, in `directory-sync_status` (`git.noHistory`) and in the `directory-sync:git-connection` check of `/health/operate`.
+- The content directory contains the brain's own directory (`syncPath: .`).
+- `ownerGit` is set and no repository is connected in Studio yet.
 
 ## Connect a private GitHub repository in Studio
 
@@ -31,6 +69,8 @@ plugins:
 1. Make a separate, full-state backup. Create a **private, empty** repository, without a README, license or initial commit. Limit access: **repository readers can see restricted files and history, regardless of Brain permissions**. Repository writers can change or delete content in the Brain. Git sync isn't a website visibility setting or a complete backup.
 2. As an admin, open **Brain → Services → Connections → Add connection → GitHub**. Enter the approved name with matching case, a simple branch name such as `main`, a polling interval in minutes (1–1440) and a fine-grained token for this repository with Contents read and write. Confirm the scope, **Test connection**, review and **Connect GitHub**. The test checks GitHub metadata, not an actual push. The save rechecks the destination and stores the credential encrypted, not in the checkout or YAML.
 3. Restart the full Brain with `brain start`. Startup keeps local files, prepares a local checkout and scans locally. Check **Content sync** and use **Sync now** to verify the first push. Automatic transfers can also begin after restart; the interval is not a delay on local pushes. Later pulls bring remote edits back into the Brain. The deletion and history rewrite rules below also apply.
+
+History the brain [kept without a repository](#local-history) goes to the connected repository, with earlier versions and deleted entries. A checkout that still names a former remote is refused.
 
 Studio does not adopt an existing clone, merge an unrelated history or switch the attached repository or branch. The broker binds `.git/rizom-owner-git.json` to the repository name, numeric ID and branch. Before transfers it checks the current grant, exact destination and private repository metadata. GitHub outages, access changes and branch rules can prevent sync. Keeping the repository private and controlling its collaborators remain the owner's responsibility. Blocking future transfers cannot recall copies already shared.
 
@@ -113,7 +153,7 @@ plugins:
       whenBothHaveContent: keep-brain
 ```
 
-The setting is read only until the brain has connected: while the directory is not a checkout yet, or while the repository has never been reached. Remove it once the brain has connected.
+The setting is read only until the brain has connected: while the directory is not a checkout yet, while it holds local history only, or while the repository has never been reached. Remove it once the brain has connected.
 
 ### When the first connection cannot reach the repository
 
@@ -245,7 +285,7 @@ Directory sync gives the agent three tools, Admin only:
 
 - `directory-sync_act`, action `sync`, queues a git pull and a scan of the sync directory; Studio's **Sync now** runs the same action;
 - `directory-sync_status` reports the sync path, the last sync, whether the directory is watched, the last startup import and its issues, and the git state;
-- `directory-sync_history`, with git configured, reads the git history of one entity, by `entityType` and `id`, optionally at a revision `sha`.
+- `directory-sync_history` reads the git history of one entity, by `entityType` and `id`, optionally at a revision `sha`.
 
 With git configured, a sync normally imports only the files changed since the last sync; `full: true` rescans every file, for files an earlier sync skipped:
 
@@ -307,6 +347,8 @@ The reconciliation checkpoint is moved onto the rewritten commits. If it cannot 
 A rewrite makes every other clone diverge. Reset a clone to the remote rather than merging (`git fetch && git reset --hard origin/main`); a clone that merges and pushes the old commits back brings the files back into history, and the next purge takes them out again.
 
 GitHub keeps commits that no branch reaches any more for a while: anyone with access to the repository who knows a removed commit's id can still open it, and GitHub does not say when it garbage-collects them. GitHub Support can be asked to remove them sooner.
+
+Without a remote the same purge runs on the local history alone. References to a former remote go too, since they keep the purged files; that remote itself still holds them.
 
 ## Full rescans and newly enabled entity types
 

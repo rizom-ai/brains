@@ -50,13 +50,16 @@ async function commitTouching(
     .sort();
 }
 
-function executorFor(dataDir: string): CheckoutOperationExecutor {
+function executorFor(
+  dataDir: string,
+  remoteUrl = "",
+): CheckoutOperationExecutor {
   return new CheckoutOperationExecutor({
     logger: createSilentLogger(),
     dataDir,
     branch: "main",
-    remoteUrl: "",
-    remoteFingerprint: sha256Hex(""),
+    remoteUrl,
+    remoteFingerprint: sha256Hex(remoteUrl),
     timeoutMs: 30_000,
     authorName: "Test",
     authorEmail: "test@example.com",
@@ -136,7 +139,9 @@ describe.skipIf(!LINUX)("checkout operation executor", () => {
     const dataDir = join(scratch, "checkout");
     // One executor is the owner. Two callers reach it, as web and worker will
     // through the broker socket.
-    const executor = executorFor(dataDir);
+    const configured = join(scratch, "remote.git");
+    await git(["init", "--bare", configured], scratch);
+    const executor = executorFor(dataDir, `file://${configured}`);
     await executor.execute({ name: "initialize" });
 
     // The turn is held by a network operation waiting on a remote that
