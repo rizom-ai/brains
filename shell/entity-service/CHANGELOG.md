@@ -1,5 +1,32 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- [#2075](https://github.com/rizom-ai/brains/pull/2075) [`4f6d4ca`](https://github.com/rizom-ai/brains/commit/4f6d4ca25808d292818f755a64e71070fd103755) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio Cleanup, **See where used** now lets admins show more than five readable references per file. Drafts on later pages have the same attachment review as the first five. Loading more keeps earlier entries and selections in place.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1270
+  - @brains/contracts@0.2.0-alpha.1270
+  - @brains/db@0.2.0-alpha.1270
+  - @brains/operation-context@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+  - @brains/job-queue@0.2.0-alpha.1270
+  - @brains/messaging-service@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- Updated dependencies [[`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20)]:
+  - @brains/contracts@0.2.0-alpha.1269
+  - @brains/operation-context@0.2.0-alpha.1269
+  - @brains/job-queue@0.2.0-alpha.1269
+  - @brains/messaging-service@0.2.0-alpha.1269
+  - @brains/assets@0.2.0-alpha.1269
+  - @brains/db@0.2.0-alpha.1269
+  - @brains/utils@0.2.0-alpha.1269
+
 ## 0.2.0-alpha.1268
 
 ### Patch Changes

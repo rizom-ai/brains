@@ -233,11 +233,15 @@ export interface IndexReadinessOptions {
   signal?: AbortSignal;
 }
 
+type ArtifactUse = Pick<BaseEntity, "entityType" | "id">;
+
 export interface ArtifactRequest {
   entityType: string;
   id: string;
   visibilityScope: ContentVisibility;
   replacementId?: string;
+  /** Resume the readable uses only. Never narrow the deletion check. */
+  usesAfter?: ArtifactUse;
 }
 
 /** Server-side evidence. A client receives neither revisions nor failure proofs. */
@@ -248,7 +252,8 @@ export type ArtifactReview = EntityWriteSnapshot &
     | {
         kind: "used";
         replacement: EntityWriteSnapshot;
-        uses: { entityType: string; id: string }[];
+        uses: ArtifactUse[];
+        nextAfter?: ArtifactUse;
       }
   );
 

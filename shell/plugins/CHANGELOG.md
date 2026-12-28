@@ -1,5 +1,52 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- Updated dependencies [[`4f6d4ca`](https://github.com/rizom-ai/brains/commit/4f6d4ca25808d292818f755a64e71070fd103755)]:
+  - @brains/entity-service@0.2.0-alpha.1270
+  - @brains/ai-service@0.2.0-alpha.1270
+  - @brains/content-service@0.2.0-alpha.1270
+  - @brains/identity-service@0.2.0-alpha.1270
+  - @brains/atproto-contracts@0.2.0-alpha.1270
+  - @brains/content-formatters@0.2.0-alpha.1270
+  - @brains/contracts@0.2.0-alpha.1270
+  - @brains/operation-context@0.2.0-alpha.1270
+  - @brains/site-composition@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+  - @brains/conversation-service@0.2.0-alpha.1270
+  - @brains/job-queue@0.2.0-alpha.1270
+  - @brains/mcp-service@0.2.0-alpha.1270
+  - @brains/messaging-service@0.2.0-alpha.1270
+  - @brains/recurring-checks@0.2.0-alpha.1270
+  - @brains/runtime-state@0.2.0-alpha.1270
+  - @brains/templates@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- [#2070](https://github.com/rizom-ai/brains/pull/2070) [`3774451`](https://github.com/rizom-ai/brains/commit/3774451027fc8cabd3566fc2e4bb388d7865a04a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Filter Opportunities by project and ask the brain beside the page to show a Board or a due-first List. Counts include matches beyond the first 500 per status. You can narrow the page, widen it again or switch to another project. On a narrow screen, or while you are typing on the page, Ask offers a link instead of moving it.
+- Updated dependencies [[`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20)]:
+  - @brains/contracts@0.2.0-alpha.1269
+  - @brains/atproto-contracts@0.2.0-alpha.1269
+  - @brains/content-formatters@0.2.0-alpha.1269
+  - @brains/operation-context@0.2.0-alpha.1269
+  - @brains/site-composition@0.2.0-alpha.1269
+  - @brains/ai-service@0.2.0-alpha.1269
+  - @brains/content-service@0.2.0-alpha.1269
+  - @brains/conversation-service@0.2.0-alpha.1269
+  - @brains/entity-service@0.2.0-alpha.1269
+  - @brains/identity-service@0.2.0-alpha.1269
+  - @brains/job-queue@0.2.0-alpha.1269
+  - @brains/mcp-service@0.2.0-alpha.1269
+  - @brains/messaging-service@0.2.0-alpha.1269
+  - @brains/templates@0.2.0-alpha.1269
+  - @brains/recurring-checks@0.2.0-alpha.1269
+  - @brains/utils@0.2.0-alpha.1269
+  - @brains/runtime-state@0.2.0-alpha.1269
+
 ## 0.2.0-alpha.1268
 
 ### Patch Changes

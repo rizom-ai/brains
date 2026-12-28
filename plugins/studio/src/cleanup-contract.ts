@@ -15,6 +15,17 @@ export interface CleanupCopy {
   older: CleanupFile;
   newer: CleanupFile;
 }
+export interface CleanupUses {
+  file: CleanupFile;
+  newer?: CleanupFile | undefined;
+  uses: {
+    entityType: string;
+    id: string;
+    title: string;
+    replaceTicket?: string | undefined;
+  }[];
+  moreTicket?: string | undefined;
+}
 export interface CleanupPage {
   copies: CleanupCopy[];
   attempts: {
@@ -24,16 +35,7 @@ export interface CleanupPage {
     failedAt: number;
     retryable?: boolean | undefined;
   }[];
-  protected: {
-    file: CleanupFile;
-    newer?: CleanupFile | undefined;
-    uses: {
-      entityType: string;
-      id: string;
-      title: string;
-      replaceTicket?: string | undefined;
-    }[];
-  }[];
+  protected: CleanupUses[];
   more: boolean;
 }
 const file = z.strictObject({
@@ -50,6 +52,16 @@ const entry = z.strictObject({
   title: z.string(),
   replaceTicket: ticket.optional(),
 });
+export const cleanupUsesSchema: z.ZodType<CleanupUses> = z.strictObject({
+  file,
+  newer: file.optional(),
+  uses: z.array(entry),
+  moreTicket: ticket.optional(),
+});
+export const cleanupMoreSchema: z.ZodType<{
+  action: "more-uses";
+  ticket: string;
+}> = z.strictObject({ action: z.literal("more-uses"), ticket });
 export const cleanupPageSchema: z.ZodType<CleanupPage> = z.strictObject({
   copies: z.array(z.strictObject({ ticket, older: file, newer: file })),
   attempts: z.array(
@@ -61,9 +73,7 @@ export const cleanupPageSchema: z.ZodType<CleanupPage> = z.strictObject({
       retryable: z.boolean().optional(),
     }),
   ),
-  protected: z.array(
-    z.strictObject({ file, newer: file.optional(), uses: z.array(entry) }),
-  ),
+  protected: z.array(cleanupUsesSchema),
   more: z.boolean(),
 });
 export const cleanupReplaceSchema: z.ZodType<{

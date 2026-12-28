@@ -1,17 +1,21 @@
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { originalRefinement, retryRefine } from "./cleanup-retry";
-import { replaceDraftAttachment, type DraftVersion } from "./cleanup-draft";
+import { replaceDraftAttachment } from "./cleanup-draft";
 import { withSharingWrite } from "./record-sharing";
 import {
   cleanupActionSchema,
+  cleanupMoreSchema,
   cleanupReplaceSchema,
   cleanupRetrySchema,
   type CleanupResult,
 } from "./cleanup-contract";
 import {
   cleanupPage,
+  cleanupUses,
   inspectCandidate,
   type Candidate,
+  type IssueTicket,
+  type ReviewTarget,
 } from "./cleanup-workspace";
 import {
   canPerformEntityAction,
@@ -31,7 +35,7 @@ interface Ticket {
   owner: string;
   expires: number;
   version: string;
-  draft?: DraftVersion;
+  target?: ReviewTarget;
   retry?: { jobId: string; approval: Record<string, unknown> };
 }
 
@@ -102,39 +106,46 @@ export function cleanupRoutes({
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"];
 }): WebRouteDefinition[] {
   const tickets = new Map<string, Ticket>();
+  function issueFor(access: StudioRequestAccess): IssueTicket {
+    const now = Date.now();
+    for (const [id, ticket] of tickets)
+      if (ticket.expires <= now) tickets.delete(id);
+    return (candidate, review, target) => {
+      const id = crypto.randomUUID();
+      if (tickets.size >= 2000) {
+        const oldest = tickets.keys().next().value;
+        if (oldest) tickets.delete(oldest);
+      }
+      tickets.set(id, {
+        candidate,
+        ...(target && { target }),
+        version: version(review),
+        owner: owner(access),
+        expires: now + 10 * 60_000,
+      });
+      return id;
+    };
+  }
+  function privatePage(page: unknown): Response {
+    const response = jsonResponse(page);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
+  }
   return [
     api("GET", "cleanup", { level: "admin" }, async (request, access) => {
       const offset = Number(new URL(request.url).searchParams.get("offset"));
       if (!Number.isSafeInteger(offset) || offset < 0)
         return jsonResponse({ error: "Invalid page" }, 400);
-      const now = Date.now();
-      for (const [id, ticket] of tickets)
-        if (ticket.expires <= now) tickets.delete(id);
       try {
-        const page = await cleanupPage(
-          getContext(),
-          access,
-          offset,
-          request.signal,
-          (candidate, review, draft) => {
-            const id = crypto.randomUUID();
-            if (tickets.size >= 2000) {
-              const oldest = tickets.keys().next().value;
-              if (oldest) tickets.delete(oldest);
-            }
-            tickets.set(id, {
-              candidate,
-              ...(draft && { draft }),
-              version: version(review),
-              owner: owner(access),
-              expires: now + 10 * 60_000,
-            });
-            return id;
-          },
+        return privatePage(
+          await cleanupPage(
+            getContext(),
+            access,
+            offset,
+            request.signal,
+            issueFor(access),
+          ),
         );
-        const response = jsonResponse(page);
-        response.headers.set("Cache-Control", "private, no-store");
-        return response;
       } catch {
         // A failed scan may name a private record. Report an incomplete check without its details.
         return jsonResponse(
@@ -149,6 +160,58 @@ export function cleanupRoutes({
       { level: "admin", sameOrigin: "json" },
       async (request, access) => {
         const raw: unknown = await request.json().catch(() => null);
+        const more = cleanupMoreSchema.safeParse(raw);
+        if (more.success) {
+          const ticket = tickets.get(more.data.ticket);
+          const stale = (): Response =>
+            jsonResponse(
+              { error: "Check the list again to see more uses." },
+              409,
+            );
+          if (
+            ticket?.target?.kind !== "uses" ||
+            ticket.owner !== owner(access) ||
+            ticket.expires <= Date.now()
+          )
+            return stale();
+          const context = getContext();
+          const { candidate, target } = ticket;
+          try {
+            if (
+              !(await canPerformEntityAction(
+                context,
+                candidate.entityType,
+                "delete",
+                access,
+              ))
+            )
+              return stale();
+            const review = await inspectCandidate(
+              context,
+              access,
+              candidate,
+              target.after,
+            );
+            if (review?.kind !== "used" || version(review) !== ticket.version)
+              return stale();
+            // This read can be retried. Only a separate, fresh draft ticket can authorize an update.
+            return privatePage(
+              await cleanupUses(
+                context,
+                access,
+                candidate,
+                review,
+                issueFor(access),
+              ),
+            );
+          } catch {
+            // Never expose a private record named by a failed lookup.
+            return jsonResponse(
+              { error: "Couldn’t check more uses. Try again." },
+              503,
+            );
+          }
+        }
         const replacement = cleanupReplaceSchema.safeParse(raw);
         if (replacement.success) {
           const id = replacement.data.ticket;
@@ -162,13 +225,16 @@ export function cleanupRoutes({
               409,
             );
           if (
-            !ticket?.draft ||
+            ticket?.target?.kind !== "replace" ||
             ticket.owner !== owner(access) ||
             ticket.expires <= Date.now()
           )
             return stale();
           tickets.delete(id);
-          const { draft, candidate } = ticket;
+          const {
+            candidate,
+            target: { draft },
+          } = ticket;
           const context = getContext();
           const target = { entityType: "social-post", id: draft.id };
           try {
@@ -217,6 +283,7 @@ export function cleanupRoutes({
           if (
             ticket?.owner !== owner(access) ||
             ticket.expires <= Date.now() ||
+            ticket.target ||
             ticket.candidate.entityType !== "refined-note"
           )
             return unavailable();
@@ -278,7 +345,7 @@ export function cleanupRoutes({
           const ticket = tickets.get(id);
           if (
             ticket?.owner !== owner(access) ||
-            ticket.draft ||
+            ticket.target ||
             ticket.expires <= Date.now()
           )
             return jsonResponse(
