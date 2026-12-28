@@ -1,4 +1,4 @@
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { and, eq, getTableColumns, gt, inArray, or } from "drizzle-orm";
 import type { IJobQueueService } from "@brains/job-queue";
 import { frozenColumn } from "./current-entities";
 import type { EntityDB } from "./db";
@@ -13,6 +13,8 @@ import { readerConditions } from "./reader-conditions";
 import { entities } from "./schema/entities";
 import type { EntityRegistry } from "./types";
 import type { ArtifactRequest, ArtifactReview } from "./entity-service-types";
+
+const USES_PER_PAGE = 5;
 
 /** Inspect only a visible candidate. Check blockers at every visibility, but
  * disclose only readable addresses. Deletion rechecks inside the transaction. */
@@ -74,6 +76,9 @@ export async function reviewArtifact(
   const mentioned = !(await unreferenced(db, entityType, id));
   if (mentioned || (await mentionedInChat(id))) {
     if (!replacement) return null;
+    // Seek by the full primary key. An earlier link can vanish between
+    // requests without shifting a later draft off the next page.
+    const after = request.usesAfter;
     const uses = mentioned
       ? await db
           .select({ entityType: entities.entityType, id: entities.id })
@@ -82,11 +87,29 @@ export async function reviewArtifact(
             and(
               artifactMention(entityType, id),
               ...readerConditions(visibilityScope),
+              inArray(entities.entityType, registry.getAllEntityTypes()),
+              after &&
+                or(
+                  gt(entities.id, after.id),
+                  and(
+                    eq(entities.id, after.id),
+                    gt(entities.entityType, after.entityType),
+                  ),
+                ),
             ),
           )
-          .limit(5)
+          .orderBy(entities.id, entities.entityType)
+          .limit(USES_PER_PAGE + 1)
       : [];
-    return { ...snapshot, kind: "used", replacement, uses };
+    const nextAfter =
+      uses.length > USES_PER_PAGE ? uses[USES_PER_PAGE - 1] : undefined;
+    return {
+      ...snapshot,
+      kind: "used",
+      replacement,
+      uses: uses.slice(0, USES_PER_PAGE),
+      ...(nextAfter && { nextAfter }),
+    };
   }
   if (
     (await jobs.getActiveJobs()).some(
