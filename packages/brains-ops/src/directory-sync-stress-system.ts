@@ -119,14 +119,14 @@ export async function runDeployedDirectorySyncStress(
   );
   await mkdir(artifactsDir, { recursive: true });
 
-  const { pilot, user } = await resolveStressUser(
+  const { pilot, user, contentRepo } = await resolveStressUser(
     options.rootDir,
     options.handle,
   );
   assertDirectorySyncStressTarget({
     handle: user.handle,
     domain: user.domain,
-    contentRepo: user.contentRepo,
+    contentRepo,
     confirmation: options.confirmation,
   });
   const profile = directorySyncStressProfileSchema.parse(options.profile);
@@ -149,7 +149,7 @@ export async function runDeployedDirectorySyncStress(
     runId,
     artifactsDir,
     user,
-    githubOrg: pilot.githubOrg,
+    contentRepo: `${pilot.githubOrg}/${contentRepo}`,
     rootDir: options.rootDir,
     environment,
     fetchImpl: options.fetchImpl ?? fetch,
@@ -173,7 +173,7 @@ export async function runDeployedDirectorySyncStress(
     target: {
       handle: user.handle,
       domain: user.domain,
-      contentRepo: `${pilot.githubOrg}/${user.contentRepo}`,
+      contentRepo: `${pilot.githubOrg}/${contentRepo}`,
     },
     startedAt,
     completedAt: now().toISOString(),
@@ -195,14 +195,14 @@ export async function verifyDirectorySyncStressAccess(
   );
   await mkdir(artifactsDir, { recursive: true });
 
-  const { pilot, user } = await resolveStressUser(
+  const { pilot, user, contentRepo } = await resolveStressUser(
     options.rootDir,
     options.handle,
   );
   assertDirectorySyncStressTarget({
     handle: user.handle,
     domain: user.domain,
-    contentRepo: user.contentRepo,
+    contentRepo,
     confirmation: options.confirmation,
   });
   assertHermeticDirectorySyncPosture(user);
@@ -218,7 +218,7 @@ export async function verifyDirectorySyncStressAccess(
   try {
     const checkout = await GitCheckout.clone(
       options.commandRunner ?? runStressCommand,
-      `${pilot.githubOrg}/${user.contentRepo}`,
+      `${pilot.githubOrg}/${contentRepo}`,
       join(temporaryRoot, "content"),
       token,
     );
@@ -238,7 +238,7 @@ export async function verifyDirectorySyncStressAccess(
       target: {
         handle: user.handle,
         domain: user.domain,
-        contentRepo: `${pilot.githubOrg}/${user.contentRepo}`,
+        contentRepo: `${pilot.githubOrg}/${contentRepo}`,
       },
     };
     await writeFile(
@@ -266,14 +266,14 @@ export async function cleanupDirectorySyncStress(
   );
   await mkdir(artifactsDir, { recursive: true });
 
-  const { pilot, user } = await resolveStressUser(
+  const { pilot, user, contentRepo } = await resolveStressUser(
     options.rootDir,
     options.handle,
   );
   assertDirectorySyncStressTarget({
     handle: user.handle,
     domain: user.domain,
-    contentRepo: user.contentRepo,
+    contentRepo,
     confirmation: options.confirmation,
   });
   const token = (options.env ?? process.env)["CONTENT_REPO_ADMIN_TOKEN"];
@@ -290,7 +290,7 @@ export async function cleanupDirectorySyncStress(
   try {
     const checkout = await GitCheckout.clone(
       runner,
-      `${pilot.githubOrg}/${user.contentRepo}`,
+      `${pilot.githubOrg}/${contentRepo}`,
       checkoutDir,
       token,
     );
@@ -351,13 +351,17 @@ function assertHermeticDirectorySyncPosture(user: ResolvedUser): void {
 async function resolveStressUser(
   rootDir: string,
   handle: string,
-): Promise<{ pilot: PilotConfig; user: ResolvedUser }> {
+): Promise<{ pilot: PilotConfig; user: ResolvedUser; contentRepo: string }> {
   const registry = await loadPilotRegistry(rootDir);
   const user = registry.users.find((candidate) => candidate.handle === handle);
   if (!user) {
     throw new Error(`Unknown pilot user: ${handle}`);
   }
-  return { pilot: registry.pilot, user };
+  if (user.contentRepo === undefined)
+    throw new Error(
+      `Directory-sync stress needs a content repository; ${handle} has none`,
+    );
+  return { pilot: registry.pilot, user, contentRepo: user.contentRepo };
 }
 
 function createRunId(timestamp: string): string {

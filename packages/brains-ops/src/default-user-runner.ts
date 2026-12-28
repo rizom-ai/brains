@@ -1,7 +1,7 @@
 import { deepMerge } from "@brains/utils/config-merge";
 import { runtimeImageTag, sitePackagesFor } from "./images";
 import { toYaml } from "@brains/utils/yaml";
-import { renderContentRepoRef as renderRepoRef } from "./content-repo-ref";
+import { renderContentRepoRef } from "./content-repo-ref";
 import type { ResolvedUser } from "./load-registry";
 import type { ContentRepoFile, UserRunResult } from "./user-runner";
 
@@ -42,12 +42,16 @@ function renderUserBrainYaml(user: ResolvedUser, githubOrg: string): string {
     ...(user.swotDerivationEnabled !== undefined
       ? { assessment: { enableSwotDerivation: user.swotDerivationEnabled } }
       : {}),
-    "directory-sync": {
-      git: {
-        repo: renderContentRepoRef(user, githubOrg),
-        authToken: "${GIT_SYNC_TOKEN}",
-      },
-    },
+    ...(user.contentRepo === undefined
+      ? {}
+      : {
+          "directory-sync": {
+            git: {
+              repo: renderContentRepoRef(user.contentRepo, githubOrg),
+              authToken: "${GIT_SYNC_TOKEN}",
+            },
+          },
+        }),
     ...(user.atproto
       ? { atproto: { ...user.atproto, appPassword: "${ATPROTO_APP_PASSWORD}" } }
       : {}),
@@ -85,11 +89,8 @@ function renderUserBrainYaml(user: ResolvedUser, githubOrg: string): string {
   });
 }
 
-function renderContentRepoRef(user: ResolvedUser, githubOrg: string): string {
-  return renderRepoRef(user.contentRepo, githubOrg);
-}
-
 function renderContentRepoFiles(user: ResolvedUser): ContentRepoFile[] {
+  if (user.contentRepo === undefined) return [];
   return [
     {
       path: "anchor-profile/anchor-profile.md",
@@ -128,7 +129,9 @@ function renderUserEnv(user: ResolvedUser, githubOrg: string): string {
     ...(sitePackages.length > 0
       ? [`IMAGE_TAG=${runtimeImageTag(user.brainVersion, sitePackages)}`]
       : []),
-    `CONTENT_REPO=${renderContentRepoRef(user, githubOrg)}`,
+    ...(user.contentRepo === undefined
+      ? []
+      : [`CONTENT_REPO=${renderContentRepoRef(user.contentRepo, githubOrg)}`]),
     "",
   ].join("\n");
 }

@@ -33,7 +33,7 @@ export async function writeUsersTable(
       user.remove.join(","),
       user.brainVersion,
       user.domain,
-      user.contentRepo,
+      user.contentRepo ?? "none",
       discord,
       user.serverStatus,
       user.deployStatus,
