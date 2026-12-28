@@ -10,6 +10,7 @@ import {
 import { destination, type Proposal } from "../../src/chat-request";
 import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
+import { ApplicationChanges } from "./application-changes";
 import { useRoomPlan } from "./use-room-plan";
 import { useChatCanvas, type ChatCanvas } from "./use-chat-canvas";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -220,7 +221,17 @@ export function Collaboration({
               body &&
               review.requirements.every((r) => r.draft) &&
               !opened &&
-              button("Work on draft", () => void run(start))}
+              (current?.canvasOpen && review.mode === "revise" ? (
+                <ApplicationChanges
+                  canvas={canvas}
+                  project={project}
+                  opportunity={opportunity}
+                  requirements={review.requirements}
+                  owner={owner}
+                />
+              ) : (
+                button("Work on draft", () => void run(start))
+              ))}
             {opened && !current && (
               <a href={studioChatWorkspacePath("", session)}>
                 Open canvas in Chat
