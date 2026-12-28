@@ -441,9 +441,15 @@ export function StudioWorkspacePane(
             (block) =>
               block.type === "detail" && block.master.type === "matrix",
           ) ||
-          (project && calendar)) && (
+          (calendar && (project ?? props.besideChat))) && (
           <VisuallyHidden.Root asChild>
-            <h2>{calendar ? "Project events" : "Tasks by status"}</h2>
+            <h2>
+              {calendar
+                ? project
+                  ? "Project events"
+                  : "Calendar entries"
+                : "Tasks by status"}
+            </h2>
           </VisuallyHidden.Root>
         )}
         <OperatorViewRenderer

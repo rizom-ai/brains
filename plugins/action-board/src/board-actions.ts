@@ -443,22 +443,51 @@ export const createInProject: ActionDefinition<
   confirmation: { kind: "prepared" },
 });
 
-export const readInput: z.ZodObject<{
-  project: z.ZodOptional<z.ZodString>;
-  assigned: z.ZodOptional<z.ZodLiteral<"me">>;
-  status: z.ZodOptional<
-    z.ZodEnum<{
-      open: "open";
-      doing: "doing";
-      blocked: "blocked";
-      done: "done";
-      dropped: "dropped";
-    }>
-  >;
-  q: z.ZodOptional<z.ZodString>;
-  card: z.ZodOptional<z.ZodString>;
-}> = z.object({
+export const readInput: z.ZodObject<
+  {
+    view: z.ZodOptional<z.ZodEnum<{ board: "board"; list: "list" }>>;
+    sort: z.ZodOptional<z.ZodLiteral<"due">>;
+    present: z.ZodOptional<z.ZodBoolean>;
+    projectKey: z.ZodOptional<z.ZodString>;
+    project: z.ZodOptional<z.ZodString>;
+    assigned: z.ZodOptional<z.ZodLiteral<"me">>;
+    status: z.ZodOptional<
+      z.ZodEnum<{
+        open: "open";
+        doing: "doing";
+        blocked: "blocked";
+        done: "done";
+        dropped: "dropped";
+      }>
+    >;
+    q: z.ZodOptional<z.ZodString>;
+    card: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  view: z
+    .enum(["board", "list"])
+    .optional()
+    .describe("Use list for search, status or due order. Board shows columns."),
+  sort: z
+    .literal("due")
+    .optional()
+    .describe("List by earliest due date, undated cards last."),
+  present: z
+    .boolean()
+    .optional()
+    .describe(
+      "True only for an explicit request to open or narrow the Board. Preserve existing filters. Never for an informational question or card detail.",
+    ),
+  projectKey: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Preserve the exact grouping key from a project page, otherwise omit.",
+    ),
   project: projectValue
+    .min(1)
     .optional()
     .describe(
       "Only for a known project value. Never infer it from a title or channel. Omit to find a card across the Board.",
@@ -505,7 +534,16 @@ const listedStepSchema: z.ZodObject<{
   title: z.string(),
 });
 
+const pageView: z.ZodObject<
+  { query: z.ZodRecord<z.ZodString, z.ZodString>; total: z.ZodNumber },
+  z.core.$strict
+> = z.strictObject({
+  query: z.record(z.string(), z.string()),
+  total: z.number().int().nonnegative(),
+});
 export const readOutput: z.ZodObject<{
+  pageView: z.ZodOptional<typeof pageView>;
+  total: z.ZodNumber;
   cards: z.ZodArray<typeof listedCardSchema>;
   nextSteps: z.ZodOptional<z.ZodArray<typeof listedStepSchema>>;
   sameSourceDoneCardsWithNotes: z.ZodOptional<z.ZodArray<typeof cardRef>>;
@@ -513,6 +551,14 @@ export const readOutput: z.ZodObject<{
   you: z.ZodOptional<z.ZodString>;
   open: z.ZodOptional<typeof openCardSchema>;
 }> = z.object({
+  total: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Matching tasks, including entry next steps, before display limits. Both lists can be previews.",
+    ),
+  pageView: pageView.optional(),
   cards: z.array(listedCardSchema),
   /** To do as well, but for the entry each belongs to: change it there. */
   nextSteps: z.array(listedStepSchema).optional(),
@@ -530,7 +576,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "List Board action items, which people also call tasks (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status. `nextSteps` are to do too, for the entries they name: change them there, never as cards.",
+    "List Board action items, which people also call tasks (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. Never broaden a scoped read to find a missing task. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status. `nextSteps` are to do too, for the entries they name: change them there, never as cards.",
   permission: "trusted",
   input: readInput,
   output: readOutput,

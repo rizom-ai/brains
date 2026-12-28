@@ -122,20 +122,30 @@ export async function projectMembers(
     value: string;
     view: CardView;
   },
-  offset = 0,
 ): Promise<ActionItemEntity[]> {
-  const page = await context.groupings.queryGroupingMembers({
-    grouping: request.grouping,
-    value: request.value,
-    entityTypes: [ACTION_ITEM_ENTITY_TYPE],
-    ...request.view,
-    limit: PAGE_LIMIT,
-    offset,
-    sort: "updated-desc",
-  });
-  const members = page.entities.map((entity) => actionItemSchema.parse(entity));
-  const next = offset + page.entities.length;
-  return page.entities.length > 0 && next < page.total
-    ? [...members, ...(await projectMembers(context, request, next))]
-    : members;
+  const members = new Map<string, ActionItemEntity>();
+  let total: number | undefined;
+  do {
+    const page = await context.groupings.queryGroupingMembers({
+      grouping: request.grouping,
+      value: request.value,
+      entityTypes: [ACTION_ITEM_ENTITY_TYPE],
+      ...request.view,
+      limit: PAGE_LIMIT,
+      offset: members.size,
+      sort: "updated-desc",
+    });
+    total ??= page.total;
+    const expected = members.size + page.entities.length;
+    for (const entity of page.entities)
+      members.set(entity.id, actionItemSchema.parse(entity));
+    if (
+      total !== page.total ||
+      members.size !== expected ||
+      expected > total ||
+      (!page.entities.length && expected < total)
+    )
+      throw new Error("Project selection changed. Refresh the Board.");
+  } while (members.size < total);
+  return [...members.values()];
 }

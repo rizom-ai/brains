@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { z } from "@brains/utils/zod";
-import { listOutput } from "../src/reading";
+import { listingOf, listOutput } from "../src/reading";
 import { calendarBrain, MEMBER, type CalendarBrain } from "./brain";
 
 type Listed = z.output<typeof listOutput>;
@@ -42,6 +42,61 @@ describe("reading the calendar", () => {
     );
   });
 
+  it("does not present incomplete date counts or a stale feed as current", async () => {
+    const read = (more: boolean, stale: boolean): Promise<Listed> =>
+      listingOf(
+        [
+          {
+            id: "brain",
+            name: "Calendar",
+            kind: "brain",
+            entries: [],
+            ...(stale && { error: "stale" }),
+          },
+        ],
+        async () => ({ entries: [], more }),
+        { month: "2027-03", present: true },
+        "Europe/Amsterdam",
+        new Date("2027-03-01"),
+      );
+    await expect(read(true, false)).rejects.toThrow("incomplete");
+    await expect(read(false, true)).rejects.toThrow("incomplete");
+  });
+  it("presents the requested month only, counting occurrences before the preview limit", async () => {
+    const shown = await list({
+      present: true,
+      month: "this",
+      view: "list",
+      show: "events",
+      limit: 1,
+    });
+    expect(shown.events).toHaveLength(1);
+    expect(shown).toMatchObject({
+      more: true,
+      pageView: {
+        query: { month: "2027-03", view: "list", show: "events" },
+        total: 6,
+      },
+    });
+    expect(await list({ month: "this" })).not.toHaveProperty("pageView");
+    expect(await list({ present: true }, MEMBER)).toMatchObject({
+      pageView: { query: { month: "2027-03", view: "month" }, total: 1 },
+    });
+    expect(await list({ present: true, show: "deadlines" })).toMatchObject({
+      pageView: { total: 0 },
+      events: [],
+    });
+    for (const input of [
+      { view: "setup" },
+      { event: "private" },
+      { from: "2027-03-01" },
+      { projectScope: "invalid" },
+      { status: "open" },
+    ])
+      expect(
+        await brain.call("calendar_list", { present: true, ...input }),
+      ).not.toHaveProperty("data.pageView");
+  });
   it("lists a whole month, this one or another, as the page shows it", async () => {
     const march = await list({ month: "this" });
     // Its first and last midnights, on either side of the clock change.

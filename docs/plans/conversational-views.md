@@ -2,7 +2,7 @@
 
 ## Status
 
-**In implementation.** Opportunities is the first provider, from Ask and from private Chat. Verify each slice against the real page before merging. Other providers and cross-turn references follow separately.
+**In implementation.** Opportunities, Board and Calendar now support presentation from private Chat and page Ask. Verify each slice against the real page before merging. Cross-turn references and parity review follow separately.
 
 ## Goal
 

@@ -688,6 +688,14 @@ describe("the Board workspace", () => {
       });
     }
     const reads = spyOn(context.entityService, "listEntities");
+    const departed = {
+      ...sam,
+      userId: "former",
+      actor: { kind: "user" as const, userId: "former" },
+    };
+    await expect(
+      registration.dataProvider(departed, { assigned: "me" }),
+    ).rejects.toThrow();
     const data = await registration.dataProvider(sam, { assigned: "me" });
     // One read per column, filtered by the member: never a page of others.
     const columnReads = reads.mock.calls.filter(
@@ -1066,6 +1074,10 @@ describe("the Board workspace", () => {
   it("has the brain read what the page shows, at its filters", async () => {
     const { ask } = await registered(await brain([]));
     expect(ask?.permission).toBe("trusted");
+    expect(ask?.presentTool).toBe("action-board_list");
+    expect(
+      ask?.reading({ view: "list", sort: "due", assigned: "me" }).input,
+    ).toMatchObject({ view: "list", sort: "due", assigned: "me" });
     expect(ask?.reading({})).toEqual({ tool: "action-board_list", input: {} });
     expect(
       ask?.reading({ assigned: "me", project: "Harbor", trackId: "mail-1" }),
@@ -1280,6 +1292,38 @@ describe("the agent's Board tools", () => {
     ]);
   }
 
+  it("counts the entire visible Board before limiting the Done column", async () => {
+    const context = await brain([
+      ...Array.from({ length: 23 }, (_, i) => ({
+        id: `finished-${i}`,
+        text: `Task ${i}`,
+        status: "done" as const,
+      })),
+      {
+        id: "secret",
+        text: "secret",
+        status: "done",
+        visibility: "restricted",
+      },
+    ]);
+    const { list } = await boardTools(context);
+    expect(await list.handler({ present: true }, alexInMatrix)).toMatchObject({
+      data: { pageView: { query: { view: "board" }, total: 23 } },
+    });
+    expect(await list.handler({}, alexInMatrix)).not.toHaveProperty(
+      "data.pageView",
+    );
+    for (const input of [
+      { view: "board", status: "done" },
+      { project: "unknown" },
+      { view: "setup" },
+      { card: "finished-0" },
+      { projectScope: "missing" },
+    ])
+      expect(
+        await list.handler({ ...input, present: true }, alexInMatrix),
+      ).not.toHaveProperty("data.pageView");
+  });
   it("lists only the caller's own cards when asked for those", async () => {
     const context = await brain([]);
     const { list, act } = await boardTools(context);
@@ -1310,6 +1354,25 @@ describe("the agent's Board tools", () => {
 
     expect(await titles({})).toEqual(["Mine", "Nobody's", "Sam's"]);
     expect(await titles({ assigned: "me" })).toEqual(["Mine"]);
+    expect(
+      await list.handler(
+        { present: true, assigned: "me", sort: "due" },
+        alexInMatrix,
+      ),
+    ).toMatchObject({
+      data: {
+        pageView: {
+          total: 1,
+          query: { view: "list", assigned: "me", sort: "due" },
+        },
+      },
+    });
+    expect(
+      await list.handler(
+        { present: true, assigned: "me" },
+        { ...alexInMatrix, actor: { kind: "user", userId: "u-niels" } },
+      ),
+    ).not.toHaveProperty("data.pageView");
     // Someone who is no member has no cards, and is not given everyone's.
     expect(
       await titles(

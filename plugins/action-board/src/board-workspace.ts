@@ -275,6 +275,32 @@ const NOT_A_MEMBER = "That person is not a member of this brain.";
 type MoveOutcome = z.output<typeof moveResultSchema>;
 
 /** What the Board does, for its page and the agent alike, as the caller. */
+async function activeProject(
+  context: BoardContext,
+  deps: BoardWorkspaceDeps,
+  view: CardView,
+  grouping: string | undefined,
+  project: string | undefined,
+): Promise<boolean> {
+  if (
+    !project ||
+    !grouping ||
+    !deps.projectPages ||
+    !context.entityService.getEntityTypes().includes("project")
+  )
+    return false;
+  const briefs = await context.entityService.listEntities({
+    entityType: "project",
+    options: {
+      filter: {
+        visibilityScope: view.visibilityScope,
+        metadata: { grouping, value: project },
+      },
+      limit: 2,
+    },
+  });
+  return briefs.length === 1 && briefs[0]?.metadata["phase"] !== "archived";
+}
 export interface BoardHandlers {
   now(): Date;
   members(): Promise<BoardMember[]>;
@@ -801,41 +827,6 @@ export function createBoardHandlers(
             })
           : []
         : undefined;
-      const filtered =
-        inProject &&
-        byStatus(inProject.filter((entity) => assignedTo(entity, assignee)));
-      const listed =
-        input.q || input.status === "dropped"
-          ? // Neither is a column: read as the page's list reads it.
-            (
-              await listedCards(
-                context,
-                { view, assignee, status: input.status, text: input.q },
-                { offset: 0, limit: COLUMN_LIMIT },
-                inProject,
-              )
-            ).cards
-          : (
-              await Promise.all(
-                COLUMNS.map(async ({ status }, index) => {
-                  if (input.status && status !== input.status) return [];
-                  const column =
-                    filtered?.[index] ??
-                    (await boardColumn(context, { view, assignee, status }));
-                  return column.slice(0, columnLimit(status));
-                }),
-              )
-            ).flat();
-      const opened = input.card
-        ? await context.entityService.getEntity(
-            {
-              entityType: ACTION_ITEM_ENTITY_TYPE,
-              id: input.card,
-              ...view,
-            },
-            actionItemSchema,
-          )
-        : null;
       const everyone = await members();
       const steps =
         input.card ||
@@ -847,6 +838,83 @@ export function createBoardHandlers(
               project: input.project,
               text: input.q,
             });
+      const { present, card, ...requested } = input;
+      const perspective =
+        input.view ??
+        (input.q || input.sort || input.status ? "list" : "board");
+      if (
+        input.projectKey !== undefined &&
+        (input.projectKey !== grouping?.key ||
+          !(await activeProject(
+            context,
+            deps,
+            view,
+            grouping.key,
+            input.project,
+          )))
+      )
+        throw new Error("Project unavailable. Reopen the project.");
+      if (present) {
+        if (
+          card !== undefined ||
+          (perspective === "board" && (input.status || input.q || input.sort))
+        )
+          throw new Error(
+            "Use List for status, search or due order. Open a card separately.",
+          );
+        if (
+          assignee &&
+          !everyone.some((member) => member.id === caller.actor.id)
+        )
+          throw new Error("Your Board membership is unavailable.");
+        if (
+          input.project &&
+          (!grouping ||
+            (grouping.values && !grouping.values.includes(input.project)) ||
+            (!input.projectKey &&
+              !inProject?.length &&
+              !steps.length &&
+              !(await activeProject(
+                context,
+                deps,
+                view,
+                grouping.key,
+                input.project,
+              ))))
+        )
+          throw new Error("Choose a known Board project.");
+      }
+      const columns =
+        perspective === "board"
+          ? await cardColumns(context, view, assignee, inProject)
+          : undefined;
+      const { cards: listed, total: cardCount } = columns
+        ? {
+            cards: COLUMNS.flatMap(
+              ({ status }, index) =>
+                columns[index]?.cards.slice(0, columnLimit(status)) ?? [],
+            ),
+            total: columns.reduce((sum, column) => sum + column.count, 0),
+          }
+        : await listedCards(
+            context,
+            { view, assignee, status: input.status, text: input.q },
+            { offset: 0, limit: COLUMN_LIMIT, sort: input.sort },
+            inProject,
+          );
+      const total = cardCount + steps.length;
+      const opened = input.card
+        ? inProject
+          ? inProject.find((item) => item.id === input.card)
+          : await context.entityService.getEntity(
+              {
+                entityType: ACTION_ITEM_ENTITY_TYPE,
+                id: input.card,
+                ...view,
+              },
+              actionItemSchema,
+            )
+        : null;
       const cards = listed.map((entity) => ({
         ...toCard(entity, at, grouping?.field),
         revision: actionItemRevision(entity),
@@ -880,6 +948,17 @@ export function createBoardHandlers(
               })),
             }
           : {}),
+        total,
+        ...(present && {
+          pageView: {
+            query: Object.fromEntries(
+              Object.entries({ ...requested, view: perspective }).filter(
+                (pair): pair is [string, string] => typeof pair[1] === "string",
+              ),
+            ),
+            total,
+          },
+        }),
         members: everyone,
         ...(everyone.some((member) => member.id === caller.actor.id)
           ? { you: caller.actor.id }
@@ -907,6 +986,24 @@ interface CardsShown {
   list?: ListShown;
 }
 
+/** Both the tool and the page count complete columns before trimming the preview. */
+async function cardColumns(
+  context: BoardContext,
+  view: CardView,
+  assignee: string | undefined,
+  inProject: ActionItemEntity[] | undefined,
+): Promise<{ cards: ActionItemEntity[]; count: number }[]> {
+  return inProject
+    ? byStatus(inProject.filter((card) => assignedTo(card, assignee))).map(
+        (cards) => ({ cards, count: cards.length }),
+      )
+    : Promise.all(
+        COLUMNS.map(({ status }) =>
+          countedColumn(context, { status, view, assignee }),
+        ),
+      );
+}
+
 /** Registers the Board workspace; a no-op where Studio does not run. */
 export async function registerBoardWorkspace(
   context: BoardContext,
@@ -926,15 +1023,7 @@ export async function registerBoardWorkspace(
     inProject: ActionItemEntity[] | undefined,
     steps: readonly NextStep[],
   ): Promise<CardsShown> => {
-    const columns = inProject
-      ? byStatus(inProject.filter((card) => assignedTo(card, assignee))).map(
-          (cards) => ({ cards, count: cards.length }),
-        )
-      : await Promise.all(
-          COLUMNS.map(({ status }) =>
-            countedColumn(context, { status, view, assignee }),
-          ),
-        );
+    const columns = await cardColumns(context, view, assignee, inProject);
     return {
       // Reads come newest first, so Done keeps the latest finished.
       shown: COLUMNS.flatMap(({ status }, index) => {
@@ -1022,23 +1111,12 @@ export async function registerBoardWorkspace(
               throw new Error(
                 "Project unavailable. Open its tasks again from the project.",
               );
-            const hasBrief = Boolean(
-              project &&
-              grouping &&
-              deps.projectPages &&
-              context.entityService.getEntityTypes().includes("project") &&
-              (
-                await context.entityService.listEntities({
-                  entityType: "project",
-                  options: {
-                    filter: {
-                      visibilityScope,
-                      metadata: { grouping, value: project },
-                    },
-                    limit: 1,
-                  },
-                })
-              ).some((brief) => brief.metadata["phase"] !== "archived"),
+            const hasBrief = await activeProject(
+              context,
+              deps,
+              view,
+              grouping,
+              project,
             );
             if (asked.projectKey !== undefined && !hasBrief)
               throw new Error(
@@ -1051,7 +1129,9 @@ export async function registerBoardWorkspace(
             const you = everyone.find(
               (member) => member.id === caller.actor.id,
             )?.id;
-            const mine = Boolean(you && asked.assigned === "me");
+            if (asked.assigned === "me" && !you)
+              throw new Error("Your Board membership is unavailable.");
+            const mine = asked.assigned === "me";
             const assignee = mine ? `user:${you}` : undefined;
             const inProject =
               grouping && project

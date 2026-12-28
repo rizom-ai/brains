@@ -38,17 +38,35 @@ type ShowSchema = z.ZodEnum<{ events: "events"; deadlines: "deadlines" }>;
 /** One half of what the calendar holds; both when left out. */
 export const showSchema: ShowSchema = z.enum(["events", "deadlines"]);
 
-type ListInputSchema = z.ZodObject<{
-  month: z.ZodOptional<
-    z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"this">]>
-  >;
-  from: z.ZodOptional<typeof moment>;
-  to: z.ZodOptional<typeof moment>;
-  event: z.ZodOptional<z.ZodString>;
-  show: z.ZodOptional<ShowSchema>;
-  limit: z.ZodOptional<z.ZodNumber>;
-}>;
-export const listInput: ListInputSchema = z.object({
+const perspective: z.ZodEnum<{ month: "month"; list: "list" }> = z.enum([
+  "month",
+  "list",
+]);
+type ListInputSchema = z.ZodObject<
+  {
+    view: z.ZodOptional<typeof perspective>;
+    present: z.ZodOptional<z.ZodBoolean>;
+    month: z.ZodOptional<
+      z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"this">]>
+    >;
+    from: z.ZodOptional<typeof moment>;
+    to: z.ZodOptional<typeof moment>;
+    event: z.ZodOptional<z.ZodString>;
+    show: z.ZodOptional<ShowSchema>;
+    limit: z.ZodOptional<z.ZodNumber>;
+  },
+  z.core.$strict
+>;
+export const listInput: ListInputSchema = z.strictObject({
+  view: perspective
+    .optional()
+    .describe("The Calendar grid (month) or chronological list."),
+  present: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only true when explicitly asked to open or narrow Calendar. Preserve the current month and show filter. Never for a question, event detail or custom range. Omit month for this month.",
+    ),
   month: z
     .union([monthSchema, z.literal("this")])
     .optional()
@@ -104,7 +122,21 @@ export const calendarSummarySchema: CalendarSummarySchema = z.object({
   checkedAt: z.string().optional(),
 });
 
+const pageView: z.ZodObject<
+  { query: z.ZodRecord<z.ZodString, z.ZodString>; total: z.ZodNumber },
+  z.core.$strict
+> = z.strictObject({
+  query: z.record(z.string(), z.string()),
+  total: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Occurrences plus dated entries in the month before preview limits. Not a count of undated records.",
+    ),
+});
 type ListOutputSchema = z.ZodObject<{
+  pageView: z.ZodOptional<typeof pageView>;
   timezone: z.ZodString;
   from: z.ZodString;
   to: z.ZodString;
@@ -115,6 +147,7 @@ type ListOutputSchema = z.ZodObject<{
   open: z.ZodOptional<typeof openedEventSchema>;
 }>;
 export const listOutput: ListOutputSchema = z.object({
+  pageView: pageView.optional(),
   timezone: z.string().describe("The zone days and clock times are given in"),
   from: z.string(),
   to: z.string(),
@@ -200,7 +233,20 @@ export async function listingOf(
   timezone: string,
   now: Date,
 ): Promise<CalendarListing> {
-  const { from, to } = windowOf(input, timezone, now);
+  if (
+    input.present &&
+    (input.from !== undefined ||
+      input.to !== undefined ||
+      input.event !== undefined)
+  )
+    throw new Error(
+      "Open a Calendar month, not a custom range or event detail.",
+    );
+  const { from, to } = windowOf(
+    input.present ? { ...input, month: input.month ?? "this" } : input,
+    timezone,
+    now,
+  );
   const events =
     input.show === "deadlines"
       ? []
@@ -219,13 +265,33 @@ export async function listingOf(
           dayIn(now, timezone),
         );
   const limit = input.limit ?? DEFAULT_LIMIT;
+  const incomplete =
+    dates.more ||
+    (input.show !== "deadlines" &&
+      sources.some(
+        (source) => source.incomplete === true || source.error !== undefined,
+      ));
+  if (input.present && incomplete)
+    throw new Error(
+      "Calendar sources are incomplete. Cannot confirm the month total or open this view.",
+    );
   return {
+    ...(input.present && {
+      pageView: {
+        query: {
+          month: dayIn(from, timezone).slice(0, 7),
+          view: input.view ?? "month",
+          ...(input.show && { show: input.show }),
+        },
+        total: events.length + dates.entries.length,
+      },
+    }),
     timezone,
     from: from.toISOString(),
     to: to.toISOString(),
     events: events.slice(0, limit),
     dates: dates.entries.slice(0, limit),
-    more: events.length > limit || dates.more || dates.entries.length > limit,
+    more: events.length > limit || incomplete || dates.entries.length > limit,
     calendars: sources.map((source) => ({
       id: source.id,
       name: source.name,
