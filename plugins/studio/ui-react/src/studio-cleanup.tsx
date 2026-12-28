@@ -14,6 +14,7 @@ import {
   type CleanupPage,
 } from "../../src/cleanup-contract";
 import { studioDocumentsPath, studioEntityPath } from "../../src/studio-paths";
+import { ApiError } from "./api";
 import { useStudioApi } from "./studio-api-context";
 import { accountClass as css } from "./studio-account.styles";
 import { cleanupStyles as s } from "./studio-cleanup.styles";
@@ -36,7 +37,9 @@ function distinguishFiles(page: CleanupPage): CleanupPage {
   const ids = new Map<string, Set<string>>();
   for (const file of [
     ...page.copies.flatMap(({ older, newer }) => [older, newer]),
-    ...page.protected.map(({ file }) => file),
+    ...page.protected.flatMap(({ file, newer }) =>
+      newer ? [file, newer] : [file],
+    ),
   ]) {
     const label = fileLabel(file);
     const matches = ids.get(label) ?? new Set<string>();
@@ -54,8 +57,9 @@ function distinguishFiles(page: CleanupPage): CleanupPage {
       older: named(older),
       newer: named(newer),
     })),
-    protected: page.protected.map(({ file, uses }) => ({
+    protected: page.protected.map(({ file, newer, uses }) => ({
       file: named(file),
+      ...(newer && { newer: named(newer) }),
       uses,
     })),
   };
@@ -70,6 +74,7 @@ interface Choice {
 }
 type Review =
   | { kind: "copies" | "attempt"; items: Choice[] }
+  | { kind: "replace"; draft: string; copy: CleanupCopy }
   | {
       kind: "retry";
       ticket: string;
@@ -80,17 +85,19 @@ type OpenReview = (value: Review, trigger: HTMLButtonElement) => void;
 function Comparison({
   copy,
   basePath,
+  replacing = false,
 }: {
   copy: CleanupCopy;
   basePath: string;
+  replacing?: boolean;
 }): ReactElement {
+  const olderLabel = replacing ? "Attached now" : "Older copy";
+  const newerLabel = replacing ? "Use instead" : "Newer copy · kept";
   return (
     <div className={css("", s.pair)}>
       {[copy.older, copy.newer].map((file) => (
         <div key={file.id}>
-          <strong>
-            {file === copy.older ? "Older copy" : "Newer copy · kept"}
-          </strong>
+          <strong>{file === copy.older ? olderLabel : newerLabel}</strong>
           <p className={detail}>
             {moment(file.created)}
             {file.pages ? ` · ${quantity(file.pages, "page")}` : ""}
@@ -363,8 +370,9 @@ function OtherTasks({
                 {quantity(page.protected.length, "older file")} still in use
               </h2>
               <p className={detail}>
-                We keep files that other entries or conversations may still
-                refer to.
+                {page.protected.some(({ newer }) => newer)
+                  ? "Review a newer attachment for a draft without removing either file."
+                  : "We keep files that other entries or conversations may still refer to."}
               </p>
             </div>
             <Button
@@ -376,27 +384,60 @@ function OtherTasks({
             </Button>
           </div>
           {protectedFiles &&
-            page.protected.map(({ file, uses }) => (
+            page.protected.map(({ file, newer, uses }) => (
               <div key={file.id} className={css("", s.item)}>
                 <strong>{fileLabel(file)}</strong>
                 {uses.length ? (
-                  <ul>
-                    {uses.map((entry) => (
-                      <li key={JSON.stringify([entry.entityType, entry.id])}>
-                        <a
-                          href={studioEntityPath(
-                            basePath,
-                            entry.entityType,
-                            entry.id,
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                  <ul className={css("", s.uses)}>
+                    {uses.map((entry) => {
+                      const ticket = entry.replaceTicket;
+                      const draft =
+                        entry.title === entry.id
+                          ? entry.id
+                          : `${entry.title} (${entry.id})`;
+                      return (
+                        <li
+                          key={JSON.stringify([entry.entityType, entry.id])}
+                          className={css("", s.partHead)}
                         >
-                          {entry.title} ↗
-                        </a>{" "}
-                        · {entry.entityType}
-                      </li>
-                    ))}
+                          <span>
+                            <a
+                              href={studioEntityPath(
+                                basePath,
+                                entry.entityType,
+                                entry.id,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {entry.title} ↗
+                            </a>{" "}
+                            ·{" "}
+                            {ticket
+                              ? "Social post draft"
+                              : entry.entityType.replaceAll("-", " ")}
+                          </span>
+                          {ticket && newer && (
+                            <Button
+                              variant="outline"
+                              aria-label={`Use newer copy for ${draft}, ${fileLabel(file)}`}
+                              onClick={(event) =>
+                                review(
+                                  {
+                                    kind: "replace",
+                                    draft,
+                                    copy: { ticket, older: file, newer },
+                                  },
+                                  event.currentTarget,
+                                )
+                              }
+                            >
+                              Use newer copy…
+                            </Button>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
                   <p className={detail}>
@@ -498,8 +539,29 @@ export default function StudioCleanup({
       reload(0);
     }
   }
+  async function replaceAttachment(): Promise<void> {
+    if (review?.kind !== "replace" || busy) return;
+    setBusy(true);
+    try {
+      await api.replaceCleanupAttachment(review.copy.ticket);
+      setResults([
+        `Updated ${review.draft} to use ${fileLabel(review.copy.newer)}. Both files were kept.`,
+      ]);
+    } catch (error) {
+      setResults([
+        error instanceof ApiError && error.status === 409
+          ? "The draft or files changed, or access expired. Review them again."
+          : "Couldn’t confirm the update. Check the draft before trying again.",
+      ]);
+    } finally {
+      setBusy(false);
+      setReview(undefined);
+      reload(0);
+    }
+  }
   async function remove(): Promise<void> {
-    if (!review || review.kind === "retry" || busy) return;
+    if (!review || review.kind === "retry" || review.kind === "replace" || busy)
+      return;
     setBusy(true);
     try {
       const response = await api.removeCleanup(
@@ -581,7 +643,9 @@ export default function StudioCleanup({
                 <h2 className={css("", s.title)}>
                   {offset || page.more
                     ? "No items to remove on this page"
-                    : "Nothing to clean up"}
+                    : page.protected.some((item) => item.newer)
+                      ? "No files to remove"
+                      : "Nothing to clean up"}
                 </h2>
               </div>
             )
@@ -611,8 +675,9 @@ export default function StudioCleanup({
             <p>
               We only offer older generated copies and verified empty attempts.
               We check links again before removal. Uploads, saved history and
-              submitted work stay out of this list. Cleanup never changes what a
-              draft or published post links to.
+              submitted work stay out of this list. Under See where used, you
+              can review a newer attachment for a social post draft. Updating a
+              draft keeps both files and never changes a published post.
             </p>
           </details>
         </>
@@ -645,7 +710,28 @@ export default function StudioCleanup({
           </div>
         </ConfirmDialog>
       )}
-      {review && review.kind !== "retry" && (
+      {review?.kind === "replace" && (
+        <ConfirmDialog
+          mark="↻"
+          title="Update draft attachment?"
+          titleId="cleanup-replace"
+          pending={busy}
+          cancelLabel="Cancel"
+          confirmLabel="Update draft"
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void replaceAttachment()}
+        >
+          <p>
+            Use the newer copy in <strong>{review.draft}</strong>?
+          </p>
+          <Comparison copy={review.copy} basePath={basePath} replacing />
+          <p className={detail}>
+            Both files stay. Only this draft’s attachment changes. Nothing is
+            published.
+          </p>
+        </ConfirmDialog>
+      )}
+      {review && review.kind !== "retry" && review.kind !== "replace" && (
         <ConfirmDialog
           mark="!"
           titleId="cleanup-confirmation"
