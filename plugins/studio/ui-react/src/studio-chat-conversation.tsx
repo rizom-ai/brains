@@ -371,6 +371,13 @@ export function StudioChatConversation(
         onDismissUpload={dismissAttempt}
         onDraft={setDraft}
         locked={beside.blocked || archiving || deletion.deleting}
+        lockedLabel={
+          beside.blocked
+            ? "Page not ready"
+            : deletion.deleting
+              ? "Deleting…"
+              : undefined
+        }
         onRemoveUpload={(id) =>
           setUploads((current) => current.filter((upload) => upload.id !== id))
         }

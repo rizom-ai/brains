@@ -6,16 +6,22 @@ import type { ReactElement } from "react";
 export function StudioChatLeaveDialog(props: {
   /** The canvas holds edits that have not synced. */
   dirtyCanvas: boolean | undefined;
+  dirtyForm: boolean;
   onStay: () => void;
   onLeave: () => void;
 }): ReactElement {
   return (
     <ConfirmDialog
       mark="↩"
-      title="Leave this conversation?"
+      title={
+        props.dirtyForm
+          ? "Discard unsaved changes on this page?"
+          : "Leave this conversation?"
+      }
       titleId="chat-navigation-title"
-      cancelLabel="Stay"
-      confirmLabel="Leave"
+      cancelLabel={props.dirtyForm ? "Keep editing" : "Stay"}
+      confirmLabel={props.dirtyForm ? "Discard and continue" : "Leave"}
+      confirmVariant="danger"
       onCancel={props.onStay}
       onConfirm={props.onLeave}
     >
@@ -25,8 +31,9 @@ export function StudioChatLeaveDialog(props: {
             Your canvas hasn’t synced. Leaving may lose these edits.{" "}
           </strong>
         )}
-        Your message draft stays in this tab. Leaving stops receiving the
-        response, but does not undo completed actions or background jobs.
+        {props.dirtyForm
+          ? "Leaving discards your unsaved changes on the page. Your Chat draft stays in this tab."
+          : "Your message draft stays in this tab. Leaving stops receiving the response, but does not undo completed actions or background jobs."}
       </p>
     </ConfirmDialog>
   );

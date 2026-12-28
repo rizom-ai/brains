@@ -21,6 +21,7 @@ import {
   columnLimit,
   listOrder,
   listedCards,
+  taskPriorities,
 } from "./card-queries";
 import { inboxPreview } from "./inbox-tracking";
 import { nextSteps, withNextSteps, type NextStep } from "./next-steps";
@@ -106,6 +107,7 @@ export async function loadBoardPage(
   { context, deps, now, members }: BoardScope,
   caller: OperatorCaller | null,
   query: OperatorQueryReader,
+  navigation: boolean,
 ): Promise<z.input<typeof dataSchema>> {
   if (!caller) throw new Error("The board requires a signed-in member");
   const { view, canUpdate, viewOf } = await context.cardReach(caller);
@@ -114,6 +116,24 @@ export async function loadBoardPage(
   const readOnly = (entity: ActionItemEntity): boolean =>
     !canUpdate && !isVisibleWithinScope(entity.visibility, visibilityScope);
   const at = now();
+  const everyone = await members();
+  const you = everyone.find((member) => member.id === caller.actor.id)?.id;
+  if (navigation) {
+    // Home needs only the member's priorities, not titles or board columns.
+    const today = at.toISOString().slice(0, 10);
+    const priorities = you
+      ? await taskPriorities(context, view, `user:${you}`, today)
+      : [];
+    return {
+      priorities,
+      rows: [],
+      counts: [],
+      members: [],
+      mine: true,
+      canTake: false,
+      cardVisibility: deps.visibility,
+    };
+  }
   const asked = query.get(boardQuerySchema);
   const definition = await definedProjectGrouping(
     context,
@@ -142,8 +162,6 @@ export async function loadBoardPage(
   const options = grouping
     ? await projectOptions(context, grouping, view, project)
     : [];
-  const everyone = await members();
-  const you = everyone.find((member) => member.id === caller.actor.id)?.id;
   if (asked.assigned === "me" && !you)
     throw new Error("Your Board membership is unavailable.");
   const mine = asked.assigned === "me";

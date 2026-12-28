@@ -647,6 +647,39 @@ describe("the Board workspace", () => {
     expect(view).toContain('{"value":"u-sam","label":"Sam Rivera"}');
   });
 
+  it("summarises the member's deadlines once, even with an earlier deadline in the same column", async () => {
+    const registration = await registered(await brain([]));
+    if (!registration.actionHandler || !registration.attentionProvider)
+      throw new Error("Missing task capabilities");
+    const sam: StudioWorkspaceActor = {
+      ...niels,
+      userId: "u-sam",
+      actor: { kind: "user", userId: "u-sam" },
+    };
+    for (const [assigneeId, dueDate] of [
+      ["u-alex", "2026-10-13"],
+      ["u-sam", "2026-10-16"],
+      ["u-sam", "2026-10-14"],
+      ["u-sam", "2026-10-15"],
+    ] as const) {
+      await registration.actionHandler(
+        {
+          actionId: "create",
+          input: { title: `For ${assigneeId} ${dueDate}`, assigneeId, dueDate },
+        },
+        niels,
+      );
+      if (dueDate === "2026-10-16")
+        expect(await registration.attentionProvider(sam)).toEqual([]);
+    }
+    expect(await registration.attentionProvider(sam)).toMatchObject([
+      {
+        detail: "Overdue · Due today",
+        action: { query: { view: "list", assigned: "me", sort: "due" } },
+      },
+    ]);
+  });
+
   it("filters by the caller's member id, not display name, before the column limit", async () => {
     const context = await brain([]);
     const registration = await registered(context);

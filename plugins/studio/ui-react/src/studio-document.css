@@ -38,5 +38,5 @@ body[data-console-host="studio"]:not(
     color-mix(in srgb, var(--console-warn) 65%, transparent);
 }
 ::highlight(studio-comment-active) {
-  background-color: color-mix(in srgb, var(--console-warn) 46%, transparent);
+  background-color: color-mix(in srgb, var(--console-warn) 32%, transparent);
 }

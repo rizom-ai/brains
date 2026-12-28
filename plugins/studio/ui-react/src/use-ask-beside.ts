@@ -2,6 +2,7 @@ import type { CommentPassage } from "@brains/contracts";
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type SetStateAction,
@@ -13,6 +14,7 @@ import type { AskSelection } from "./ask-panel-model";
 import type { EditorWorkflowState } from "./editor-workflow";
 import { OPEN_STUDIO_ASK_EVENT } from "./palette-events";
 import { setStudioCanAsk } from "./studio-ask-availability";
+import { studioPrincipalId } from "./ui-utils";
 import { studioChatRoomId } from "./studio-chat-routing";
 import {
   useStudioComments,
@@ -30,6 +32,7 @@ export interface AskBeside {
   /** The room about the open entry that a link led here from. */
   askRoomId: string | null;
   comments: StudioCommentsState | undefined;
+  requestComment: (type: string, id: string, threadId?: string) => void;
 }
 
 /** What stands beside the open entry or page: Ask, or its comments. */
@@ -72,6 +75,42 @@ export function useAskBeside(input: {
     [commentedType, commentedId],
   );
   const entryComments = useStudioComments(api, commentedEntry);
+  // One in-memory handoff. Nothing about the passage goes into links or history.
+  const pending = useRef<{
+    type: string;
+    id: string;
+    threadId: string;
+    owner: string;
+  } | null>(null);
+  useEffect(() => {
+    const target = pending.current;
+    if (!target) return;
+    if (
+      target.owner !== studioPrincipalId() ||
+      routeTarget.kind !== "entity" ||
+      target.type !== routeTarget.entityType ||
+      target.id !== routeTarget.id
+    ) {
+      pending.current = null;
+      return;
+    }
+    if (
+      !entryComments ||
+      commentedType !== target.type ||
+      commentedId !== target.id
+    )
+      return;
+    pending.current = null;
+    if (
+      ![...entryComments.threads, ...entryComments.proposals].some(
+        (t) => t.id === target.threadId && !t.resolved,
+      )
+    )
+      return;
+    setAskOpen(false);
+    entryComments.setActive(target.threadId);
+    entryComments.setOpen(true);
+  }, [routeTarget, entryComments, commentedType, commentedId]);
   const closeComments = entryComments?.setOpen;
   useEffect(() => {
     if (askOpen) closeComments?.(false);
@@ -100,6 +139,11 @@ export function useAskBeside(input: {
     setBeside,
     openEntryKey,
     askRoomId,
+    requestComment: (type, id, threadId): void => {
+      const owner = studioPrincipalId();
+      pending.current =
+        owner && threadId ? { owner, type, id, threadId } : null;
+    },
     comments,
   };
 }

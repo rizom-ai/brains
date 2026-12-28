@@ -50,6 +50,7 @@ export function commentsRoutes({
       return result.status === "answered"
         ? jsonResponse({
             available: true,
+            seen: result.data.seen,
             threads: result.data.threads,
             proposals: result.data.proposals,
             ...reader,
@@ -85,6 +86,12 @@ export function commentsRoutes({
       "comments",
       { level: "trusted", sameOrigin: "json" },
       async (request, access) => {
+        const owner = request.headers.get("X-Studio-Principal");
+        if (owner !== null && owner !== access.principal.userId)
+          return jsonResponse(
+            { error: "Account changed. Reopen the entry." },
+            403,
+          );
         const action = commentActionSchema.safeParse(
           await request.json().catch(() => undefined),
         );

@@ -633,6 +633,12 @@ export function BodyEditor(props: {
   }, [onActivateComment]);
   const preview = useRef<HTMLDivElement | null>(null);
   const reading = readOnly && mode === "write";
+  const passage =
+    comments && view?.hasFocus && !view.state.selection.main.empty
+      ? selectedPassage(view.state.doc.toString(), view.state.selection.main)
+      : undefined;
+  const onComment =
+    comments && passage ? (): void => comments.onBegin(passage) : undefined;
   usePreviewComments(preview, reading ? comments : undefined);
   const [imageStatus, setImageStatus] = useState<string | null>(null);
   // The bar and the / menu ask for the picker from inside the editor.
@@ -668,6 +674,7 @@ export function BodyEditor(props: {
           <BodyFormatBar
             view={view}
             writing={view?.hasFocus ?? false}
+            onComment={onComment}
             {...(props.docked && {
               modeLabel: MARKDOWN_TOGGLE_LABEL[mode],
               onToggleMode: () => onModeChange(next),
@@ -695,21 +702,7 @@ export function BodyEditor(props: {
         </p>
       )}
       {editable && mode === "write" && (
-        <BodySelectionBar
-          view={view}
-          host={root}
-          onComment={
-            comments && view
-              ? (): void => {
-                  const passage = selectedPassage(
-                    view.state.doc.toString(),
-                    view.state.selection.main,
-                  );
-                  if (passage) comments.onBegin(passage);
-                }
-              : undefined
-          }
-        />
+        <BodySelectionBar view={view} host={root} onComment={onComment} />
       )}
       <div {...stylex.props(s.panes)}>
         {readOnly && mode === "write" ? (

@@ -753,7 +753,7 @@ export function StudioEditorPane(
                   revision={
                     mode.kind === "edit" &&
                     !hasUnsavedChanges &&
-                    !bodyComments?.active
+                    !(commenting && bodyComments?.active)
                       ? JSON.stringify([
                           selectedEntityType,
                           mode.entity.id,

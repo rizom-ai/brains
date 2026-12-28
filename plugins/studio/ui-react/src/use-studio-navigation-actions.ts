@@ -82,7 +82,11 @@ export interface StudioNavigationActionsInput {
 }
 
 export interface StudioNavigationActions {
-  openWorkspaceEntity: (entityType: string, id: string) => void;
+  openWorkspaceEntity: (
+    entityType: string,
+    id: string,
+    threadId?: string,
+  ) => void;
   captureInboxAsNote: (
     title: string,
     summary: string | undefined,
@@ -126,7 +130,7 @@ export function useStudioNavigationActions(
   } = input;
   const listingType = collectionType ?? entityType;
   const openWorkspaceEntity = useCallback(
-    (nextEntityType: string, id: string): void => {
+    (nextEntityType: string, id: string, threadId?: string): void => {
       const pathname = studioEntityPath(studioBasePath, nextEntityType, id);
       pendingOpenState.current = { pathname, save: { kind: "idle" } };
       // From the entry's own page, a link to it asks for the editor.
@@ -138,7 +142,7 @@ export function useStudioNavigationActions(
             window.location.pathname,
           ),
       );
-      history.push(own ? `${pathname}?${IN_EDITOR}` : pathname, {
+      history.push(own || threadId ? `${pathname}?${IN_EDITOR}` : pathname, {
         studioCollectionPath: studioCollectionPath(
           studioBasePath,
           nextEntityType,

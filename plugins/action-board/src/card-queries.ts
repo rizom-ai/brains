@@ -57,6 +57,53 @@ function storedFilter({
   };
 }
 
+/** One attention item, even if a blocked task is also overdue. */
+export async function taskPriorities(
+  context: BoardContext,
+  view: CardView,
+  assignee: string,
+  today: string,
+): Promise<string[]> {
+  const heads = await Promise.all(
+    (["open", "doing", "blocked"] as const).map(async (status) => {
+      const [first] = await context.entityService.listEntities(
+        {
+          entityType: ACTION_ITEM_ENTITY_TYPE,
+          options: {
+            filter: storedFilter({ view, status, assignee }),
+            sortFields: [
+              { field: "dueDate", direction: "asc", nullsLast: true },
+            ],
+            limit: 1,
+          },
+        },
+        actionItemSchema,
+      );
+      const due = first?.metadata.dueDate;
+      const overdue = !!due && due < today;
+      // Only an earlier deadline can hide a task due today in this column.
+      const dueToday =
+        due === today ||
+        (overdue &&
+          (await context.entityService.countEntities({
+            entityType: ACTION_ITEM_ENTITY_TYPE,
+            options: {
+              filter: {
+                ...storedFilter({ view, assignee }),
+                metadata: { status, dueDate: today },
+              },
+            },
+          })) > 0);
+      return { overdue, dueToday, blocked: status === "blocked" && !!first };
+    }),
+  );
+  return [
+    ...(heads.some((head) => head.overdue) ? ["Overdue"] : []),
+    ...(heads.some((head) => head.dueToday) ? ["Due today"] : []),
+    ...(heads.some((head) => head.blocked) ? ["Blocked"] : []),
+  ];
+}
+
 async function boardColumn(
   context: BoardContext,
   filter: CardFilter & { status: ActionItemStatus },

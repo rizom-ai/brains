@@ -158,6 +158,21 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   entityCatalog: boardSources,
   query: boardQuerySchema,
   data: dataSchema,
+  attention: ({ data }) =>
+    data.priorities?.length
+      ? [
+          {
+            id: "assigned",
+            title: "Your tasks need attention",
+            detail: data.priorities.join(" · "),
+            severity: "warn",
+            action: {
+              label: "See my tasks",
+              query: { view: "list", assigned: "me", sort: "due" },
+            },
+          },
+        ]
+      : [],
   actions: [
     ...STEP_ACTIONS,
     dropAction,

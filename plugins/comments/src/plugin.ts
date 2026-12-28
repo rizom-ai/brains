@@ -221,6 +221,12 @@ export const commentsPackage: ServicePackageDefinition<
         commentListContract,
         ({ request }): Promise<CommentListResponse> =>
           answering(async () => ({
+            seen: await feed.wait(
+              request.entityType,
+              request.entityId,
+              undefined,
+              0,
+            ),
             threads: await store.list(
               request.entityType,
               request.entityId,
