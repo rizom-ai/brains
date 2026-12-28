@@ -26,6 +26,10 @@ import {
   conversationMessageAddedChannel,
 } from "@brains/sdk/internal/service-runtime";
 import { playbookEntity } from "./entity";
+import {
+  playbookManageInputSchema,
+  type ManageResult,
+} from "./lib/manage-call";
 import { buildInstructions } from "./lib/render";
 import { ReviewComparisonReader } from "./lib/review-comparison";
 import { seedGuide } from "./lib/seed-guide";
@@ -34,11 +38,7 @@ import { errorMessage, type GoalCheck } from "./lib/run-engine";
 import { createJudgeGoalCheck } from "./judge-goal-check";
 import { lifecycleStartersContract } from "./lifecycle-starters-contract";
 import { parsedPlaybook, type ParsedPlaybook } from "./parsed-playbook";
-import {
-  PlaybookOperations,
-  playbookManageInputSchema,
-  type ManageResult,
-} from "./playbook-operations";
+import { PlaybookOperations } from "./playbook-operations";
 import { playbooksConfigSchema } from "./playbooks-config";
 import inboxReview from "../content/playbook/inbox-review.md" with { type: "text" };
 import opportunityReview from "../content/playbook/opportunity-review.md" with { type: "text" };
