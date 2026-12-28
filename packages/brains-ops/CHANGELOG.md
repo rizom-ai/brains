@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1281
+
+### Patch Changes
+
+- [#2104](https://github.com/rizom-ai/brains/pull/2104) [`5947ca9`](https://github.com/rizom-ai/brains/commit/5947ca9691745dd57ab035363c8546670dc67133) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A fleet user can have no content repository: set `contentRepoOverride: false`. The generated `brain.yaml` then names no Git remote, so the brain keeps its content's history on its own server, and no command creates, clones, seeds or archives a repository for that user. Setting it for a user who had a repository leaves that repository as it is.
+
 ## 0.2.0-alpha.1280
 
 No changes in this release.
