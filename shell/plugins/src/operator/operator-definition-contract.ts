@@ -185,6 +185,8 @@ export function defineDashboardWidget<
  * reads, and the input for what the page shows at its URL state.
  */
 export interface StudioWorkspaceAsk {
+  /** This read can return a validated pageView for explicit present requests. */
+  readonly presents?: true;
   readonly read: AnyReadDefinition;
   input(query: OperatorQueryReader): Readonly<Record<string, unknown>>;
 }
@@ -193,8 +195,9 @@ export interface StudioWorkspaceAsk {
 export function workspaceAskOf<TRead extends AnyReadDefinition>(
   read: TRead,
   input: (query: OperatorQueryReader) => z.input<TRead["input"]>,
+  options?: { presents: true },
 ): StudioWorkspaceAsk {
-  return Object.freeze({ read, input });
+  return Object.freeze({ read, input, ...options });
 }
 
 export interface StudioWorkspaceDefinition<

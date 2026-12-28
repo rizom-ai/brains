@@ -6,7 +6,7 @@ const TRANSIENT_WORKSPACE_QUERY_KEYS = new Set(["offset", "limit"]);
 
 /** Hydrate stable URL fields only for workspaces that explicitly opt in. */
 export function initialWorkspaceUrlQuery(
-  workspace: Pick<StudioWorkspaceInfo, "urlQuery"> | undefined,
+  workspace: Pick<StudioWorkspaceInfo, "urlQuery" | "presentTool"> | undefined,
   rawSearch: string,
 ): StudioWorkspaceQuery {
   if (workspace?.urlQuery !== true) return {};
@@ -15,6 +15,8 @@ export function initialWorkspaceUrlQuery(
   for (const [key, value] of params) {
     if (!TRANSIENT_WORKSPACE_QUERY_KEYS.has(key)) query[key] = value;
   }
+  if (workspace.presentTool && params.getAll("project").length > 1)
+    query["project"] = "";
   if (
     params.has("projectScope") &&
     ["projectScope", "project", "projectKey"].some(

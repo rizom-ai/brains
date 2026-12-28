@@ -825,6 +825,21 @@ describe("WebChatPlugin", () => {
     });
   });
 
+  it.each([true, undefined] as const)(
+    "says how to show another view only where the page can: %p",
+    async (presents) => {
+      const { agent } = await pageTurn({
+        label: "Shows",
+        tool: "shows_list",
+        input: { view: "list" },
+        ...(presents && { presents }),
+      });
+      const told = JSON.stringify(agent.chatCalls[0]?.context?.attachments);
+      expect(told).toContain("shows_list");
+      expect(told.includes("present:true")).toBe(presents === true);
+    },
+  );
+
   it("is about the whole page when it is asked from Chat itself", async () => {
     const { asked } = await pageTurn({
       label: "Board",

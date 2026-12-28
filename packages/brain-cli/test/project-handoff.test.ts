@@ -296,6 +296,40 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       return response.text();
     };
     expect(await agenda()).toContain("Tender · 1 to take");
+    const filteredAgenda = async (
+      project: string,
+      view = "list",
+      extra = "",
+    ): Promise<Response> =>
+      request(
+        admin,
+        `workspace?${new URLSearchParams({ id: "opportunity-agenda:opportunities", view, project })}${extra}`,
+      );
+    for (const mode of ["list", "board", "agenda"]) {
+      expect(await (await filteredAgenda(value, mode)).text()).toContain(
+        "A differently named grant",
+      );
+      expect(await (await filteredAgenda("Tender", mode)).text()).not.toContain(
+        "A differently named grant",
+      );
+    }
+    expect(
+      (
+        await filteredAgenda(
+          "Tender",
+          "list",
+          "&project=" + encodeURIComponent(value),
+        )
+      ).ok,
+    ).toBe(false);
+    const unknown = await filteredAgenda("unknown");
+    expect(unknown.ok).toBe(false);
+    // Whoever asked for a name there is none of is told which there are.
+    expect(await unknown.text()).toContain("Tender");
+    expect((await filteredAgenda("")).ok).toBe(false);
+    expect(
+      (await filteredAgenda("Tender", "list", "&opportunity=offer")).ok,
+    ).toBe(false);
     const take = (cookie: string, project = value): Promise<Response> =>
       request(cookie, "workspace", {
         id: board,
@@ -719,6 +753,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     expect((await scoped(member, project, presentation)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(200);
     await changeBrief({ phase: "archived" });
+    expect((await filteredAgenda(value)).ok).toBe(false);
     expect((await scoped(admin, project)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(404);
   } finally {
