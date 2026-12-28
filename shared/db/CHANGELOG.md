@@ -1,5 +1,20 @@
 # @brains/db
 
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- [#2078](https://github.com/rizom-ai/brains/pull/2078) [`3238f9e`](https://github.com/rizom-ai/brains/commit/3238f9ea8195218d8c68476f7a409e9edd0ae918) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Cleanup and automatic cleanup now keep an older generated file or empty failed attempt if a saved chat or active job starts using it after review but before deletion. Private messages and job details stay private.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- Updated dependencies [[`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/utils@0.2.0-alpha.1271
+
 ## 0.2.0-alpha.1270
 
 ### Patch Changes
