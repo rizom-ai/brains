@@ -313,7 +313,10 @@ function FileUses({
     pending.current = controller;
     setState("loading");
     try {
-      const next = await api.moreCleanupUses(moreTicket, controller.signal);
+      const next = await api.cleanup.moreCleanupUses(
+        moreTicket,
+        controller.signal,
+      );
       if (controller.signal.aborted) return;
       if (next.uses.length && document.activeElement === trigger)
         focusNext.current = uses.length;
@@ -586,7 +589,7 @@ export default function StudioCleanup({
     const controller = new AbortController();
     setError(false);
     setPage(undefined);
-    void api.cleanupPage(offset, controller.signal).then(
+    void api.cleanup.cleanupPage(offset, controller.signal).then(
       (value) => {
         if (!controller.signal.aborted) setPage(value);
       },
@@ -614,7 +617,7 @@ export default function StudioCleanup({
     if (review?.kind !== "retry" || review.details) return;
     // A cancelled preview must not reopen over a later review, even for the same ticket.
     let cancelled = false;
-    void api.reviewCleanupRetry(review.ticket).then(
+    void api.cleanup.reviewCleanupRetry(review.ticket).then(
       (details) => {
         if (!cancelled) setReview({ ...review, details });
       },
@@ -635,7 +638,7 @@ export default function StudioCleanup({
     if (review?.kind !== "retry" || !review.details || busy) return;
     setBusy(true);
     try {
-      await api.retryCleanup(review.ticket);
+      await api.cleanup.retryCleanup(review.ticket);
       setResults(["Retry queued. The refined note is not ready yet."]);
     } catch {
       // A lost confirmation response may mean a paid retry is already queued. Never resend it automatically.
@@ -652,7 +655,7 @@ export default function StudioCleanup({
     if (review?.kind !== "replace" || busy) return;
     setBusy(true);
     try {
-      await api.replaceCleanupAttachment(review.copy.ticket);
+      await api.cleanup.replaceCleanupAttachment(review.copy.ticket);
       setResults([
         `Updated ${review.draft} to use ${fileLabel(review.copy.newer)}. Both files were kept.`,
       ]);
@@ -673,7 +676,7 @@ export default function StudioCleanup({
       return;
     setBusy(true);
     try {
-      const response = await api.removeCleanup(
+      const response = await api.cleanup.removeCleanup(
         review.items.map((item) => item.ticket),
       );
       setResults(

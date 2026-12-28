@@ -28,7 +28,7 @@ export function useForYou(apiPath: string): {
   const rooms = useQuery({
     ...options,
     queryKey: ["studio", "rooms", owner],
-    queryFn: () => readRooms(api),
+    queryFn: () => readRooms(api.rooms),
     refetchInterval: 15_000,
   });
   const approvals = useQuery({

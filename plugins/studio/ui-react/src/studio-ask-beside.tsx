@@ -43,7 +43,7 @@ export function StudioAskBeside(
   const api = useStudioApi();
   const roomsQuery = useQuery({
     queryKey: ["studio", "rooms", studioPrincipalId()],
-    queryFn: () => readRooms(api),
+    queryFn: () => readRooms(api.rooms),
     gcTime: 0,
     refetchInterval: ROOMS_REFRESH_MS,
   });
@@ -257,7 +257,7 @@ function BringIn(
   const name = (props.title.trim() || typeLabel).slice(0, ROOM_NAME_MAX_LENGTH);
   const readers = useQuery({
     queryKey: ["studio", "room-readers", entityType, entityId],
-    queryFn: () => api.roomReaders(about),
+    queryFn: () => api.rooms.roomReaders(about),
   });
   const [chosen, setChosen] = useState<string[]>([]);
   const [pickup, setPickup] = useState(false);
@@ -268,7 +268,7 @@ function BringIn(
   const start = async (): Promise<void> => {
     setState("opening");
     try {
-      const { roomId } = await api.openRoom({
+      const { roomId } = await api.rooms.openRoom({
         kind: "room",
         name: name.trim(),
         people: chosen,

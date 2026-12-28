@@ -75,7 +75,7 @@ export function DiscussionReview({
     wait(true);
     tell("");
     try {
-      const result = await api.reviewRoom(
+      const result = await api.rooms.reviewRoom(
         owner,
         room.id,
         { kind, agenda, personal, since },

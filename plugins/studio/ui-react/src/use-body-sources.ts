@@ -66,13 +66,15 @@ export function useBodyImages(): BodyImageSource {
   return useMemo(
     (): BodyImageSource => ({
       library: () =>
-        api.fetchImageLibrary({ offset: 0, limit: 12 }).then(({ images }) =>
-          images.map((image) => ({
-            id: image.id,
-            alt: image.alt,
-            title: image.title,
-          })),
-        ),
+        api.media
+          .fetchImageLibrary({ offset: 0, limit: 12 })
+          .then(({ images }) =>
+            images.map((image) => ({
+              id: image.id,
+              alt: image.alt,
+              title: image.title,
+            })),
+          ),
       upload: (file) =>
         uploadImage(api, file).then(({ entityId }) => ({
           id: entityId,

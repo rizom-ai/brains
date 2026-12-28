@@ -188,7 +188,7 @@ function PickupNotice({
             setPending(true);
             try {
               setChanged(
-                await api.undoRoomPickup(
+                await api.rooms.undoRoomPickup(
                   roomId,
                   message.id,
                   action.value,

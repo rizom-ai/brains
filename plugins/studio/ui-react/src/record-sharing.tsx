@@ -120,7 +120,7 @@ export function RecordSharing({
     setError(undefined);
     setNotice(undefined);
     try {
-      const updated = await api.manageRecordSharing(input);
+      const updated = await api.sharing.manageRecordSharing(input);
       setPanel(updated);
       setSelected("");
       setRetry(undefined);
@@ -138,7 +138,10 @@ export function RecordSharing({
                 ? `Shared with ${group.name}, no one notified.`
                 : "Already shared. No new notice was sent."}{" "}
               Send its members this sign-in link:{" "}
-              <a href={api.sharedWithMeHref()}>Library → Shared with me</a>.
+              <a href={api.sharing.sharedWithMeHref()}>
+                Library → Shared with me
+              </a>
+              .
             </>
           ),
         );
@@ -157,7 +160,10 @@ export function RecordSharing({
                 ? "Shared, not notified."
                 : "Already shared. No new notice was sent."}{" "}
               Send the reader this sign-in link:{" "}
-              <a href={api.sharedWithMeHref()}>Library → Shared with me</a>.
+              <a href={api.sharing.sharedWithMeHref()}>
+                Library → Shared with me
+              </a>
+              .
             </>
           ),
         );

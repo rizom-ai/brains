@@ -27,15 +27,11 @@ import {
   boardTrack,
   boardUpdate,
 } from "./board-actions";
-import {
-  BOARD_WORKSPACE_ID,
-  createBoardHandlers,
-  registerBoardWorkspace,
-  trackHref,
-  type BoardHandlers,
-} from "./board-workspace";
+import { createBoardHandlers, type BoardHandlers } from "./board-handlers";
+import { BOARD_WORKSPACE_ID, registerBoardWorkspace } from "./board-workspace";
 import { boardConfirmationEvidence } from "./confirmation-evidence";
 import { ActionItemInboxSource } from "./inbox-source";
+import { trackHref } from "./inbox-tracking";
 
 export const actionBoardConfigSchema: z.ZodObject<{
   cardVisibility: z.ZodDefault<typeof contentVisibilitySchema>;

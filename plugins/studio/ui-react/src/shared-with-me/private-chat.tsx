@@ -59,7 +59,7 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
         setBusy(true);
         setError("");
       }
-      void api
+      void api.sharing
         .sharedChat(input, signal)
         .then((result) => {
           if (signal.aborted) return;
