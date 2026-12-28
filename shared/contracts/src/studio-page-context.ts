@@ -65,6 +65,7 @@ export const studioPageContextResponseSchema: z.ZodNullable<
       presents: z.ZodOptional<z.ZodLiteral<true>>;
       pageVersion: z.ZodOptional<z.ZodString>;
       order: z.ZodOptional<z.ZodArray<z.ZodArray<typeof studioPageRowSchema>>>;
+      moved: z.ZodOptional<z.ZodLiteral<true>>;
     },
     z.core.$strict
   >
@@ -84,6 +85,8 @@ export const studioPageContextResponseSchema: z.ZodNullable<
       .optional(),
     /** Its rows as they stand, for each list or column. */
     order: z.array(z.array(studioPageRowSchema).max(40)).max(40).optional(),
+    /** `order` is what they had on screen, and the page has another now. */
+    moved: z.literal(true).optional(),
   })
   .nullable();
 

@@ -519,17 +519,30 @@ export const readInput: z.ZodObject<
 const cardRef: z.ZodObject<Pick<typeof cardSchema.shape, "id" | "title">> =
   cardSchema.pick({ id: true, title: true });
 
+/** Tasks and next steps are two lists here and one on the page. */
+const pageRow: z.ZodOptional<z.ZodNumber> = z
+  .number()
+  .int()
+  .positive()
+  .optional()
+  .describe(
+    "Which row of the page it is, tasks and next steps counted together: 1 is the first. On the board, in its own column.",
+  );
 /** A card as it is listed, with the version a change of it names. */
 const listedCardSchema: z.ZodObject<
-  (typeof cardSchema)["shape"] & { revision: z.ZodString }
-> = z.object({ ...cardSchema.shape, revision: z.string() });
+  { row: typeof pageRow } & (typeof cardSchema)["shape"] & {
+      revision: z.ZodString;
+    }
+> = z.object({ row: pageRow, ...cardSchema.shape, revision: z.string() });
 /** Work another entry waits for: that entry's own, so no card. */
 const listedStepSchema: z.ZodObject<{
+  row: typeof pageRow;
   nextStep: z.ZodString;
   entityType: z.ZodString;
   entityId: z.ZodString;
   title: z.ZodString;
 }> = z.object({
+  row: pageRow,
   nextStep: z.string(),
   entityType: z.string(),
   entityId: z.string(),

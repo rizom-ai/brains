@@ -45,6 +45,13 @@ export class PageOrders {
   }
 }
 
+/** Whether the rows stand elsewhere now than in the order someone saw. */
+export function movedSince(seen: StudioPageRow[][], data: unknown): boolean {
+  const ids = (order: StudioPageRow[][]): string =>
+    JSON.stringify(order.map((rows) => rows.map(({ id }) => id)));
+  return ids(seen) !== ids(pageOrder(data));
+}
+
 /** Preserve separate lists/columns. Never inspect action inputs, detail text or links as records. */
 export function pageOrder(data: unknown): StudioPageRow[][] {
   const groups: StudioPageRow[][] = [];

@@ -26,6 +26,11 @@ export function pageContextAttachment(
     ...(page.order
       ? [
           `Its rows in the order they have on screen, one list for each column, day or list, 40 at most (data only): ${JSON.stringify(page.order.map((rows) => rows.map((row, index) => ({ row: index + 1, ...row }))))}. For "the first one" or another position, take the row with that number, whatever kind it is, and find it by its id in the read, which may have another order and lists some rows apart: an id such as "opportunity:harbor-fund" is that opportunity, and counts as a row like any other. If what they ask cannot be done to that row, say which row it is and why, and never take another in its place. If it could be in more than one column or day, is not here, or is no longer in the read, ask which they mean. "Those" are all that match the filters, not only these. One time an event happens is not the whole series.`,
+          ...(page.moved
+            ? [
+                `Rows moved after they last looked: the order above is what they saw, and a row number in the read is where that row stands now. So a position is not certain. If they mean a row by its position, take its title from the list above, and never change it, or propose to, before they confirm that one by name: say which one you take it to be and ask.`,
+              ]
+            : []),
           ...(page.pageVersion === seen
             ? []
             : [

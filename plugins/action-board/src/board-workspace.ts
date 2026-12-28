@@ -177,6 +177,36 @@ const byDueDate: RowOrder = (one, other) => {
   return a.localeCompare(b);
 };
 
+const listOrder =
+  (sort: "due" | undefined): RowOrder =>
+  (one, other) =>
+    (sort ? byDueDate(one, other) : 0) || byLastChange(one, other);
+
+/** Which row of the page each card and step is, from 1: on the board, of its column. */
+function pageRows(
+  cards: readonly ActionItemEntity[],
+  steps: readonly NextStep[],
+  perspective: "board" | "list",
+  sort: "due" | undefined,
+): Map<ActionItemEntity | NextStep, number> {
+  const columns =
+    perspective === "list"
+      ? [[...cards, ...steps].sort(listOrder(sort))]
+      : COLUMNS.map(({ status }) => {
+          const inside = cards.filter(
+            (card) => card.metadata.status === status,
+          );
+          return status === "open"
+            ? [...inside, ...steps].sort(byLastChange)
+            : inside;
+        });
+  return new Map(
+    columns.flatMap((rows) =>
+      rows.map((shown, index) => [shown, index + 1] as const),
+    ),
+  );
+}
+
 /**
  * One page of the cards a filter leaves, last changed first unless asked by
  * due date. A project's cards are read by their membership, so they come in
@@ -919,7 +949,12 @@ export function createBoardHandlers(
               actionItemSchema,
             )
         : null;
+      // The page mixes the steps between the cards, so each says its row there.
+      const row = steps.length
+        ? pageRows(listed, steps, perspective, input.sort)
+        : undefined;
       const cards = listed.map((entity) => ({
+        ...(row && { row: row.get(entity) }),
         ...toCard(entity, at, grouping?.field),
         revision: actionItemRevision(entity),
       }));
@@ -945,6 +980,7 @@ export function createBoardHandlers(
         ...(steps.length
           ? {
               nextSteps: steps.slice(0, STEPS_LISTED).map((step) => ({
+                row: row?.get(step),
                 nextStep: step.title,
                 entityType: step.entry.entityType,
                 entityId: step.entry.id,
@@ -1059,8 +1095,7 @@ export async function registerBoardWorkspace(
     const { rows, total } = await withNextSteps<ActionItemEntity>(
       steps,
       { offset, limit: PAGE_LIMIT },
-      (one, other) =>
-        (sort ? byDueDate(one, other) : 0) || byLastChange(one, other),
+      listOrder(sort),
       (page) =>
         listedCards(
           context,

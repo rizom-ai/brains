@@ -1,5 +1,10 @@
 import { it, expect } from "bun:test";
-import { PageOrders, pageVersion, pageOrder } from "../src/page-reference";
+import {
+  PageOrders,
+  movedSince,
+  pageVersion,
+  pageOrder,
+} from "../src/page-reference";
 it("binds the visible order, actor, page and query, not query insertion order", () => {
   const page = (...ids: string[]): unknown => ({
     view: { blocks: [{ type: "list", items: ids.map((id) => ({ id })) }] },
@@ -83,4 +88,16 @@ it("bounds identifiers without changing the original list", () => {
   expect(
     pageOrder({ view: { blocks: [{ type: "list", items: rows }] } }),
   ).toEqual([rows.slice(0, 40)]);
+});
+
+it("knows when rows stand elsewhere than someone saw them, and not when only their words changed", () => {
+  const page = (...items: { id: string; title?: string }[]): unknown => ({
+    view: { blocks: [{ type: "list", items }] },
+  });
+  const seen = pageOrder(page({ id: "a", title: "Old" }, { id: "b" }));
+  expect(movedSince(seen, page({ id: "a", title: "New" }, { id: "b" }))).toBe(
+    false,
+  );
+  expect(movedSince(seen, page({ id: "b" }, { id: "a" }))).toBe(true);
+  expect(movedSince(seen, page({ id: "b" }))).toBe(true);
 });

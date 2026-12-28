@@ -53,7 +53,12 @@ import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
 import { projectFacts } from "./project-monitor-source";
-import { PageOrders, pageVersion, pageOrder } from "./page-reference";
+import {
+  PageOrders,
+  pageVersion,
+  pageOrder,
+  movedSince,
+} from "./page-reference";
 import { studioLibraryContextContract } from "@brains/contracts";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import { LibraryReader } from "./library-context-read";
@@ -568,7 +573,12 @@ const studioService = defineServicePlugin(
             return null;
           const seen = pageOrders.seen(request.seen);
           if (seen)
-            return { ...reading, pageVersion: request.seen, order: seen };
+            return {
+              ...reading,
+              pageVersion: request.seen,
+              order: seen,
+              ...(movedSince(seen, data) && { moved: true }),
+            };
           return {
             ...reading,
             pageVersion: pageVersion(

@@ -1136,6 +1136,59 @@ describe("the next steps of other entries", () => {
     expect((await shown(team, { project: "Harbor" })).count).toBe(502);
     // It writes every one of them, which takes a busy machine a while.
   }, 30_000);
+  it("tell the brain which row of the page each task and step is", async () => {
+    const team = await brain(
+      [
+        { id: "a", text: "Book the choir", status: "open" },
+        { id: "b", text: "Print the maps", status: "done" },
+        {
+          id: "c",
+          text: "Order lanterns",
+          status: "open",
+          dueDate: "2026-11-20",
+        },
+        { id: "d", text: "Paint the door", status: "open" },
+      ],
+      { permits: [harbor, { ...harbor, id: "second", todo: "Ask the mayor" }] },
+    );
+    const caller = {
+      actor: { id: "u-niels" },
+      ref: niels.actor,
+      permission: "trusted" as const,
+      isAnchor: false,
+    };
+    for (const query of [
+      { view: "board" },
+      { view: "list" },
+      { view: "list", sort: "due" },
+      { view: "list", status: "open" },
+    ] as const) {
+      const { cards: read, nextSteps = [] } = await team.handlers.read(
+        caller,
+        query,
+      );
+      const todo = [
+        ...read
+          .filter(({ status }) => query.view === "list" || status === "open")
+          .map(({ row, title }) => ({ row, title })),
+        ...nextSteps.map(({ row, nextStep }) => ({ row, title: nextStep })),
+      ].sort((one, other) => (one.row ?? 0) - (other.row ?? 0));
+      expect(todo).toEqual(
+        (await titles(team, query)).map((title, index) => ({
+          row: index + 1,
+          title,
+        })),
+      );
+    }
+    // Nothing stands between the tasks here, so their own order says it.
+    const { cards: done } = await team.handlers.read(caller, {
+      status: "done",
+    });
+    expect(done.map(({ row, title }) => ({ row, title }))).toEqual([
+      { row: undefined, title: "Print the maps" },
+    ]);
+  });
+
   it("stand in To do and lead to the entry they belong to, which is where they are done", async () => {
     const { rows, count } = await shown(
       await brain(cards, { permits: [harbor] }),

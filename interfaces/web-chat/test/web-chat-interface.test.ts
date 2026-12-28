@@ -848,6 +848,27 @@ describe("WebChatPlugin", () => {
       content: expect.not.stringContaining("changed after they last saw it"),
     });
   });
+  it("asks which row they mean when rows moved after they looked", async () => {
+    const { agent } = await pageTurn(
+      {
+        label: "Shows",
+        tool: "fixture_read",
+        input: {},
+        pageVersion: "a".repeat(64),
+        order: [[{ id: "seen" }]],
+        moved: true,
+      },
+      { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
+      true,
+    );
+    const content = agent.chatCalls[0]?.context?.attachments?.[0];
+    expect(content).toMatchObject({
+      content: expect.stringContaining("before they confirm that one by name"),
+    });
+    expect(content).toMatchObject({
+      content: expect.not.stringContaining("changed after they last saw it"),
+    });
+  });
   it("answers about a page that changed meanwhile, and says so for what is meant by position", async () => {
     const { response, agent } = await pageTurn(
       {
