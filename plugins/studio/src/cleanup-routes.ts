@@ -1,7 +1,10 @@
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { originalRefinement, retryRefine } from "./cleanup-retry";
+import { replaceDraftAttachment, type DraftVersion } from "./cleanup-draft";
+import { withSharingWrite } from "./record-sharing";
 import {
   cleanupActionSchema,
+  cleanupReplaceSchema,
   cleanupRetrySchema,
   type CleanupResult,
 } from "./cleanup-contract";
@@ -9,7 +12,6 @@ import {
   cleanupPage,
   inspectCandidate,
   type Candidate,
-  type Removable,
 } from "./cleanup-workspace";
 import {
   canPerformEntityAction,
@@ -22,13 +24,14 @@ import type {
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import type { ApiRoute } from "./editor-route-guard";
-import type { StudioContext } from "./studio-context";
+import type { ArtifactReview, StudioContext } from "./studio-context";
 
 interface Ticket {
   candidate: Candidate;
   owner: string;
   expires: number;
   version: string;
+  draft?: DraftVersion;
   retry?: { jobId: string; approval: Record<string, unknown> };
 }
 
@@ -41,7 +44,7 @@ function owner(access: StudioRequestAccess): string {
   ]);
 }
 
-function version(review: Removable): string {
+function version(review: ArtifactReview): string {
   return JSON.stringify([
     review.kind,
     review.entity.created,
@@ -113,7 +116,7 @@ export function cleanupRoutes({
           access,
           offset,
           request.signal,
-          (candidate, review) => {
+          (candidate, review, draft) => {
             const id = crypto.randomUUID();
             if (tickets.size >= 2000) {
               const oldest = tickets.keys().next().value;
@@ -121,6 +124,7 @@ export function cleanupRoutes({
             }
             tickets.set(id, {
               candidate,
+              ...(draft && { draft }),
               version: version(review),
               owner: owner(access),
               expires: now + 10 * 60_000,
@@ -145,6 +149,59 @@ export function cleanupRoutes({
       { level: "admin", sameOrigin: "json" },
       async (request, access) => {
         const raw: unknown = await request.json().catch(() => null);
+        const replacement = cleanupReplaceSchema.safeParse(raw);
+        if (replacement.success) {
+          const id = replacement.data.ticket;
+          const ticket = tickets.get(id);
+          const stale = (): Response =>
+            jsonResponse(
+              {
+                error:
+                  "The draft or files changed, or access expired. Review them again.",
+              },
+              409,
+            );
+          if (
+            !ticket?.draft ||
+            ticket.owner !== owner(access) ||
+            ticket.expires <= Date.now()
+          )
+            return stale();
+          tickets.delete(id);
+          const { draft, candidate } = ticket;
+          const context = getContext();
+          const target = { entityType: "social-post", id: draft.id };
+          try {
+            return await withSharingWrite(context, target, async () => {
+              const review = await inspectCandidate(context, access, candidate);
+              const updated =
+                review?.kind === "used" &&
+                version(review) === ticket.version &&
+                (await replaceDraftAttachment(context, access, draft, review));
+              await recordStudioMutationAudit(
+                recordAuditEvent,
+                access,
+                "update",
+                updated ? "allowed" : "denied",
+                target.entityType,
+                target.id,
+                "cleanup",
+              );
+              return updated ? jsonResponse({ status: "updated" }) : stale();
+            });
+          } catch (error) {
+            if (
+              error instanceof Error &&
+              error.name === "EntityWriteConflictError"
+            )
+              return stale();
+            // A response can fail after commit. Do not expose private checks or claim the draft stayed unchanged.
+            return jsonResponse(
+              { error: "Couldn’t verify the update. Check the draft." },
+              503,
+            );
+          }
+        }
         const retry = cleanupRetrySchema.safeParse(raw);
         if (retry.success) {
           const { ticket: id, action } = retry.data;
@@ -219,7 +276,11 @@ export function cleanupRoutes({
         const selected = [];
         for (const id of parsed.data.tickets) {
           const ticket = tickets.get(id);
-          if (ticket?.owner !== owner(access) || ticket.expires <= Date.now())
+          if (
+            ticket?.owner !== owner(access) ||
+            ticket.draft ||
+            ticket.expires <= Date.now()
+          )
             return jsonResponse(
               { error: "This review expired. Check the list again." },
               409,
