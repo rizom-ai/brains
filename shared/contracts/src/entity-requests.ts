@@ -5,11 +5,29 @@ import type { EntitySharingTarget } from "./auth-access";
 import type { BaseEntity } from "./base-entity";
 import type { ContentVisibility } from "./content-visibility";
 
-/** null means create only if absent; a token means replace that incarnation. */
+/** A conditional write may depend on other records still being the versions reviewed. */
+const reviewedReference: z.ZodType<{
+  entityType: string;
+  id: string;
+  revision: string;
+  created: number;
+}> = z.strictObject({
+  entityType: z.string().min(1),
+  id: z.string().min(1),
+  revision: z.string().min(1),
+  created: z.number().int(),
+});
+
+/** null means create only if absent. Revisions are content-based; a review
+ * can also pin the creation time to reject a delete and identical recreate. */
 export const entityWriteConditionSchema: z.ZodObject<{
   expectedRevision: z.ZodNullable<z.ZodString>;
+  expectedCreated: z.ZodOptional<z.ZodNumber>;
+  references: z.ZodOptional<z.ZodArray<typeof reviewedReference>>;
 }> = z.object({
   expectedRevision: z.string().min(1).nullable(),
+  expectedCreated: z.number().int().optional(),
+  references: z.array(reviewedReference).max(16).optional(),
 });
 
 export type EntityWriteCondition = z.output<typeof entityWriteConditionSchema>;
