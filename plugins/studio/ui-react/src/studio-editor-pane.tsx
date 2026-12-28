@@ -582,6 +582,15 @@ export function StudioEditorPane(
   return (
     <form
       aria-label="Document editor"
+      onFocusCapture={(event) => {
+        const field = event.target;
+        if (!field.matches('input, textarea, select, [contenteditable="true"]'))
+          return;
+        event.currentTarget
+          .querySelector("[data-last-field]")
+          ?.removeAttribute("data-last-field");
+        field.setAttribute("data-last-field", "");
+      }}
       className={editorClass(
         "",
         layout.editor,

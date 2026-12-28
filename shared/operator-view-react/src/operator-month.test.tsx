@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Window } from "happy-dom";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { OperatorViewRenderer } from "./operator-view-renderer";
+import { CSS_COMPONENTS } from "./operator-view-host";
 
 const data: RuntimeStudioWorkspaceData = {
   view: {
@@ -427,16 +428,31 @@ describe("month block in the browser", () => {
     const created = createRoot(container);
     root = created;
     const opened: string[] = [];
-    await act(async () =>
-      created.render(
-        <OperatorViewRenderer
-          data={data}
-          onAction={async () => ({})}
-          onOpenEntity={(entityType, id) => opened.push(`${entityType}:${id}`)}
-          renderHead={false}
-        />,
-      ),
-    );
+    let saved: { day: string; event?: string } | undefined;
+    const render = (key: string): Promise<void> =>
+      act(async () =>
+        created.render(
+          <OperatorViewRenderer
+            key={key}
+            components={{
+              ...CSS_COMPONENTS,
+              monthPlace: () => ({
+                saved,
+                save(value): void {
+                  saved = value;
+                },
+              }),
+            }}
+            data={data}
+            onAction={async () => ({})}
+            onOpenEntity={(entityType, id) =>
+              opened.push(`${entityType}:${id}`)
+            }
+            renderHead={false}
+          />,
+        ),
+      );
+    await render("first");
     const pick = (day: string): HTMLButtonElement => {
       const button = container.querySelector<HTMLButtonElement>(
         `[data-month-day="${day}"] button[data-month-pick]`,
@@ -470,5 +486,11 @@ describe("month block in the browser", () => {
     await act(async () => planning.click());
 
     expect(opened).toEqual(["event:planning-1"]);
+    expect(saved).toEqual({ day: "2027-03-17", event: "planning" });
+    await render("return");
+    expect(pick("2027-03-17").getAttribute("aria-pressed")).toBe("true");
+    saved = { day: "2027-05-01" };
+    await render("different month");
+    expect(pick("2027-03-10").getAttribute("aria-pressed")).toBe("true");
   });
 });

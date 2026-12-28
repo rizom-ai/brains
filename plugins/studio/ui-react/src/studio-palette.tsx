@@ -23,12 +23,13 @@ import {
   paletteScopes,
   paletteSections,
   type PaletteScope,
+  type PaletteRecent,
   stepActive,
   type PaletteCommand,
   type PaletteType,
 } from "./palette-model";
 import { useStudioApi } from "./studio-api-context";
-import { errorMessage } from "./ui-utils";
+import { errorMessage, studioPrincipalId } from "./ui-utils";
 import { OPEN_STUDIO_PALETTE_EVENT } from "./palette-events";
 import { paletteStyles as s } from "./studio-palette.styles";
 import { usePhoneLayout, useShortLandscape } from "./use-phone-layout";
@@ -104,6 +105,7 @@ export function StudioPalette(props: {
   useEffect(() => {
     const keydown = (event: globalThis.KeyboardEvent): void => {
       if (
+        event.defaultPrevented ||
         event.key.toLowerCase() !== "k" ||
         !(event.metaKey || event.ctrlKey) ||
         event.altKey ||
@@ -154,11 +156,46 @@ export function StudioPalette(props: {
     };
   }, [api, open, query, attempt, related]);
 
-  // Read each time it opens, so what was opened since is there.
-  const recent = useMemo(
-    () => (open && !related ? readRecentEntries() : []),
-    [open, related],
-  );
+  // Resolve only while idle. Never show stored titles or reuse a previous lookup.
+  const principal = studioPrincipalId();
+  const [resolved, setResolved] = useState<{
+    owner: string;
+    items: PaletteRecent[];
+  } | null>(null);
+  const idle = open && !related && !query.trim();
+  useEffect(() => {
+    setResolved(null);
+    if (!idle || !principal) return;
+    const locations = readRecentEntries();
+    if (!locations.length) return;
+    let current = true;
+    void api
+      .fetchRecentEntries(principal, locations)
+      .then(({ groups }) => {
+        if (!current || principal !== studioPrincipalId()) return;
+        const items =
+          groups.find((group) => group.id === "entries")?.items ?? [];
+        setResolved({
+          owner: principal,
+          items: items.map(({ id, title, href, sub }) => ({
+            key: id,
+            title,
+            href,
+            sub,
+          })),
+        });
+      })
+      .catch(() => {
+        /* Recent is optional. */
+      });
+    return (): void => {
+      current = false;
+    };
+  }, [api, idle, principal]);
+  const recent =
+    idle && resolved && resolved.owner === principal
+      ? resolved.items
+      : undefined;
   const sections = useMemo(
     () =>
       paletteSections({

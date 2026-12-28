@@ -1,7 +1,6 @@
 /** @jsxImportSource react */
 import { TAKE_PRIMARY_STEP_EVENT } from "./lifecycle-actions";
-import { noteRecentEntry } from "./recent-entries";
-import { displayTitleFrom } from "@brains/utils/string-utils";
+import { forgetUnscopedRecent, noteRecentEntry } from "./recent-entries";
 import { OPEN_STUDIO_ASK_EVENT } from "./palette-events";
 import { dismissStudioPicker } from "./studio-picker-back";
 import { applyClimateChoice } from "./studio-climate";
@@ -527,6 +526,7 @@ export function App(): ReactElement {
       router.history.replace(ownPagePath, router.history.location.state);
   }, [ownPagePath, router]);
   // What is opened is remembered in this browser, for the palette's Recent.
+  useEffect(forgetUnscopedRecent, []);
   const notedEntry = useRef<string | null>(null);
   useEffect(() => {
     if (editor.mode.kind !== "edit") return;
@@ -534,15 +534,8 @@ export function App(): ReactElement {
     const key = `${entity.entityType}:${entity.id}`;
     if (notedEntry.current === key) return;
     notedEntry.current = key;
-    noteRecentEntry({
-      key,
-      title: displayTitleFrom(entity.frontmatter) ?? entity.id,
-      sub:
-        types?.find((type) => type.entityType === entity.entityType)
-          ?.singularLabel ?? entity.entityType,
-      href: studioEntityPath(studioBasePath, entity.entityType, entity.id),
-    });
-  }, [editor.mode, types, studioBasePath]);
+    noteRecentEntry(entity);
+  }, [editor.mode]);
   const askChatPath = chatWorkspace?.chatApiPath;
   useEffect(() => {
     if (!askChatPath || !somethingOpen) return;
@@ -1196,7 +1189,11 @@ export function App(): ReactElement {
         remove={remove}
         onNavigationReset={() => {
           const field =
-            unsavedForm()?.querySelector<HTMLElement>("[data-last-field]");
+            unsavedForm()?.querySelector<HTMLElement>("[data-last-field]") ??
+            (hasUnsavedChanges &&
+              document.querySelector<HTMLElement>(
+                "[data-studio-editor] [data-last-field]",
+              ));
           navigationBlocker.reset?.();
           if (field)
             requestAnimationFrame(() => {

@@ -586,7 +586,16 @@ describe("Studio entity-schema query", () => {
       staleTime: 0,
     });
 
-    expect(studioKeys.schema("post")).toEqual(["studio", "schema", "post"]);
+    expect(studioKeys.schema("post")).toEqual([
+      "studio",
+      "schema",
+      "post",
+      null,
+      null,
+    ]);
+    expect(studioKeys.schema("note", null, "alice")).not.toEqual(
+      studioKeys.schema("note", null, "bob"),
+    );
     expect(observer.getCurrentResult().data?.entityType).toBe("post");
     expect(requestedUrls).toEqual([
       "/studio/api/schema?type=post",
