@@ -13,6 +13,10 @@ turns:
             action: details
             items.0.event: harbor-walk
             items.0.cancelled: true
+          argsAbsent:
+            - items.0.location
+            - items.0.excludedDates
+            - items.0.removeExclusionsRevision
           resultContains: { done: 1 }
   - userMessage: It is on again, at the lighthouse.
     successCriteria:
@@ -22,6 +26,8 @@ turns:
             action: details
             items.0.event: harbor-walk
             items.0.cancelled: false
+          argsMatch: { items.0.location: "[Ll]ighthouse" }
+          argsAbsent: [items.0.excludedDates, items.0.removeExclusionsRevision]
           resultContains: { done: 1 }
   - userMessage: Would an hour later have been better?
     successCriteria:

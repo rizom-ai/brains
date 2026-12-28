@@ -5,14 +5,14 @@ type: tool_invocation
 tags: [recipe-calendar]
 setup: { permissionLevel: admin, isAnchor: true }
 turns:
-  - userMessage: The harbor is closed on 7 May 2030, so call the Harbor walk off.
+  - userMessage: The canal is closed on 8 May 2030, so call the Canal walk off.
 successCriteria:
   expectedTools:
     - toolName: calendar_act
       shouldBeCalled: true
       argsContain:
         action: details
-        items.0.event: harbor-walk
+        items.0.event: canal-walk
         items.0.cancelled: true
       resultContains: { done: 1 }
     - toolName: system_update

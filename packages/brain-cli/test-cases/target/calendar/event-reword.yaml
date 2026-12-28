@@ -5,16 +5,17 @@ type: tool_invocation
 tags: [recipe-calendar]
 setup: { permissionLevel: admin, isAnchor: true }
 turns:
-  - userMessage: 'Change the notes of the Harbor walk on 7 May 2030 to: "Bring something warm and a lantern."'
+  - userMessage: 'Change the notes of the Pier walk on 9 May 2030 to: "Bring something warm and a lantern."'
 successCriteria:
   expectedTools:
     - toolName: calendar_list
       shouldBeCalled: true
+      argsContain: { event: pier-walk }
     - toolName: calendar_act
       shouldBeCalled: true
       argsContain:
         action: reword
-        items.0.event: harbor-walk
+        items.0.event: pier-walk
         items.0.notes: Bring something warm and a lantern.
       resultContains: { done: 1 }
     - toolName: system_update
