@@ -131,6 +131,19 @@ describe("registering a type's dates", () => {
   });
 });
 
+describe("registering a type's next step", () => {
+  it("refuses a field its metadata does not declare", () => {
+    const registry = EntityRegistry.createFresh(createSilentLogger());
+    expect(() =>
+      registry.registerEntityType("post", postSchema, new PostAdapter(), {
+        nextStep: { field: "todo" },
+      }),
+    ).toThrow(
+      "post declares the next step todo, which its metadata schema does not",
+    );
+  });
+});
+
 describe("registering retired fields", () => {
   it("refuses a field the type's metadata still declares", () => {
     const registry = EntityRegistry.createFresh(createSilentLogger());

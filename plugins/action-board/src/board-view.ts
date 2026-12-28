@@ -56,6 +56,7 @@ import {
   type OpenCard,
 } from "./board-actions";
 
+import { nextStepSchema, type NextStep } from "./next-steps";
 import { cardProjects } from "./projects";
 
 /** The board's actions, in the order the workspace declares them. */
@@ -136,6 +137,10 @@ const pageOpenCardSchema: z.ZodObject<
   (typeof openCardSchema)["shape"] & { readOnly: z.ZodBoolean }
 > = z.object({ ...openCardSchema.shape, readOnly: z.boolean() });
 
+/** What stands in a column or the list: a card, or another entry's next step. */
+const rowSchema: z.ZodUnion<[typeof pageCardSchema, typeof nextStepSchema]> =
+  z.union([pageCardSchema, nextStepSchema]);
+
 /** What the list is narrowed to and which of its pages shows. */
 const listSchema: z.ZodObject<{
   q: z.ZodOptional<z.ZodString>;
@@ -154,7 +159,7 @@ const listSchema: z.ZodObject<{
 });
 
 const dataSchema: z.ZodObject<{
-  cards: z.ZodArray<typeof pageCardSchema>;
+  rows: z.ZodArray<typeof rowSchema>;
   counts: z.ZodArray<z.ZodNumber>;
   list: z.ZodOptional<typeof listSchema>;
   canTake: z.ZodBoolean;
@@ -167,7 +172,7 @@ const dataSchema: z.ZodObject<{
   track: z.ZodOptional<typeof trackSchema>;
   projects: z.ZodOptional<typeof projectsSchema>;
 }> = z.object({
-  cards: z.array(pageCardSchema),
+  rows: z.array(rowSchema),
   /** How many each column holds, which may be more than it shows. */
   counts: z.array(z.number()),
   /** Present when the page shows its cards as a list. */
@@ -243,7 +248,7 @@ export function listAsked({
 
 const boardSources = defineEntityCatalog({
   id: "board-sources",
-  label: "Action items and their sources",
+  label: "Tasks and their sources",
 });
 
 const moveResult = {
@@ -257,7 +262,7 @@ const noteResult = {
 } as const;
 
 const createResult = {
-  title: "New card",
+  title: "New task",
   fields: { status: { label: "Outcome" } },
 } as const;
 
@@ -325,7 +330,7 @@ function filterBlocks({
               ? {
                   search: {
                     key: "q",
-                    label: "Find a card",
+                    label: "Find a task",
                     ...(list.q ? { value: list.q } : {}),
                   },
                 }
@@ -538,11 +543,13 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   typeof boardQuerySchema
 > = defineStudioWorkspace({
   id: "board",
-  label: "Board",
-  description: "The team's action items, by where they stand.",
+  label: "Tasks",
+  // What the page was called, and what people call one like it.
+  keywords: ["Board", "Kanban", "Cards", "Action items", "To do"],
+  description: "What has to be done, and who does it.",
   priority: 15,
   permission: "trusted",
-  section: "library",
+  section: "home",
   entityCatalog: boardSources,
   query: boardQuerySchema,
   data: dataSchema,
@@ -562,9 +569,8 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     entityType: ACTION_ITEM_ENTITY_TYPE,
     queryKey: "card",
     projectBoard: true,
-    // Every card is in the page's own list, so the Library keeps none.
+    // Every task is in the page's own list, so the Library keeps none.
     list: { view: "list" },
-    globalShortcut: "Board",
   },
   ask: workspaceAskOf(boardRead, (query) => {
     const asked = query.get(boardQuerySchema);
@@ -583,8 +589,8 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   view: ({ data }) => {
     const selected = data.projects?.selected?.name;
     return {
-      title: "Board",
-      description: "Action items from the team's conversations.",
+      title: "Tasks",
+      description: "What has to be done, and who does it.",
       viewQuery: {
         key: "view",
         label: "View",
@@ -611,8 +617,8 @@ export const boardWorkspace: StudioWorkspaceDefinition<
         // Inside a project the page says already where the card goes.
         label:
           data.projects?.selected && !data.projects.selected.inside
-            ? truncateText(`New card in ${data.projects.selected.name}`, 160)
-            : "New card",
+            ? truncateText(`New task in ${data.projects.selected.name}`, 160)
+            : "New task",
         input: {
           ...(!data.projects || data.projects.selected
             ? { project: data.projects?.selected?.name ?? "" }
@@ -646,14 +652,14 @@ export const boardWorkspace: StudioWorkspaceDefinition<
               {
                 type: "card" as const,
                 id: "track",
-                label: "Track as action item",
+                label: "Track as a task",
                 presentation: "feature" as const,
                 blocks: data.track.tracked
                   ? [
                       {
                         type: "text" as const,
                         id: "track-done",
-                        text: "This Inbox item is on the board.",
+                        text: "This Inbox item is in Tasks.",
                       },
                     ]
                   : [
@@ -662,16 +668,16 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                         id: "track-source",
                         text:
                           data.cardVisibility === "restricted"
-                            ? "Only admins can read this card."
+                            ? "Only admins can read this task."
                             : data.cardVisibility === "shared"
-                              ? "Trusted readers can see this card. Remove private details first."
-                              : "Everyone can read this card. Remove private details first.",
+                              ? "Trusted readers can see this task. Remove private details first."
+                              : "Everyone can read this task. Remove private details first.",
                       },
                       {
                         type: "action" as const,
                         id: "track-form",
                         action: trackAction,
-                        label: "Track on the board",
+                        label: "Add to Tasks",
                         input: {
                           ...unassignable(data.members),
                           sourceId: data.track.sourceId,
@@ -684,10 +690,10 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                           presentation: "inline" as const,
                           submitLabel:
                             data.cardVisibility === "restricted"
-                              ? "Track on the board"
+                              ? "Add to Tasks"
                               : data.cardVisibility === "shared"
-                                ? "Create shared card"
-                                : "Create public card",
+                                ? "Create shared task"
+                                : "Create public task",
                           fields: {
                             title: { label: "Title", control: "text" as const },
                             text: {
@@ -707,24 +713,24 @@ export const boardWorkspace: StudioWorkspaceDefinition<
           type: "detail",
           id: "board-detail",
           queryKey: "card",
-          empty: "Select a card to read it.",
+          empty: "Select a task to read it.",
           master: data.list
             ? {
                 type: "list",
                 id: "board-list",
                 empty:
                   (data.list.q ?? data.list.status)
-                    ? "No card like that."
-                    : "No cards yet.",
-                items: data.cards.map((card) => listItem(card, selected)),
+                    ? "No task like that."
+                    : "No tasks yet.",
+                items: data.rows.map((row) => listItem(row, selected)),
               }
             : {
                 type: "matrix",
                 id: "board",
                 columns: 4,
                 cells: COLUMNS.map((column, index) => {
-                  const items = data.cards.filter(
-                    (card) => card.status === column.status,
+                  const items = data.rows.filter(
+                    (row) => row.status === column.status,
                   );
                   const count = data.counts[index] ?? items.length;
                   return {
@@ -735,11 +741,15 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                       : {}),
                     count,
                     empty: column.empty,
-                    items: items.map((card) => cardItem(card, selected)),
+                    items: items.map((row) =>
+                      "entry" in row
+                        ? stepItem(row, selected)
+                        : cardItem(row, selected),
+                    ),
                     ...(count > items.length
                       ? {
                           more: {
-                            label: `All ${count} cards`,
+                            label: `All ${count} tasks`,
                             target: {
                               query: { view: "list", status: column.status },
                             },
@@ -772,7 +782,7 @@ export const boardWorkspace: StudioWorkspaceDefinition<
                       {
                         type: "text",
                         id: "card-gone",
-                        text: "This card is not here, or it is not yours to read.",
+                        text: "This task is not here, or it is not yours to read.",
                       },
                     ],
                   },
@@ -934,6 +944,48 @@ function cardButtons(card: Pick<BoardCard, "id" | "status">): CardButton[] {
   });
 }
 
+/** Another entry's next step: read like a task, and opened where it is done. */
+interface StepRow {
+  id: string;
+  title: string;
+  metadata: string[];
+  badges?: { label: string }[];
+  link?: { catalog: typeof boardSources; entityType: string; id: string };
+}
+
+function stepItem(
+  { id, title, projects, entry }: NextStep,
+  project: string | undefined,
+): StepRow {
+  const badges = projectBadges(projects, project);
+  return {
+    id,
+    title,
+    metadata: [`${entry.kind}: ${truncateText(entry.title, 160)}`],
+    ...(badges.length > 0 ? { badges } : {}),
+    ...(entry.id.length <= LINKABLE_ID_LENGTH
+      ? {
+          link: {
+            catalog: boardSources,
+            entityType: entry.entityType,
+            id: entry.id,
+          },
+        }
+      : {}),
+  };
+}
+
+/** The projects a row is in, without the one the whole page is about. */
+function projectBadges(
+  projects: readonly string[],
+  project: string | undefined,
+): { label: string }[] {
+  return projects
+    .filter((name) => name !== project)
+    .slice(0, 8)
+    .map((label) => ({ label }));
+}
+
 interface CardRow<TMove> {
   id: string;
   title: string;
@@ -947,9 +999,13 @@ interface CardRow<TMove> {
 
 /** A card in the list: where it stands first, as no column says it. */
 function listItem(
-  card: z.output<typeof pageCardSchema>,
+  card: z.output<typeof rowSchema>,
   project: string | undefined,
-): CardRow<CardButton> {
+): CardRow<CardButton> | StepRow {
+  if ("entry" in card) {
+    const { badges = [], ...row } = stepItem(card, project);
+    return { ...row, badges: [{ label: statusLabel(card.status) }, ...badges] };
+  }
   const { badges = [], ...row } = cardItem(card, project);
   const tone = ACTION_ITEM_LIFECYCLE.states.find(
     ({ id }) => id === card.status,
@@ -982,7 +1038,7 @@ function cardItem(
       ...card.assignees,
       card.dueDate ? `due ${formatShortDate(card.dueDate)}` : "",
       card.age,
-      card.place,
+      card.place ?? "",
     ].filter((segment) => segment.length > 0),
     ...(card.overdue || projects.length > 0
       ? {
@@ -990,7 +1046,7 @@ function cardItem(
             ...(card.overdue
               ? [{ label: "Overdue", tone: "warn" as const }]
               : []),
-            ...projects.slice(0, 8).map((label) => ({ label })),
+            ...projectBadges(projects, project),
           ],
         }
       : {}),
@@ -1027,7 +1083,7 @@ export function toCard(
     overdue: isOverdue(entity, now),
     ...(actionItemParts(entity.content).notes ? { hasNotes: true } : {}),
     age: formatAge(actionItemCapturedAt(entity), now),
-    place: source.place,
+    ...(source.place ? { place: source.place } : {}),
     ...(source.link
       ? {
           source: {
@@ -1057,7 +1113,7 @@ export function toOpenCard(entity: ActionItemEntity, field?: string): OpenCard {
       requester.name ? [requester.name] : [],
     ),
     ...(entity.metadata.dueDate ? { dueDate: entity.metadata.dueDate } : {}),
-    channel: actionItemSource(entity).place,
+    channel: actionItemSource(entity).place ?? "Added by hand",
     ...(notes ? { notes } : {}),
     // A move changes status, not the description. Keep the distinction
     // alongside the live read, never in the author's text or notes.

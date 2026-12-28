@@ -997,6 +997,66 @@ it("keeps empty Notes first and the current Insight open in both layouts", async
   }
 });
 
+it("lists the Library's pages among its content, in the same order in both layouts", async () => {
+  const page = (id: string, label: string): StudioWorkspaceInfo => ({
+    id,
+    section: "library",
+    pluginId: id.split(":")[0] ?? id,
+    label,
+    rendererName: "DeclarativeOperatorWorkspace",
+    priority: 1,
+    permission: "public",
+    entityTypes: [],
+  });
+  const content = (entityType: string, label: string): EntityTypeInfo => ({
+    entityType,
+    classification: "content",
+    label,
+    singularLabel: label,
+    isSingleton: false,
+    hasBody: true,
+    count: 1,
+    hierarchy: studioTypeHierarchy(entityType),
+    capabilities,
+  });
+  await act(async () =>
+    root.render(
+      <TypeSwitcher
+        types={[content("note", "Notes"), content("topic", "Topics")]}
+        active="note"
+        workspaces={[
+          ...workspaces,
+          page("studio:shared", "Shared with me"),
+          page("conversation-memory:memory", "Memory"),
+          page("linkedin-import:linkedin", "LinkedIn"),
+        ]}
+        workspaceBadges={{ "conversation-memory:memory": 2 }}
+        onSelect={(id) => selected.push(id)}
+        onSelectWorkspace={(id) => selected.push(id)}
+      />,
+    ),
+  );
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[data-studio-tab="library"]')
+      ?.click(),
+  );
+  for (const selector of [".studio-leaf-rail", ".studio-tab-sheet"]) {
+    const panel = document.querySelector(selector);
+    if (!panel) throw new Error(`Missing Library panel: ${selector}`);
+    expect(
+      [...panel.querySelectorAll("a")].map((link) =>
+        link.textContent.replace(/\d.*$/, ""),
+      ),
+    ).toEqual(["Shared with me", "Notes", "LinkedIn", "Topics", "Memory"]);
+    const insights = panel.querySelector('[data-destination-group="Insights"]');
+    expect(insights?.textContent).toContain("Memory");
+    // A folded group still says that something in it is new.
+    expect(insights?.querySelector("summary")?.textContent).toContain("2");
+    expect(panel.textContent).not.toContain("Library tools");
+  }
+});
+
 it("keeps Chat direct and groups visitor questions with administration", async () => {
   await render(null, "web-chat:chat", [
     ...workspaces,

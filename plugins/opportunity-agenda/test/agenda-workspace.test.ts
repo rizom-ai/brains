@@ -407,6 +407,29 @@ it("proposes a project without changing the watch record, and refuses a stale pr
   ).rejects.toMatchObject({ code: "conflict" });
 });
 
+it("proposes no task for the next step, which Tasks shows already", async () => {
+  const fixture = await brain([
+    {
+      id: "call",
+      metadata: { title: "Call", status: "watch", nextStep: "Read the terms" },
+      body: "For building open tools.",
+    },
+  ]);
+  open.push(fixture);
+  const { service, registration } = fixture;
+  const entry = await service.getEntity({
+    entityType: "opportunity",
+    id: "call",
+    visibilityScope: "restricted",
+  });
+  expect(
+    await act(registration, "propose-project", {
+      id: "call",
+      hash: entry?.contentHash,
+    }),
+  ).toMatchObject({ cards: ["Review eligibility"] });
+});
+
 it("links exact project membership, counts only unassigned open cards past page one and keeps ordinary pursuit", async () => {
   const fixture = await brain(
     [
@@ -734,14 +757,13 @@ const record = (entityId: string): Record<string, string> => ({
 });
 
 describe("the opportunity agenda", () => {
-  it("keeps the agenda admin-only in Library and on its global shortcut", async () => {
+  it("keeps the agenda admin-only under Home", async () => {
     const { registration } = await opened([]);
     expect(registration.id).toBe("opportunity-agenda:opportunities");
     expect(registration.label).toBe("Opportunities");
     expect(registration.permission).toBe("admin");
-    expect(registration.section).toBe("library");
-    expect(registration.opens?.globalShortcut).toBe("Opportunity agenda");
-    expect(registration.priority).toBe(61);
+    expect(registration.section).toBe("home");
+    expect(registration.priority).toBe(17);
     expect(await registration.accessHandler(ada)).toBe(true);
     expect(await registration.accessHandler(sam)).toBe(false);
   });
@@ -1261,7 +1283,6 @@ describe("the opportunity agenda", () => {
     it("is where Studio opens one, beside the list", async () => {
       const { registration } = await opened();
       expect(registration.opens).toEqual({
-        globalShortcut: "Opportunity agenda",
         entityType: "opportunity",
         queryKey: "opportunity",
         list: { view: "list" },

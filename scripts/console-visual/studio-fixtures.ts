@@ -485,14 +485,13 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "action-board:board",
-      section: "library",
+      section: "home",
       opens: {
         entityType: "action-item",
         queryKey: "card",
-        globalShortcut: "Board",
       },
       pluginId: "action-board",
-      label: "Board",
+      label: "Tasks",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 45,
       permission: "trusted",

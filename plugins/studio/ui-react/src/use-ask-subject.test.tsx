@@ -51,7 +51,7 @@ function Page(props: {
           },
     active: {
       id: "action-board:board",
-      label: "Board",
+      label: "Tasks",
       ...(props.asks && { asks: true as const }),
     },
     tell: props.tell,
@@ -66,7 +66,7 @@ const shown = async (open: string | null, asks = true): Promise<unknown> => {
 it("is the page while nothing is open on it, and what is open otherwise", async () => {
   expect(await shown(null)).toEqual({
     page: "action-board:board",
-    title: "Board",
+    title: "Tasks",
   });
   expect(await shown("c1")).toEqual({
     entityType: "action-item",

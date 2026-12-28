@@ -224,7 +224,7 @@ describe("the Board workspace", () => {
   it("is the team's Trusted Board", async () => {
     const registration = await registered(await brain([]));
     expect(registration.id).toBe("action-board:board");
-    expect(registration.label).toBe("Board");
+    expect(registration.label).toBe("Tasks");
     expect(registration.permission).toBe("trusted");
   });
 
@@ -428,7 +428,7 @@ describe("the Board workspace", () => {
     );
     expect(page).toContain('"forId":"never"');
     expect(page).toContain(
-      "This card is not here, or it is not yours to read.",
+      "This task is not here, or it is not yours to read.",
     );
   });
 
@@ -542,9 +542,9 @@ describe("the Board workspace", () => {
       "Grace asks whether we would share our field notes.",
     );
     expect(view).toContain("Trusted readers");
-    expect(view).toContain('"submitLabel":"Create shared card"');
+    expect(view).toContain('"submitLabel":"Create shared task"');
 
-    expect(view).toContain('"label":"Track as action item"');
+    expect(view).toContain('"label":"Track as a task"');
     expect(view).toContain('"actionId":"track"');
     expect(view).toContain('"title":"Could we share your field notes?"');
     expect(view).toContain('"entityId":"req-1"');
@@ -580,7 +580,7 @@ describe("the Board workspace", () => {
         trackId: "req-1",
       }),
     );
-    expect(after).toContain("This Inbox item is on the board.");
+    expect(after).toContain("This Inbox item is in Tasks.");
     expect(after).not.toContain('"actionId":"track"');
 
     const [card] = column(await board(registration), "open");
@@ -601,13 +601,13 @@ describe("the Board workspace", () => {
   });
 
   // The board's one primary action, in the head, as every page has it.
-  it("offers New card as the board's primary action", async () => {
+  it("offers New task as the board's primary action", async () => {
     const registration = await registered(await brain([]));
     const view = JSON.stringify(await registration.dataProvider(niels, {}));
 
     expect(view).toMatch(/"primaryAction":\{"actionId":"create"/);
     expect(view).not.toContain('"id":"new-card"');
-    expect(view).toContain('"label":"New card"');
+    expect(view).toContain('"label":"New task"');
     expect(view).toContain('"presentation":"disclosure"');
   });
 
@@ -631,7 +631,8 @@ describe("the Board workspace", () => {
 
     const [card] = column(await board(registration), "open");
     expect(card?.title).toBe("Order name badges");
-    expect(card?.metadata).toContain("Board");
+    // Where it came from is said only when it came from somewhere.
+    expect(card?.metadata).toEqual(["Alex Morgan", "now"]);
     expect(card?.metadata).toContain("Alex Morgan");
     expect(card?.links ?? []).toEqual([]);
   });
@@ -1013,7 +1014,7 @@ describe("the Board workspace", () => {
         niels,
       ),
     ).toEqual({
-      status: "This card is now Doing; your move was not applied.",
+      status: "This task is now Doing; your move was not applied.",
     });
   });
 
@@ -1092,7 +1093,7 @@ describe("the Board workspace", () => {
       registration.lifecycle?.steps.find((step) => step.action === "drop")
         ?.asks,
     ).toBe(
-      "Drop this action item? It leaves the board; the list keeps it, under Dropped.",
+      "Drop this task? It leaves the board; the list keeps it, under Dropped.",
     );
   });
 });
@@ -1412,7 +1413,7 @@ describe("the agent's Board tools", () => {
         ),
       );
     expect(await moveTo("open")).toContain(
-      "A card can't go from Blocked to To do.",
+      "A task can't go from Blocked to To do.",
     );
     expect(await moveTo("blocked")).toContain("No change to the owner");
   });

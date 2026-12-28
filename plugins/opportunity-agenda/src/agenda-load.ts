@@ -8,6 +8,7 @@ import {
   type OpportunityKind,
   type OpportunityStatus,
   type StatusDate,
+  PURSUED_STATUSES,
 } from "@brains/opportunity-pipeline";
 import { capitalize } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
@@ -381,7 +382,7 @@ export function agendaLoaderOf(
     const actNow = open.filter(isActNow).sort(byDate);
     const rest = open.filter((entry) => !isActNow(entry));
     const next = rest
-      .filter((entry) => entry.status === "in" || entry.status === "drafting")
+      .filter((entry) => PURSUED_STATUSES.includes(entry.status))
       .sort((a, b) => byDate(a, b) || byAmount(a, b) || byTitle(a, b));
     const decide = rest
       .filter((entry) => entry.status === "watch")

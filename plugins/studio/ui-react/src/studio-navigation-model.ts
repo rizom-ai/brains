@@ -1,22 +1,4 @@
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
-import { studioWorkspacePath } from "../../src/studio-paths";
-
-/** An explicit global launch has no inherited project, card, search or month. */
-export function globalDestinations(
-  workspaces: readonly StudioWorkspaceInfo[],
-  base: string,
-  includeProjects = false,
-): { id: string; label: string; href: string }[] {
-  return workspaces.flatMap(({ id, opens, rendererName, label }) => {
-    const name =
-      includeProjects && rendererName === "StudioProjects"
-        ? label
-        : opens?.globalShortcut;
-    return name
-      ? [{ id, label: name, href: studioWorkspacePath(base, id) }]
-      : [];
-  });
-}
 import {
   STUDIO_MEDIA_PAGES,
   type GroupingNavigation,
@@ -36,6 +18,7 @@ import {
   STUDIO_APPEARANCE_ID,
   STUDIO_CAPABILITIES_ID,
   STUDIO_MODELS_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
 } from "../../src/account-workspace";
 import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
 
@@ -43,7 +26,10 @@ export interface NavigationTypeGroup {
   /** None where the section holds only this list. */
   label?: string | undefined;
   types: EntityTypeInfo[];
+  /** Pages listed before the types. */
   workspaces?: StudioWorkspaceInfo[];
+  /** Pages listed after them. */
+  trailing?: StudioWorkspaceInfo[];
 }
 
 /** One of Studio's five fixed sections, as navigation lists it. */
@@ -64,7 +50,7 @@ export const LEAF_AREAS: readonly StudioArea[] = [
 
 const PROJECTS_ID = "studio:projects";
 
-/** The page the menu marks: a project's own Board or Calendar is in Projects. */
+/** The page the menu marks: a project's own Tasks or Calendar is in Projects. */
 export function menuWorkspace(
   activeWorkspace: string | null,
   query: Readonly<Record<string, unknown>>,
@@ -93,7 +79,7 @@ export interface NavigationModel {
   /** Home's page, and Chat's: each section in its own right. */
   overviewWorkspace: StudioWorkspaceInfo | undefined;
   chatWorkspace: StudioWorkspaceInfo | undefined;
-  /** Pages listed under Home, such as Inbox and Board. */
+  /** Pages listed under Home, such as Inbox and Tasks. */
   homeWorkspaces: StudioWorkspaceInfo[];
   /** Additional conversation destinations contributed by plugins. */
   chatWorkspaces: StudioWorkspaceInfo[];
@@ -198,14 +184,20 @@ const CONTENT_ORDER = [
   "doc",
 ];
 const INSIGHT_ORDER = ["topic", "opportunity", "reference"];
+/** The page of what the brain learned from its channels, beside its topics. */
+const MEMORY_ID = "conversation-memory:memory";
 
-/** Place each type once, independently of activity or count. A topic can
- * collect entries and a reference can publish, but both belong in Insights. */
+/** Place each type and page once, independently of activity or count. A topic
+ * can collect entries and a reference can publish, but both belong in Insights.
+ * A page a plugin adds is content of its own, under its own name. */
 export function libraryShelves(model: NavigationModel): {
   content: EntityTypeInfo[];
   insights: EntityTypeInfo[];
   collections: EntityTypeInfo[];
   more: EntityTypeInfo[];
+  sharedPages: StudioWorkspaceInfo[];
+  contentPages: StudioWorkspaceInfo[];
+  insightPages: StudioWorkspaceInfo[];
 } {
   const content: EntityTypeInfo[] = [];
   const insights: EntityTypeInfo[] = [];
@@ -230,7 +222,18 @@ export function libraryShelves(model: NavigationModel): {
     (a, b) =>
       INSIGHT_ORDER.indexOf(a.entityType) - INSIGHT_ORDER.indexOf(b.entityType),
   );
-  return { content, insights, collections, more };
+  const pages = model.libraryWorkspaces;
+  return {
+    content,
+    insights,
+    collections,
+    more,
+    sharedPages: pages.filter(({ id }) => id === STUDIO_SHARED_WORKSPACE_ID),
+    contentPages: pages.filter(
+      ({ id }) => id !== STUDIO_SHARED_WORKSPACE_ID && id !== MEMORY_ID,
+    ),
+    insightPages: pages.filter(({ id }) => id === MEMORY_ID),
+  };
 }
 
 export function deriveNavigationModel(
@@ -255,9 +258,7 @@ export function deriveNavigationModel(
   const homeWorkspaces = inSection("home").filter(
     (workspace) => workspace !== overviewWorkspace,
   );
-  const libraryWorkspaces = inSection("library").map((w) =>
-    w.opens?.globalShortcut ? { ...w, label: w.opens.globalShortcut } : w,
-  );
+  const libraryWorkspaces = inSection("library");
   const publishWorkspaces = inSection("publish");
   const brain = inSection("brain");
   // Chat has a dedicated project browser. Do not offer a second, generic

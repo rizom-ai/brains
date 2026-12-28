@@ -319,7 +319,7 @@ describe("the conversation-memory package", () => {
       );
 
       expect(answer).toEqual({
-        title: "Added to the board",
+        title: "Added to Tasks",
         lines: ["~~Book the venue~~ · removed by Mira"],
         actions: [],
       });

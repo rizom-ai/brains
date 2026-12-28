@@ -315,7 +315,19 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       member,
       `workspace?${new URLSearchParams({ id: board, project: value })}`,
     );
-    expect(await filtered.text()).toContain("Review budget");
+    const forTeam = await filtered.text();
+    expect(forTeam).toContain("Review budget");
+    // The offer's next step is a task of this project, for who may read it.
+    const tasks = async (project: string): Promise<string> =>
+      (
+        await request(
+          admin,
+          `workspace?${new URLSearchParams({ id: board, project })}`,
+        )
+      ).text();
+    expect(await tasks(value)).toContain("Review the terms");
+    expect(await tasks("Tender")).not.toContain("Review the terms");
+    expect(forTeam).not.toContain("Review the terms");
     const openBoard = (projectValue: string, card: string): Promise<Response> =>
       request(
         member,
@@ -526,28 +538,29 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       const nav = z
         .object({
           workspaces: z.array(
-            z.object({
-              section: z.string().optional(),
-              opens: z
-                .object({ globalShortcut: z.string().optional() })
-                .optional(),
-            }),
+            z.object({ section: z.string().optional(), label: z.string() }),
           ),
         })
         .parse(await (await request(reader, "types")).json());
       return nav.workspaces
-        .flatMap((w) =>
-          w.section === "library" && w.opens?.globalShortcut
-            ? [w.opens.globalShortcut]
-            : [],
-        )
-        .sort();
+        .filter(({ section }) => section === "home")
+        .map(({ label }) => label);
     };
-    expect(await destinations(member)).toEqual(["Board", "Calendar"]);
-    expect(await destinations(admin)).toEqual([
-      "Board",
+    expect(await destinations(member)).toEqual([
+      "Home",
+      "Projects",
+      "Tasks",
       "Calendar",
-      "Opportunity agenda",
+      "Comments",
+    ]);
+    expect(await destinations(admin)).toEqual([
+      "Home",
+      "Projects",
+      "Tasks",
+      "Calendar",
+      "Opportunities",
+      "Comments",
+      "Inbox",
     ]);
     const calendar = (projectScope?: string): Promise<Response> =>
       request(

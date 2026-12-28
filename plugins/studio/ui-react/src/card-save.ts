@@ -48,6 +48,6 @@ export async function checkCardSave(
   }
   if (conflict) throw error;
   throw new Error(
-    "Could not confirm the save. Your edit is still here. Check the card before trying again.",
+    "Could not confirm the save. Your edit is still here. Check the task before trying again.",
   );
 }

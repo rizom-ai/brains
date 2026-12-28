@@ -124,7 +124,7 @@ export class StudioNoteDrafts {
     scope = "",
   ): Promise<unknown> {
     const draft = this.readNewCard(scope);
-    if (draft.saving) throw new Error("This card is already being added.");
+    if (draft.saving) throw new Error("This task is already being added.");
     const { fields } = draft;
     this.setNewCard(scope, { ...draft, saving: true });
     let saved = false,

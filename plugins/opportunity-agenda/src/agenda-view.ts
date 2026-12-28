@@ -7,6 +7,7 @@ import {
 import {
   ACT_NOW_DAYS,
   type OpportunityStatus,
+  PURSUED_STATUSES,
 } from "@brains/opportunity-pipeline";
 import { truncateText } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
@@ -684,7 +685,7 @@ function recordMoves(
 ): Move[] {
   const { id, status } = record;
   return [
-    ...(status === "in" || status === "drafting" ? [doneMove(id, status)] : []),
+    ...(PURSUED_STATUSES.includes(status) ? [doneMove(id, status)] : []),
     ...(status === "submitted" ? [decideByMove(id)] : []),
     ...lifecycleMoves(id, status, data.today, data.themes),
   ];
@@ -1019,9 +1020,9 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
   description:
     "What to act on now, next steps, what to decide and what waits on others.",
   // Beside the action board, which shares the priority and sorts first by id.
-  priority: 61,
+  priority: 17,
   permission: "admin",
-  section: "library",
+  section: "home",
   keywords: ["Opportunity agenda", "Agenda"],
   entityCatalog: agendaEntries,
   query: agendaQuerySchema,
@@ -1041,7 +1042,6 @@ export const opportunityAgenda: StudioWorkspaceDefinition<
     queryKey: "opportunity",
     // Every record is in the page's own list, so the Library keeps none.
     list: { view: "list" },
-    globalShortcut: "Opportunity agenda",
   },
   ask: workspaceAskOf(agendaRead, (query) => {
     const asked = query.get(agendaQuerySchema);

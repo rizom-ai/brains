@@ -469,7 +469,7 @@ function entityOf(kind: Kind): typeof decision | typeof insight {
 }
 
 /**
- * Memory, under Home beside the Board: what the brain's channels decided and
+ * Memory, in the Library with its other insights: what the brain's channels decided and
  * found out, read as a record. Nothing here waits for approval; the channel
  * was told when each entry was picked up.
  */

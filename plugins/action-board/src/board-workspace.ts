@@ -10,6 +10,7 @@ import { levelView, type BoardContext, type CardView } from "./board-context";
 import type { z } from "@brains/utils/zod";
 import {
   ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   actionItemSchema,
   actionItemStatusSchema,
   actionItemRevision,
@@ -25,6 +26,7 @@ import {
   type ActionItemEntity,
   type ActionItemStatus,
 } from "@brains/action-items";
+import { nextSteps, withNextSteps, type NextStep } from "./next-steps";
 import {
   cardProjects,
   projectChange,
@@ -69,6 +71,8 @@ const COLUMN_LIMIT = 100;
 const DONE_LIMIT = 20;
 /** The list shows its cards this many at a time. */
 const PAGE_LIMIT = 50;
+/** The brain is told of this many next steps, the last changed first. */
+const STEPS_LISTED = 25;
 
 function columnLimit(status: ActionItemStatus): number {
   return status === "done" ? DONE_LIMIT : COLUMN_LIMIT;
@@ -149,14 +153,27 @@ async function countedColumn(
   };
 }
 
-/** The earliest due date first; a card without one comes after those with. */
-function byDueDate(one: ActionItemEntity, other: ActionItemEntity): number {
-  const [a, b] = [one.metadata.dueDate, other.metadata.dueDate];
+/** A next step has no date of its own: its entry's is on the Calendar. */
+function dueDateOf(row: ActionItemEntity | NextStep): string | undefined {
+  return "entry" in row ? undefined : row.metadata.dueDate;
+}
+
+type RowOrder = (
+  one: ActionItemEntity | NextStep,
+  other: ActionItemEntity | NextStep,
+) => number;
+
+const byLastChange: RowOrder = (one, other) =>
+  other.updated.localeCompare(one.updated);
+
+/** The earliest due date first; one without comes after those with. */
+const byDueDate: RowOrder = (one, other) => {
+  const [a, b] = [dueDateOf(one), dueDateOf(other)];
   if (a === b) return 0;
   if (!a) return 1;
   if (!b) return -1;
   return a.localeCompare(b);
-}
+};
 
 /**
  * One page of the cards a filter leaves, last changed first unless asked by
@@ -237,7 +254,7 @@ function moveOf(
   );
   if (!leads)
     throw new SdkError("invalid_input", {
-      publicMessage: `A card can't go from ${statusLabel(from)} to ${statusLabel(to)}.`,
+      publicMessage: `A task can't go from ${statusLabel(from)} to ${statusLabel(to)}.`,
     });
   return { from, to };
 }
@@ -341,7 +358,7 @@ export function createBoardHandlers(
     });
     if (!source || !isVisibleWithinScope(source.visibility, deps.visibility))
       throw new SdkError("invalid_input", {
-        publicMessage: "This source is unavailable for the card audience.",
+        publicMessage: "This source is unavailable for the task audience.",
       });
     const values = parseMarkdown(source.content).frontmatter[grouping.field];
     if (values === undefined) return undefined;
@@ -356,7 +373,7 @@ export function createBoardHandlers(
       (grouping.multiple === false && values.length > 1)
     )
       throw new SdkError("invalid_input", {
-        publicMessage: "Review the source projects before tracking this card.",
+        publicMessage: "Review the source projects before tracking this task.",
       });
     return { field: grouping.field, values };
   };
@@ -406,10 +423,10 @@ export function createBoardHandlers(
       case "moved":
         return {};
       case "not-found":
-        return { status: "This card is no longer on the board." };
+        return { status: "This task is no longer here." };
       case "conflict":
         return {
-          status: `This card is now ${statusLabel(result.current)}; your move was not applied.`,
+          status: `This task is now ${statusLabel(result.current)}; your move was not applied.`,
         };
     }
   };
@@ -418,7 +435,7 @@ export function createBoardHandlers(
     now,
     members,
     async step(caller, actionName, input): Promise<MoveOutcome> {
-      if (!caller) throw new Error("Moving a card requires a signed-in member");
+      if (!caller) throw new Error("Moving a task requires a signed-in member");
       const to = actionItemStatusSchema.safeParse(
         ACTION_ITEM_LIFECYCLE.steps.find(
           (declared) => declared.action === actionName,
@@ -438,7 +455,7 @@ export function createBoardHandlers(
             actionItemSchema,
           )
         )?.metadata.status;
-      if (!from) return { status: "This card is no longer on the board." };
+      if (!from) return { status: "This task is no longer here." };
       return move(caller, { id: input.entityId, from, to: to.data });
     },
     async prepareUpdate(
@@ -456,12 +473,12 @@ export function createBoardHandlers(
       );
       if (!card || card.metadata.status === "dropped") {
         throw new SdkError("not_found", {
-          publicMessage: "This card is no longer on the board.",
+          publicMessage: "This task is no longer here.",
         });
       }
       if (!isActionItemRevision(card, input.revision)) {
         throw new SdkError("conflict", {
-          publicMessage: "The card changed. Open it again before editing.",
+          publicMessage: "The task changed. Open it again before editing.",
         });
       }
       const assignee = await assigneeFor(input.assigneeId);
@@ -515,7 +532,7 @@ export function createBoardHandlers(
       );
       if (!card || !isActionItemRevision(card, input.revision))
         throw new SdkError("conflict", {
-          publicMessage: "The card changed. Open it again before editing.",
+          publicMessage: "The task changed. Open it again before editing.",
         });
       const result = await updateActionItemPlan(
         {
@@ -534,7 +551,7 @@ export function createBoardHandlers(
       if (result.status !== "written")
         throw new SdkError("conflict", {
           publicMessage:
-            "The card changed or is no longer available. Nothing was updated.",
+            "The task changed or is no longer available. Nothing was updated.",
         });
       return {};
     },
@@ -592,11 +609,11 @@ export function createBoardHandlers(
       if (!caller) throw new Error("Tracking requires a signed-in member");
       if (
         input.entityType === ACTION_ITEM_ENTITY_TYPE ||
-        input.sourceId === "action-items"
+        input.sourceId === ACTION_ITEM_INBOX_SOURCE
       ) {
         throw new SdkError("invalid_input", {
           publicMessage:
-            "An Inbox action item is already a Board card. Use the existing card.",
+            "An Inbox task is already in Tasks. Use the existing one.",
         });
       }
       const assignee = await assigneeFor(input.assigneeId);
@@ -623,17 +640,17 @@ export function createBoardHandlers(
       );
       return result.status === "tracked"
         ? {}
-        : { status: "This Inbox item is already on the board." };
+        : { status: "This Inbox item is already in Tasks." };
     },
     async create(caller, input): Promise<MoveOutcome> {
-      if (!caller) throw new Error("Adding a card requires a signed-in member");
+      if (!caller) throw new Error("Adding a task requires a signed-in member");
       if (
         input.expectedVisibility &&
         input.expectedVisibility !== deps.visibility
       )
         return {
           status:
-            "The card audience changed. Review the card before adding it.",
+            "The task audience changed. Review the task before adding it.",
         };
       if (input.sourceDecisionId || input.sourceDecisionHash) {
         const decision =
@@ -656,7 +673,7 @@ export function createBoardHandlers(
         )
           return {
             status:
-              "Review the decision again. Only an unchanged, active team decision can be linked to a shared card.",
+              "Review the decision again. Only an unchanged, active team decision can be linked to a shared task.",
           };
       }
       if (input.sourceNoteId || input.sourceNoteHash) {
@@ -679,7 +696,7 @@ export function createBoardHandlers(
         )
           return {
             status:
-              "The source note changed or cannot be shared with this audience. Review the note before creating a new card.",
+              "The source note changed or cannot be shared with this audience. Review the note before creating a new task.",
           };
       }
       const assignee = await assigneeFor(input.assigneeId);
@@ -747,8 +764,8 @@ export function createBoardHandlers(
         : {
             status:
               result.status === "not-found"
-                ? "This card is no longer on the board."
-                : "The card changed. Check Notes to see whether your note is already there before adding it again.",
+                ? "This task is no longer here."
+                : "The task changed. Check Notes to see whether your note is already there before adding it again.",
           };
     },
     async reword(caller, input): Promise<MoveOutcome> {
@@ -759,7 +776,7 @@ export function createBoardHandlers(
       );
       if (status === "not-found")
         throw new SdkError("not_found", {
-          publicMessage: "This card is no longer on the board.",
+          publicMessage: "This task is no longer here.",
         });
       if (status === "conflict")
         throw new SdkError("conflict", {
@@ -820,6 +837,16 @@ export function createBoardHandlers(
           )
         : null;
       const everyone = await members();
+      const steps =
+        input.card ||
+        input.assigned ||
+        (input.status && input.status !== "open")
+          ? []
+          : await nextSteps(context, () => view, {
+              grouping,
+              project: input.project,
+              text: input.q,
+            });
       const cards = listed.map((entity) => ({
         ...toCard(entity, at, grouping?.field),
         revision: actionItemRevision(entity),
@@ -843,6 +870,16 @@ export function createBoardHandlers(
           : [];
       return {
         cards,
+        ...(steps.length
+          ? {
+              nextSteps: steps.slice(0, STEPS_LISTED).map((step) => ({
+                nextStep: step.title,
+                entityType: step.entry.entityType,
+                entityId: step.entry.id,
+                title: step.entry.title,
+              })),
+            }
+          : {}),
         members: everyone,
         ...(everyone.some((member) => member.id === caller.actor.id)
           ? { you: caller.actor.id }
@@ -865,7 +902,7 @@ interface ListShown extends NonNullable<ReturnType<typeof listAsked>> {
 
 /** The cards a page shows, as columns or as a list. */
 interface CardsShown {
-  shown: ActionItemEntity[];
+  shown: (ActionItemEntity | NextStep)[];
   counts: number[];
   list?: ListShown;
 }
@@ -887,6 +924,7 @@ export async function registerBoardWorkspace(
     view: CardView,
     assignee: string | undefined,
     inProject: ActionItemEntity[] | undefined,
+    steps: readonly NextStep[],
   ): Promise<CardsShown> => {
     const columns = inProject
       ? byStatus(inProject.filter((card) => assignedTo(card, assignee))).map(
@@ -899,11 +937,16 @@ export async function registerBoardWorkspace(
         );
     return {
       // Reads come newest first, so Done keeps the latest finished.
-      shown: COLUMNS.flatMap(
+      shown: COLUMNS.flatMap(({ status }, index) => {
+        const cards = columns[index]?.cards ?? [];
+        const rows =
+          status === "open" ? [...cards, ...steps].sort(byLastChange) : cards;
+        return rows.slice(0, columnLimit(status));
+      }),
+      counts: COLUMNS.map(
         ({ status }, index) =>
-          columns[index]?.cards.slice(0, columnLimit(status)) ?? [],
+          (columns[index]?.count ?? 0) + (status === "open" ? steps.length : 0),
       ),
-      counts: columns.map(({ count }) => count),
     };
   };
 
@@ -913,16 +956,24 @@ export async function registerBoardWorkspace(
     view: CardView,
     assignee: string | undefined,
     inProject: ActionItemEntity[] | undefined,
+    steps: readonly NextStep[],
   ): Promise<CardsShown> => {
     const { q, status, sort, offset } = asked;
-    const { cards, total } = await listedCards(
-      context,
-      { view, assignee, status, text: q },
-      { offset, limit: PAGE_LIMIT, sort },
-      inProject,
+    const { rows, total } = await withNextSteps<ActionItemEntity>(
+      steps,
+      { offset, limit: PAGE_LIMIT },
+      (one, other) =>
+        (sort ? byDueDate(one, other) : 0) || byLastChange(one, other),
+      (page) =>
+        listedCards(
+          context,
+          { view, assignee, status, text: q },
+          { ...page, sort },
+          inProject,
+        ),
     );
     return {
-      shown: cards,
+      shown: rows,
       counts: [],
       list: { ...asked, limit: PAGE_LIMIT, total },
     };
@@ -944,7 +995,7 @@ export async function registerBoardWorkspace(
           load: async ({ caller, query }) => {
             if (!caller)
               throw new Error("The board requires a signed-in member");
-            const { view, canUpdate } = await context.cardReach(caller);
+            const { view, canUpdate, viewOf } = await context.cardReach(caller);
             const { visibilityScope } = view;
             /** Read through a group alone: theirs to change only by right. */
             const readOnly = (entity: ActionItemEntity): boolean =>
@@ -969,7 +1020,7 @@ export async function registerBoardWorkspace(
               (asked.projectKey !== undefined && asked.projectKey !== grouping)
             )
               throw new Error(
-                "Project unavailable. Open the Board again from the project.",
+                "Project unavailable. Open its tasks again from the project.",
               );
             const hasBrief = Boolean(
               project &&
@@ -991,7 +1042,7 @@ export async function registerBoardWorkspace(
             );
             if (asked.projectKey !== undefined && !hasBrief)
               throw new Error(
-                "Project unavailable. Open the Board again from the project.",
+                "Project unavailable. Open its tasks again from the project.",
               );
             const options = grouping
               ? await projectOptions(context, grouping, view, project)
@@ -1011,14 +1062,24 @@ export async function registerBoardWorkspace(
                   })
                 : undefined;
             const narrowed = listAsked(asked);
+            // Nobody is named on a next step, and it is always still to do.
+            const steps =
+              mine || (narrowed?.status && narrowed.status !== "open")
+                ? []
+                : await nextSteps(context, viewOf, {
+                    grouping: definition,
+                    project,
+                    text: narrowed?.q,
+                  });
             const { shown, counts, list } = narrowed
               ? await readList(
                   { ...narrowed, offset: asked.offset },
                   view,
                   assignee,
                   inProject,
+                  steps,
                 )
-              : await readColumns(view, assignee, inProject);
+              : await readColumns(view, assignee, inProject, steps);
             const selected = asked.card;
             const track = await inboxPreview(context, caller, asked, view);
             const opened = selected
@@ -1038,10 +1099,14 @@ export async function registerBoardWorkspace(
               mine,
               cardVisibility: deps.visibility,
               ...(you ? { you } : {}),
-              cards: shown.map((entity) => ({
-                ...toCard(entity, at, definition?.field),
-                readOnly: readOnly(entity),
-              })),
+              rows: shown.map((row) =>
+                "entry" in row
+                  ? row
+                  : {
+                      ...toCard(row, at, definition?.field),
+                      readOnly: readOnly(row),
+                    },
+              ),
               counts,
               ...(list ? { list } : {}),
               ...(opened
@@ -1096,7 +1161,7 @@ export async function registerBoardWorkspace(
               if (!caller) throw new SdkError("unauthenticated");
               const denied = new SdkError("conflict", {
                 publicMessage:
-                  "Refresh the project. Check card ownership, dependencies and milestone.",
+                  "Refresh the project. Check task ownership, dependencies and milestone.",
               });
               const {
                 project,
@@ -1119,7 +1184,7 @@ export async function registerBoardWorkspace(
               const { view, canUpdate } = await context.cardReach(caller);
               if (!canUpdate)
                 throw new SdkError("permission_denied", {
-                  publicMessage: "You cannot change cards on this Board.",
+                  publicMessage: "You cannot change these tasks.",
                 });
               const cards = await projectMembers(context, {
                 grouping: definition.key,
@@ -1203,7 +1268,7 @@ export async function registerBoardWorkspace(
               const { view, canUpdate } = await context.cardReach(caller);
               if (!canUpdate)
                 throw new SdkError("permission_denied", {
-                  publicMessage: "You cannot change cards on this Board.",
+                  publicMessage: "You cannot change these tasks.",
                 });
               const member = (await members()).find(
                 (m) => m.id === caller.actor.id,
@@ -1226,7 +1291,7 @@ export async function registerBoardWorkspace(
               );
               const unavailable = new SdkError("conflict", {
                 publicMessage:
-                  "This card was taken or changed. Refresh to see who has it.",
+                  "This task was taken or changed. Refresh to see who has it.",
               });
               if (
                 !card ||
@@ -1287,7 +1352,12 @@ async function inboxPreview(
     trackType: entityType,
     trackId: entityId,
   } = query;
-  if (!sourceId || !entityType || !entityId || sourceId === "action-items")
+  if (
+    !sourceId ||
+    !entityType ||
+    !entityId ||
+    sourceId === ACTION_ITEM_INBOX_SOURCE
+  )
     return undefined;
   const ref = { sourceId, entityType, entityId };
   const card = await context.entityService.getEntity({
