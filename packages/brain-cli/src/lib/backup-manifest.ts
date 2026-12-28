@@ -26,6 +26,28 @@ export const optionalFiles: readonly string[] = [
   ".env.schema",
   ".gitignore",
 ];
+/**
+ * What auth kept beside auth.db before the database took over. The brain never
+ * reads these, and old brains still have them. They hold retired secrets, so
+ * the backup leaves them out.
+ */
+const retiredAuthFiles: readonly string[] = [
+  "a2a-peer-trust.json",
+  "a2a-signing-key.jwk",
+  "oauth-auth-codes.json",
+  "oauth-clients.json",
+  "oauth-passkeys.json",
+  "oauth-refresh-tokens.json",
+  "oauth-sessions.json",
+  "oauth-setup-state.json",
+  "oauth-signing-key.jwk",
+].map((name) => `data/auth/${name}`);
+/** Also a copy set aside, such as `oauth-passkeys.json.reset-20260718T141738`. */
+export function isRetiredAuthFile(path: string): boolean {
+  return retiredAuthFiles.some(
+    (file) => path === file || path.startsWith(`${file}.`),
+  );
+}
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const entryPath = z.string().refine((path) => {

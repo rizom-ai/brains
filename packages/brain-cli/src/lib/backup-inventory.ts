@@ -21,6 +21,7 @@ import { parseBrainYaml } from "./brain-yaml";
 import pkg from "../../package.json" with { type: "json" };
 import {
   databases,
+  isRetiredAuthFile,
   optionalFiles,
   RecoveryError,
   requiredFiles,
@@ -439,6 +440,7 @@ async function checkStorage(
       `Only standard local data paths are supported: unset ${custom}.`,
     );
   const missing = new Set(Object.keys(databases));
+  const unknown: string[] = [];
   let uploads = 0;
   for (const path of ["data", "data/auth"]) {
     const info = await lstat(join(root, path)).catch(() => undefined);
@@ -446,7 +448,7 @@ async function checkStorage(
       throw new RecoveryError(`Expected a local ${path} directory.`);
     for (const name of await readdir(join(root, path))) {
       const file = join(path, name);
-      if (file === "data/auth") continue;
+      if (file === "data/auth" || isRetiredAuthFile(file)) continue;
       if (file === uploadStore) {
         uploads = await countUploads(root);
         continue;
@@ -457,12 +459,17 @@ async function checkStorage(
         !(base in databases) &&
         base !== "data/embeddings.db" &&
         !optionalFiles.includes(file)
-      )
-        throw new RecoveryError(`Unsupported storage: ${file}.`);
+      ) {
+        unknown.push(file);
+        continue;
+      }
       if (!(await lstat(join(root, file))).isFile())
         throw new RecoveryError(`Expected a regular file: ${file}.`);
     }
   }
+  // All at once: each may need a decision of its own.
+  if (unknown.length)
+    throw new RecoveryError(`Unsupported storage: ${unknown.join(", ")}.`);
   if (missing.size)
     throw new RecoveryError(`Missing database: ${[...missing].join(", ")}`);
   for (const path of Object.keys(databases)) {
