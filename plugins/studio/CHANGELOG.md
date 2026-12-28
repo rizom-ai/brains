@@ -1,5 +1,35 @@
 # @brains/studio
 
+## 0.2.0-alpha.1276
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1276
+  - @brains/app-ui-react@0.2.0-alpha.1276
+  - @brains/brand-rizom@0.2.0-alpha.1276
+  - @brains/console-theme@0.2.0-alpha.1276
+  - @brains/contracts@0.2.0-alpha.1276
+  - @brains/document@0.2.0-alpha.1276
+  - @brains/installable@0.2.0-alpha.1276
+  - @brains/operator-view-react@0.2.0-alpha.1276
+  - @brains/utils@0.2.0-alpha.1276
+
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1275
+  - @brains/operator-view-react@0.2.0-alpha.1275
+  - @brains/app-ui-react@0.2.0-alpha.1275
+  - @brains/brand-rizom@0.2.0-alpha.1275
+  - @brains/console-theme@0.2.0-alpha.1275
+  - @brains/contracts@0.2.0-alpha.1275
+  - @brains/document@0.2.0-alpha.1275
+  - @brains/installable@0.2.0-alpha.1275
+  - @brains/utils@0.2.0-alpha.1275
+
 ## 0.2.0-alpha.1274
 
 ### Patch Changes

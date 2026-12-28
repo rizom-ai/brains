@@ -1,5 +1,38 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1276
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1276
+  - @brains/document@0.2.0-alpha.1276
+  - @brains/operation-context@0.2.0-alpha.1276
+  - @brains/utils@0.2.0-alpha.1276
+  - @brains/conversation-service@0.2.0-alpha.1276
+  - @brains/entity-service@0.2.0-alpha.1276
+  - @brains/identity-service@0.2.0-alpha.1276
+  - @brains/mcp-service@0.2.0-alpha.1276
+  - @brains/messaging-service@0.2.0-alpha.1276
+  - @brains/templates@0.2.0-alpha.1276
+
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- [#2091](https://github.com/rizom-ai/brains/pull/2091) [`6132ae0`](https://github.com/rizom-ai/brains/commit/6132ae029bcb9c9b6ff2d2d1ea7a84d3f5b02748) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When your message names a weekday, in English, Dutch, German, French or Spanish, the brain is told that day's date directly. In the last week of December it still sometimes answered "Thursday, January 1", which is a Friday.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1275
+  - @brains/document@0.2.0-alpha.1275
+  - @brains/operation-context@0.2.0-alpha.1275
+  - @brains/utils@0.2.0-alpha.1275
+  - @brains/conversation-service@0.2.0-alpha.1275
+  - @brains/entity-service@0.2.0-alpha.1275
+  - @brains/identity-service@0.2.0-alpha.1275
+  - @brains/mcp-service@0.2.0-alpha.1275
+  - @brains/messaging-service@0.2.0-alpha.1275
+  - @brains/templates@0.2.0-alpha.1275
+
 ## 0.2.0-alpha.1274
 
 ### Patch Changes
