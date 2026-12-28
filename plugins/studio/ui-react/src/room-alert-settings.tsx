@@ -17,7 +17,7 @@ export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
   const save = async (next: RoomFocus): Promise<void> => {
     setPending(true);
     tell("Saving…");
-    const result = await saveRoomFocus(api, room, next);
+    const result = await saveRoomFocus(api.rooms, room, next);
     setPending(false);
     if (result && next.keyword === keyword.trim()) edit(undefined);
     tell(

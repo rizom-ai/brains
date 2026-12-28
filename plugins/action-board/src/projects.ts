@@ -136,6 +136,34 @@ export async function projectOptions(
     .map(({ value, count }) => ({ value, label: value, count }));
 }
 
+/** Whether a project has one page of its own, and is not archived. */
+export async function activeProject(
+  context: BoardContext,
+  deps: { projectPages?: boolean },
+  view: CardView,
+  grouping: string | undefined,
+  project: string | undefined,
+): Promise<boolean> {
+  if (
+    !project ||
+    !grouping ||
+    !deps.projectPages ||
+    !context.entityService.getEntityTypes().includes("project")
+  )
+    return false;
+  const briefs = await context.entityService.listEntities({
+    entityType: "project",
+    options: {
+      filter: {
+        visibilityScope: view.visibilityScope,
+        metadata: { grouping, value: project },
+      },
+      limit: 2,
+    },
+  });
+  return briefs.length === 1 && briefs[0]?.metadata["phase"] !== "archived";
+}
+
 /** Every action item in a project, newest first, read page by page. */
 export async function projectMembers(
   context: BoardContext,

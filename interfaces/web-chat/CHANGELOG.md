@@ -1,5 +1,28 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1274
+  - @brains/app-ui-react@0.2.0-alpha.1274
+  - @brains/console-theme@0.2.0-alpha.1274
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- [#2074](https://github.com/rizom-ai/brains/pull/2074) [`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In private Chat and Ask, say “the first one” or “those” about the page beside it: the brain goes by the order you have on screen, and when rows moved in the meantime it names the one it takes you to mean and asks first. The page can change while you talk. Type “Go back” on its own to return to an earlier view without changing records.
+- Updated dependencies [[`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741)]:
+  - @brains/contracts@0.2.0-alpha.1273
+  - @brains/sdk@0.2.0-alpha.1273
+  - @brains/app-ui-react@0.2.0-alpha.1273
+  - @brains/console-theme@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+
 ## 0.2.0-alpha.1272
 
 ### Patch Changes

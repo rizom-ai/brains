@@ -40,7 +40,7 @@ export interface StudioCommentsState {
   act: (action: CommentAction) => Promise<string | null>;
 }
 
-type Api = Pick<StudioApi, "fetchComments" | "waitForComments" | "commentAct">;
+type Api = Pick<StudioApi, "comments">;
 
 interface Read {
   key: string;
@@ -87,7 +87,7 @@ export function useStudioComments(
     let retry: ReturnType<typeof setTimeout> | undefined;
     const take = async (): Promise<boolean> => {
       const { available, threads, proposals, me, admin } =
-        await api.fetchComments(entityType, entityId, signal);
+        await api.comments.fetchComments(entityType, entityId, signal);
       if (signal.aborted) return false;
       setRead(
         available ? { key, threads, proposals, reader: { me, admin } } : null,
@@ -96,7 +96,7 @@ export function useStudioComments(
       return available;
     };
     const follow = async (seen?: string): Promise<void> => {
-      const next = await api.waitForComments(
+      const next = await api.comments.waitForComments(
         entityType,
         entityId,
         seen,
@@ -133,7 +133,7 @@ export function useStudioComments(
   const act = useCallback(
     async (action: CommentAction): Promise<string | null> => {
       try {
-        const answer = await api.commentAct(action);
+        const answer = await api.comments.commentAct(action);
         setRead((now) =>
           now?.key === key
             ? {
