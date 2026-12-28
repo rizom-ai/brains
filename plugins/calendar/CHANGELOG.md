@@ -1,5 +1,15 @@
 # @brains/calendar
 
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- [#2051](https://github.com/rizom-ai/brains/pull/2051) [`46e11a9`](https://github.com/rizom-ai/brains/commit/46e11a98b8c4e10ad7fc42dee0fdd6e4cdd2cd76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep previously skipped days off the calendar when skipping another occurrence. To restore a skipped day through `calendar_act`, read the event with `calendar_list` and supply its current `open.revision` as `removeExclusionsRevision` alongside the updated `excludedDates` list.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1275
+  - @brains/contracts@0.2.0-alpha.1275
+  - @brains/utils@0.2.0-alpha.1275
+
 ## 0.2.0-alpha.1274
 
 ### Patch Changes

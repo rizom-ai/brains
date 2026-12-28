@@ -1,5 +1,18 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- [#2088](https://github.com/rizom-ai/brains/pull/2088) [`5f92068`](https://github.com/rizom-ai/brains/commit/5f92068039c2431532beeae5a3ff86a5c174da0e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a task review, the brain's follow-up advice more often says who has the task. Asked "What's the plan?", it could answer "follow up with the venue manager" without saying that a teammate already has that task.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1275
+  - @brains/action-items@0.2.0-alpha.1275
+  - @brains/content-formatters@0.2.0-alpha.1275
+  - @brains/contracts@0.2.0-alpha.1275
+  - @brains/opportunity-pipeline@0.2.0-alpha.1275
+  - @brains/utils@0.2.0-alpha.1275
+
 ## 0.2.0-alpha.1274
 
 ### Patch Changes

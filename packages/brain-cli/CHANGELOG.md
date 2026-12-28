@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- [#2088](https://github.com/rizom-ai/brains/pull/2088) [`5f92068`](https://github.com/rizom-ai/brains/commit/5f92068039c2431532beeae5a3ff86a5c174da0e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a task review, the brain's follow-up advice more often says who has the task. Asked "What's the plan?", it could answer "follow up with the venue manager" without saying that a teammate already has that task.
+
+- [#2091](https://github.com/rizom-ai/brains/pull/2091) [`6132ae0`](https://github.com/rizom-ai/brains/commit/6132ae029bcb9c9b6ff2d2d1ea7a84d3f5b02748) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When your message names a weekday, in English, Dutch, German, French or Spanish, the brain is told that day's date directly. In the last week of December it still sometimes answered "Thursday, January 1", which is a Friday.
+
 ## 0.2.0-alpha.1274
 
 ### Patch Changes
