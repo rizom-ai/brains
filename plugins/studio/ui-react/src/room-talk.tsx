@@ -58,7 +58,7 @@ export function RoomTalk({
   onSeen: (() => void) | undefined;
 }): ReactElement {
   const api = useStudioApi();
-  const open = useRoom(api, room.id);
+  const open = useRoom(api.rooms, room.id);
   const [answering, setAnswering] = useState<string>();
   // As it was on opening: reading the room makes nothing in it new.
   const [news] = useState(() => newsOf(room));
@@ -171,7 +171,7 @@ export function RoomTalk({
   seenChanged.current = onSeen;
   useEffect(() => {
     if (!seen) return;
-    api.markRoomSeen({ roomId: room.id, messageId: seen }).then(
+    api.rooms.markRoomSeen({ roomId: room.id, messageId: seen }).then(
       () => seenChanged.current?.(),
       // The next message, or the next visit, marks it again.
       () => undefined,
@@ -253,7 +253,7 @@ export function RoomTalk({
               from={senderOf(message)}
               roomId={room.id}
               teamName={teamOf(senderOf(message))}
-              fileUrl={api.roomFileUrl(room.id, message.id)}
+              fileUrl={api.rooms.roomFileUrl(room.id, message.id)}
               answers={message.replyTo && quoteOf(message.replyTo)}
               isFirstNew={message.id === news?.first}
               isSought={message.id === messageId}

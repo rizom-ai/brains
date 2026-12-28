@@ -769,7 +769,9 @@ export function StudioEditorPane(
                   }
                   onModeChange={changeBodyMode}
                   // Images in the writing show their own bytes, as the page does.
-                  loadImage={(id, signal) => api.fetchImagePreview(id, signal)}
+                  loadImage={(id, signal) =>
+                    api.media.fetchImagePreview(id, signal)
+                  }
                   images={bodyImages}
                   links={bodyLinks}
                   readOnly={!canEdit}

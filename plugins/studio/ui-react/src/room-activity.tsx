@@ -86,7 +86,7 @@ function Live({ room, visible, seen, typing }: Props): ReactElement {
               }
             : undefined;
         if (update) sent.current = true;
-        const result = await api
+        const result = await api.rooms
           .roomActivity({
             roomId,
             expectedPerson: owner,
@@ -114,7 +114,7 @@ function Live({ room, visible, seen, typing }: Props): ReactElement {
       queue.current = queue.current.then(async () => {
         if (!sent.current) return;
         sent.current = false;
-        await api
+        await api.rooms
           .roomActivity({ roomId, expectedPerson: owner, update: { tab } })
           .catch(() => undefined);
       });
