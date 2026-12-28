@@ -136,15 +136,20 @@ export class ChatRequestHandler {
     const inboxContext = contextHandoffOf(conversation);
     const viewing = parsed.data.viewing;
     let beside: ChatAttachment | undefined;
-    if (viewing?.page) {
+    const anchored =
+      !!viewing?.pageVersion &&
+      !viewing.page &&
+      inboxContext?.sourceId === STUDIO_PAGE_CONTEXT_SOURCE;
+    const requestedPage = anchored ? inboxContext.itemId : viewing?.page;
+    if (viewing && requestedPage) {
       const page =
         principal &&
         conversation?.personId === principal.personId &&
-        !inboxContext &&
+        (!inboxContext || anchored) &&
         !isShared &&
         !parsed.data.editing
           ? await this.readPageContext(
-              viewing.page,
+              requestedPage,
               readingLevel,
               viewing,
               principal,
@@ -156,7 +161,7 @@ export class ChatRequestHandler {
         });
       if (!approvalResponses.length)
         beside = {
-          ...pageContextAttachment(page),
+          ...pageContextAttachment(page, viewing.pageVersion),
           ...(readingLevel === "admin" && { adminsOnly: true }),
         };
     }
@@ -176,7 +181,7 @@ export class ChatRequestHandler {
     const resolvedContext =
       approvalResponses.length === 0 && selected
         ? selected
-        : approvalResponses.length === 0 && inboxContext
+        : !beside && approvalResponses.length === 0 && inboxContext
           ? await this.resolveInboxAttachment(
               inboxContext,
               readingLevel,
@@ -474,6 +479,7 @@ export class ChatRequestHandler {
         page,
         level,
         query: viewing.query,
+        ...(viewing.pageVersion && { seen: viewing.pageVersion }),
         ...(owner && {
           beside: { userId: owner.userId, personId: owner.personId },
         }),

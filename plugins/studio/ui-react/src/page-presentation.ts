@@ -57,19 +57,24 @@ export interface ChatPageTarget {
   query: Record<string, string>;
 }
 
+/** The page Chat opens: the one the brain presented last, open already or not. */
 export function chatPageTarget(
   pages: readonly Pick<
     StudioWorkspaceInfo,
     "id" | "asks" | "urlQuery" | "presentTool"
   >[],
   results: PageResults,
-  current?: ChatPageTarget,
 ): ChatPageTarget | undefined {
-  const candidates = pages.flatMap(({ id, asks, urlQuery, presentTool }) => {
-    if (!asks || !urlQuery || !presentTool || (current && current.id !== id))
-      return [];
-    const query = presentedQuery({ tool: presentTool }, results);
-    return query ? [{ id, query }] : [];
-  });
-  return candidates.length === 1 ? candidates[0] : undefined;
+  const shows = pages.filter((page) => page.asks && page.urlQuery);
+  const tool = results
+    .filter(
+      (result) =>
+        result.args?.["present"] === true &&
+        shows.some((page) => page.presentTool === result.toolName),
+    )
+    .at(-1)?.toolName;
+  const [page, another] = shows.filter((shown) => shown.presentTool === tool);
+  if (!tool || !page || another) return;
+  const query = presentedQuery({ tool }, results);
+  return query && { id: page.id, query };
 }

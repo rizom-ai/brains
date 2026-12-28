@@ -201,7 +201,7 @@ describe("the Calendar page", () => {
   it("has the brain read the month it shows", () => {
     expect(brain.asked({ month: "2027-04", view: "list" })).toEqual({
       tool: "calendar_list",
-      input: { month: "2027-04" },
+      input: { month: "2027-04", view: "list" },
     });
     expect(brain.asked({})).toEqual({
       tool: "calendar_list",
