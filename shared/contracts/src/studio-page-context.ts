@@ -36,6 +36,7 @@ export const studioPageContextResponseSchema: z.ZodNullable<
       label: z.ZodString;
       tool: z.ZodString;
       input: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+      presents: z.ZodOptional<z.ZodLiteral<true>>;
     },
     z.core.$strict
   >
@@ -46,6 +47,8 @@ export const studioPageContextResponseSchema: z.ZodNullable<
     /** The brain's own read of what the page shows, and its input there. */
     tool: z.string().min(1).max(200),
     input: z.record(z.string(), z.unknown()),
+    /** That read with `present: true` also says what the page shows next. */
+    presents: z.literal(true).optional(),
   })
   .nullable();
 

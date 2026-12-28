@@ -1872,6 +1872,13 @@ describe("the agent's agenda tools", () => {
       [],
     );
     const { list } = await agenda.tools();
+    // Words mean the list, whatever view the agent names with them.
+    expect(
+      await list.handler({ view: "agenda", q: "Opening 0" }, adaInChat),
+    ).toMatchObject({
+      success: true,
+      data: { found: { total: 1, rows: [{ id: "open-0" }] } },
+    });
     const query = { view: "list", sort: "due", status: "watch" };
     expect(agenda.registration.ask?.reading(query).input).toEqual(query);
     expect(agenda.registration.ask?.presentTool).toBe(

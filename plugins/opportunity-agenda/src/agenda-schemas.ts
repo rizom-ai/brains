@@ -553,7 +553,7 @@ export const readInput: z.ZodObject<
   project: projectFilter
     .optional()
     .describe(
-      "Exact project grouping value from projectChoices, never infer from a title. Ask when ambiguous.",
+      "Only the opportunities linked to this project. A name after 'only' is most likely one: give the name as they wrote it, not as q; an unknown one is refused with the names there are. Leave out for all projects. The rows do not name their project, so never infer it from a title.",
     ),
   sort: z.literal("due").optional().describe("Due first, list only."),
   present: z
