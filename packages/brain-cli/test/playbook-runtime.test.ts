@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { playbookSeedContract } from "@brains/contracts";
 import { createServicePluginContext } from "@brains/plugins";
-import playbooksPackage from "@brains/playbooks";
+import playbooksPackage, { guideFingerprint } from "@brains/playbooks";
 import { z } from "@brains/utils/zod";
 import {
   declaredEntityStore,
@@ -164,11 +164,17 @@ describe("the declared playbook on the entity store", () => {
       const asker = createServicePluginContext(opened.shell, "onboarding");
       expect(
         await asker.messaging.request(playbookSeedContract, { id, markdown }),
-      ).toEqual({ status: "answered", data: { created: true } });
+      ).toEqual({
+        status: "answered",
+        data: { created: true, updated: false },
+      });
       // A second seed finds it and writes nothing.
       expect(
         await asker.messaging.request(playbookSeedContract, { id, markdown }),
-      ).toEqual({ status: "answered", data: { created: false } });
+      ).toEqual({
+        status: "answered",
+        data: { created: false, updated: false },
+      });
 
       expect((await opened.stored("playbook", id))?.content).toBe(
         seeded.stored,
@@ -185,4 +191,68 @@ describe("the declared playbook on the entity store", () => {
       ).toEqual(seeded.metadata);
     },
   );
+
+  test("brings an earlier onboarding up to date in place, as a new brain gets it", async () => {
+    const id = "onboarding";
+    const earlier = main.seeds[id].stored;
+    const markdown = await readFile(
+      join(
+        import.meta.dir,
+        "../../../plugins/onboarding/content/playbook/onboarding.md",
+      ),
+      "utf8",
+    );
+    const shipped = [guideFingerprint(earlier) ?? "unreadable"];
+    const seed = (
+      opened: DeclaredEntityStore,
+      text: string,
+    ): Promise<unknown> =>
+      createServicePluginContext(opened.shell, "onboarding").messaging.request(
+        playbookSeedContract,
+        {
+          id,
+          markdown: text,
+          shipped,
+        },
+      );
+    const fresh = await store();
+    await seed(fresh, markdown);
+
+    const existing = await store();
+    await seed(existing, earlier);
+    // As it is once an Admin keeps it to themselves.
+    const read = await existing.service.getEntity({
+      entityType: "playbook",
+      id,
+      visibilityScope: "restricted",
+    });
+    if (!read) throw new Error("Missing playbook");
+    await existing.service.updateEntity({
+      entity: { ...read, visibility: "restricted" },
+    });
+
+    expect(await seed(existing, markdown)).toEqual({
+      status: "answered",
+      data: { created: false, updated: true },
+    });
+    const now = await existing.stored("playbook", id);
+    const wanted = await fresh.stored("playbook", id);
+    expect(now?.metadata).toBe(wanted?.metadata ?? "");
+    expect(guideFingerprint(now?.content ?? "")).toBe(
+      guideFingerprint(markdown) ?? "unreadable",
+    );
+    expect(
+      (
+        await existing.service.getEntity({
+          entityType: "playbook",
+          id,
+          visibilityScope: "restricted",
+        })
+      )?.visibility,
+    ).toBe("restricted");
+    expect(await seed(existing, markdown)).toEqual({
+      status: "answered",
+      data: { created: false, updated: false },
+    });
+  });
 });
