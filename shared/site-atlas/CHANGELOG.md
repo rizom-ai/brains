@@ -1,5 +1,17 @@
 # @brains/site-atlas
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1274
+  - @rizom/brain-ui@0.2.0-alpha.1274
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/site-composition@0.2.0-alpha.1274
+  - @brains/site-engine@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+
 ## 0.2.0-alpha.1273
 
 ### Patch Changes

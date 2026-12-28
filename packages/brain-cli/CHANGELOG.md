@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- [#2089](https://github.com/rizom-ai/brains/pull/2089) [`e183a6f`](https://github.com/rizom-ai/brains/commit/e183a6f429e06ffc5aff98c68e201e330da803ff) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Back up a deployed brain that has received an upload. `brain backup --live --runtime` refused it as unsupported storage. Uploads are temporary: the backup leaves them out and says how many, as it does for a local brain.
+
 ## 0.2.0-alpha.1273
 
 ### Patch Changes

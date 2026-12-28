@@ -1,7 +1,7 @@
 {
   "name": "@brains/deploy-support",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1273",
+  "version": "0.2.0-alpha.1274",
   "dependencies": {
     "@brains/utils": "workspace:*"
   },
