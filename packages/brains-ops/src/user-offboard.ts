@@ -6,6 +6,7 @@ import type { FetchLike } from "@brains/utils/fetch-like";
 import { isRecord } from "@brains/utils/is-record";
 import { isScalar, isSeq, parseDocument } from "yaml";
 
+import { renderContentRepoRef } from "./content-repo-ref";
 import { loadPilotRegistry, type PilotRegistry } from "./load-registry";
 import {
   createHetznerImageBackups,
@@ -48,7 +49,8 @@ export interface PilotOffboardTarget {
   domain: string;
   previewDomain: string;
   wwwDomain?: string | undefined;
-  contentRepo: string;
+  /** Absent when the user has no content repository to archive. */
+  contentRepo?: string | undefined;
   cloudflareZoneId: string;
 }
 
@@ -68,6 +70,7 @@ export interface PilotOffboardDnsRecord {
 export interface PilotOffboardInspection {
   server?: PilotOffboardServer | undefined;
   dnsRecords: PilotOffboardDnsRecord[];
+  /** True too when there is no repository to archive. */
   contentRepoArchived: boolean;
 }
 
@@ -279,10 +282,6 @@ function resolveTarget(
     sharedDomain: registry.pilot.domainSuffix,
   });
   const zoneId = user.cloudflareZoneId ?? requireEnv(env, "CF_ZONE_ID");
-  const repoName = user.contentRepo;
-  const contentRepo = repoName.includes("/")
-    ? repoName
-    : `${registry.pilot.githubOrg}/${repoName}`;
 
   return {
     handle,
@@ -292,7 +291,14 @@ function resolveTarget(
     domain,
     previewDomain,
     ...(domain === fleetDomain ? {} : { wwwDomain: `www.${domain}` }),
-    contentRepo,
+    ...(user.contentRepo === undefined
+      ? {}
+      : {
+          contentRepo: renderContentRepoRef(
+            user.contentRepo,
+            registry.pilot.githubOrg,
+          ),
+        }),
     cloudflareZoneId: zoneId,
   };
 }
@@ -399,9 +405,12 @@ function logPlans(
             .map((record) => `${record.type} ${record.name}`)
             .join(", ")
         : "already absent";
-    const repo = inspection.contentRepoArchived
-      ? "already archived"
-      : `archive ${target.contentRepo}`;
+    const repo =
+      target.contentRepo === undefined
+        ? "none"
+        : inspection.contentRepoArchived
+          ? "already archived"
+          : `archive ${target.contentRepo}`;
     const fresh = `${backupKind} of ${target.instanceName} before deletion, deleted after ${deleteAfter}`;
     const backup = !inspection.server
       ? "none (server already absent)"
@@ -497,7 +506,9 @@ export function createPilotOffboardDriver(
             ),
           ),
         ).then((records) => records.flat()),
-        getRepository(fetchImpl, githubToken, target.contentRepo),
+        target.contentRepo === undefined
+          ? { archived: true }
+          : getRepository(fetchImpl, githubToken, target.contentRepo),
       ]);
       return {
         ...(server ? { server } : {}),
@@ -506,6 +517,7 @@ export function createPilotOffboardDriver(
       };
     },
     async archiveContentRepo(target): Promise<void> {
+      if (target.contentRepo === undefined) return;
       await requestJson(
         fetchImpl,
         `https://api.github.com/repos/${target.contentRepo}`,

@@ -113,7 +113,8 @@ export interface ResolvedUserIdentity {
   remove: string[];
   domain: string;
   cloudflareZoneId?: string | undefined;
-  contentRepo: string;
+  /** Absent when the user's content has no repository. */
+  contentRepo?: string | undefined;
   profileKind?: string | undefined;
   anchorKind?: AnchorKind | undefined;
   embeddingEnabled?: boolean | undefined;
@@ -258,9 +259,13 @@ export function resolveUserIdentity(
     ),
     domain: user.domainOverride ?? `${user.handle}${pilot.domainSuffix}`,
     ...definedFields({ cloudflareZoneId: user.cloudflareZoneId }),
-    contentRepo:
-      user.contentRepoOverride ??
-      `${pilot.contentRepoPrefix}${user.handle}-content`,
+    ...(user.contentRepoOverride === false
+      ? {}
+      : {
+          contentRepo:
+            user.contentRepoOverride ??
+            `${pilot.contentRepoPrefix}${user.handle}-content`,
+        }),
     ...definedFields({
       profileKind: user.profileKind,
       anchorKind: user.anchorKind,

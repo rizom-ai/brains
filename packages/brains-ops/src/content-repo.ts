@@ -46,7 +46,7 @@ export async function syncUserContentRepo(
   files: ContentRepoFile[],
   options: ContentRepoSyncOptions = {},
 ): Promise<void> {
-  if (files.length === 0) {
+  if (files.length === 0 || user.contentRepo === undefined) {
     return;
   }
 

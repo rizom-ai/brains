@@ -309,7 +309,9 @@ export const userSchema: z.ZodObject<{
   gitSyncTokenOverride: z.ZodOptional<z.ZodString>;
   domainOverride: z.ZodOptional<z.ZodString>;
   cloudflareZoneId: z.ZodOptional<z.ZodString>;
-  contentRepoOverride: z.ZodOptional<z.ZodString>;
+  contentRepoOverride: z.ZodOptional<
+    z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<false>]>
+  >;
   profileKind: z.ZodOptional<typeof profileKindSchema>;
   anchorKind: z.ZodOptional<typeof anchorKindSchema>;
   plugins: z.ZodOptional<typeof userPluginsSchema>;
@@ -336,7 +338,10 @@ export const userSchema: z.ZodObject<{
   gitSyncTokenOverride: secretNameSchema.optional(),
   domainOverride: z.string().min(1).optional(),
   cloudflareZoneId: z.string().min(1).optional(),
-  contentRepoOverride: z.string().min(1).optional(),
+  /** `false`: no repository. The brain keeps its content's history itself. */
+  contentRepoOverride: z
+    .union([z.string().min(1), z.literal(false)])
+    .optional(),
   profileKind: profileKindSchema.optional(),
   anchorKind: anchorKindSchema.optional(),
   plugins: userPluginsSchema.optional(),
