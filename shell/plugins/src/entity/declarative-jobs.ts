@@ -5,8 +5,10 @@ import {
   type GenerationResult,
 } from "@brains/contracts";
 import {
+  entityRevision,
   internalFullScope,
   isVisibleWithinScope,
+  type BaseEntity,
   type ContentVisibility,
 } from "@brains/entity-service";
 import { getErrorMessage } from "@brains/utils/error";
@@ -34,7 +36,6 @@ import type {
   EntityGenerationAI,
   EntityGenerationContext,
   EntityGenerationDeclaration,
-  EntityGenerationLink,
   EntityGenerationText,
 } from "./entity-definition-contract";
 import { groupingChoiceSchema, placeInGrouping } from "./grouping-placement";
@@ -127,8 +128,8 @@ const linkTarget = {
 
 /**
  * What a generation still has to do once it is saved, recorded with the save
- * so a rerun can finish it: the link to write, and each used-up source's
- * content hash as the generation read it.
+ * so a rerun can finish it. Consumed sources use their content hashes.
+ * Supersession requires proof of both the version and the original record.
  */
 const generationFollowUpsSchema = z.object({
   linkInto: z
@@ -142,7 +143,18 @@ const generationFollowUpsSchema = z.object({
     ])
     .optional(),
   sourcesRead: z.record(z.string(), z.string()).default({}),
+  originals: z
+    .record(
+      z.string(),
+      z.object({
+        revision: z.string().min(1),
+        created: z.number().int(),
+      }),
+    )
+    .default({}),
 });
+
+type GenerationFollowUps = z.output<typeof generationFollowUpsSchema>;
 
 export interface GenerationTarget {
   readonly entityType: string;
@@ -216,8 +228,6 @@ interface GenerationRun {
   readonly input: unknown;
   readonly authority: EntityRunAuthority;
   readonly source: GenerationSource | undefined;
-  /** Each source's content hash before the generation read it, by id. */
-  readonly read: Map<string, string>;
   /** Sources that could not be updated or removed, each with why. */
   readonly kept: string[];
 }
@@ -303,7 +313,6 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
       input: job.input,
       authority: await runAuthority(this.context, call, this.target.ownsType),
       source: job.source,
-      read: new Map(),
       kept: [],
     };
     const result = await this.runs.run(run, () =>
@@ -324,7 +333,6 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     progressReporter: ProgressReporter,
   ): Promise<GeneratedContent> {
     const { signal, input, authority, source } = this.currentRun();
-    await this.recordSourcesRead();
     const entityId = allocatedEntityId(data);
     // Written as its requester: a create of this type is held to its policy,
     // and an allocated entity is filled only while they may still see it, so
@@ -358,21 +366,11 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
       entityId,
       ai: this.generationAI(signal),
     } satisfies EntityGenerationContext<unknown>;
+    const inputs = await this.generationInputs(generationContext.input);
     const result = await this.declaration.generate(
-      withEntityRuntime(generationContext, this.target.runtime(authority)),
+      withEntityRuntime(generationContext, inputs.runtime),
     );
     if (!result.success) this.failEarly(result.error);
-
-    // No more visible than what it was written from, as a projected entry
-    // is, unless the generation says otherwise; and never more visible than
-    // its requester may write.
-    const fromSource = await this.sourceVisibility(source);
-    const visibility =
-      result.visibility ??
-      (fromSource && morePrivate(allocated?.visibility, fromSource));
-    const unwritable =
-      visibility && authority.visibilityRefusal(this.entityType, visibility);
-    if (unwritable) this.failEarly(unwritable);
 
     const link = result.linkInto;
     if (link) {
@@ -393,6 +391,18 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
       input,
       authority,
     );
+    // A source can disappear or become less private while the model runs.
+    // Keep its original restriction and honor any tighter one after placement.
+    const fromSource = await this.sourceVisibility(source, inputs.visibility);
+    const inherited =
+      fromSource && morePrivate(allocated?.visibility, fromSource);
+    const visibility =
+      inputs.visibility && inherited
+        ? morePrivate(result.visibility, inherited)
+        : (result.visibility ?? inherited);
+    const unwritable =
+      visibility && authority.visibilityRefusal(this.entityType, visibility);
+    if (unwritable) this.failEarly(unwritable);
     return {
       id: entityId ?? result.id ?? slugify(title ?? this.entityType),
       content: placed,
@@ -401,24 +411,17 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
         title,
         resultExtras: result.resultExtras && { ...result.resultExtras },
       }),
-      ...definedFields({ followUps: this.followUps(link) }),
+      ...((link ?? inputs.followUps) && {
+        followUps: {
+          ...inputs.followUps,
+          ...definedFields({ linkInto: link }),
+        },
+      }),
       ...(visibility && { visibility }),
       // A generation that asks lands beside a record holding its id; one
       // filling an allocated entity keeps that entity.
       ...(entityId === undefined &&
         isDeduplicated(result) && { createOptions: { deduplicateId: true } }),
-    };
-  }
-
-  /** What is left to do after the save, when anything is. */
-  private followUps(
-    linkInto: EntityGenerationLink | undefined,
-  ): Record<string, unknown> | undefined {
-    const { read } = this.currentRun();
-    if (!linkInto && read.size === 0) return undefined;
-    return {
-      ...definedFields({ linkInto }),
-      sourcesRead: Object.fromEntries(read),
     };
   }
 
@@ -441,9 +444,10 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     _progressReporter: ProgressReporter,
     generated: GeneratedContent,
   ): Promise<void> {
-    const { linkInto, sourcesRead } = generationFollowUpsSchema.parse(
+    const followUps = generationFollowUpsSchema.parse(
       generated.followUps ?? {},
     );
+    const { linkInto } = followUps;
     if (linkInto) {
       await writeGenerationLink(
         this.context,
@@ -452,7 +456,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
         this.currentRun().authority,
       );
     }
-    await this.finishSources(entityId, sourcesRead);
+    await this.finishSources(entityId, followUps);
     await this.runStep({
       written: {
         entityId,
@@ -473,19 +477,19 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     entityId: string,
     generated: GeneratedContent,
   ): Promise<void> {
-    const { sourcesRead } = generationFollowUpsSchema.parse(
-      generated.followUps ?? {},
+    await this.finishSources(
+      entityId,
+      generationFollowUpsSchema.parse(generated.followUps ?? {}),
     );
-    await this.finishSources(entityId, sourcesRead);
   }
 
   private async finishSources(
     entityId: string,
-    sourcesRead: Readonly<Record<string, string>>,
+    { originals, sourcesRead }: GenerationFollowUps,
   ): Promise<void> {
     const { source } = this.currentRun();
     if (this.supersedes(source))
-      return this.markHistory(source, entityId, sourcesRead);
+      return this.markHistory(source, entityId, originals);
     await this.removeUsedUpSourcesOnce(entityId, sourcesRead);
   }
 
@@ -548,12 +552,13 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
   /**
    * The most private visibility among the entries a generation is written
    * from. Only their visibility is read, so a source its requester cannot
-   * see still keeps the output private; one that is gone limits nothing.
+   * see still keeps the output private. A missing row adds no new restriction.
    */
   private async sourceVisibility(
     source: GenerationSource | undefined,
+    original: ContentVisibility | undefined,
   ): Promise<ContentVisibility | undefined> {
-    if (!source) return undefined;
+    if (!source) return original;
     const entries = await Promise.all(
       source.ids.map((id) =>
         this.context.entityService.getEntity({
@@ -567,7 +572,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     );
     return entries.reduce<ContentVisibility | undefined>(
       (held, entry) => (entry ? morePrivate(held, entry.visibility) : held),
-      undefined,
+      original,
     );
   }
 
@@ -657,7 +662,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
   private async markHistory(
     source: GenerationSource,
     writtenId: string,
-    sourcesRead: Readonly<Record<string, string>>,
+    originals: GenerationFollowUps["originals"],
   ): Promise<void> {
     const { authority, kept, jobId } = this.currentRun();
     const { entityService } = this.context;
@@ -680,19 +685,22 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
           kept.push(`${entry} (${refused ?? "replacement unavailable"})`);
           continue;
         }
-        const held = await entityService.getEntity({
+        const original = originals[id];
+        const current = await entityService.getEntityWriteSnapshot({
           entityType: source.entityType,
           id,
           visibilityScope: authority.scope(source.entityType),
         });
         if (
-          !held ||
-          held.contentHash !== sourcesRead[id] ||
-          held.metadata["superseded"] === true
+          !original ||
+          current?.revision !== original.revision ||
+          Date.parse(current.entity.created) !== original.created ||
+          current.entity.metadata["superseded"] === true
         ) {
           kept.push(`${entry} (missing or changed since it was read)`);
           continue;
         }
+        const held = current.entity;
         const metadata = {
           ...held.metadata,
           superseded: true,
@@ -707,7 +715,10 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
           request: {
             entity: { ...held, metadata },
             options: {
-              expectedContentHash: held.contentHash,
+              conditionalWrite: {
+                expectedRevision: original.revision,
+                expectedCreated: original.created,
+              },
               carriesNoReadContent: true,
             },
           },
@@ -718,28 +729,90 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     }
   }
 
-  /** Only change the version the generation read. */
-  private async recordSourcesRead(): Promise<void> {
-    const { read, source, authority } = this.currentRun();
-    if (!source || (!this.supersedes(source) && !this.usedUpSource())) return;
-    if (this.supersedes(source)) {
-      const refusal = authority.refusal(source.entityType, "update");
-      if (refusal) this.failEarly(refusal);
+  /** The prompt and the history receipt must describe the same read. Only
+   * caller-scoped reads may supply text; the receipt keeps no source text. */
+  private async generationInputs(input: unknown): Promise<{
+    runtime: EntityRuntimeBinding;
+    visibility?: ContentVisibility | undefined;
+    followUps?: Partial<GenerationFollowUps>;
+  }> {
+    const { source, authority } = this.currentRun();
+    const runtime = this.target.runtime(authority);
+    // Never let the prompt name an input the job would skip when checking
+    // visibility, or let the job mark a note the prompt didn't ask for.
+    const named = isPlainRecord(input) ? generationSource(input) : undefined;
+    if (
+      (this.supersedes(named) || this.supersedes(source)) &&
+      (!named ||
+        source?.entityType !== named.entityType ||
+        source.ids.length !== named.ids.length ||
+        named.ids.some((id, index) => source.ids[index] !== id))
+    )
+      this.failEarly("The source list does not match the generation request.");
+    if (!source) return { runtime };
+    const { entityType, ids } = source;
+    const { entityService } = this.context;
+    if (!this.supersedes(source)) {
+      if (!this.usedUpSource()) return { runtime };
+      const hashes = new Map<string, string>();
+      await Promise.all(
+        ids.map(async (id) => {
+          const held = await entityService.getEntity({
+            entityType,
+            id,
+            visibilityScope: internalFullScope(
+              "check the content hash before removing a used-up generation source",
+            ),
+          });
+          if (held) hashes.set(id, held.contentHash);
+        }),
+      );
+      return {
+        runtime,
+        followUps: { sourcesRead: Object.fromEntries(hashes) },
+      };
     }
+
+    const refusal = authority.refusal(entityType, "update");
+    if (refusal) this.failEarly(refusal);
+    const visibilityScope = authority.scope(entityType);
+    const entries = new Map<string, BaseEntity | null>();
+    const originals = new Map<
+      string,
+      GenerationFollowUps["originals"][string]
+    >();
+    let visibility: ContentVisibility | undefined;
     await Promise.all(
-      source.ids.map(async (id) => {
-        const held = await this.context.entityService.getEntity({
-          entityType: source.entityType,
+      ids.map(async (id) => {
+        const held = await entityService.getEntity({
+          entityType,
           id,
-          visibilityScope: internalFullScope(
-            "check the content hash and write policy before changing a generation source",
-          ),
+          visibilityScope,
         });
-        if (held?.frozen && this.supersedes(source))
+        entries.set(id, held);
+        if (!held) return;
+        if (held.frozen)
           this.failEarly("A source is frozen. Make a copy to refine it.");
-        if (held) read.set(id, held.contentHash);
+        visibility = morePrivate(visibility, held.visibility);
+        originals.set(id, {
+          revision: entityRevision(held),
+          created: Date.parse(held.created),
+        });
       }),
     );
+    return {
+      runtime: runtime.anyEntities
+        ? {
+            ...runtime,
+            anyEntities: {
+              ...runtime.anyEntities,
+              sources: { entityType, entries },
+            },
+          }
+        : runtime,
+      visibility,
+      followUps: { originals: Object.fromEntries(originals) },
+    };
   }
 
   /**
