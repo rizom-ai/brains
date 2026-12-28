@@ -10,6 +10,7 @@
  * Tracked in docs/legacy-code-inventory.json (first-party-entity-runtime).
  */
 
+export { EntityActionPermissionError } from "@brains/templates";
 export {
   answering,
   contractJob,

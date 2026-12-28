@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "bun:test";
+import { runInNewContext } from "node:vm";
 import { hashInterfacePrincipal } from "@brains/contracts";
 import {
   EntityActionPermissionError,
@@ -16,6 +17,36 @@ import type {
 
 describe("PermissionService", () => {
   let permissionService: PermissionService;
+
+  it("recognizes denials from a separately loaded model without relying on error names", async () => {
+    const separate: {
+      EntityActionPermissionError: typeof EntityActionPermissionError;
+    } = await import(
+      `${import.meta.resolve("../src/permission-service.ts")}?model`
+    );
+    const denial = new separate.EntityActionPermissionError({
+      entityType: "agent",
+      action: "create",
+      callerLevel: "trusted",
+      requiredLevel: "admin",
+    });
+    expect(denial).not.toBeInstanceOf(EntityActionPermissionError);
+    expect(EntityActionPermissionError.isDenial(denial)).toBe(true);
+    const foreignPrototype: unknown = runInNewContext("Error.prototype");
+    if (!foreignPrototype || typeof foreignPrototype !== "object")
+      throw new Error("Expected a separate Error prototype");
+    Object.setPrototypeOf(denial, foreignPrototype);
+    expect(denial).not.toBeInstanceOf(Error);
+    expect(EntityActionPermissionError.isDenial(denial)).toBe(true);
+    expect(
+      EntityActionPermissionError.isDenial(
+        Object.assign(new Error(denial.message), { name: denial.name }),
+      ),
+    ).toBe(false);
+    expect(
+      EntityActionPermissionError.isDenial(JSON.parse(JSON.stringify(denial))),
+    ).toBe(false);
+  });
 
   it("keeps admin permission separate from anchor identity", () => {
     expect(UserPermissionLevelSchema.parse("admin")).toBe("admin");

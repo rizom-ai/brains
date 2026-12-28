@@ -101,6 +101,26 @@ describe("traffic reports", () => {
   });
 
   describe("traffic-overview", () => {
+    it("asks for just the later week and returns both calendar weeks", async () => {
+      const { overview } = reports();
+      const brain = await brainWith([
+        day("2026-10-04", 3),
+        day("2026-10-05", 5),
+      ]);
+      const week = { startDate: "2026-10-05", endDate: "2026-10-11" };
+      expect(await run(overview, brain, week)).toMatchObject({
+        range: { ...week, days: 7 },
+        pageviews: 5,
+        previous: {
+          startDate: "2026-09-28",
+          endDate: "2026-10-04",
+          pageviews: 3,
+        },
+      });
+      expect(overview.description).toContain("only the later period");
+      expect(overview.description).toContain("last completed Monday–Sunday");
+    });
+
     it("totals the last days from the snapshots, against the period before", async () => {
       const brain = await brainWith([
         day("2026-10-08", 10),

@@ -176,6 +176,8 @@ describe("the agent network against the eval's fake peers", () => {
 
   it("scans the approved peers' directories", async () => {
     await installNetwork();
+    expect(tools.get("agent_scan_directories")?.agentReceipt).toBe("success");
+    expect(tools.get("agent_connect")?.agentReceipt).toBe("denial");
     const scan = await executeTool("agent_scan_directories", {});
     expectSuccess(scan);
   });

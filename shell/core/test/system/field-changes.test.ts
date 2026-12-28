@@ -367,6 +367,21 @@ describe("system_update's model operation", () => {
     ).toBe(false);
   });
 
+  it("directs combined title and body replacements away from a fields-only proposal", () => {
+    const json = z.toJSONSchema(operation(), {
+      target: "draft-7",
+      io: "input",
+    });
+    const fields = z
+      .object({
+        properties: z.object({ fields: z.object({ description: z.string() }) }),
+      })
+      .parse(json.anyOf?.[0]);
+    expect(fields.properties.fields.description).toContain(
+      "When replacing an H1 title and body text, use edits for both",
+    );
+  });
+
   it("is shown as one closed shape per operation", () => {
     const json = z.toJSONSchema(operation(), {
       target: "draft-7",
