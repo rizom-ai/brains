@@ -769,6 +769,7 @@ html {
 .x1ms6mhf:not(#\\#):not(#\\#){grid-row:1}
 .xe8uvvx:not(#\\#):not(#\\#){list-style:none}
 .xg9jes1:not(#\\#):not(#\\#){margin-block:4px}
+.x13ow5xv:not(#\\#):not(#\\#){margin-inline:clamp(var(--operator-month-bleed,0px),(100% - 316px) / 2,0px)}
 .x1a2a7pz:not(#\\#):not(#\\#){outline:none}
 .xysyzu8:not(#\\#):not(#\\#){overflow:auto}
 .xb3r6kr:not(#\\#):not(#\\#){overflow:hidden}

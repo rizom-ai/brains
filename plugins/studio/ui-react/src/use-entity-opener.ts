@@ -18,7 +18,7 @@ import {
   entityListQueryOptions,
   entitySchemaQueryOptions,
 } from "./queries";
-import { emptyDraft } from "./ui-utils";
+import { emptyDraft, studioPrincipalId } from "./ui-utils";
 import { readErrorMessage } from "./read-error";
 
 import { collectionQuery, collectionSearch } from "./collection-url-query";
@@ -151,6 +151,14 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
       active && requestId === openRequestId.current;
     // Both reads are independently authorised. Open only when both succeed
     // and this is still the current route. Creation and singletons need schema first.
+    // Only the common note layout can be reused: the fresh note supplies
+    // today's access fields. New drafts always need current defaults.
+    const reuseLayout =
+      entityType === "note" &&
+      !createMode &&
+      !!studioPrincipalId() &&
+      activeTypeRef.current?.entityType === entityType &&
+      !activeTypeRef.current.fieldsPerEntry;
     const schemaRead = queryClient.fetchQuery({
       // An entry whose fields are its own opens with them.
       ...entitySchemaQueryOptions(
@@ -158,7 +166,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
         entityType,
         activeTypeRef.current?.fieldsPerEntry === true ? routeEntityId : null,
       ),
-      staleTime: 0,
+      staleTime: reuseLayout ? 15_000 : 0,
     });
     const entryRead =
       routeEntityId === null
