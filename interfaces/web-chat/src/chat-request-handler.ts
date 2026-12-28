@@ -479,6 +479,7 @@ export class ChatRequestHandler {
         page,
         level,
         query: viewing.query,
+        ...(viewing.pageVersion && { seen: viewing.pageVersion }),
         ...(owner && {
           beside: { userId: owner.userId, personId: owner.personId },
         }),

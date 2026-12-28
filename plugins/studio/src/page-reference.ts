@@ -1,4 +1,5 @@
 import { sha256Hex } from "@brains/utils/hash";
+import type { StudioPageRow } from "@brains/contracts/studio-page-context";
 import { isRecord } from "@brains/utils/is-record";
 
 /** A comparison, not authority. Re-read through the provider for each turn. */
@@ -18,13 +19,39 @@ export function pageVersion(
   );
 }
 
+/**
+ * The order of the rows as each page was last shown, by its version, so that
+ * "the first one" is the row someone saw and not what moved there since. Only
+ * for the latest pages, and gone after a restart: then the brain asks.
+ */
+export class PageOrders {
+  private readonly orders = new Map<string, StudioPageRow[][]>();
+  private readonly limit: number;
+
+  constructor(limit = 500) {
+    this.limit = limit;
+  }
+
+  keep(version: string, data: unknown): void {
+    this.orders.delete(version);
+    this.orders.set(version, pageOrder(data));
+    const [oldest] = this.orders.keys();
+    if (this.orders.size > this.limit && oldest) this.orders.delete(oldest);
+  }
+
+  /** A version is of one user's page and query, so it finds nobody else's. */
+  seen(version: string | undefined): StudioPageRow[][] | undefined {
+    return version ? this.orders.get(version) : undefined;
+  }
+}
+
 /** Preserve separate lists/columns. Never inspect action inputs, detail text or links as records. */
-export function pageOrder(data: unknown): string[][] {
-  const groups: string[][] = [];
+export function pageOrder(data: unknown): StudioPageRow[][] {
+  const groups: StudioPageRow[][] = [];
   let remaining = 40;
   function items(rows: unknown): void {
     if (!Array.isArray(rows) || !rows.length) return;
-    const ids: string[] = [];
+    const shown: StudioPageRow[] = [];
     for (const row of rows) {
       if (!remaining) break;
       if (
@@ -36,10 +63,14 @@ export function pageOrder(data: unknown): string[][] {
         remaining = 0;
         return;
       }
-      ids.push(row["id"]);
+      const title = row["title"];
+      shown.push({
+        id: row["id"],
+        ...(typeof title === "string" && { title: title.slice(0, 200) }),
+      });
       remaining--;
     }
-    if (ids.length) groups.push(ids);
+    if (shown.length) groups.push(shown);
   }
   function visit(block: unknown): void {
     if (!remaining || !isRecord(block)) return;

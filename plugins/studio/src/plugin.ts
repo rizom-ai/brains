@@ -53,7 +53,7 @@ import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
 import { projectFacts } from "./project-monitor-source";
-import { pageVersion, pageOrder } from "./page-reference";
+import { PageOrders, pageVersion, pageOrder } from "./page-reference";
 import { studioLibraryContextContract } from "@brains/contracts";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import { LibraryReader } from "./library-context-read";
@@ -191,6 +191,7 @@ interface StudioState {
   readonly sharedChat: SharedChatHandler | undefined;
   readonly libraryReader: LibraryReader | undefined;
   readonly workspaceRegistry: StudioWorkspaceRegistry;
+  readonly pageOrders: PageOrders;
   /** The activity feed and the re-homed widgets Home and History read. */
   readonly overviewRegistry: StudioOverviewRegistry;
   /** The grouping definitions as last read; none until every plugin registered. */
@@ -302,6 +303,7 @@ const studioService = defineServicePlugin(
       // The shell keeps the brain's workspaces, Studio or not; Studio serves
       // them at its URLs and keeps its own ids to itself.
       const workspaceRegistry = runtime.workspaceRegistry();
+      const pageOrders = new PageOrders();
       workspaceRegistry.mountHost({
         pluginId: "studio",
         workspaceUrl: (id, section) =>
@@ -564,6 +566,9 @@ const studioService = defineServicePlugin(
             .catch(() => null);
           if (!data || workspaceRegistry.get(request.page) !== workspace)
             return null;
+          const seen = pageOrders.seen(request.seen);
+          if (seen)
+            return { ...reading, pageVersion: request.seen, order: seen };
           return {
             ...reading,
             pageVersion: pageVersion(
@@ -649,6 +654,7 @@ const studioService = defineServicePlugin(
         roomPreferences,
         roomPlan,
         workspaceRegistry,
+        pageOrders,
         overviewRegistry,
         entityDisplay,
         // Read paths offer built-in groups, such as series, beside the authored.
@@ -699,6 +705,7 @@ export function createStudioPackage(): ServicePackageDefinition<
           Promise.resolve(undefined),
         getEntityDisplay: state.entityDisplay,
         workspaceRegistry: state.workspaceRegistry,
+        pageOrders: state.pageOrders,
         getGroupingDefinitions: state.groupingDefinitions,
         recordAuditEvent: async (event) => {
           await state.context.auth()?.recordAuditEvent(event);

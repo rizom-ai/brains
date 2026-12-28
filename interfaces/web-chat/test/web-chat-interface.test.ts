@@ -817,7 +817,7 @@ describe("WebChatPlugin", () => {
         tool: "fixture_read",
         input: query,
         pageVersion: "a".repeat(64),
-        order: [["show-2", "show-1"]],
+        order: [[{ id: "show-2", title: "Lamps" }, { id: "show-1" }]],
       },
       { page: "fixture:exhibitions", query, pageVersion: "a".repeat(64) },
       true,
@@ -827,6 +827,8 @@ describe("WebChatPlugin", () => {
       {
         page: "fixture:exhibitions",
         query,
+        // The one they had on screen, so that Studio can say what stood where.
+        seen: "a".repeat(64),
         level: "trusted",
         beside: {
           userId: trustedPrincipal().userId,
@@ -838,7 +840,9 @@ describe("WebChatPlugin", () => {
       content: expect.stringContaining("River + Voices"),
     });
     expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
-      content: expect.stringContaining('[["show-2","show-1"]]'),
+      content: expect.stringContaining(
+        '[[{"row":1,"id":"show-2","title":"Lamps"},{"row":2,"id":"show-1"}]]',
+      ),
     });
     expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
       content: expect.not.stringContaining("changed after they last saw it"),
@@ -851,7 +855,7 @@ describe("WebChatPlugin", () => {
         tool: "fixture_read",
         input: {},
         pageVersion: "b".repeat(64),
-        order: [["different"]],
+        order: [[{ id: "different" }]],
       },
       { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
       true,
@@ -862,7 +866,7 @@ describe("WebChatPlugin", () => {
       content: expect.stringContaining("changed after they last saw it"),
     });
     expect(content).toMatchObject({
-      content: expect.stringContaining('[["different"]]'),
+      content: expect.stringContaining('[[{"row":1,"id":"different"}]]'),
     });
   });
   it("does not let an attached page replace an existing handoff", async () => {

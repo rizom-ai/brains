@@ -348,7 +348,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       .parse(await (await filteredAgenda(value, "board")).json());
     expect(await askBeside("admin")).toMatchObject({
       pageVersion: rendered.workspace.pageVersion,
-      order: [["offer"]],
+      order: [[{ id: "offer" }]],
       tool: "opportunity-agenda_list",
       input: { project: value, view: "board" },
     });

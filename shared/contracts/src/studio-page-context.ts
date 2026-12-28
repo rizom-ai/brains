@@ -26,6 +26,7 @@ export const studioPageContextRequestSchema: z.ZodObject<
       >
     >;
     query: typeof studioPageQuerySchema;
+    seen: z.ZodOptional<z.ZodString>;
     level: z.ZodEnum<{ public: "public"; trusted: "trusted"; admin: "admin" }>;
   },
   z.core.$strict
@@ -36,9 +37,24 @@ export const studioPageContextRequestSchema: z.ZodObject<
     .strictObject({ userId: z.string().min(1), personId: z.string().min(1) })
     .optional(),
   query: studioPageQuerySchema,
+  /** The version of the page they had on screen, for its order. */
+  seen: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   /** The asker's own level: a page they may not open answers nothing. */
   level: z.enum(["public", "trusted", "admin"]),
 });
+
+/** A row of a page, as someone can point at it. */
+export const studioPageRowSchema: z.ZodObject<
+  { id: z.ZodString; title: z.ZodOptional<z.ZodString> },
+  z.core.$strict
+> = z.strictObject({
+  id: z.string().min(1).max(200),
+  title: z.string().max(200).optional(),
+});
+export type StudioPageRow = z.output<typeof studioPageRowSchema>;
 
 export const studioPageContextResponseSchema: z.ZodNullable<
   z.ZodObject<
@@ -48,7 +64,7 @@ export const studioPageContextResponseSchema: z.ZodNullable<
       input: z.ZodRecord<z.ZodString, z.ZodUnknown>;
       presents: z.ZodOptional<z.ZodLiteral<true>>;
       pageVersion: z.ZodOptional<z.ZodString>;
-      order: z.ZodOptional<z.ZodArray<z.ZodArray<z.ZodString>>>;
+      order: z.ZodOptional<z.ZodArray<z.ZodArray<typeof studioPageRowSchema>>>;
     },
     z.core.$strict
   >
@@ -61,16 +77,13 @@ export const studioPageContextResponseSchema: z.ZodNullable<
     input: z.record(z.string(), z.unknown()),
     /** That read with `present: true` also says what the page shows next. */
     presents: z.literal(true).optional(),
-    /** What it shows now, to compare with what the asker last saw. */
+    /** The version `order` is of: the one they had on screen, or the page now. */
     pageVersion: z
       .string()
       .regex(/^[a-f0-9]{64}$/)
       .optional(),
-    /** The ids of its rows as they stand, for each list or column. */
-    order: z
-      .array(z.array(z.string().min(1).max(200)).max(40))
-      .max(40)
-      .optional(),
+    /** Its rows as they stand, for each list or column. */
+    order: z.array(z.array(studioPageRowSchema).max(40)).max(40).optional(),
   })
   .nullable();
 
