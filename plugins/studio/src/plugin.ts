@@ -53,6 +53,7 @@ import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
 import { projectFacts } from "./project-monitor-source";
+import { projectReview, reviewProject } from "./project-review";
 import {
   PageOrders,
   pageVersion,
@@ -191,6 +192,7 @@ interface StudioState {
   readonly assignments: RoomAssignments;
   readonly roomPreferences: RoomPreferences | undefined;
   readonly roomPlan: RoomPlan | undefined;
+  readonly reviewVault: RoomVault | undefined;
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
@@ -232,6 +234,16 @@ const studioService = defineServicePlugin(
         }),
       );
       const { routePath } = slot.config;
+      const reviewSealer = runtime.sealer("studio-project-review");
+      const reviewVault = reviewSealer
+        ? new RoomVault(
+            slot.runtimeState({
+              namespace: "project-review",
+              schema: z.string(),
+            }),
+            reviewSealer,
+          )
+        : undefined;
       const roomSealer = runtime.sealer("studio-room-continuity");
       const vault = roomSealer
         ? new RoomVault(
@@ -663,6 +675,7 @@ const studioService = defineServicePlugin(
         assignments,
         roomPreferences,
         roomPlan,
+        reviewVault,
         workspaceRegistry,
         pageOrders,
         overviewRegistry,
@@ -679,6 +692,17 @@ const studioService = defineServicePlugin(
   },
   {
     operations: (context) => [
+      projectReview.bind(context, ({ caller, input, signal }) =>
+        reviewProject(
+          context.state.context,
+          context.state.groupingDefinitions,
+          context.config.routePath,
+          caller,
+          input,
+          signal,
+          context.state.reviewVault,
+        ),
+      ),
       connectionSetup.bind(context, async ({ input }) =>
         connectionSetupLink(
           context.state.context,

@@ -61,6 +61,14 @@ export function entryContextAttachment(
   };
   return studioEntryAttachment(entry, {
     intro: `The operator has this ${entry.typeLabel} open in Studio and is asking about it: "${entry.title}".`,
-    howTo: howTo(),
+    howTo:
+      entry.entityType === "project"
+        ? [
+            ...howTo(),
+            "When they ask what is happening, what changed, whether they are ready to apply, or for an application draft, use studio_project-review with this project id, once for each question: read it again every turn. If it is unavailable, say so and why; never substitute another project or an unrestricted search.",
+            "Answer from its points, issues and requirements, and link the sources it gives. Say when coverage is partial. Give a draft whole in the conversation, with its [Needs review] parts; never submit or send it, or edit the brief for it.",
+            "To reword that draft, use revise with the same opportunity and what they ask. When that is not possible, say why and offer a new draft; never piece one together from the conversation.",
+          ]
+        : howTo(),
   });
 }

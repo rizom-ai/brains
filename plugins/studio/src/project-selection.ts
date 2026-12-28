@@ -24,6 +24,38 @@ export async function projectMembership(
   id: string,
   entityType: string,
 ): Promise<{ grouping: string; value: string; title: string } | Response> {
+  const selection = await projectSources(
+    context,
+    access,
+    getDefinitions,
+    view,
+    id,
+  );
+  if (selection instanceof Response) return selection;
+  if (!selection.types.includes(entityType))
+    return jsonResponse({ error: "Project selection unavailable" }, 404);
+  const { grouping, value, title } = selection;
+  return { grouping, value, title };
+}
+
+/** A binding and its readable contributors, never a grant to their records. */
+export async function projectSources(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  getDefinitions: EditorRouteOptions["getGroupingDefinitions"],
+  view: OwnView,
+  id: string,
+): Promise<
+  | {
+      grouping: string;
+      value: string;
+      title: string;
+      types: readonly string[];
+      markdown: string;
+      updated: string;
+    }
+  | Response
+> {
   const unavailable = (): Response =>
     jsonResponse({ error: "Project selection unavailable" }, 404);
   if (
@@ -59,7 +91,7 @@ export async function projectMembership(
     getDefinitions,
   );
   if (
-    !descriptor?.types.includes(entityType) ||
+    !descriptor ||
     (descriptor.rules?.values &&
       !descriptor.rules.values.includes(binding.data.value))
   )
@@ -67,5 +99,12 @@ export async function projectMembership(
   if (!(await context.entityService.ensureGroupingsReady()))
     return groupingsInitializing();
   const { grouping, value, title } = binding.data;
-  return { grouping, value, title };
+  return {
+    grouping,
+    value,
+    title,
+    types: descriptor.types,
+    markdown: brief.content,
+    updated: brief.updated,
+  };
 }

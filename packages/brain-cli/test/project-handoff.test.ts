@@ -1,6 +1,11 @@
 import { z } from "@brains/utils/zod";
 import { studioPageContextContract } from "@brains/contracts";
 import { expect, it } from "bun:test";
+import { MockLanguageModelV3 } from "ai/test";
+import {
+  MockLoadAIService,
+  MockLoadTracker,
+} from "./helpers/mocked-ai-load-services";
 import { authServiceOf } from "@brains/auth-service";
 import { createTestDirectory } from "@brains/test-utils";
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
@@ -14,20 +19,72 @@ import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
 
 it("keeps exact project membership across signed-in Studio, the Board and Memory", async () => {
   const directory = await createTestDirectory();
-  const app = createFullPresetApp(
-    directory.dir,
-    fullPresetYaml +
-      `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity, calendar]\n`,
-    (config) => ({
-      ...config,
-      shellConfig: {
-        ...config.shellConfig,
-        encryptionKey: crypto.randomUUID(),
-      },
-    }),
-  );
+  // Only the language model is scripted: the Chat route, session, agent,
+  // caller resolution, tool registration and evidence reads are real.
+  let requested: Record<string, string> = {};
+  let result: string;
+  let question: string;
+  let call = 0;
+  type Reply = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
+  const model = new MockLanguageModelV3({
+    doGenerate: async ({ prompt }): Promise<Reply> => {
+      const turn = prompt.slice(prompt.map((p) => p.role).lastIndexOf("user"));
+      const tools = turn.filter((p) => p.role === "tool");
+      const usage = {
+        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 1, text: 1, reasoning: 0 },
+      };
+      if (tools.length) {
+        result = JSON.stringify(tools);
+        return {
+          content: [{ type: "text", text: "Review complete." }],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage,
+          warnings: [],
+        };
+      }
+      question = JSON.stringify(turn);
+      return {
+        content: [
+          {
+            type: "tool-call",
+            toolCallId: `review-${++call}`,
+            toolName: "studio_project-review",
+            input: JSON.stringify(requested),
+          },
+        ],
+        finishReason: { unified: "tool-calls", raw: "tool-calls" },
+        usage,
+        warnings: [],
+      };
+    },
+  });
+  const brain = (withModel: boolean): ReturnType<typeof createFullPresetApp> =>
+    createFullPresetApp(
+      directory.dir,
+      fullPresetYaml +
+        `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity, calendar]\n`,
+      (config) => ({
+        ...config,
+        shellConfig: {
+          ...config.shellConfig,
+          encryptionKey: crypto.randomUUID(),
+          // This test reads exact membership, not a remote vector index.
+          embedding: { enabled: false },
+        },
+      }),
+      withModel
+        ? {
+            aiService: new MockLoadAIService(new MockLoadTracker(), {
+              delayMs: 0,
+              model,
+            }),
+          }
+        : undefined,
+    );
+  await brain(false).migrate();
+  const app = brain(true);
   try {
-    await app.migrate();
     await app.initialize(
       { mode: "startup-check" },
       { migrationsCompleted: true },
@@ -59,7 +116,10 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       method = body ? "POST" : "GET",
       actor = users.get(cookie === admin ? "admin" : "trusted") ?? "",
     ): Promise<Response> => {
-      const url = new URL("/studio/api/" + path, "https://studio.test");
+      const url = new URL(
+        path.startsWith("/api/chat") ? path : "/studio/api/" + path,
+        "https://studio.test",
+      );
       const route = routes.find(
         (r) => r.fullPath === url.pathname && r.definition.method === method,
       );
@@ -216,6 +276,210 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       },
     });
     expect(otherCard.status, await otherCard.clone().text()).toBe(200);
+    const evidence = async (
+      role: "admin" | "trusted",
+      mode = "sources",
+      opportunity?: string,
+    ): Promise<unknown> => {
+      const read = shell
+        .getMCPService()
+        .listTools()
+        .find(({ tool }) => tool.name === "studio_project-review");
+      if (!read) throw new Error("Missing project review");
+      return read.tool.handler(
+        { project, mode, ...(opportunity && { opportunity }) },
+        {
+          interfaceType: "mcp",
+          actor: { kind: "user", userId: users.get(role) ?? "" },
+          userPermissionLevel: role,
+        },
+      );
+    };
+    const sharedEvidence = await evidence("trusted");
+    expect(sharedEvidence).toMatchObject({
+      success: true,
+      data: { complete: true },
+    });
+    expect(JSON.stringify(sharedEvidence)).toContain("Review budget");
+    expect(JSON.stringify(sharedEvidence)).not.toContain(
+      "A differently named grant",
+    );
+    expect(JSON.stringify(sharedEvidence)).not.toContain("Wrong project");
+    expect(JSON.stringify(await evidence("admin"))).toContain(
+      "A differently named grant",
+    );
+    expect(
+      shell
+        .getMCPService()
+        .listAgentToolsForPermissionLevel("trusted")
+        .some(({ tool }) => tool.name === "studio_project-review"),
+    ).toBe(true);
+    const generate = shell.generateObject;
+    let reads = 0;
+    shell.generateObject = async <T>(
+      prompt: string,
+      schema: { parse(value: unknown): T },
+    ): Promise<{ object: T }> => {
+      reads++;
+      if (reads === 7) {
+        expect(prompt).toContain("Use a shorter sentence.");
+        expect(prompt).toContain("We intend to submit on time.");
+      }
+      expect(prompt).not.toContain("Wrong project");
+      const citations = [{ source: 1, quote: "Submit on time" }];
+      const writing =
+        prompt.includes('"mode":"revise"') ||
+        (prompt.includes('"mode":"draft"') && reads > 3);
+      return {
+        object: schema.parse({
+          issues: [],
+          points: [{ text: "We aim to submit on time.", evidence: citations }],
+          requirements: [
+            {
+              requirement: "Keep these terms.",
+              finding: writing
+                ? "Submission goal recorded"
+                : "No confirmation yet",
+              state: writing ? "supported" : "gap",
+              evidence: writing ? citations : [],
+              draft: writing
+                ? reads === 7
+                  ? "Submit promptly."
+                  : "We intend to submit on time."
+                : "Unverified promise",
+            },
+          ],
+        }),
+      };
+    };
+    try {
+      expect(await evidence("trusted", "draft", "offer")).toMatchObject({
+        success: false,
+      });
+      expect(await evidence("admin", "draft", "missing")).toMatchObject({
+        success: false,
+      });
+      expect(reads).toBe(0);
+      expect(await evidence("trusted", "summary")).toMatchObject({
+        success: true,
+        data: {
+          points: [{ text: "We aim to submit on time." }],
+          requirements: [],
+        },
+      });
+      expect(await evidence("admin", "readiness", "offer")).toMatchObject({
+        success: true,
+        data: { assessment: "gaps" },
+      });
+      const proposal = await evidence("admin", "draft", "offer");
+      expect(proposal).toMatchObject({
+        success: true,
+        data: {
+          requirements: [{ draft: "[Needs review: No confirmation yet]" }],
+        },
+      });
+      expect(JSON.stringify(proposal)).not.toContain("Unverified promise");
+      expect(reads).toBe(3);
+      const openedThread = await request(admin, "/api/chat/context-sessions", {
+        version: 1,
+        sourceId: "studio-entry",
+        itemId: `project:${project}`,
+        titleSeed: "Tender",
+      });
+      expect(openedThread.status, await openedThread.clone().text()).toBe(200);
+      const { conversationId } = z
+        .object({ conversationId: z.string() })
+        .parse(await openedThread.json());
+      for (const [mode, text, expected] of [
+        ["summary", "What is happening?", "We aim to submit on time."],
+        ["readiness", "Are we ready for the grant?", "No confirmation yet"],
+        ["draft", "Draft it for review.", "We intend to submit on time."],
+      ] as const) {
+        requested = {
+          project,
+          mode,
+          ...(mode === "summary" ? {} : { opportunity: "offer" }),
+        };
+        result = "";
+        question = "";
+        const response = await request(admin, "/api/chat", {
+          id: conversationId,
+          messages: [{ role: "user", parts: [{ type: "text", text }] }],
+        });
+        const stream = await response.text();
+        expect(response.status, stream).toBe(200);
+        expect(result, stream.slice(-420)).toContain(expected);
+        expect(question).toContain(project);
+        expect(question).toContain("studio_project-review");
+        expect(stream).toContain("Review complete.");
+        expect(result).not.toContain("Wrong project");
+        expect(result).not.toContain("Unverified promise");
+        if (mode === "draft") expect(result).toContain("newlyVisible");
+      }
+      expect(reads).toBe(6);
+      requested = {
+        project,
+        mode: "revise",
+        opportunity: "offer",
+        instruction: "Use a shorter sentence.",
+      };
+      result = "";
+      const revision = await request(admin, "/api/chat", {
+        id: conversationId,
+        messages: [
+          {
+            role: "user",
+            parts: [{ type: "text", text: "Use a shorter sentence." }],
+          },
+        ],
+      });
+      expect(await revision.text()).toContain("Review complete.");
+      expect(result).toContain("Submit promptly.");
+      expect(reads).toBe(7);
+      // A fluent rewrite must not silently drop or replace a requirement.
+      const grounded = shell.generateObject;
+      shell.generateObject = async <T>(
+        _prompt: string,
+        schema: { parse(value: unknown): T },
+      ): Promise<{ object: T }> => ({
+        object: schema.parse({
+          issues: [],
+          points: [
+            {
+              text: "Orphan rewrite",
+              evidence: [{ source: 1, quote: "Submit on time" }],
+            },
+          ],
+          requirements: [],
+        }),
+      });
+      result = "";
+      const dropped = await request(admin, "/api/chat", {
+        id: conversationId,
+        messages: [
+          { role: "user", parts: [{ type: "text", text: "Shorter still." }] },
+        ],
+      });
+      await dropped.text();
+      expect(result).not.toContain("Orphan rewrite");
+      shell.generateObject = grounded;
+      requested = { project, mode: "changes" };
+      result = "";
+      const unchanged = await request(admin, "/api/chat", {
+        id: conversationId,
+        messages: [
+          {
+            role: "user",
+            parts: [{ type: "text", text: "Anything different?" }],
+          },
+        ],
+      });
+      expect(await unchanged.text()).toContain("Review complete.");
+      expect(result).toContain("No visible changes");
+      expect(reads).toBe(7);
+    } finally {
+      shell.generateObject = generate;
+    }
     const scoped = (
       cookie: string,
       projectId: string,
@@ -779,13 +1043,85 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       );
       expect(changed.status, await changed.clone().text()).toBe(200);
     };
+    shell.generateObject = async <T>(
+      _prompt: string,
+      schema: { parse(value: unknown): T },
+    ): Promise<{ object: T }> => {
+      await changeBrief({ goal: "Review before submitting" });
+      return {
+        object: schema.parse({
+          issues: [],
+          points: [
+            {
+              text: "Outdated conclusion",
+              evidence: [{ source: 1, quote: "Submit on time" }],
+            },
+          ],
+          requirements: [],
+        }),
+      };
+    };
+    try {
+      const changed = await evidence("admin", "summary");
+      expect(changed).toMatchObject({ success: false });
+      expect(JSON.stringify(changed)).not.toContain("Outdated conclusion");
+      // A different private conversation can compare the same owner's last review,
+      // but cannot adopt the previous conversation's application draft.
+      const thread = await request(admin, "/api/chat/context-sessions", {
+        version: 1,
+        sourceId: "studio-project",
+        itemId: `${crypto.randomUUID()}:project:${project}`,
+        titleSeed: "Later check",
+      });
+      const { conversationId } = z
+        .object({ conversationId: z.string() })
+        .parse(await thread.json());
+      shell.generateObject = async <T>(
+        prompt: string,
+        schema: { parse(value: unknown): T },
+      ): Promise<{ object: T }> => {
+        expect(prompt).toContain('"change":"updated"');
+        expect(prompt).not.toContain("Submit promptly.");
+        return {
+          object: schema.parse({
+            issues: [],
+            points: [
+              {
+                text: "The updated brief calls for review.",
+                evidence: [{ source: 1, quote: "Review before submitting" }],
+              },
+            ],
+            requirements: [],
+          }),
+        };
+      };
+      requested = { project, mode: "changes" };
+      result = "";
+      const changedTurn = await request(admin, "/api/chat", {
+        id: conversationId,
+        messages: [
+          {
+            role: "user",
+            parts: [
+              { type: "text", text: "What changed since our last review?" },
+            ],
+          },
+        ],
+      });
+      expect(await changedTurn.text()).toContain("Review complete.");
+      expect(result).toContain("The updated brief calls for review.");
+    } finally {
+      shell.generateObject = generate;
+    }
     await changeBrief({ visibility: "restricted" });
+    expect(await evidence("trusted")).toMatchObject({ success: false });
     expect((await calendar(project)).status).toBe(404);
     expect((await scoped(member, project)).status).toBe(404);
     expect((await scoped(member, project, presentation)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(200);
     await changeBrief({ phase: "archived" });
     expect(await askBeside("admin")).toBeNull();
+    expect(await evidence("admin")).toMatchObject({ success: false });
     expect((await filteredAgenda(value)).ok).toBe(false);
     expect((await scoped(admin, project)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(404);

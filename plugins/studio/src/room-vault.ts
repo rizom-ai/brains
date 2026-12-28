@@ -37,6 +37,17 @@ export class RoomVault {
         : null,
     };
   }
+  /** As read, where a record that no longer opens counts as none. */
+  async readOpen<T>(
+    key: string,
+    schema: z.ZodType<T>,
+  ): Promise<{ token: string | null; data: T | null }> {
+    const token = await this.store.get(key);
+    return {
+      token,
+      data: token ? this.opened({ key, value: token }, schema) : null,
+    };
+  }
   async replace(
     key: string,
     token: string | null,
