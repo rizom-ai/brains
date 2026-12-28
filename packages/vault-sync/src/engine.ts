@@ -3,9 +3,9 @@ import {
   DriveMissingError,
   DriveOfflineError,
   DriveUnavailableError,
-  type CommentAction,
-  type DriveClient,
-} from "./drive-client";
+} from "./drive-errors";
+import type { CommentAction } from "./drive-comments";
+import type { DriveClient } from "./drive-client";
 import { getErrorMessage } from "@brains/utils/error";
 import { BrainQueries } from "./brain-queries";
 import type {

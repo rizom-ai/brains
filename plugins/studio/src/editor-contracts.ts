@@ -1,3 +1,4 @@
+import type { PageOrders } from "./page-reference";
 import type {
   AppendAuthAuditEventInput,
   AuthPrincipal,
@@ -106,6 +107,7 @@ export interface EditorRouteOptions {
   ) => Promise<AuthPrincipal | undefined>;
   getEntityDisplay: () => StudioEntityDisplayMap | undefined;
   workspaceRegistry: StudioWorkspaceRegistry;
+  pageOrders?: PageOrders | undefined;
   getGroupingDefinitions?: () => GroupingDefinitionsSnapshot;
   recordAuditEvent?:
     ((event: AppendAuthAuditEventInput) => Promise<void>) | undefined;

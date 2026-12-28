@@ -79,6 +79,7 @@ export async function setupEntityService(
     entityRegistry,
     logger,
     jobQueueService: mockJobQueueService,
+    reserveChatArtifact: async () => (): void => {},
     dbConfig: testDb.config,
     embeddingDbConfig: testDb.embeddingConfig,
     ...(options?.messageBus && { messageBus: options.messageBus }),
