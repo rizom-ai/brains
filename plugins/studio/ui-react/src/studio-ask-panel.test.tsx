@@ -548,6 +548,7 @@ describe("a question about a whole page", () => {
                         show,
                         query,
                         revision: (): number => 0,
+                        offer: (): void => {},
                       }
                     : undefined
                 }

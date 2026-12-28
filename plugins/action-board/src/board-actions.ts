@@ -468,7 +468,9 @@ export const readInput: z.ZodObject<
   view: z
     .enum(["board", "list"])
     .optional()
-    .describe("Use list for search, status or due order. Board shows columns."),
+    .describe(
+      "The columns (board), or a list, which alone takes q, status and sort. The board when left out, unless one of those is given.",
+    ),
   sort: z
     .literal("due")
     .optional()
@@ -477,20 +479,20 @@ export const readInput: z.ZodObject<
     .boolean()
     .optional()
     .describe(
-      "True only for an explicit request to open or narrow the Board. Preserve existing filters. Never for an informational question or card detail.",
+      "True when they ask to open, show, see, list, narrow, widen, sort or switch tasks ('show my tasks', 'the tasks for River Voices', 'only the blocked ones', 'as a board', 'due first', 'all of them again'): Studio then shows this selection on the Tasks page, or offers a link to it. The other fields are the whole selection: repeat every filter that stays, leave out one they drop. Then answer with the facts in a sentence, not a list, and say nothing about the page or view itself. Absent for a question about them, such as how many, which, who or when, to find a task to change, and with card.",
     ),
   projectKey: z
     .string()
     .min(1)
     .optional()
     .describe(
-      "Preserve the exact grouping key from a project page, otherwise omit.",
+      "Only as the open page gives it. Otherwise leave it out: it is not a project's name or id.",
     ),
   project: projectValue
     .min(1)
     .optional()
     .describe(
-      "Only for a known project value. Never infer it from a title or channel. Omit to find a card across the Board.",
+      "Only the tasks of this project, by the name they gave. Never infer it from a title or channel. Omit to find a card across the Board, and for all projects.",
     ),
   assigned: z
     .literal("me")
@@ -576,7 +578,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "List Board action items, which people also call tasks (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. Never broaden a scoped read to find a missing task. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status. `nextSteps` are to do too, for the entries they name: change them there, never as cards.",
+    "List Board action items, which people also call tasks (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status. `nextSteps` are to do too, for the entries they name: change them there, never as cards.",
   permission: "trusted",
   input: readInput,
   output: readOutput,

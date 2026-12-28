@@ -159,20 +159,9 @@ export class ChatRequestHandler {
         return new Response("Page unavailable. Close it to continue in Chat.", {
           status: 409,
         });
-      if (!viewing.pageVersion || page.pageVersion !== viewing.pageVersion)
-        return new Response(
-          "The page changed. Refresh it and check the order before asking again. No action was taken.",
-          {
-            status: 409,
-            headers: {
-              "X-Studio-Page": "changed",
-              "Cache-Control": "no-store",
-            },
-          },
-        );
       if (!approvalResponses.length)
         beside = {
-          ...pageContextAttachment(page),
+          ...pageContextAttachment(page, viewing.pageVersion),
           ...(readingLevel === "admin" && { adminsOnly: true }),
         };
     }
@@ -490,6 +479,7 @@ export class ChatRequestHandler {
         page,
         level,
         query: viewing.query,
+        ...(viewing.pageVersion && { seen: viewing.pageVersion }),
         ...(owner && {
           beside: { userId: owner.userId, personId: owner.personId },
         }),

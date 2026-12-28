@@ -292,13 +292,23 @@ it("keeps the Library selection across views without granting workspace or recor
       .object({ conversationId: z.string() })
       .parse(await ask.json());
     expect(pageThread.conversationId).not.toBe(thread.conversationId);
+    // A version nobody was shown stops no question, and opens nothing either.
+    const unknown = "0".repeat(64);
     const stale = await admin.get("/api/chat", admin.userId, {
       id: pageThread.conversationId,
-      viewing: { query, pageVersion: "0".repeat(64) },
+      viewing: { query, pageVersion: unknown },
       messages,
     });
-    expect(stale.status).toBe(409);
-    expect(stale.headers.get("X-Studio-Page")).toBe("changed");
+    expect(stale.status).toBe(200);
+    await stale.text();
+    for (const pageVersion of [unknown, workspace.pageVersion]) {
+      const refused = await member.get("/api/chat", member.userId, {
+        id: `web-${crypto.randomUUID()}`,
+        viewing: { page, query, pageVersion },
+        messages,
+      });
+      expect(refused.status).toBe(409);
+    }
     expect((await member.get(ref)).status).toBe(404);
     expect((await admin.get(ref, member.userId)).status).toBe(404);
     expect(await (await admin.get(ref)).json()).toMatchObject({

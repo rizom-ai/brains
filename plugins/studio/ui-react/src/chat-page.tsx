@@ -7,15 +7,12 @@ import {
   useEffect,
   useEffectEvent,
   useRef,
-  useReducer,
   useState,
   type ReactElement,
 } from "react";
 import { studioChatWorkspacePath } from "../../src/chat-workspace";
 import type { StudioAppViewProps } from "./app-view-props";
 import { pageQuery } from "./ask-panel-model";
-import { studioWorkspacePath } from "../../src/studio-paths";
-import { workspaceUrlHref } from "./workspace-url-query";
 import {
   chatPageTarget,
   type ChatPageTarget,
@@ -25,6 +22,8 @@ import { useStudioApi } from "./studio-api-context";
 import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
 import { declarativeStudioPageHead } from "./studio-page-head";
 import { StudioWorkspacePane } from "./studio-workspace-pane";
+import { ApiError } from "./api";
+import { isWithdrawn, readErrorMessage } from "./read-error";
 import { studioPrincipalId } from "./ui-utils";
 import { useTabletLayout } from "./use-phone-layout";
 import type { WorkspaceActions } from "./use-workspace-actions";
@@ -54,8 +53,8 @@ interface Place {
   principal: string;
   session: string;
   target: ChatPageTarget;
+  /** The visit it took the place of, for "Go back". */
   previous?: string;
-  version?: string;
 }
 
 /** Only a random visit key travels through browser history. Restoring it never restores data or authorizes a read. */
@@ -63,15 +62,19 @@ export function useChatPage(
   props: ChatPageProps,
   session: ChatSession | undefined,
   privateChat: boolean,
+  conversationsOpen: boolean,
 ): {
   page: ReactElement | null;
   notice: ReactElement | null;
   showPage: boolean;
+  /** The page takes the place of the conversations, unless a phone lists them. */
+  hidesList: boolean;
   hideThread: boolean;
   blocked: boolean;
+  /** Returns to the view before this one, and says whether it could. */
   goBack: () => boolean;
   viewing:
-    | { page: string; query: Record<string, string>; pageVersion: string }
+    | { page: string; query: Record<string, string>; pageVersion?: string }
     | undefined;
   onPageRead: ((session: string, results: PageResults) => void) | undefined;
 } {
@@ -80,9 +83,8 @@ export function useChatPage(
   const principal = studioPrincipalId();
   const host = props.pageHost;
   const places = useRef(new Map<string, Place>());
-  const [offer, setOffer] = useState<
-    Place & { automatic: boolean; separate: boolean }
-  >();
+  const [offer, setOffer] = useState<Place & { automatic: boolean }>();
+  const [held, setHeld] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const revision = useRef(0);
   const frame = useRef<HTMLDivElement>(null);
@@ -129,34 +131,19 @@ export function useChatPage(
         !principal ||
         principal !== studioPrincipalId()
       )
-        throw new Error("Page unavailable");
+        throw new ApiError(403, "Page unavailable");
       const result = await api.fetchWorkspace(provider.id, current.query, {
         signal,
         principal,
       });
       if (result.id !== provider.id || principal !== studioPrincipalId())
-        throw new Error("Page changed");
-      if (!result.pageVersion) throw new Error("Page version unavailable");
-      if (!signal.aborted && place) place.version ??= result.pageVersion;
+        throw new ApiError(403, "Page changed");
       return { ...result.data, pageVersion: result.pageVersion };
     },
   });
-  const data = read.isError ? undefined : read.data;
+  const data = isWithdrawn(read.error) ? undefined : read.data;
   const visible = !!current && !!provider;
-  const [, updateVisit] = useReducer((revision: number) => revision + 1, 0);
-  const changed = !!(
-    visible &&
-    place &&
-    data &&
-    place.version !== data.pageVersion
-  );
-  const blocked = !!visit && (!visible || !data || changed);
-  useEffect(() => {
-    if (changed) {
-      revision.current++;
-      setOffer(undefined);
-    }
-  }, [changed]);
+  const blocked = !!visit && (!visible || !data);
   const here = useRef({ session: props.sessionId, visit, eligible, active });
   if (
     here.current.visit !== visit ||
@@ -188,7 +175,7 @@ export function useChatPage(
       session: props.sessionId,
       principal,
       target,
-      ...(visit && { previous: visit }),
+      ...(current && visit && { previous: visit }),
     });
     if (places.current.size > 40) {
       const first = places.current.keys().next().value;
@@ -206,26 +193,25 @@ export function useChatPage(
     ).some((field) => field.value !== field.defaultValue);
   function goBack(): boolean {
     if (
-      !active ||
       !current ||
+      !place ||
       !principal ||
       principal !== studioPrincipalId() ||
       !props.sessionId ||
-      editing() ||
-      here.current.visit !== visit
+      here.current.visit !== visit ||
+      editing()
     )
       return false;
-    const prior = place?.previous
-      ? places.current.get(place.previous)
-      : undefined;
+    const { previous } = place;
+    const prior = previous ? places.current.get(previous) : undefined;
     if (
-      place?.previous &&
+      previous &&
       (prior?.principal !== principal || prior.session !== props.sessionId)
     )
       return false;
     revision.current++;
     const base = studioChatWorkspacePath(props.studioBasePath, props.sessionId);
-    props.navigate(place?.previous ? `${base}&panel=${place.previous}` : base, {
+    props.navigate(previous ? `${base}&panel=${previous}` : base, {
       preserveWork: true,
     });
     return true;
@@ -238,20 +224,21 @@ export function useChatPage(
       principal !== studioPrincipalId() ||
       !here.current.eligible ||
       here.current.session !== id ||
-      here.current.visit !== visit ||
-      started !== revision.current ||
       (!here.current.active && props.sessionId !== null)
     )
       return;
-    const target = chatPageTarget(props.workspaces, results, current);
+    const target = chatPageTarget(props.workspaces, results);
     if (!target) return;
-    if (narrow || !active || editing())
+    // What the person did on the page meanwhile wins; the view is offered then.
+    const unmoved =
+      here.current.visit === visit && started === revision.current;
+    setHeld(false);
+    if (!unmoved || narrow || !active || editing())
       setOffer({
         target,
         principal,
         session: id,
-        automatic: !narrow && !active,
-        separate: editing(),
+        automatic: unmoved && !narrow && !active,
       });
     else move(target);
   };
@@ -273,37 +260,34 @@ export function useChatPage(
   }, [proposed, offer, narrow, visit]);
   const button =
     proposed && offer ? (
-      offer.separate ? (
-        <Button asChild variant="outline">
-          <a
-            href={workspaceUrlHref(
-              studioWorkspacePath(props.studioBasePath, proposed.id),
-              offer.target.query,
-            )}
-            target="_blank"
-            rel="noopener"
-          >
-            Open {proposed.label} in a new tab
-          </a>
-        </Button>
-      ) : (
+      <>
         <Button
           type="button"
           variant="outline"
-          onClick={() =>
-            editing()
-              ? setOffer({ ...offer, separate: true })
-              : move(offer.target)
-          }
+          onClick={() => {
+            const writing = editing();
+            setHeld(writing);
+            if (!writing) move(offer.target);
+          }}
         >
           Open {proposed.label}
+          {current?.id === proposed.id ? " view" : ""}
         </Button>
-      )
+        {held && (
+          <p role="status" {...stylex.props(styles.held)}>
+            Save or close your text on the page first.
+          </p>
+        )}
+      </>
     ) : null;
+  const listed = narrow && conversationsOpen;
   const page =
     visible && host ? (
       <div
-        {...stylex.props(styles.page, narrow && showChat && styles.hidden)}
+        {...stylex.props(
+          styles.page,
+          narrow && (showChat || listed) && styles.hidden,
+        )}
         role="region"
         aria-label={provider.label}
         ref={frame}
@@ -322,16 +306,6 @@ export function useChatPage(
           ) : (
             <span>Open in this chat</span>
           )}
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={read.isFetching}
-            onClick={() => {
-              if (!editing()) void read.refetch();
-            }}
-          >
-            Refresh
-          </Button>
           <Button type="button" variant="ghost" onClick={() => move()}>
             Close page
           </Button>
@@ -342,7 +316,8 @@ export function useChatPage(
               key={provider.id}
               besideChat
               activeWorkspaceId={provider.id}
-              workspaceError={null}
+              workspaceError={read.error ? readErrorMessage(read.error) : null}
+              onRetryRead={() => void read.refetch()}
               declarativeWorkspaceData={data}
               workspaceQuery={current.query}
               model={{
@@ -371,26 +346,8 @@ export function useChatPage(
         </div>
       </div>
     ) : null;
-  const notice: ReactElement | null = changed ? (
-    <div role="status">
-      The page changed. Check the new order before referring to a row.{" "}
-      {narrow && (
-        <Button type="button" onClick={() => setShowChat(false)}>
-          View {provider.label}
-        </Button>
-      )}
-      <Button
-        type="button"
-        onClick={() => {
-          place.version = data.pageVersion;
-          updateVisit();
-        }}
-      >
-        Use updated page
-      </Button>
-    </div>
-  ) : (
-    (button ??
+  const notice: ReactElement | null =
+    button ??
     (visit && !visible ? (
       <Button type="button" onClick={() => move()}>
         Page unavailable · Close page
@@ -399,23 +356,22 @@ export function useChatPage(
       <Button type="button" onClick={() => setShowChat(false)}>
         View {provider.label}
       </Button>
-    ) : null))
-  );
+    ) : null);
   return {
     page,
-    notice,
+    notice: notice && <div {...stylex.props(styles.notice)}>{notice}</div>,
     showPage: visible,
-    hideThread: visible && narrow && !showChat,
+    hidesList: visible && !listed,
+    hideThread: visible && narrow && (listed || !showChat),
     blocked,
     goBack,
-    viewing:
-      current && data
-        ? {
-            page: current.id,
-            query: current.query,
-            pageVersion: data.pageVersion,
-          }
-        : undefined,
+    viewing: current
+      ? {
+          page: current.id,
+          query: current.query,
+          ...(data?.pageVersion && { pageVersion: data.pageVersion }),
+        }
+      : undefined,
     onPageRead:
       !blocked && eligible && (active || !props.sessionId)
         ? onPageRead

@@ -169,6 +169,7 @@ export function StudioChatWorkspace(
     props,
     chatSessions.currentSession,
     !!readers.readers && !readers.readers.sharing,
+    chatSessions.conversationsOpen,
   );
   const marks = chatSessions.sessionControls.marks;
   const bookmarks = marks.bookmarks
@@ -613,9 +614,8 @@ export function StudioChatWorkspace(
                 beside.showPage && chatLayout.withPage,
               )}
             >
-              {beside.showPage ? (
-                beside.page
-              ) : (
+              {beside.page}
+              {!beside.hidesList && (
                 <SessionRail
                   {...chatSessions.sessionControls}
                   activeSessionId={props.sessionId}

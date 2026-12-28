@@ -817,7 +817,7 @@ describe("WebChatPlugin", () => {
         tool: "fixture_read",
         input: query,
         pageVersion: "a".repeat(64),
-        order: [["show-2", "show-1"]],
+        order: [[{ id: "show-2", title: "Lamps" }, { id: "show-1" }]],
       },
       { page: "fixture:exhibitions", query, pageVersion: "a".repeat(64) },
       true,
@@ -827,6 +827,8 @@ describe("WebChatPlugin", () => {
       {
         page: "fixture:exhibitions",
         query,
+        // The one they had on screen, so that Studio can say what stood where.
+        seen: "a".repeat(64),
         level: "trusted",
         beside: {
           userId: trustedPrincipal().userId,
@@ -838,24 +840,34 @@ describe("WebChatPlugin", () => {
       content: expect.stringContaining("River + Voices"),
     });
     expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
-      content: expect.stringContaining('[["show-2","show-1"]]'),
+      content: expect.stringContaining(
+        '[[{"row":1,"id":"show-2","title":"Lamps"},{"row":2,"id":"show-1"}]]',
+      ),
+    });
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.not.stringContaining("changed after they last saw it"),
     });
   });
-  it("stops before the agent when the records or order changed", async () => {
+  it("answers about a page that changed meanwhile, and says so for what is meant by position", async () => {
     const { response, agent } = await pageTurn(
       {
         label: "Shows",
         tool: "fixture_read",
         input: {},
         pageVersion: "b".repeat(64),
-        order: [["different"]],
+        order: [[{ id: "different" }]],
       },
       { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
       true,
     );
-    expect(response.status).toBe(409);
-    expect(await response.text()).toContain("changed");
-    expect(agent.chatCalls).toHaveLength(0);
+    expect(response.status).toBe(200);
+    const content = agent.chatCalls[0]?.context?.attachments?.[0];
+    expect(content).toMatchObject({
+      content: expect.stringContaining("changed after they last saw it"),
+    });
+    expect(content).toMatchObject({
+      content: expect.stringContaining('[[{"row":1,"id":"different"}]]'),
+    });
   });
   it("does not let an attached page replace an existing handoff", async () => {
     const { response, agent } = await pageTurn(
@@ -910,6 +922,21 @@ describe("WebChatPlugin", () => {
       ),
     });
   });
+
+  it.each([true, undefined] as const)(
+    "says how to show another view only where the page can: %p",
+    async (presents) => {
+      const { agent } = await pageTurn({
+        label: "Shows",
+        tool: "shows_list",
+        input: { view: "list" },
+        ...(presents && { presents }),
+      });
+      const told = JSON.stringify(agent.chatCalls[0]?.context?.attachments);
+      expect(told).toContain("shows_list");
+      expect(told.includes("present:true")).toBe(presents === true);
+    },
+  );
 
   it("is about the whole page when it is asked from Chat itself", async () => {
     const { asked } = await pageTurn({

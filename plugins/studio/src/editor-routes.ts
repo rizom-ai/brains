@@ -460,6 +460,7 @@ export function createEditorRoutes(
           access,
           getContext(),
           options.getGroupingDefinitions,
+          options.pageOrders,
         );
       },
     ),
@@ -937,6 +938,7 @@ async function handleGetWorkspace(
   access: StudioRequestAccess,
   context: StudioContext,
   definitions: EditorRouteOptions["getGroupingDefinitions"],
+  pageOrders: EditorRouteOptions["pageOrders"],
 ): Promise<Response> {
   const searchParams = new URL(request.url).searchParams;
   const id = searchParams.get("id");
@@ -1003,17 +1005,19 @@ async function handleGetWorkspace(
       }
     }
     const data = await workspace.dataProvider(actor, query, request.signal);
+    const version = workspace.ask?.presentTool
+      ? pageVersion(
+          actor.userId,
+          workspace.id,
+          workspaceQueryFromSearchParams(searchParams),
+          data,
+        )
+      : undefined;
+    if (version) pageOrders?.keep(version, data);
     return jsonResponse({
       workspace: {
         id: workspace.id,
-        ...(workspace.ask?.presentTool && {
-          pageVersion: pageVersion(
-            actor.userId,
-            workspace.id,
-            workspaceQueryFromSearchParams(searchParams),
-            data,
-          ),
-        }),
+        ...(version && { pageVersion: version }),
         rendererName: workspace.rendererName,
         ...(project && { project }),
         data,

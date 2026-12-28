@@ -129,6 +129,7 @@ export const chatViewingSchema: Strict<{
   query: typeof studioPageQuerySchema;
 }> = z.strictObject({
   page: z.string().min(1).max(200).optional(),
+  /** What they had on screen, for "the first one" and the like. */
   pageVersion: z
     .string()
     .regex(/^[a-f0-9]{64}$/)

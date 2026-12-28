@@ -1313,6 +1313,18 @@ describe("the agent's Board tools", () => {
     expect(await list.handler({}, alexInMatrix)).not.toHaveProperty(
       "data.pageView",
     );
+    // Words, a status or an order are the list's, whatever is named with them.
+    expect(
+      await list.handler({ view: "board", q: "Task 7" }, alexInMatrix),
+    ).toMatchObject({ data: { total: 1, cards: [{ id: "finished-7" }] } });
+    expect(
+      JSON.stringify(
+        await list.handler(
+          { view: "board", status: "done", present: true },
+          alexInMatrix,
+        ),
+      ),
+    ).toContain("The board takes no q, status or sort");
     for (const input of [
       { view: "board", status: "done" },
       { project: "unknown" },

@@ -65,7 +65,7 @@ export const listInput: ListInputSchema = z.strictObject({
     .boolean()
     .optional()
     .describe(
-      "Only true when explicitly asked to open or narrow Calendar. Preserve the current month and show filter. Never for a question, event detail or custom range. Omit month for this month.",
+      "True when they ask to open, show, see, narrow, widen or switch the calendar, or to go to another month ('show the calendar', 'April's deadlines', 'go to March', 'only the deadlines', 'as a list', 'everything again'): Studio then shows this month on the Calendar page, or offers a link to it. Give month, view and show as the whole selection: repeat what stays, leave out what they drop. No from, to or event with it. Then answer with the facts in a sentence, not a list, and say nothing about the page or view itself. Absent for a question, such as what is planned, how many or when.",
     ),
   month: z
     .union([monthSchema, z.literal("this")])
@@ -93,7 +93,7 @@ export const listInput: ListInputSchema = z.strictObject({
   show: showSchema
     .optional()
     .describe(
-      "Only the events, or only the deadlines and other due days of cards, opportunities and the rest. Both when left out.",
+      "Only the events, or only the deadlines and other due days of cards, opportunities and the rest. Leave it out for both, as for everything.",
     ),
   limit: z.number().int().min(1).max(500).optional(),
 });
@@ -143,6 +143,7 @@ type ListOutputSchema = z.ZodObject<{
   events: z.ZodArray<typeof agendaItemSchema>;
   dates: z.ZodArray<typeof datedEntrySchema>;
   more: z.ZodBoolean;
+  incomplete: z.ZodOptional<z.ZodLiteral<true>>;
   calendars: z.ZodArray<CalendarSummarySchema>;
   open: z.ZodOptional<typeof openedEventSchema>;
 }>;
@@ -158,6 +159,12 @@ export const listOutput: ListOutputSchema = z.object({
       "Days other entries wait for in the window: when a card is due, an opportunity's deadline, a milestone. They take no time of day and are no events",
     ),
   more: z.boolean().describe("Whether the window holds more than was listed"),
+  incomplete: z
+    .literal(true)
+    .optional()
+    .describe(
+      "Something could not be read, so every count here is a minimum: say so. calendars names one that failed.",
+    ),
   calendars: z.array(calendarSummarySchema),
   open: openedEventSchema.optional().describe("The event asked for, whole"),
 });
@@ -239,9 +246,10 @@ export async function listingOf(
       input.to !== undefined ||
       input.event !== undefined)
   )
-    throw new Error(
-      "Open a Calendar month, not a custom range or event detail.",
-    );
+    throw new SdkError("invalid_input", {
+      publicMessage:
+        "The page shows a whole month: give month, without from, to or event.",
+    });
   const { from, to } = windowOf(
     input.present ? { ...input, month: input.month ?? "this" } : input,
     timezone,
@@ -271,10 +279,6 @@ export async function listingOf(
       sources.some(
         (source) => source.incomplete === true || source.error !== undefined,
       ));
-  if (input.present && incomplete)
-    throw new Error(
-      "Calendar sources are incomplete. Cannot confirm the month total or open this view.",
-    );
   return {
     ...(input.present && {
       pageView: {
@@ -292,6 +296,7 @@ export async function listingOf(
     events: events.slice(0, limit),
     dates: dates.entries.slice(0, limit),
     more: events.length > limit || incomplete || dates.entries.length > limit,
+    ...(incomplete && { incomplete }),
     calendars: sources.map((source) => ({
       id: source.id,
       name: source.name,

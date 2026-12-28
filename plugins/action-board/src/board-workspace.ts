@@ -33,6 +33,7 @@ import {
   definedProjectGrouping,
   projectMembers,
   projectOptions,
+  unknownProject,
 } from "./projects";
 import {
   ACTION_ITEM_LIFECYCLE,
@@ -838,40 +839,35 @@ export function createBoardHandlers(
               project: input.project,
               text: input.q,
             });
-      const { present, card, ...requested } = input;
-      const perspective =
-        input.view ??
-        (input.q || input.sort || input.status ? "list" : "board");
-      if (
-        input.projectKey !== undefined &&
-        (input.projectKey !== grouping?.key ||
-          !(await activeProject(
-            context,
-            deps,
-            view,
-            grouping.key,
-            input.project,
-          )))
-      )
-        throw new Error("Project unavailable. Reopen the project.");
+      const { present, card, projectKey, ...requested } = input;
+      // Only the list takes words, a status or an order, so they mean the list.
+      const narrowed = [input.q, input.sort, input.status].some(
+        (asked) => asked !== undefined,
+      );
+      const perspective = narrowed ? "list" : (input.view ?? "board");
+      // Says only that the page is the project's own, and grants nothing.
+      const inside =
+        projectKey !== undefined &&
+        projectKey === grouping?.key &&
+        (await activeProject(context, deps, view, grouping.key, input.project));
       if (present) {
-        if (
-          card !== undefined ||
-          (perspective === "board" && (input.status || input.q || input.sort))
-        )
-          throw new Error(
-            "Use List for status, search or due order. Open a card separately.",
-          );
+        if (card !== undefined || (narrowed && input.view === "board"))
+          throw new SdkError("invalid_input", {
+            publicMessage:
+              "The board takes no q, status or sort: leave them out, or read the list. A card is not opened with present.",
+          });
         if (
           assignee &&
           !everyone.some((member) => member.id === caller.actor.id)
         )
-          throw new Error("Your Board membership is unavailable.");
+          throw new SdkError("permission_denied", {
+            publicMessage: "Only a member has tasks of their own here.",
+          });
         if (
           input.project &&
           (!grouping ||
             (grouping.values && !grouping.values.includes(input.project)) ||
-            (!input.projectKey &&
+            (!inside &&
               !inProject?.length &&
               !steps.length &&
               !(await activeProject(
@@ -882,7 +878,14 @@ export function createBoardHandlers(
                 input.project,
               ))))
         )
-          throw new Error("Choose a known Board project.");
+          throw new SdkError("invalid_input", {
+            publicMessage: await unknownProject(
+              context,
+              grouping?.key,
+              view,
+              input.project,
+            ),
+          });
       }
       const columns =
         perspective === "board"
@@ -952,7 +955,11 @@ export function createBoardHandlers(
         ...(present && {
           pageView: {
             query: Object.fromEntries(
-              Object.entries({ ...requested, view: perspective }).filter(
+              Object.entries({
+                ...requested,
+                ...(inside && { projectKey }),
+                view: perspective,
+              }).filter(
                 (pair): pair is [string, string] => typeof pair[1] === "string",
               ),
             ),

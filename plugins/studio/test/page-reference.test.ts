@@ -1,5 +1,5 @@
 import { it, expect } from "bun:test";
-import { pageVersion, pageOrder } from "../src/page-reference";
+import { PageOrders, pageVersion, pageOrder } from "../src/page-reference";
 it("binds the visible order, actor, page and query, not query insertion order", () => {
   const page = (...ids: string[]): unknown => ({
     view: { blocks: [{ type: "list", items: ids.map((id) => ({ id })) }] },
@@ -30,7 +30,7 @@ it("uses the calendar days in display order, keeps columns separate and never fo
   const items = [
     { id: "late", day: "2027-03-20" },
     { id: "due", day: "2027-03-01" },
-    { id: "meeting", day: "2027-03-01" },
+    { id: "meeting", title: "Meeting", day: "2027-03-01" },
   ];
   expect(
     pageOrder({
@@ -54,7 +54,27 @@ it("uses the calendar days in display order, keeps columns separate and never fo
         ],
       },
     }),
-  ).toEqual([["due", "meeting"], ["late"], ["a"], ["b"]]);
+  ).toEqual([
+    [{ id: "due" }, { id: "meeting", title: "Meeting" }],
+    [{ id: "late" }],
+    [{ id: "a" }],
+    [{ id: "b" }],
+  ]);
+});
+it("keeps the order someone had on screen, of the latest pages only", () => {
+  const page = (id: string): unknown => ({
+    view: { blocks: [{ type: "list", items: [{ id }] }] },
+  });
+  const orders = new PageOrders(2);
+  orders.keep("a", page("first"));
+  orders.keep("b", page("second"));
+  expect(orders.seen("a")).toEqual([[{ id: "first" }]]);
+  // Shown once more, so the other is now the oldest.
+  orders.keep("a", page("first"));
+  orders.keep("c", page("third"));
+  expect(orders.seen("b")).toBeUndefined();
+  expect(orders.seen("a")).toEqual([[{ id: "first" }]]);
+  expect(orders.seen(undefined)).toBeUndefined();
 });
 it("bounds identifiers without changing the original list", () => {
   const rows = Array.from({ length: 55 }, (_, index) => ({
@@ -62,5 +82,5 @@ it("bounds identifiers without changing the original list", () => {
   }));
   expect(
     pageOrder({ view: { blocks: [{ type: "list", items: rows }] } }),
-  ).toEqual([rows.slice(0, 40).map((r) => r.id)]);
+  ).toEqual([rows.slice(0, 40)]);
 });

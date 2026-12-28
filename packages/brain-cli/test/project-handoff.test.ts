@@ -348,13 +348,16 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       .parse(await (await filteredAgenda(value, "board")).json());
     expect(await askBeside("admin")).toMatchObject({
       pageVersion: rendered.workspace.pageVersion,
-      order: [["offer"]],
+      order: [[{ id: "offer" }]],
       tool: "opportunity-agenda_list",
       input: { project: value, view: "board" },
     });
     expect(await askBeside("trusted")).toBeNull();
     expect(await askBeside("trusted", "trusted")).toBeNull();
-    expect((await filteredAgenda("unknown")).ok).toBe(false);
+    const unknown = await filteredAgenda("unknown");
+    expect(unknown.ok).toBe(false);
+    // Whoever asked for a name there is none of is told which there are.
+    expect(await unknown.text()).toContain("Tender");
     expect((await filteredAgenda("")).ok).toBe(false);
     expect(
       (await filteredAgenda("Tender", "list", "&opportunity=offer")).ok,

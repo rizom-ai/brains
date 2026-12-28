@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 export const chatPageStyles: Record<
-  "page" | "bar" | "body" | "hidden",
+  "page" | "bar" | "body" | "hidden" | "notice" | "held",
   stylex.StyleXStyles
 > = stylex.create({
   hidden: { display: "none" },
@@ -22,5 +22,16 @@ export const chatPageStyles: Record<
     flexShrink: 0,
     flexWrap: "wrap",
   },
+  // Above the conversation, in line with what is said in it.
+  notice: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: 8,
+    flexShrink: 0,
+    paddingBlock: 12,
+    paddingInline: { default: 24, "@media (max-width: 640px)": 16 },
+  },
+  held: { margin: 0, fontSize: 14 },
   body: { flex: 1, minHeight: 0, overflow: "auto" },
 });

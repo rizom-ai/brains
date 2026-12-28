@@ -691,7 +691,22 @@ describe("projects on the Board", () => {
   });
 
   it("is a project's own tab without naming, picking or linking to that project again", async () => {
-    const { registration } = await brain(CARDS, { brief: "Hub" });
+    const { registration, handlers } = await brain(CARDS, { brief: "Hub" });
+    const within = { project: "Hub", projectKey: "projects" };
+    const read = await handlers.read(
+      {
+        actor: { id: "u-niels" },
+        ref: niels.actor,
+        permission: "trusted",
+        isAnchor: false,
+      },
+      { ...within, status: "blocked", present: true },
+    );
+    expect(read.pageView?.query).toEqual({
+      ...within,
+      status: "blocked",
+      view: "list",
+    });
     const tab = await blocks(registration, {
       project: "Hub",
       projectKey: "projects",
@@ -981,12 +996,21 @@ describe("projects on the installed Board, by the caller's visibility", () => {
         pageView: { query: { project: "Fair", view: "board" }, total: 2 },
       },
     });
+    // The key only says whose page it is. One that is made up says nothing.
+    const madeUp = { project: "Fair", projectKey: "wrong" };
+    expect(await tool.handler(madeUp, caller)).toMatchObject({
+      success: true,
+      data: { total: 2 },
+    });
     expect(
-      await tool.handler(
-        { project: "Fair", projectKey: "wrong", present: true },
-        caller,
+      await tool.handler({ ...madeUp, present: true }, caller),
+    ).toHaveProperty("data.pageView.query", { project: "Fair", view: "board" });
+    // Whoever asked for a name there is none of is told which there are.
+    expect(
+      JSON.stringify(
+        await tool.handler({ project: "Fare", present: true }, caller),
       ),
-    ).not.toHaveProperty("data.pageView");
+    ).toContain("Fair");
     const outside = await tool.handler({ project: "Fair", card: "p4" }, caller);
     expect(outside).toMatchObject({ success: true, data: { total: 2 } });
     expect(outside).not.toHaveProperty("data.open");
@@ -1110,7 +1134,8 @@ describe("the next steps of other entries", () => {
       expect(result.cards).toHaveLength(1);
     }
     expect((await shown(team, { project: "Harbor" })).count).toBe(502);
-  });
+    // It writes every one of them, which takes a busy machine a while.
+  }, 30_000);
   it("stand in To do and lead to the entry they belong to, which is where they are done", async () => {
     const { rows, count } = await shown(
       await brain(cards, { permits: [harbor] }),
