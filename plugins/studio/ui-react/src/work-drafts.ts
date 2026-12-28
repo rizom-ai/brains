@@ -86,7 +86,7 @@ export function teamPulse(projects: WorkProject[], today: string): string {
       return [
         line(brief),
         `Open: ${progress.todo.length + progress.doing.length + progress.blocked.length} · Unclaimed: ${report.unclaimed}`,
-        list("Done cards updated this week", progress.done.filter(recent)),
+        list("Done tasks updated this week", progress.done.filter(recent)),
         list(
           "Current risks",
           report.risks.map((r) => r.card),

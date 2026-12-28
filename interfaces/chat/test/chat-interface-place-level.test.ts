@@ -835,7 +835,7 @@ describe("ChatInterface keeps to the place's level", () => {
     const request = {
       channelId: "discord:guild-123:channel-123",
       interfaceType: "discord",
-      title: "Added to the board",
+      title: "Added to Tasks",
       lines: ["The team's plan"],
       actions: [],
       reactions: [],

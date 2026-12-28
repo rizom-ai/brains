@@ -351,20 +351,23 @@ export function App(): ReactElement {
     ...chatNavigation,
     hasDraft: hasChatDrafts || chatNavigation.hasDraft,
   };
-  // Consume Back before the unsaved-work guard: closing a picker isn't leaving.
-  useBlocker({
-    shouldBlockFn: ({ action }) => action === "BACK" && dismissStudioPicker(),
-    enableBeforeUnload: false,
-  });
   // Read at navigation time: in-place forms own their values, not the router.
-  const unsavedForm = (): boolean =>
-    !!document.querySelector(
+  const unsavedForm = (): HTMLFormElement | null =>
+    document.querySelector(
       "[data-studio-shell] form[data-action-form][data-unsaved]",
     );
+  // Closing a picker isn't leaving. A submitted edit isn't discardable:
+  // stay on the card for its receipt, including a refusal or a lost reply.
+  useBlocker({
+    shouldBlockFn: ({ action }) =>
+      (action === "BACK" && dismissStudioPicker()) ||
+      unsavedForm()?.inert === true,
+    enableBeforeUnload: false,
+  });
   const navigationBlocker = useBlocker({
     shouldBlockFn: ({ next }) =>
       hasUnsavedChanges ||
-      unsavedForm() ||
+      !!unsavedForm() ||
       (routePathname === STUDIO_CHAT_ROUTE_PATH &&
         shouldBlockChatNavigation(chatWork, next.pathname)),
     enableBeforeUnload: () =>
@@ -372,7 +375,7 @@ export function App(): ReactElement {
       chatWork.hasDraft ||
       hasNotes ||
       chatWork.busy ||
-      unsavedForm(),
+      !!unsavedForm(),
     withResolver: true,
   });
   const [fieldAssistState, setFieldAssistState] = useState<FieldAssistState>({
@@ -941,6 +944,13 @@ export function App(): ReactElement {
       <>
         {palette}
         <LazyStudioChatWorkspace
+          pageHost={{
+            visit: new URLSearchParams(routeSearch).get("panel"),
+            perform: performDeclarativeAction,
+            openWorkspaceEntity,
+            openWorkspaceLaunch,
+            projectGrouping: navigationQuery.data?.projectGrouping,
+          }}
           libraryNavigation={libraryNavigation}
           apiPath={activeWorkspace.chatApiPath}
           canSearchEntries={principalRole() !== "public"}
@@ -1055,7 +1065,6 @@ export function App(): ReactElement {
         homeView={
           activeWorkspaceId === STUDIO_OVERVIEW_WORKSPACE_ID ? (
             <StudioHomeView
-              workspaces={workspaces}
               role={principalRole()}
               types={types}
               noPublicNotes={noPublic("note")}
@@ -1192,7 +1201,16 @@ export function App(): ReactElement {
         applyFieldAssist={applyFieldAssist}
         save={save}
         remove={remove}
-        onNavigationReset={() => navigationBlocker.reset?.()}
+        onNavigationReset={() => {
+          const field =
+            unsavedForm()?.querySelector<HTMLElement>("[data-last-field]");
+          navigationBlocker.reset?.();
+          if (field)
+            requestAnimationFrame(() => {
+              if (field.isConnected && document.activeElement === document.body)
+                field.focus();
+            });
+        }}
         draftRecovery={draftRecovery}
         onNavigationProceed={() => {
           // Discarding the edits to leave discards their kept copy too.

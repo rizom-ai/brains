@@ -197,6 +197,224 @@ it("distinguishes rapid renders through comparison, review and mixed results", a
   ]);
 });
 
+it("appends uses for one file without losing selections, focus, or an earlier draft review", async () => {
+  const first = crypto.randomUUID();
+  const second = crypto.randomUUID();
+  const draft = crypto.randomUUID();
+  const file = {
+    id: "old",
+    title: "Report",
+    format: "PDF",
+    created: "2026-01-01T10:00:00.010Z",
+  };
+  const newer = { ...file, id: "new", created: "2026-01-01T10:00:00.100Z" };
+  const note = (
+    id: string,
+  ): { id: string; title: string; entityType: string } => ({
+    id,
+    title: id,
+    entityType: "note",
+  });
+  const requests: unknown[] = [];
+  await render(async (_, init) => {
+    if (init?.method !== "POST")
+      return Response.json({
+        copies: [
+          {
+            ticket: crypto.randomUUID(),
+            older: { ...file, id: "unused", title: "Unused" },
+            newer: { ...newer, id: "kept", title: "Kept" },
+          },
+        ],
+        attempts: [],
+        more: false,
+        protected: [
+          {
+            file,
+            uses: ["a", "b", "c", "d", "e"].map(note),
+            moreTicket: first,
+          },
+          {
+            file: { ...file, id: "other", title: "Minutes" },
+            uses: [note("other")],
+          },
+        ],
+      });
+    requests.push(JSON.parse(String(init.body)));
+    return Response.json(
+      requests.length === 1
+        ? {
+            file,
+            newer,
+            uses: [
+              {
+                entityType: "social-post",
+                id: "launch",
+                title: "Launch",
+                replaceTicket: draft,
+              },
+            ],
+            moreTicket: second,
+          }
+        : { file, uses: [note("z")] },
+    );
+  });
+  const select = container.querySelector<HTMLInputElement>("input");
+  if (!select) throw new Error("Missing selection");
+  await click(select);
+  await click(button("See where used"));
+  const load = button("Show more uses");
+  expect(load.getAttribute("aria-label")).toContain("Report");
+  load.focus();
+  await click(load);
+  expect(document.activeElement?.textContent).toContain("Launch");
+  await click(button("Show more uses"));
+  await click(button("Hide uses"));
+  await click(button("See where used"));
+  expect(select.checked).toBe(true);
+  expect(container.textContent).not.toContain("Show more uses");
+  expect(
+    [...container.querySelectorAll("li a")].map((a) => a.textContent),
+  ).toEqual(
+    ["a", "b", "c", "d", "e", "Launch", "z", "other"].map(
+      (title) => `${title} ↗`,
+    ),
+  );
+  await click(button("Use newer copy"));
+  const dialog = document.querySelector('[role="alertdialog"]');
+  expect(dialog?.textContent).toContain("Report (old)");
+  expect(dialog?.textContent).toContain("Report (new)");
+  await click(button("Cancel"));
+  expect(requests).toEqual([
+    { action: "more-uses", ticket: first },
+    { action: "more-uses", ticket: second },
+  ]);
+});
+
+it("ignores a cancelled page, retries a failed read and offers refresh for an expired review", async () => {
+  const ticket = crypto.randomUUID();
+  const file = {
+    id: "v1",
+    title: "Report",
+    format: "PDF",
+    created: "2026-01-01T10:00:00Z",
+  };
+  const pending = Promise.withResolvers<Response>();
+  let reads = 0;
+  let loads = 0;
+  await render(async (_, init) => {
+    if (init?.method !== "POST") {
+      reads++;
+      return Response.json({
+        copies: [],
+        attempts: [],
+        more: false,
+        protected:
+          reads === 1
+            ? [
+                {
+                  file,
+                  uses: [{ entityType: "note", id: "one", title: "First use" }],
+                  moreTicket: ticket,
+                },
+              ]
+            : [],
+      });
+    }
+    loads++;
+    if (loads === 1) return pending.promise;
+    return Response.json(
+      { error: "Private detail" },
+      { status: loads === 2 ? 503 : 409 },
+    );
+  });
+  await click(button("See where used"));
+  await click(button("Show more uses"));
+  await click(button("Loading uses"));
+  expect(loads).toBe(1);
+  await click(button("Hide uses"));
+  await act(async () =>
+    pending.resolve(
+      Response.json({
+        file,
+        uses: [{ entityType: "note", id: "late", title: "Stale use" }],
+      }),
+    ),
+  );
+  await click(button("See where used"));
+  expect(container.textContent).not.toContain("Stale use");
+  await click(button("Show more uses"));
+  expect(container.textContent).toContain("Couldn’t check more uses");
+  expect(container.textContent).toContain("First use");
+  expect(container.textContent).not.toContain("Private detail");
+  await click(button("Show more uses"));
+  expect(container.textContent).toContain("out of date");
+  await click(button("Refresh cleanup"));
+  expect(reads).toBe(2);
+  expect(container.textContent).toContain("Nothing to clean up");
+});
+
+it("compares both attachments and updates only the selected draft after confirmation", async () => {
+  const ticket = crypto.randomUUID();
+  const file = {
+    id: "v1",
+    title: "Report",
+    format: "PDF",
+    created: "2026-01-01T10:00:00Z",
+  };
+  const newer = { ...file, id: "v2", created: "2026-01-01T10:00:01Z" };
+  const sent: unknown[] = [];
+  await render(async (_, init) => {
+    if (init?.method === "POST") {
+      sent.push(JSON.parse(String(init.body)));
+      return Response.json({ status: "updated" });
+    }
+    return Response.json({
+      copies: [],
+      attempts: [],
+      more: false,
+      protected: [
+        {
+          file,
+          newer,
+          uses: [
+            { entityType: "social-post", id: "live", title: "Published" },
+            {
+              entityType: "social-post",
+              id: "launch",
+              title: "Launch",
+              replaceTicket: ticket,
+            },
+          ],
+        },
+      ],
+    });
+  });
+  await click(button("See where used"));
+  expect(
+    container.querySelectorAll('[aria-label^="Use newer copy"]').length,
+  ).toBe(1);
+  const trigger = button("Use newer copy");
+  await click(trigger);
+  const dialog = document.querySelector('[role="alertdialog"]');
+  expect(dialog?.textContent).toContain("Launch (launch)");
+  expect(dialog?.textContent).toContain("Both files stay");
+  expect(
+    [...document.querySelectorAll('[role="alertdialog"] a')].map((a) =>
+      a.getAttribute("href"),
+    ),
+  ).toEqual(["/studio/documents?id=v1", "/studio/documents?id=v2"]);
+  await click(button("Cancel"));
+  await expectFocusAfterClose(trigger);
+  expect(sent).toEqual([]);
+  await click(trigger);
+  await click(button("Update draft"));
+  expect(sent).toEqual([
+    { action: "replace-attachment", ticket, confirmed: true },
+  ]);
+  expect(container.textContent).toContain("Updated Launch (launch)");
+});
+
 it("keeps retry and removal exclusive and ignores a cancelled preview that arrives late", async () => {
   const ticket = crypto.randomUUID();
   const pending = Promise.withResolvers<Response>();

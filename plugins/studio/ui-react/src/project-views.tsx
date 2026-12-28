@@ -50,7 +50,7 @@ export function ProjectViews({
     ...(board
       ? [
           {
-            label: "Board",
+            label: "Tasks",
             open: (): void =>
               select(board.id, {
                 projectScope: project.id,

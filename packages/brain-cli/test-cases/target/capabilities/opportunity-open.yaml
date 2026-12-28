@@ -1,0 +1,27 @@
+id: capabilities-opportunity-open
+name: Show opportunities, or answer a question about them
+description: Tests that asking to see opportunities in Chat hands Studio the page to show, and that a question about them does not.
+type: multi_turn
+tags: [recipe-capabilities]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: How many opportunities are we waiting to hear about?
+    successCriteria:
+      expectedTools:
+        - toolName: opportunity-agenda_list
+          argsContain: { present: true }
+          shouldBeCalled: false
+  - userMessage: Show our opportunities
+    successCriteria:
+      expectedTools:
+        - toolName: opportunity-agenda_list
+          argsContain: { present: true }
+      responseCriteria:
+        - "Does not claim that the page on screen opened, moved or was changed. Naming the opportunities, or the board they asked for, is fine."
+  - userMessage: Only the grants, as a board
+    successCriteria:
+      expectedTools:
+        - toolName: opportunity-agenda_list
+          argsContain: { present: true, view: board, lens: grants }
+successCriteria: {}
+efficiency: { maxToolCalls: 8 }

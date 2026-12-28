@@ -11,14 +11,16 @@ import {
   CLEANUP_PAGE_SIZE,
   type CleanupCopy,
   type CleanupPage,
+  type CleanupUses,
 } from "./cleanup-contract";
 import { originalRefinement, canRetryRefine } from "./cleanup-retry";
+import { updatedDraft, type DraftVersion } from "./cleanup-draft";
 import { entityTypeLabels } from "./config";
 import { storedFormat } from "./document-file";
 import { canPerformEntityAction } from "./editor-access";
 import type { StudioRequestAccess } from "./editor-contracts";
 import { entityDisplayTitle } from "./entity-display-title";
-import type { StudioContext } from "./studio-context";
+import type { ArtifactReview, StudioContext } from "./studio-context";
 
 export { STUDIO_CLEANUP_WORKSPACE_ID };
 
@@ -38,8 +40,6 @@ export function createStudioCleanupWorkspace(): StudioWorkspaceRegistration {
   };
 }
 
-type Review = NonNullable<Awaited<ReturnType<StudioContext["reviewArtifact"]>>>;
-export type Removable = Exclude<Review, { kind: "used" }>;
 export interface Candidate {
   entityType: string;
   id: string;
@@ -149,13 +149,25 @@ async function* candidates(
   }
 }
 
+type UsedCopy = Extract<ArtifactReview, { kind: "used" }>;
+export type ReviewTarget =
+  | { kind: "replace"; draft: DraftVersion }
+  | { kind: "uses"; after: UsedCopy["uses"][number] };
+export type IssueTicket = (
+  candidate: Candidate,
+  review: ArtifactReview,
+  target?: ReviewTarget,
+) => string;
+
 export async function inspectCandidate(
   context: StudioContext,
   access: StudioRequestAccess,
   candidate: Candidate,
-): Promise<Review | null> {
+  usesAfter?: UsedCopy["uses"][number],
+): Promise<ArtifactReview | null> {
   const review = await context.reviewArtifact({
     ...candidate,
+    ...(usesAfter && { usesAfter }),
     visibilityScope: access.visibilityScope,
   });
   if (!review || review.kind === "failed") return review;
@@ -176,12 +188,67 @@ export async function inspectCandidate(
   return review;
 }
 
+export async function cleanupUses(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  candidate: Candidate,
+  review: UsedCopy,
+  issue: IssueTicket,
+): Promise<CleanupUses> {
+  const uses: CleanupUses["uses"] = [];
+  for (const address of review.uses) {
+    if (!context.entityService.getEntityTypes().includes(address.entityType))
+      continue;
+    const request = {
+      ...address,
+      visibilityScope: access.visibilityScope,
+      source: true,
+    };
+    const snapshot =
+      address.entityType === "social-post"
+        ? await context.getEntityWriteSnapshot(request)
+        : null;
+    const source =
+      snapshot?.entity ?? (await context.entityService.getEntityRaw(request));
+    if (!source) continue;
+    const replaceTicket =
+      snapshot && (await updatedDraft(context, access, source, review))
+        ? issue(candidate, review, {
+            kind: "replace",
+            draft: {
+              id: source.id,
+              created: source.created,
+              revision: snapshot.revision,
+            },
+          })
+        : undefined;
+    uses.push({
+      ...address,
+      title: entityDisplayTitle(context, source) ?? source.id,
+      ...(replaceTicket && { replaceTicket }),
+    });
+  }
+  return {
+    file: file(review.entity),
+    uses,
+    ...(uses.some((use) => use.replaceTicket) && {
+      newer: file(review.replacement.entity),
+    }),
+    ...(review.nextAfter && {
+      moreTicket: issue(candidate, review, {
+        kind: "uses",
+        after: review.nextAfter,
+      }),
+    }),
+  };
+}
+
 export async function cleanupPage(
   context: StudioContext,
   access: StudioRequestAccess,
   offset: number,
   signal: AbortSignal,
-  issue: (candidate: Candidate, review: Removable) => string,
+  issue: IssueTicket,
 ): Promise<CleanupPage> {
   const page: CleanupPage = {
     copies: [],
@@ -201,24 +268,9 @@ export async function cleanupPage(
     }
     const { entity } = review;
     if (review.kind === "used") {
-      const uses = [];
-      for (const address of review.uses) {
-        if (
-          !context.entityService.getEntityTypes().includes(address.entityType)
-        )
-          continue;
-        const source = await context.entityService.getEntityRaw({
-          ...address,
-          visibilityScope: access.visibilityScope,
-          source: true,
-        });
-        if (source)
-          uses.push({
-            ...address,
-            title: entityDisplayTitle(context, source) ?? source.id,
-          });
-      }
-      page.protected.push({ file: file(entity), uses });
+      page.protected.push(
+        await cleanupUses(context, access, candidate, review, issue),
+      );
     } else if (review.kind === "failed") {
       if (entity.entityType === "refined-note")
         jobs ??= await context.recentRefinements();

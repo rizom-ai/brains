@@ -11,7 +11,7 @@ import { editorClassName as css } from "./studio-editor.styles";
 const labels = {
   cycle: "Circular link · check the plan",
   unknown: "Missing or dropped prerequisite",
-  sequence: "A prerequisite is due later than this card",
+  sequence: "A prerequisite is due later than this task",
   blocked: "A prerequisite is blocked",
   waiting: "Waiting on earlier work",
   limited: "Long dependency chain · review manually",
@@ -50,7 +50,7 @@ function Steps({
     <div className={css("", s.stack)}>
       <strong>Deadline signals · {atRisk.length}</strong>
       <p className={css("", s.small)}>
-        A prerequisite is due later, or the card is due within seven days and is
+        A prerequisite is due later, or the task is due within seven days and is
         blocked, waiting or unchanged for a week. These are warnings, not
         predictions of failure.
       </p>
@@ -113,7 +113,7 @@ function Steps({
       <strong>Project memory · {memory.length}</strong>
       <p className={css("", s.small)}>
         Current decisions and lessons in this project. Only explicitly sourced
-        cards are shown as outcomes.
+        tasks are shown as outcomes.
       </p>
       {memory.map(({ record, outcomes }) => (
         <div
@@ -143,7 +143,7 @@ export function Alignment({
       <div className={css("", s.stack)}>
         <p className={css("", s.small)}>
           Use the same milestone across projects for a shared outcome. Only
-          visible, explicitly linked cards count.
+          visible, explicitly linked tasks count.
         </p>
         {goals.map(({ item, briefs, cards }) => {
           const done = cards.filter(
@@ -164,8 +164,8 @@ export function Alignment({
                 {!cards.length
                   ? "No visible linked work · check the plan"
                   : done === cards.length
-                    ? "All linked cards done · check acceptance"
-                    : `${done} of ${cards.length} linked cards done`}
+                    ? "All linked tasks done · check acceptance"
+                    : `${done} of ${cards.length} linked tasks done`}
               </p>
             </div>
           );

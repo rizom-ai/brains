@@ -69,6 +69,31 @@ async function stored(
 }
 
 describe("the action-items Inbox source", () => {
+  it("lists a blocked task added by hand, with nothing to say beside its title", async () => {
+    const context = await brain([]);
+    const metadata: ActionItemMetadata = {
+      origin: "board",
+      capturedAt: "2026-10-10T10:20:00.000Z",
+      status: "blocked",
+    };
+    await context.entityService.createEntity({
+      entity: {
+        id: "roof",
+        entityType: "action-item",
+        visibility: "shared",
+        content: adapter.composeContent(
+          "Action item: Fix the roof",
+          "Fix the roof",
+          metadata,
+        ),
+        metadata,
+      },
+    });
+    const [item] = await new ActionItemInboxSource(context).list();
+    expect(item?.title).toBe("Fix the roof");
+    expect(inboxItemSchema.safeParse(item).success).toBe(true);
+  });
+
   it("lists blocked items only, as valid Inbox items pointing at the card", async () => {
     const context = await brain([
       { id: "venue", text: "Book the venue", status: "blocked" },
@@ -182,7 +207,7 @@ describe("the action-items Inbox source", () => {
       "Invalid action-items inbox action",
     );
     await expect(source.act("invite", "done", admin)).rejects.toThrow(
-      "Action item unavailable",
+      "Task unavailable",
     );
     expect((await stored(context, "invite"))?.status).toBe("doing");
   });

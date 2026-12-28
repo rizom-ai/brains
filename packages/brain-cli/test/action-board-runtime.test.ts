@@ -4,6 +4,7 @@ import { join } from "node:path";
 import conversationMemoryPackage from "@brains/conversation-memory";
 import type { EntityTypeConfig } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
+import { computeContentHash } from "@brains/utils/hash";
 import { createActionBoardPlugins } from "./helpers/action-board-plugins";
 import { runActionBoardScenario } from "./helpers/action-board-scenario";
 import {
@@ -85,6 +86,16 @@ function inOnePage(key: string, value: unknown): unknown {
   if (key === "blocks" && blocks.success) {
     const moves = blocks.data.filter(({ id }) => id === "card-moves");
     if (blocks.data.some(({ id }) => id === "card-facts")) {
+      // The form now binds an append to the notes in this captured card.
+      const notes = blocks.data.find(({ id }) => id === "card-notes");
+      const note = blocks.data.find(({ id }) => id === "card-note");
+      if (note && notes) {
+        const line = z.string().parse(notes["text"]);
+        note["input"] = {
+          ...z.looseObject({ id: z.string() }).parse(note["input"]),
+          notesRevision: computeContentHash(`- ${line}`),
+        };
+      }
       return blocks.data
         .filter(({ id }) => id !== "card-moves")
         .flatMap((block) =>
@@ -114,11 +125,21 @@ function expectedAnswer(name: string, answer: unknown): unknown {
     return [
       {
         kind: "track-as-action-item",
-        label: "Track as action item",
+        label: "Track as a task",
         href: "/studio/workspaces/action-board%3Aboard?trackSource=contact-requests&trackType=contact-request&trackId=req-2",
       },
     ];
-  if (!name.startsWith("board")) return answer;
+  if (!name.startsWith("board"))
+    return JSON.parse(
+      JSON.stringify(answer)
+        .replaceAll('"summary":"Board",', "")
+        .replaceAll("This card is now", "This task is now")
+        .replaceAll(
+          "This card is no longer on the board.",
+          "This task is no longer here.",
+        )
+        .replaceAll("is already on the board.", "is already in Tasks."),
+    );
   const expected = z
     .looseObject({
       view: z.looseObject({
@@ -140,7 +161,20 @@ function expectedAnswer(name: string, answer: unknown): unknown {
           .replaceAll(
             "the Library keeps it.",
             "the list keeps it, under Dropped.",
-          ),
+          )
+          // The page is Tasks, and what stands on it are tasks.
+          .replaceAll(
+            "Action items from the team's conversations.",
+            "What has to be done, and who does it.",
+          )
+          .replaceAll('"New card"', '"New task"')
+          .replaceAll('"title":"Board"', '"title":"Tasks"')
+          // Where a task came from is said only when it came from somewhere.
+          .replaceAll(',"Board"]', "]")
+          .replaceAll('"value":"Board"', '"value":"Added by hand"')
+          .replaceAll("card is not here", "task is not here")
+          .replaceAll("Select a card", "Select a task")
+          .replaceAll("Drop this action item?", "Drop this task?"),
         inOnePage,
       ),
     );

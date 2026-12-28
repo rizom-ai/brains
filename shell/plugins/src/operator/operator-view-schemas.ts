@@ -971,6 +971,7 @@ const digestSchema: z.ZodObject<
       >
     >;
     attention: z.ZodOptional<z.ZodNumber>;
+    attentionInInbox: z.ZodOptional<z.ZodString>;
   },
   z.core.$strict
 > = z
@@ -987,6 +988,7 @@ const digestSchema: z.ZodObject<
       )
       .max(4),
     attention: z.number().int().nonnegative().optional(),
+    attentionInInbox: z.string().min(1).max(120).optional(),
   })
   .strict();
 

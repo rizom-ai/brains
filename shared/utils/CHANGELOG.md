@@ -1,5 +1,31 @@
 # @brains/utils
 
+## 0.2.0-alpha.1269
+
+No changes in this release.
+
+## 0.2.0-alpha.1268
+
+No changes in this release.
+
+## 0.2.0-alpha.1267
+
+No changes in this release.
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- [#2068](https://github.com/rizom-ai/brains/pull/2068) [`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Board is now called Tasks, and what stands on it are tasks everywhere: in the menu, on projects, in search, in the Inbox and in the notices the brain posts in a channel. Searching for "board", "kanban" or "cards" still finds the page, and every link to it keeps working. The "Library tools" group is gone from the menu: Tasks, Calendar, Opportunities and Comments are under Home, Memory is with the Library's Insights, and a page a plugin adds is listed with your content under its own name. Chat's Task center is now Background work.
+
+## 0.2.0-alpha.1265
+
+No changes in this release.
+
+## 0.2.0-alpha.1264
+
+No changes in this release.
+
 ## 0.2.0-alpha.1263
 
 No changes in this release.

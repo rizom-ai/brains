@@ -53,6 +53,7 @@ export interface StudioWorkspaceDescriptor {
   opens?: StudioWorkspaceOpens | undefined;
   /** The brain reads what the page shows, so it can be asked about it. */
   asks?: true | undefined;
+  presentTool?: string | undefined;
   entityTypes: string[];
   /** The covered entity types' states and the steps between them. */
   lifecycle?: EntityLifecycle | undefined;

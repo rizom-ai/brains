@@ -715,6 +715,7 @@ export interface RuntimeDashboardDigest {
     readonly tone?: "good" | "warn" | undefined;
   }[];
   readonly attention?: number | undefined;
+  readonly attentionInInbox?: string | undefined;
 }
 
 export interface RuntimeDashboardWidgetData {

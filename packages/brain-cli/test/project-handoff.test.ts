@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import { studioPageContextContract } from "@brains/contracts";
 import { expect, it } from "bun:test";
 import { authServiceOf } from "@brains/auth-service";
 import { createTestDirectory } from "@brains/test-utils";
@@ -296,6 +297,66 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       return response.text();
     };
     expect(await agenda()).toContain("Tender · 1 to take");
+    const filteredAgenda = async (
+      project: string,
+      view = "list",
+      extra = "",
+    ): Promise<Response> =>
+      request(
+        admin,
+        `workspace?${new URLSearchParams({ id: "opportunity-agenda:opportunities", view, project })}${extra}`,
+      );
+    for (const mode of ["list", "board", "agenda"]) {
+      expect(await (await filteredAgenda(value, mode)).text()).toContain(
+        "A differently named grant",
+      );
+      expect(await (await filteredAgenda("Tender", mode)).text()).not.toContain(
+        "A differently named grant",
+      );
+    }
+    expect(
+      (
+        await filteredAgenda(
+          "Tender",
+          "list",
+          "&project=" + encodeURIComponent(value),
+        )
+      ).ok,
+    ).toBe(false);
+    const askBeside = async (
+      role: "admin" | "trusted",
+      level = "admin",
+    ): Promise<unknown> => {
+      const user = (await auth.listUsers()).find(
+        (u) => u.userId === users.get(role),
+      );
+      if (!user) throw new Error("Missing user");
+      const response = await shell.getMessageBus().send({
+        type: studioPageContextContract.name,
+        sender: "web-chat",
+        payload: {
+          page: "opportunity-agenda:opportunities",
+          level,
+          query: { view: "board", project: value },
+          beside: { userId: user.userId, personId: user.personId },
+        },
+      });
+      return z.object({ data: z.unknown() }).parse(response).data;
+    };
+    expect(await askBeside("admin")).toMatchObject({
+      tool: "opportunity-agenda_list",
+      input: { project: value, view: "board" },
+    });
+    expect(await askBeside("trusted")).toBeNull();
+    expect(await askBeside("trusted", "trusted")).toBeNull();
+    const unknown = await filteredAgenda("unknown");
+    expect(unknown.ok).toBe(false);
+    // Whoever asked for a name there is none of is told which there are.
+    expect(await unknown.text()).toContain("Tender");
+    expect((await filteredAgenda("")).ok).toBe(false);
+    expect(
+      (await filteredAgenda("Tender", "list", "&opportunity=offer")).ok,
+    ).toBe(false);
     const take = (cookie: string, project = value): Promise<Response> =>
       request(cookie, "workspace", {
         id: board,
@@ -315,7 +376,19 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       member,
       `workspace?${new URLSearchParams({ id: board, project: value })}`,
     );
-    expect(await filtered.text()).toContain("Review budget");
+    const forTeam = await filtered.text();
+    expect(forTeam).toContain("Review budget");
+    // The offer's next step is a task of this project, for who may read it.
+    const tasks = async (project: string): Promise<string> =>
+      (
+        await request(
+          admin,
+          `workspace?${new URLSearchParams({ id: board, project })}`,
+        )
+      ).text();
+    expect(await tasks(value)).toContain("Review the terms");
+    expect(await tasks("Tender")).not.toContain("Review the terms");
+    expect(forTeam).not.toContain("Review the terms");
     const openBoard = (projectValue: string, card: string): Promise<Response> =>
       request(
         member,
@@ -526,28 +599,29 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       const nav = z
         .object({
           workspaces: z.array(
-            z.object({
-              section: z.string().optional(),
-              opens: z
-                .object({ globalShortcut: z.string().optional() })
-                .optional(),
-            }),
+            z.object({ section: z.string().optional(), label: z.string() }),
           ),
         })
         .parse(await (await request(reader, "types")).json());
       return nav.workspaces
-        .flatMap((w) =>
-          w.section === "library" && w.opens?.globalShortcut
-            ? [w.opens.globalShortcut]
-            : [],
-        )
-        .sort();
+        .filter(({ section }) => section === "home")
+        .map(({ label }) => label);
     };
-    expect(await destinations(member)).toEqual(["Board", "Calendar"]);
-    expect(await destinations(admin)).toEqual([
-      "Board",
+    expect(await destinations(member)).toEqual([
+      "Home",
+      "Projects",
+      "Tasks",
       "Calendar",
-      "Opportunity agenda",
+      "Comments",
+    ]);
+    expect(await destinations(admin)).toEqual([
+      "Home",
+      "Projects",
+      "Tasks",
+      "Calendar",
+      "Opportunities",
+      "Comments",
+      "Inbox",
     ]);
     const calendar = (projectScope?: string): Promise<Response> =>
       request(
@@ -706,6 +780,8 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     expect((await scoped(member, project, presentation)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(200);
     await changeBrief({ phase: "archived" });
+    expect(await askBeside("admin")).toBeNull();
+    expect((await filteredAgenda(value)).ok).toBe(false);
     expect((await scoped(admin, project)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(404);
   } finally {

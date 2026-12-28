@@ -5,12 +5,18 @@ import { inboxWorkspaceQuerySchema } from "../src/schemas";
 function data(
   open: number,
   high: number,
+  sources: [id: string, name: string, open: number][] = [],
 ): Parameters<NonNullable<typeof inboxWorkspace.attention>>[0]["data"] {
   return {
     query: inboxWorkspaceQuerySchema.parse({}),
     snapshot: {
       summary: { open, high },
-      sources: [],
+      sources: sources.map(([sourceId, displayName, count]) => ({
+        source: { sourceId, displayName },
+        open: count,
+        high: 0,
+        available: true,
+      })),
       entries: [],
       errors: [],
       total: open,
@@ -38,6 +44,23 @@ describe("the inbox's attention", () => {
         title: "1 item in your inbox",
         severity: "info",
         action: { label: "Open inbox" },
+      },
+    ]);
+  });
+
+  it("says what is in it, so Home need not list the same things again", () => {
+    expect(
+      inboxWorkspace.attention?.({
+        data: data(3, 1, [
+          ["action-items", "Blocked tasks", 2],
+          ["mail", "Mail", 1],
+          ["cleanup", "Cleanup", 0],
+        ]),
+      }),
+    ).toMatchObject([
+      {
+        detail: "1 is marked urgent. Blocked tasks: 2 · Mail: 1",
+        inboxSources: ["action-items", "mail"],
       },
     ]);
   });

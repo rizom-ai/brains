@@ -29,7 +29,7 @@ export function cardProjects(
   // One malformed import must neither break the Board nor be overwritten.
   if (editing)
     throw new SdkError("invalid_input", {
-      publicMessage: "Repair this card’s project values in the editor first.",
+      publicMessage: "Repair this task’s project values in the editor first.",
     });
   return [];
 }

@@ -136,7 +136,7 @@ describe("the action board's registered surface", () => {
     const { shell } = await installed();
     const inbox = shell.getInboxRegistry();
     inbox.finalize();
-    expect(inbox.getSource("action-items")?.displayName).toBe("Action items");
+    expect(inbox.getSource("action-items")?.displayName).toBe("Blocked tasks");
     const followUps = shell.getInboxFollowUpRegistry();
     followUps.finalize();
     expect(
@@ -152,7 +152,7 @@ describe("the action board's registered surface", () => {
     ).toEqual([
       {
         kind: "track-as-action-item",
-        label: "Track as action item",
+        label: "Track as a task",
         priority: 15,
         mode: "universal",
         permissionLevel: "trusted",
@@ -173,9 +173,8 @@ describe("the action board's registered surface", () => {
     const { registered, withdrawn } = recordStudioWorkspaces(shell);
     for (const plugin of plugins) await plugin.ready?.();
     expect(
-      registered.map(({ id, label, permission, pluginId, section, opens }) => ({
+      registered.map(({ id, label, permission, pluginId, section }) => ({
         section,
-        shortcut: opens?.globalShortcut,
         id,
         label,
         permission,
@@ -184,9 +183,8 @@ describe("the action board's registered surface", () => {
     ).toEqual([
       {
         id: "action-board:board",
-        label: "Board",
-        section: "library",
-        shortcut: "Board",
+        label: "Tasks",
+        section: "home",
         permission: "trusted",
         pluginId: "action-board",
       },
