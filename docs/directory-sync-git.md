@@ -53,6 +53,7 @@ If `git.branch` is another branch than the local history is on, the history move
 
 - The content directory holds a Git repository the brain did not make, such as a vault you keep in Git yourself, or its checkout is on no branch. The brain leaves it alone. The reason is shown under **Content sync**, in `directory-sync_status` (`git.noHistory`) and in the `directory-sync:git-connection` check of `/health/operate`.
 - The content directory contains the brain's own directory (`syncPath: .`).
+- The paths of the brain's directory and of the system's temporary directory are both too long for a Unix socket. Move the brain to a shorter path.
 - `ownerGit` is set and no repository is connected in Studio yet.
 
 ## Connect a private GitHub repository in Studio

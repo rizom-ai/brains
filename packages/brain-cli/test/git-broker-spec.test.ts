@@ -79,6 +79,27 @@ describe("git broker spec", () => {
     ).toBeUndefined();
   });
 
+  it("starts a Brain without a remote where no socket address fits, without history", () => {
+    const deep = join("/", "x".repeat(120));
+    const previous = process.env["TMPDIR"];
+    process.env["TMPDIR"] = join("/", "t".repeat(80));
+    try {
+      expect(
+        resolveGitBrokerSpec(deep, { brain: "brain", bundles: ["core"] }),
+      ).toBeUndefined();
+      // One that asked for a remote still hears from the broker why not.
+      expect(
+        resolveGitBrokerSpec(deep, {
+          brain: "brain",
+          plugins: { "directory-sync": { git: { repo: "example/content" } } },
+        }),
+      ).toBeDefined();
+    } finally {
+      if (previous === undefined) delete process.env["TMPDIR"];
+      else process.env["TMPDIR"] = previous;
+    }
+  });
+
   it("doesn't start an idle broker before Studio connects or displace a deployment remote", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "git-broker-delegation-"));
     const ownerGit = { repositories: ["example/content"] };

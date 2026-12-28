@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve } from "path";
 import { z } from "@brains/utils/zod";
 import {
   gitBrokerRuntimeDir,
+  fitsUnixSocket,
   gitBrokerSocketPath,
   resolveCheckoutPath,
 } from "@brains/directory-sync/broker-paths";
@@ -92,10 +93,13 @@ export function resolveGitBrokerSpec(
   if (pluginConfig.ownerGit !== undefined || !runsDirectorySync(config)) {
     return undefined;
   }
-  // Without a remote nothing asks for a checkout here, so a directory that
-  // cannot be one keeps its files as they are, without history.
+  // Without a remote nothing asks for a checkout here, so a brain whose
+  // directory cannot be one, or whose owner has no address to listen on,
+  // keeps its files as they are, without history.
   const local = checkoutPaths(cwd, pluginConfig.syncPath);
-  return containsRuntime(cwd, local) ? undefined : local;
+  return containsRuntime(cwd, local) || !fitsUnixSocket(local.socketPath)
+    ? undefined
+    : local;
 }
 
 /** Whether a `git` block names a remote, resolved or not. */
