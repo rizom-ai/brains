@@ -748,7 +748,11 @@ describe("WebChatPlugin", () => {
   // Chat beside a page of Studio is told what to read, at the page's filters.
   async function pageTurn(
     page: unknown,
-    viewing?: { page?: string; query: Record<string, string> },
+    viewing?: {
+      page?: string;
+      pageVersion?: string;
+      query: Record<string, string>;
+    },
     ordinary = false,
     shared = false,
   ): Promise<{
@@ -808,8 +812,14 @@ describe("WebChatPlugin", () => {
   it("reads a page beside an ordinary private conversation without a handoff", async () => {
     const query = { project: "River + Voices", view: "board" };
     const { response, agent, asked } = await pageTurn(
-      { label: "Exhibitions", tool: "fixture_read", input: query },
-      { page: "fixture:exhibitions", query },
+      {
+        label: "Exhibitions",
+        tool: "fixture_read",
+        input: query,
+        pageVersion: "a".repeat(64),
+        order: [[{ id: "show-2", title: "Lamps" }, { id: "show-1" }]],
+      },
+      { page: "fixture:exhibitions", query, pageVersion: "a".repeat(64) },
       true,
     );
     expect(response.status).toBe(200);
@@ -817,6 +827,8 @@ describe("WebChatPlugin", () => {
       {
         page: "fixture:exhibitions",
         query,
+        // The one they had on screen, so that Studio can say what stood where.
+        seen: "a".repeat(64),
         level: "trusted",
         beside: {
           userId: trustedPrincipal().userId,
@@ -826,6 +838,56 @@ describe("WebChatPlugin", () => {
     ]);
     expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
       content: expect.stringContaining("River + Voices"),
+    });
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.stringContaining(
+        '[[{"row":1,"id":"show-2","title":"Lamps"},{"row":2,"id":"show-1"}]]',
+      ),
+    });
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.not.stringContaining("changed after they last saw it"),
+    });
+  });
+  it("asks which row they mean when rows moved after they looked", async () => {
+    const { agent } = await pageTurn(
+      {
+        label: "Shows",
+        tool: "fixture_read",
+        input: {},
+        pageVersion: "a".repeat(64),
+        order: [[{ id: "seen" }]],
+        moved: true,
+      },
+      { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
+      true,
+    );
+    const content = agent.chatCalls[0]?.context?.attachments?.[0];
+    expect(content).toMatchObject({
+      content: expect.stringContaining("before they confirm that one by name"),
+    });
+    expect(content).toMatchObject({
+      content: expect.not.stringContaining("changed after they last saw it"),
+    });
+  });
+  it("answers about a page that changed meanwhile, and says so for what is meant by position", async () => {
+    const { response, agent } = await pageTurn(
+      {
+        label: "Shows",
+        tool: "fixture_read",
+        input: {},
+        pageVersion: "b".repeat(64),
+        order: [[{ id: "different" }]],
+      },
+      { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
+      true,
+    );
+    expect(response.status).toBe(200);
+    const content = agent.chatCalls[0]?.context?.attachments?.[0];
+    expect(content).toMatchObject({
+      content: expect.stringContaining("changed after they last saw it"),
+    });
+    expect(content).toMatchObject({
+      content: expect.stringContaining('[[{"row":1,"id":"different"}]]'),
     });
   });
   it("does not let an attached page replace an existing handoff", async () => {

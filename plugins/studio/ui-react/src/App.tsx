@@ -1103,6 +1103,9 @@ export function App(): ReactElement {
         onRetryRead={retryRead}
         declarativeWorkspaceData={declarativeWorkspaceData}
         workspaceQuery={workspaceRequestQuery}
+        pageVersion={
+          workspaceQuery.isError ? undefined : workspaceQuery.data?.pageVersion
+        }
         workspaceProject={
           workspaceQuery.isError ? undefined : workspaceQuery.data?.project
         }

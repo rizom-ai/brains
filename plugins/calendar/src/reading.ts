@@ -38,17 +38,35 @@ type ShowSchema = z.ZodEnum<{ events: "events"; deadlines: "deadlines" }>;
 /** One half of what the calendar holds; both when left out. */
 export const showSchema: ShowSchema = z.enum(["events", "deadlines"]);
 
-type ListInputSchema = z.ZodObject<{
-  month: z.ZodOptional<
-    z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"this">]>
-  >;
-  from: z.ZodOptional<typeof moment>;
-  to: z.ZodOptional<typeof moment>;
-  event: z.ZodOptional<z.ZodString>;
-  show: z.ZodOptional<ShowSchema>;
-  limit: z.ZodOptional<z.ZodNumber>;
-}>;
-export const listInput: ListInputSchema = z.object({
+const perspective: z.ZodEnum<{ month: "month"; list: "list" }> = z.enum([
+  "month",
+  "list",
+]);
+type ListInputSchema = z.ZodObject<
+  {
+    view: z.ZodOptional<typeof perspective>;
+    present: z.ZodOptional<z.ZodBoolean>;
+    month: z.ZodOptional<
+      z.ZodUnion<readonly [z.ZodString, z.ZodLiteral<"this">]>
+    >;
+    from: z.ZodOptional<typeof moment>;
+    to: z.ZodOptional<typeof moment>;
+    event: z.ZodOptional<z.ZodString>;
+    show: z.ZodOptional<ShowSchema>;
+    limit: z.ZodOptional<z.ZodNumber>;
+  },
+  z.core.$strict
+>;
+export const listInput: ListInputSchema = z.strictObject({
+  view: perspective
+    .optional()
+    .describe("The Calendar grid (month) or chronological list."),
+  present: z
+    .boolean()
+    .optional()
+    .describe(
+      "True when they ask to open, show, see, narrow, widen or switch the calendar, or to go to another month ('show the calendar', 'April's deadlines', 'go to March', 'only the deadlines', 'as a list', 'everything again'): Studio then shows this month on the Calendar page, or offers a link to it. Give month, view and show as the whole selection: repeat what stays, leave out what they drop. No from, to or event with it. Then answer with the facts in a sentence, not a list, and say nothing about the page or view itself. Absent for a question, such as what is planned, how many or when.",
+    ),
   month: z
     .union([monthSchema, z.literal("this")])
     .optional()
@@ -75,7 +93,7 @@ export const listInput: ListInputSchema = z.object({
   show: showSchema
     .optional()
     .describe(
-      "Only the events, or only the deadlines and other due days of cards, opportunities and the rest. Both when left out.",
+      "Only the events, or only the deadlines and other due days of cards, opportunities and the rest. Leave it out for both, as for everything.",
     ),
   limit: z.number().int().min(1).max(500).optional(),
 });
@@ -104,17 +122,33 @@ export const calendarSummarySchema: CalendarSummarySchema = z.object({
   checkedAt: z.string().optional(),
 });
 
+const pageView: z.ZodObject<
+  { query: z.ZodRecord<z.ZodString, z.ZodString>; total: z.ZodNumber },
+  z.core.$strict
+> = z.strictObject({
+  query: z.record(z.string(), z.string()),
+  total: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Occurrences plus dated entries in the month before preview limits. Not a count of undated records.",
+    ),
+});
 type ListOutputSchema = z.ZodObject<{
+  pageView: z.ZodOptional<typeof pageView>;
   timezone: z.ZodString;
   from: z.ZodString;
   to: z.ZodString;
   events: z.ZodArray<typeof agendaItemSchema>;
   dates: z.ZodArray<typeof datedEntrySchema>;
   more: z.ZodBoolean;
+  incomplete: z.ZodOptional<z.ZodLiteral<true>>;
   calendars: z.ZodArray<CalendarSummarySchema>;
   open: z.ZodOptional<typeof openedEventSchema>;
 }>;
 export const listOutput: ListOutputSchema = z.object({
+  pageView: pageView.optional(),
   timezone: z.string().describe("The zone days and clock times are given in"),
   from: z.string(),
   to: z.string(),
@@ -125,6 +159,12 @@ export const listOutput: ListOutputSchema = z.object({
       "Days other entries wait for in the window: when a card is due, an opportunity's deadline, a milestone. They take no time of day and are no events",
     ),
   more: z.boolean().describe("Whether the window holds more than was listed"),
+  incomplete: z
+    .literal(true)
+    .optional()
+    .describe(
+      "Something could not be read, so every count here is a minimum: say so. calendars names one that failed.",
+    ),
   calendars: z.array(calendarSummarySchema),
   open: openedEventSchema.optional().describe("The event asked for, whole"),
 });
@@ -200,7 +240,21 @@ export async function listingOf(
   timezone: string,
   now: Date,
 ): Promise<CalendarListing> {
-  const { from, to } = windowOf(input, timezone, now);
+  if (
+    input.present &&
+    (input.from !== undefined ||
+      input.to !== undefined ||
+      input.event !== undefined)
+  )
+    throw new SdkError("invalid_input", {
+      publicMessage:
+        "The page shows a whole month: give month, without from, to or event.",
+    });
+  const { from, to } = windowOf(
+    input.present ? { ...input, month: input.month ?? "this" } : input,
+    timezone,
+    now,
+  );
   const events =
     input.show === "deadlines"
       ? []
@@ -219,13 +273,30 @@ export async function listingOf(
           dayIn(now, timezone),
         );
   const limit = input.limit ?? DEFAULT_LIMIT;
+  const incomplete =
+    dates.more ||
+    (input.show !== "deadlines" &&
+      sources.some(
+        (source) => source.incomplete === true || source.error !== undefined,
+      ));
   return {
+    ...(input.present && {
+      pageView: {
+        query: {
+          month: dayIn(from, timezone).slice(0, 7),
+          view: input.view ?? "month",
+          ...(input.show && { show: input.show }),
+        },
+        total: events.length + dates.entries.length,
+      },
+    }),
     timezone,
     from: from.toISOString(),
     to: to.toISOString(),
     events: events.slice(0, limit),
     dates: dates.entries.slice(0, limit),
-    more: events.length > limit || dates.more || dates.entries.length > limit,
+    more: events.length > limit || incomplete || dates.entries.length > limit,
+    ...(incomplete && { incomplete }),
     calendars: sources.map((source) => ({
       id: source.id,
       name: source.name,

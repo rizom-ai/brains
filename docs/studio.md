@@ -435,6 +435,12 @@ Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an 
 
 ## Workspaces in chat
 
+In private Studio Chat, try “Show my tasks as a board” or “Show April’s deadlines on the Calendar.” The same pages open beside your conversation, one at a time: ask for the other and it takes the place of the first. Use **Ask** on the page or keep talking in Chat. “Which are blocked?” asks a question; “Show the blocked tasks as a list” changes the view. Search, a status and due order are the list’s; the board shows its columns. Switching to due order keeps undated cards at the end. The Calendar counts occurrences and dated entries in the requested month, not undated records. A deadline stays linked to its source and never reserves time. If a calendar could not be read, the page still opens, and the brain says that its counts are a minimum. On smaller screens choose **Open Tasks** or **Open Calendar** and return with **Back to Chat**.
+
+You can say “the first one”, “those” or “the last in To do”: the brain knows the order in which you see its first 40 rows. Name the column or day if more than one could fit. When something moved a moment ago, or a row is gone, the brain names the one it takes you to mean and asks before it changes anything.
+
+Type **Go back** by itself in private Chat to return to the previous view in this tab. From the first view it closes the page. In a private page Ask, it returns to the preceding filters while that panel is open. This only moves the page: it never undoes a change to a record, posts a message or runs an approval. Browser Back still works independently.
+
 The brain's agent reads and works the same workspaces Studio shows, for whoever it is talking to and at the level the brain gives them, through two tools. That includes a chat speaker who has not linked an account and a local client over MCP stdio, as with every other tool; an action records them as its doer. They belong to the brain, not to Studio, so a brain without Studio, such as a core-only one, has them too:
 
 - `workspace_read` lists the workspaces the person may open. For one workspace, it returns that workspace's data, the filters it takes and the actions the person may run on it.

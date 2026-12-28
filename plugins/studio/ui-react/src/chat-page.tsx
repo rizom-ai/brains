@@ -53,6 +53,8 @@ interface Place {
   principal: string;
   session: string;
   target: ChatPageTarget;
+  /** The visit it took the place of, for "Go back". */
+  previous?: string;
 }
 
 /** Only a random visit key travels through browser history. Restoring it never restores data or authorizes a read. */
@@ -69,7 +71,11 @@ export function useChatPage(
   hidesList: boolean;
   hideThread: boolean;
   blocked: boolean;
-  viewing: { page: string; query: Record<string, string> } | undefined;
+  /** Returns to the view before this one, and says whether it could. */
+  goBack: () => boolean;
+  viewing:
+    | { page: string; query: Record<string, string>; pageVersion?: string }
+    | undefined;
   onPageRead: ((session: string, results: PageResults) => void) | undefined;
 } {
   const api = useStudioApi();
@@ -132,7 +138,7 @@ export function useChatPage(
       });
       if (result.id !== provider.id || principal !== studioPrincipalId())
         throw new ApiError(403, "Page changed");
-      return result.data;
+      return { ...result.data, pageVersion: result.pageVersion };
     },
   });
   const data = isWithdrawn(read.error) ? undefined : read.data;
@@ -165,7 +171,12 @@ export function useChatPage(
       return;
     }
     const key = crypto.randomUUID();
-    places.current.set(key, { session: props.sessionId, principal, target });
+    places.current.set(key, {
+      session: props.sessionId,
+      principal,
+      target,
+      ...(current && visit && { previous: visit }),
+    });
     if (places.current.size > 40) {
       const first = places.current.keys().next().value;
       if (first) places.current.delete(first);
@@ -180,6 +191,31 @@ export function useChatPage(
       frame.current?.querySelectorAll<HTMLInputElement>("input[type=search]") ??
         [],
     ).some((field) => field.value !== field.defaultValue);
+  function goBack(): boolean {
+    if (
+      !current ||
+      !place ||
+      !principal ||
+      principal !== studioPrincipalId() ||
+      !props.sessionId ||
+      here.current.visit !== visit ||
+      editing()
+    )
+      return false;
+    const { previous } = place;
+    const prior = previous ? places.current.get(previous) : undefined;
+    if (
+      previous &&
+      (prior?.principal !== principal || prior.session !== props.sessionId)
+    )
+      return false;
+    revision.current++;
+    const base = studioChatWorkspacePath(props.studioBasePath, props.sessionId);
+    props.navigate(previous ? `${base}&panel=${previous}` : base, {
+      preserveWork: true,
+    });
+    return true;
+  }
   const started = revision.current;
   const onPageRead = (id: string, results: PageResults): void => {
     if (
@@ -191,7 +227,7 @@ export function useChatPage(
       (!here.current.active && props.sessionId !== null)
     )
       return;
-    const target = chatPageTarget(props.workspaces, results, current);
+    const target = chatPageTarget(props.workspaces, results);
     if (!target) return;
     // What the person did on the page meanwhile wins; the view is offered then.
     const unmoved =
@@ -235,7 +271,7 @@ export function useChatPage(
           }}
         >
           Open {proposed.label}
-          {visible ? " view" : ""}
+          {current?.id === proposed.id ? " view" : ""}
         </Button>
         {held && (
           <p role="status" {...stylex.props(styles.held)}>
@@ -328,7 +364,14 @@ export function useChatPage(
     hidesList: visible && !listed,
     hideThread: visible && narrow && (listed || !showChat),
     blocked,
-    viewing: current ? { page: current.id, query: current.query } : undefined,
+    goBack,
+    viewing: current
+      ? {
+          page: current.id,
+          query: current.query,
+          ...(data?.pageVersion && { pageVersion: data.pageVersion }),
+        }
+      : undefined,
     onPageRead:
       !blocked && eligible && (active || !props.sessionId)
         ? onPageRead
