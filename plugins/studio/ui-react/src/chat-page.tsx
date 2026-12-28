@@ -238,7 +238,9 @@ export function useChatPage(
           {visible ? " view" : ""}
         </Button>
         {held && (
-          <p role="status">Save or close your text on the page first.</p>
+          <p role="status" {...stylex.props(styles.held)}>
+            Save or close your text on the page first.
+          </p>
         )}
       </>
     ) : null;
@@ -321,7 +323,7 @@ export function useChatPage(
     ) : null);
   return {
     page,
-    notice,
+    notice: notice && <div {...stylex.props(styles.notice)}>{notice}</div>,
     showPage: visible,
     hidesList: visible && !listed,
     hideThread: visible && narrow && (listed || !showChat),
