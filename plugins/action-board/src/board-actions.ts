@@ -443,25 +443,56 @@ export const createInProject: ActionDefinition<
   confirmation: { kind: "prepared" },
 });
 
-export const readInput: z.ZodObject<{
-  project: z.ZodOptional<z.ZodString>;
-  assigned: z.ZodOptional<z.ZodLiteral<"me">>;
-  status: z.ZodOptional<
-    z.ZodEnum<{
-      open: "open";
-      doing: "doing";
-      blocked: "blocked";
-      done: "done";
-      dropped: "dropped";
-    }>
-  >;
-  q: z.ZodOptional<z.ZodString>;
-  card: z.ZodOptional<z.ZodString>;
-}> = z.object({
-  project: projectValue
+export const readInput: z.ZodObject<
+  {
+    view: z.ZodOptional<z.ZodEnum<{ board: "board"; list: "list" }>>;
+    sort: z.ZodOptional<z.ZodLiteral<"due">>;
+    present: z.ZodOptional<z.ZodBoolean>;
+    projectKey: z.ZodOptional<z.ZodString>;
+    project: z.ZodOptional<z.ZodString>;
+    assigned: z.ZodOptional<z.ZodLiteral<"me">>;
+    status: z.ZodOptional<
+      z.ZodEnum<{
+        open: "open";
+        doing: "doing";
+        blocked: "blocked";
+        done: "done";
+        dropped: "dropped";
+      }>
+    >;
+    q: z.ZodOptional<z.ZodString>;
+    card: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  view: z
+    .enum(["board", "list"])
     .optional()
     .describe(
-      "Only for a known project value. Never infer it from a title or channel. Omit to find a card across the Board.",
+      "The columns (board), or a list, which alone takes q, status and sort. The board when left out, unless one of those is given.",
+    ),
+  sort: z
+    .literal("due")
+    .optional()
+    .describe("List by earliest due date, undated cards last."),
+  present: z
+    .boolean()
+    .optional()
+    .describe(
+      "True when they ask to open, show, see, list, narrow, widen, sort or switch tasks ('show my tasks', 'the tasks for River Voices', 'only the blocked ones', 'as a board', 'due first', 'all of them again'): Studio then shows this selection on the Tasks page, or offers a link to it. The other fields are the whole selection: repeat every filter that stays, leave out one they drop. Then answer with the facts in a sentence, not a list, and say nothing about the page or view itself. Absent for a question about them, such as how many, which, who or when, to find a task to change, and with card.",
+    ),
+  projectKey: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Only as the open page gives it. Otherwise leave it out: it is not a project's name or id.",
+    ),
+  project: projectValue
+    .min(1)
+    .optional()
+    .describe(
+      "Only the tasks of this project, by the name they gave. Never infer it from a title or channel. Omit to find a card across the Board, and for all projects.",
     ),
   assigned: z
     .literal("me")
@@ -488,24 +519,46 @@ export const readInput: z.ZodObject<{
 const cardRef: z.ZodObject<Pick<typeof cardSchema.shape, "id" | "title">> =
   cardSchema.pick({ id: true, title: true });
 
+/** Tasks and next steps are two lists here and one on the page. */
+const pageRow: z.ZodOptional<z.ZodNumber> = z
+  .number()
+  .int()
+  .positive()
+  .optional()
+  .describe(
+    "Which row of the page it is, tasks and next steps counted together: 1 is the first. On the board, in its own column.",
+  );
 /** A card as it is listed, with the version a change of it names. */
 const listedCardSchema: z.ZodObject<
-  (typeof cardSchema)["shape"] & { revision: z.ZodString }
-> = z.object({ ...cardSchema.shape, revision: z.string() });
+  { row: typeof pageRow } & (typeof cardSchema)["shape"] & {
+      revision: z.ZodString;
+    }
+> = z.object({ row: pageRow, ...cardSchema.shape, revision: z.string() });
 /** Work another entry waits for: that entry's own, so no card. */
 const listedStepSchema: z.ZodObject<{
+  row: typeof pageRow;
   nextStep: z.ZodString;
   entityType: z.ZodString;
   entityId: z.ZodString;
   title: z.ZodString;
 }> = z.object({
+  row: pageRow,
   nextStep: z.string(),
   entityType: z.string(),
   entityId: z.string(),
   title: z.string(),
 });
 
+const pageView: z.ZodObject<
+  { query: z.ZodRecord<z.ZodString, z.ZodString>; total: z.ZodNumber },
+  z.core.$strict
+> = z.strictObject({
+  query: z.record(z.string(), z.string()),
+  total: z.number().int().nonnegative(),
+});
 export const readOutput: z.ZodObject<{
+  pageView: z.ZodOptional<typeof pageView>;
+  total: z.ZodNumber;
   cards: z.ZodArray<typeof listedCardSchema>;
   nextSteps: z.ZodOptional<z.ZodArray<typeof listedStepSchema>>;
   sameSourceDoneCardsWithNotes: z.ZodOptional<z.ZodArray<typeof cardRef>>;
@@ -513,6 +566,14 @@ export const readOutput: z.ZodObject<{
   you: z.ZodOptional<z.ZodString>;
   open: z.ZodOptional<typeof openCardSchema>;
 }> = z.object({
+  total: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Matching tasks, including entry next steps, before display limits. Both lists can be previews.",
+    ),
+  pageView: pageView.optional(),
   cards: z.array(listedCardSchema),
   /** To do as well, but for the entry each belongs to: change it there. */
   nextSteps: z.array(listedStepSchema).optional(),

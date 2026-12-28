@@ -72,6 +72,7 @@ export interface StudioAppViewProps {
   declarativeWorkspaceData: RuntimeStudioWorkspaceData | null;
   workspaceQuery: StudioWorkspaceQuery;
   workspaceProject?: LibraryProject | undefined;
+  pageVersion?: string | undefined;
   entityType: string | null;
   entities: EntitySummary[] | null;
   folders: EntityFolder[];
