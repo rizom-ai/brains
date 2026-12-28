@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { EntityRegistry, EntityService } from "@brains/entity-service";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import {
   createMockShell,
   createServicePluginContext,
   recordStudioWorkspaces,
+  registerAll,
 } from "@brains/plugins/test";
 import type {
   StudioWorkspaceActor,
@@ -21,6 +22,7 @@ import {
   type ActionItemMetadata,
   type ActionItemStatus,
 } from "@brains/action-items";
+import { createBoardHandlers } from "../src/board-handlers";
 import { registerBoardWorkspace } from "../src/board-workspace";
 import { boardContextFor, createActionBoardPlugins } from "./board-plugins";
 import {
@@ -88,6 +90,7 @@ afterEach(async () => {
 });
 
 interface Brain {
+  handlers: ReturnType<typeof createBoardHandlers>;
   service: EntityService;
   registration: StudioWorkspaceRegistration;
 }
@@ -210,7 +213,15 @@ async function brain(
   });
   const registration = registered.at(-1);
   if (!registration) throw new Error("Board was not registered");
-  return { service, registration };
+  return {
+    service,
+    registration,
+    handlers: createBoardHandlers(boardContextFor(boardContext), {
+      projectGrouping: key,
+      visibility: "shared",
+      projectPages: true,
+    }),
+  };
 }
 
 const blockSchema = z.looseObject({ type: z.string(), id: z.string() });
@@ -604,6 +615,19 @@ describe("projects on the Board", () => {
     expect(all["open"]).toContain("Water the plants");
   });
 
+  it("refuses an incomplete project instead of reporting a partial total", async () => {
+    const { service, registration } = await brain(CARDS);
+    const read = service.queryGroupingMembers.bind(service);
+    spyOn(service, "queryGroupingMembers").mockImplementation(
+      async (request) => {
+        const result = await read(request);
+        return { ...result, total: result.total + 1 };
+      },
+    );
+    await expect(
+      registration.dataProvider(niels, { project: "Hub" }),
+    ).rejects.toThrow();
+  });
   it("counts every card of a column, though Done shows only the latest, and leads to the rest", async () => {
     const finished = Array.from({ length: 26 }, (_, index) => ({
       id: `done-${index}`,
@@ -665,7 +689,22 @@ describe("projects on the Board", () => {
   });
 
   it("is a project's own tab without naming, picking or linking to that project again", async () => {
-    const { registration } = await brain(CARDS, { brief: "Hub" });
+    const { registration, handlers } = await brain(CARDS, { brief: "Hub" });
+    const within = { project: "Hub", projectKey: "projects" };
+    const read = await handlers.read(
+      {
+        actor: { id: "u-niels" },
+        ref: niels.actor,
+        permission: "trusted",
+        isAnchor: false,
+      },
+      { ...within, status: "blocked", present: true },
+    );
+    expect(read.pageView?.query).toEqual({
+      ...within,
+      status: "blocked",
+      view: "list",
+    });
     const tab = await blocks(registration, {
       project: "Hub",
       projectKey: "projects",
@@ -933,12 +972,46 @@ describe("projects on the installed Board, by the caller's visibility", () => {
     });
     shell.getEntityRegistry = (): EntityRegistry => registry;
     const { registered } = recordStudioWorkspaces(shell);
-    for (const plugin of createActionBoardPlugins({
-      cardVisibility: "shared",
-    })) {
-      await plugin.register(shell);
-      await plugin.ready?.();
-    }
+    const plugins = createActionBoardPlugins({ cardVisibility: "shared" });
+    const capabilities = await registerAll(shell, plugins);
+    for (const plugin of plugins) await plugin.ready?.();
+    const tool = capabilities
+      .flatMap((c) => c.tools)
+      .find((t) => t.name === "action-board_list");
+    if (!tool) throw new Error("Missing Board read");
+    const caller = {
+      interfaceType: "web-chat",
+      actor: niels.actor,
+      userPermissionLevel: niels.userPermissionLevel,
+      displayName: "Niels Ward",
+      conversationId: "web-chat:private",
+      channelId: "private",
+    };
+    expect(
+      await tool.handler({ project: "Fair", present: true }, caller),
+    ).toMatchObject({
+      data: {
+        pageView: { query: { project: "Fair", view: "board" }, total: 2 },
+      },
+    });
+    // The key only says whose page it is. One that is made up says nothing.
+    const madeUp = { project: "Fair", projectKey: "wrong" };
+    expect(await tool.handler(madeUp, caller)).toMatchObject({
+      success: true,
+      data: { total: 2 },
+    });
+    expect(
+      await tool.handler({ ...madeUp, present: true }, caller),
+    ).toHaveProperty("data.pageView.query", { project: "Fair", view: "board" });
+    // Whoever asked for a name there is none of is told which there are.
+    expect(
+      JSON.stringify(
+        await tool.handler({ project: "Fare", present: true }, caller),
+      ),
+    ).toContain("Fair");
+    const outside = await tool.handler({ project: "Fair", card: "p4" }, caller);
+    expect(outside).toMatchObject({ success: true, data: { total: 2 } });
+    expect(outside).not.toHaveProperty("data.open");
     const registration = registered.at(-1);
     if (!registration) throw new Error("Board was not registered");
 
@@ -1035,6 +1108,84 @@ describe("the next steps of other entries", () => {
     { id: "a", text: "Book the choir", status: "open", projects: ["Harbor"] },
     { id: "b", text: "Print the maps", status: "done" },
   ];
+
+  it("includes entry next steps in the presented Tasks total, also beyond a source batch", async () => {
+    const permits = Array.from({ length: 501 }, (_, index) => ({
+      ...harbor,
+      id: `permit-${index}`,
+    }));
+    const team = await brain(cards, { permits });
+    const caller = {
+      actor: { id: "u-niels" },
+      ref: niels.actor,
+      permission: "trusted" as const,
+      isAnchor: false,
+    };
+    for (const view of ["board", "list"] as const) {
+      const result = await team.handlers.read(caller, {
+        project: "Harbor",
+        present: true,
+        view,
+      });
+      expect(result.nextSteps).toHaveLength(25);
+      expect(result.pageView?.total).toBe(502);
+      expect(result.cards).toHaveLength(1);
+    }
+    expect((await shown(team, { project: "Harbor" })).count).toBe(502);
+    // It writes every one of them, which takes a busy machine a while.
+  }, 30_000);
+  it("tell the brain which row of the page each task and step is", async () => {
+    const team = await brain(
+      [
+        { id: "a", text: "Book the choir", status: "open" },
+        { id: "b", text: "Print the maps", status: "done" },
+        {
+          id: "c",
+          text: "Order lanterns",
+          status: "open",
+          dueDate: "2026-11-20",
+        },
+        { id: "d", text: "Paint the door", status: "open" },
+      ],
+      { permits: [harbor, { ...harbor, id: "second", todo: "Ask the mayor" }] },
+    );
+    const caller = {
+      actor: { id: "u-niels" },
+      ref: niels.actor,
+      permission: "trusted" as const,
+      isAnchor: false,
+    };
+    for (const query of [
+      { view: "board" },
+      { view: "list" },
+      { view: "list", sort: "due" },
+      { view: "list", status: "open" },
+    ] as const) {
+      const { cards: read, nextSteps = [] } = await team.handlers.read(
+        caller,
+        query,
+      );
+      const todo = [
+        ...read
+          .filter(({ status }) => query.view === "list" || status === "open")
+          .map(({ row, title }) => ({ row, title })),
+        ...nextSteps.map(({ row, nextStep }) => ({ row, title: nextStep })),
+      ].sort((one, other) => (one.row ?? 0) - (other.row ?? 0));
+      expect(todo).toEqual(
+        (await titles(team, query)).map((title, index) => ({
+          row: index + 1,
+          title,
+        })),
+      );
+    }
+    // Nothing stands between the tasks here, so their own order says it.
+    const { cards: done } = await team.handlers.read(caller, {
+      status: "done",
+    });
+    expect(done.map(({ row, title }) => ({ row, title }))).toEqual([
+      { row: undefined, title: "Print the maps" },
+    ]);
+  });
 
   it("stand in To do and lead to the entry they belong to, which is where they are done", async () => {
     const { rows, count } = await shown(

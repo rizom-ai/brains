@@ -43,7 +43,7 @@ export function useRoomDoors(
     room.kind !== "brain";
   const { data } = useQuery({
     queryKey: doorsKey(room.id),
-    queryFn: () => api.roomDoors(room.id),
+    queryFn: () => api.rooms.roomDoors(room.id),
     enabled: canHaveDoor,
     // Who writes from there, and who asked something, while someone looks.
     refetchInterval: 15_000,
@@ -82,7 +82,7 @@ export function RoomDoor(props: {
   const app = apps.map((one) => DOOR_PLATFORM_NAMES[one]).join(" or ");
   const change = async (what: RoomDoorChange): Promise<RoomDoorChanged> => {
     try {
-      return await api.changeRoomDoor({ roomId: room.id, change: what });
+      return await api.rooms.changeRoomDoor({ roomId: room.id, change: what });
     } finally {
       await Promise.all([
         queries.invalidateQueries({ queryKey: doorsKey(room.id) }),
@@ -502,7 +502,7 @@ function RemovePerson(props: {
   const api = useStudioApi();
   const { data: notes } = useQuery({
     queryKey: ["studio", "room-door-notes", room.id, person.name],
-    queryFn: () => api.roomNotesOf(room.id, person.name),
+    queryFn: () => api.rooms.roomNotesOf(room.id, person.name),
   });
   return (
     <Ask

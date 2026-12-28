@@ -1,10 +1,7 @@
 import { createChatInterface } from "./chat-interface";
 
-export {
-  createChatInterface,
-  type ChatInterfaceDefinition,
-  type ChatInterfaceDeps,
-} from "./chat-interface";
+export { createChatInterface, type ChatInterfaceDeps } from "./chat-interface";
+export type { ChatInterfaceDefinition } from "./chat-state";
 export { chatConfigSchema } from "./config";
 export { chatConfigFromEnv } from "./config-from-env";
 export type { DiscordChatAdapterDefaults } from "./config-from-env";

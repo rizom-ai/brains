@@ -58,7 +58,7 @@ function DocumentPreview(props: { documentId: string }): ReactElement {
     const controller = new AbortController();
     // The preview owns its object URL and releases it when no longer shown.
     let objectUrl: string | undefined;
-    void api.fetchDocumentFile(props.documentId, controller.signal).then(
+    void api.media.fetchDocumentFile(props.documentId, controller.signal).then(
       (blob): void => {
         if (controller.signal.aborted) return;
         if (blob.type === "application/pdf")
@@ -233,7 +233,7 @@ export function StudioDocumentDetails(props: {
   const queryKey = ["studio", "document-details", props.documentId];
   const details = useQuery({
     queryKey,
-    queryFn: () => api.fetchDocumentDetails(props.documentId),
+    queryFn: () => api.media.fetchDocumentDetails(props.documentId),
     retry: false,
   });
   const [title, setTitle] = useState("");
@@ -258,7 +258,7 @@ export function StudioDocumentDetails(props: {
       loaded: DocumentDetails;
       acknowledgement?: string;
     }) => {
-      return api.saveDocumentDetails({
+      return api.media.saveDocumentDetails({
         id: loaded.id,
         title,
         description,
@@ -367,7 +367,7 @@ export function StudioDocumentDetails(props: {
             />
           )}
           <a
-            href={api.documentDownloadPath(props.documentId)}
+            href={api.media.documentDownloadPath(props.documentId)}
             download={loaded?.filename ?? ""}
             {...stylex.props(styles.download)}
           >

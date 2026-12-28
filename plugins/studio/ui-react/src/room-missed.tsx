@@ -42,7 +42,7 @@ export function RoomMissed(props: {
     const controller = new AbortController();
     asked.current = controller;
     setState("asking");
-    api
+    api.rooms
       .missedInRoom({ roomId: room.id, after: news.after }, controller.signal)
       .then(
         (answer) => {

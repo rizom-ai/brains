@@ -10,7 +10,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import type { BoardContext } from "./board-context";
-import { toOpenCard } from "./board-view";
+import { toOpenCard } from "./board-cards";
 
 const decision = z.object({ explain: z.boolean() });
 

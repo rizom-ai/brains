@@ -5,11 +5,8 @@ export {
   type ActionBoardConfigInput,
   type ActionBoardState,
 } from "./plugin";
-export {
-  BOARD_WORKSPACE_ID,
-  registerBoardWorkspace,
-  type BoardWorkspaceDeps,
-} from "./board-workspace";
+export { BOARD_WORKSPACE_ID, registerBoardWorkspace } from "./board-workspace";
+export type { BoardWorkspaceDeps } from "./board-scope";
 export {
   boardContextOf,
   type BoardContext,

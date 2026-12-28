@@ -149,6 +149,7 @@ export async function brainCalendar(
     name,
     kind: "brain",
     entries: events.map(entryOfEvent),
+    ...(events.length >= EVENT_LIMIT && { incomplete: true }),
   };
 }
 

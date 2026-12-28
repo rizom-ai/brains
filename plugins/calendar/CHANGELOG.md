@@ -1,5 +1,24 @@
 # @brains/calendar
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1274
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- [#2074](https://github.com/rizom-ai/brains/pull/2074) [`2d3559d`](https://github.com/rizom-ai/brains/commit/2d3559d0a48717e86dead2d70497f5e90524db01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Tasks and Calendar alongside private Studio Chat or narrow them from Ask. Tasks counts matching cards and entry next steps before display limits. Calendar keeps deadlines distinct from events and counts each occurrence in the requested month. It opens although a calendar could not be read, and the brain then says what is missing. Asking for another page replaces the one beside the conversation. A project there is none of is refused with the names there are.
+- Updated dependencies [[`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741)]:
+  - @brains/contracts@0.2.0-alpha.1273
+  - @brains/sdk@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+
 ## 0.2.0-alpha.1272
 
 ### Patch Changes

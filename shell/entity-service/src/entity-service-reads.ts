@@ -1,11 +1,20 @@
 import type { EntityDB } from "./db";
 import type { EntityQueries } from "./entity-queries";
+import type {
+  EntityGroupingCatalog,
+  EntityGroupingUsage,
+  QueryGroupingCatalogRequest,
+  QueryGroupingMembersRequest,
+  QueryGroupingUsageRequest,
+} from "./entity-grouping";
 import {
   publishedStatusesFor,
   withBroadSearchExclusions,
 } from "./entity-read-policy";
 import type { EntitySearch } from "./entity-search";
 import type { EntitySerializer } from "./entity-serializer";
+import type { RecordWithGroups } from "./entity-service-types";
+import type { EntityServiceGroupings } from "./entity-service-groupings";
 import {
   currentSharingTarget,
   prepareSharingTarget,
@@ -21,14 +30,25 @@ import type {
   BaseEntity,
   ContentVisibility,
   CountEntitiesRequest,
+  EntityGroupingMembers,
+  EntityHierarchyPage,
   EntityRegistry as IEntityRegistry,
   EntitySchema,
   EntitySearchRequest,
+  EntityWriteSnapshot,
   GetEntityRawRequest,
   GetEntityRequest,
   ICoreEntityService,
   ListEntitiesRequest,
+  NearestEntity,
+  NearestToEntityRequest,
+  ProjectSemanticSpaceRequest,
+  QueryEntityHierarchyRequest,
+  SearchOptions,
+  SearchQueryVector,
   SearchResult,
+  SearchWithDistancesRequest,
+  SemanticSpaceProjection,
 } from "./types";
 
 export interface EntityServiceReadsDeps {
@@ -39,13 +59,14 @@ export interface EntityServiceReadsDeps {
   entityQueries: EntityQueries;
   entitySearch: EntitySearch;
   contentResolver: ContentResolver;
+  groupings: EntityServiceGroupings;
   /** The service a resolved reference is read back through. */
   entityService: ICoreEntityService;
 }
 
 /**
- * The entity service's reads that do more than ask the database: each waits
- * for the databases, honors a type's publish gate, brings its groupings
+ * The entity service's reads and searches. Each waits for the databases;
+ * where they apply it honors a type's publish gate, brings its groupings
  * current, resolves references in content, and parses with a caller's schema.
  */
 export class EntityServiceReads {
@@ -56,6 +77,7 @@ export class EntityServiceReads {
   private readonly entityQueries: EntityQueries;
   private readonly entitySearch: EntitySearch;
   private readonly contentResolver: ContentResolver;
+  private readonly groupings: EntityServiceGroupings;
   private readonly entityService: ICoreEntityService;
 
   constructor(deps: EntityServiceReadsDeps) {
@@ -66,6 +88,7 @@ export class EntityServiceReads {
     this.entityQueries = deps.entityQueries;
     this.entitySearch = deps.entitySearch;
     this.contentResolver = deps.contentResolver;
+    this.groupings = deps.groupings;
     this.entityService = deps.entityService;
   }
 
@@ -187,6 +210,53 @@ export class EntityServiceReads {
     return schema ? rows.map((entity) => schema.parse(entity)) : rows;
   }
 
+  public async queryEntityHierarchy(
+    request: QueryEntityHierarchyRequest,
+  ): Promise<EntityHierarchyPage> {
+    request.signal?.throwIfAborted();
+    await this.initialize();
+    return this.entityQueries.queryEntityHierarchy(request);
+  }
+
+  public async queryGroupingCatalog(
+    request: QueryGroupingCatalogRequest,
+  ): Promise<EntityGroupingCatalog> {
+    request.signal?.throwIfAborted();
+    await this.initialize();
+    await this.groupings.beforeGroupingRead();
+    return this.entityQueries.queryGroupingCatalog(request);
+  }
+
+  public async queryGroupingMembers(
+    request: QueryGroupingMembersRequest,
+  ): Promise<EntityGroupingMembers> {
+    request.signal?.throwIfAborted();
+    await this.initialize();
+    await this.groupings.beforeGroupingRead();
+    return this.entityQueries.queryGroupingMembers(request);
+  }
+
+  public async queryGroupingUsage(
+    request: QueryGroupingUsageRequest,
+  ): Promise<EntityGroupingUsage> {
+    request.signal?.throwIfAborted();
+    await this.initialize();
+    await this.groupings.beforeGroupingRead();
+    return this.entityQueries.queryGroupingUsage(request);
+  }
+
+  public async getEntityWriteSnapshot(
+    request: GetEntityRequest,
+  ): Promise<EntityWriteSnapshot | null> {
+    await this.initialize();
+    return this.entityQueries.getEntityWriteSnapshot(request);
+  }
+
+  public async listRecordsWithGroups(): Promise<RecordWithGroups[]> {
+    await this.initialize();
+    return this.entityQueries.listRecordsWithGroups();
+  }
+
   public async countEntities(request: CountEntitiesRequest): Promise<number> {
     await this.initialize();
     const { entityType, options } = request;
@@ -195,6 +265,14 @@ export class EntityServiceReads {
       options,
       publishedStatusesFor(this.entityRegistry, entityType),
     );
+  }
+
+  public async getEntityCounts(
+    visibilityScope?: ContentVisibility,
+    keptTargets?: readonly SharingTarget[],
+  ): Promise<Array<{ entityType: string; count: number }>> {
+    await this.initialize();
+    return this.entityQueries.getEntityCounts(visibilityScope, keptTargets);
   }
 
   public async search(
@@ -214,5 +292,47 @@ export class EntityServiceReads {
           entity: schema.parse(result.entity),
         }))
       : results;
+  }
+
+  public async searchEntities(
+    entityType: string,
+    query: string,
+    options?: Pick<SearchOptions, "limit">,
+  ): Promise<SearchResult[]> {
+    await this.initialize();
+    return this.entitySearch.searchEntities(entityType, query, options);
+  }
+
+  public async embedSearchQuery(
+    query: string,
+  ): Promise<SearchQueryVector | undefined> {
+    await this.initialize();
+    return this.entitySearch.embedSearchQuery(query);
+  }
+
+  public async searchWithDistances(
+    request: SearchWithDistancesRequest,
+  ): Promise<
+    Array<{ entityId: string; entityType: string; distance: number }>
+  > {
+    await this.initialize();
+    return this.entitySearch.searchWithDistances(request.query, {
+      types: request.types,
+      maxDistance: request.maxDistance,
+    });
+  }
+
+  public async nearestToEntity(
+    request: NearestToEntityRequest,
+  ): Promise<NearestEntity[]> {
+    await this.initialize();
+    return this.entitySearch.nearestToEntity(request);
+  }
+
+  public async projectSemanticSpace(
+    request: ProjectSemanticSpaceRequest,
+  ): Promise<SemanticSpaceProjection> {
+    await this.initialize();
+    return this.entitySearch.projectSemanticSpace(request);
   }
 }

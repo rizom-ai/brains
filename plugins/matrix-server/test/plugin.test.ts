@@ -23,7 +23,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
-import type { MatrixServerDeps } from "../src/plugin";
+import type { MatrixServerDeps } from "../src/matrix-server-config";
 import type { DeviceProcess } from "../src/devices/device-client";
 import type { OpenDevice, OpenedStatus } from "../src/devices/protocol";
 import type { KeysDevice, KeysOutcome } from "../src/bot-keys";

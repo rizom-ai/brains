@@ -40,7 +40,7 @@ export function AssignmentHandoff({
         !canDelegate(entry.frontmatter, owner)
       )
         throw new Error("Assignment changed");
-      const { rooms } = await readRooms(api);
+      const { rooms } = await readRooms(api.rooms);
       return {
         entry,
         rooms: rooms.filter(

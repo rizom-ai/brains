@@ -41,7 +41,7 @@ export function StudioDocumentsView(props: {
   const { documentId: picked, onPick } = props;
   const library = useQuery({
     queryKey: ["studio", "document-library", PAGE.offset, PAGE.limit],
-    queryFn: () => api.fetchDocumentLibrary(PAGE),
+    queryFn: () => api.media.fetchDocumentLibrary(PAGE),
   });
   const queryClient = useQueryClient();
   const [visibility, setVisibility] = useState(

@@ -344,31 +344,3 @@ rules = { "max-lines" = ["error", { "max" = 1000 }] }
 [[lint.overrides]]
 files = ["shell/plugins/src/index.ts"]
 rules = { "max-lines" = "off" }
-
-# Over the limit when it was set, and being split. Take a file out of this
-# list with the change that splits it; never add one.
-[[lint.overrides]]
-files = [
-  "interfaces/chat/src/chat-interface.ts",
-  "packages/vault-sync/src/drive-client.ts",
-  "plugins/action-board/src/board-view.ts",
-  "plugins/action-board/src/board-workspace.ts",
-  "plugins/matrix-server/src/plugin.ts",
-  "plugins/opportunity-agenda/src/agenda-view.ts",
-  "plugins/playbooks/src/playbook-operations.ts",
-  "plugins/studio/src/editor-routes.ts",
-  "plugins/studio/ui-react/src/api.ts",
-  "plugins/studio/ui-react/src/App.tsx",
-  "plugins/studio/ui-react/src/project-home.tsx",
-  "plugins/studio/ui-react/src/studio-chat-workspace.tsx",
-  "plugins/studio/ui-react/src/studio-room.tsx",
-  "plugins/webdav/src/dav-saves.ts",
-  "shared/contracts/src/a2a.ts",
-  "shell/ai-service/src/turn-processor.ts",
-  "shell/auth-service/src/auth-runtime.ts",
-  "shell/auth-service/src/auth-service.ts",
-  "shell/entity-service/src/entity-queries.ts",
-  "shell/entity-service/src/entityService.ts",
-  "shell/plugins/src/operator/operator-view-schemas.ts",
-]
-rules = { "max-lines" = "off" }
