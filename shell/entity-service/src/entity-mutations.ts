@@ -71,7 +71,7 @@ import {
 } from "./entity-write-planner";
 import { EntityWriteRecorder } from "./entity-write-recorder";
 import { quotingOf, TRANSLATION_TYPE, versionsOf } from "./entity-dependents";
-import { EntityDeletion } from "./entity-deletion";
+import { EntityDeletion, type ReserveUnusedArtifact } from "./entity-deletion";
 import { EntityRenamer } from "./entity-renamer";
 import { assertStaysOnTheSite } from "./public-entry-guard";
 
@@ -105,6 +105,7 @@ export interface EntityMutationDeps {
   entitySerializer: EntitySerializer;
   entityQueries: EntityQueries;
   jobQueueService: IJobQueueService;
+  reserveChatArtifact?: ReserveUnusedArtifact | undefined;
   logger: Logger;
   messageBus?: EntityEventBus;
   mutationAdmission?: EntityMutationAdmission;
@@ -214,6 +215,10 @@ export class EntityMutations {
       this.notifyProjectionScheduler();
     this.deletion = new EntityDeletion({
       db: deps.db,
+      reserveChatArtifact: deps.reserveChatArtifact,
+      reserveJobArtifact: deps.jobQueueService.reserveUnusedArtifact?.bind(
+        deps.jobQueueService,
+      ),
       entityRegistry: deps.entityRegistry,
       entitySerializer: deps.entitySerializer,
       entityQueries: deps.entityQueries,

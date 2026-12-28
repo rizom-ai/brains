@@ -152,6 +152,21 @@ function request(
 }
 
 describe("Studio principal-aware reads behind the rollout gate", () => {
+  it("refuses schema and entry reads from a tab opened by another account", async () => {
+    const { routes } = await createReadFixture();
+    for (const path of [
+      "/studio/api/schema?type=post",
+      "/studio/api/entities?type=post&id=shared-post",
+    ]) {
+      const read = request(path);
+      const route = findRoute(routes, new URL(read.url).pathname);
+      expect((await route.handler(read)).status).toBe(200);
+      const stale = request(path);
+      stale.headers.set("X-Studio-Principal", "another-reader");
+      expect((await route.handler(stale)).status).toBe(404);
+    }
+  });
+
   it("scopes counts, filters type discovery, and returns policy capabilities", async () => {
     const { routes } = await createReadFixture();
     const response = await findRoute(routes, "/studio/api/types").handler(

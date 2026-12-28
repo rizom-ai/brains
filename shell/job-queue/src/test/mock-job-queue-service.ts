@@ -224,6 +224,15 @@ export function createMockJobQueueService(
           ),
       ),
     ),
+    async reserveUnusedArtifact(id): Promise<(() => void) | null> {
+      const active = await this.getActiveJobs();
+      return active.some(
+        (job) =>
+          job.data.includes(id) || job.data.includes(encodeURIComponent(id)),
+      )
+        ? null
+        : (): void => {};
+    },
     getRecentJobs: mock((_types?: string[], limit = 20) =>
       Promise.resolve(
         (returns.getRecentJobs ?? Array.from(jobs.values()))

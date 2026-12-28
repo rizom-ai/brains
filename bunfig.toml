@@ -324,3 +324,51 @@ rules = { "@typescript-eslint/no-require-imports" = "off" }
 [[lint.overrides]]
 files = ["interfaces/web-chat/ui-react/src/ui/**/*.{ts,tsx}", "interfaces/web-chat/ui-react/src/ai-elements/**/*.{ts,tsx}"]
 rules = { "@typescript-eslint/explicit-function-return-type" = "off", "@typescript-eslint/explicit-module-boundary-types" = "off", "@typescript-eslint/prefer-nullish-coalescing" = "off", "@typescript-eslint/no-unnecessary-condition" = "off" }
+
+# A source file holds at most 1,000 lines, comments and blank lines included.
+#
+# Longer files are hard to read, to review and to edit without breaking
+# something elsewhere in them, and they only grow. Split one by job: move a
+# part that stands on its own into a file beside it, under a name that says
+# what it does.
+#
+# Tests and their fixtures may be longer. So may the book importer, which is
+# throwaway tooling for one corpus.
+[[lint.overrides]]
+files = ["**/*.{ts,tsx,mts,cts,js,mjs,cjs}"]
+excludeFiles = ["**/test/**", "**/tests/**", "**/fixtures/**", "**/*.test.{ts,tsx}", "**/*.fixtures.{ts,tsx}", "packages/book-import/**"]
+rules = { "max-lines" = ["error", { "max" = 1000 }] }
+
+# The one source file that is long by nature: the export list of
+# @brains/plugins.
+[[lint.overrides]]
+files = ["shell/plugins/src/index.ts"]
+rules = { "max-lines" = "off" }
+
+# Over the limit when it was set, and being split. Take a file out of this
+# list with the change that splits it; never add one.
+[[lint.overrides]]
+files = [
+  "interfaces/chat/src/chat-interface.ts",
+  "packages/vault-sync/src/drive-client.ts",
+  "plugins/action-board/src/board-view.ts",
+  "plugins/action-board/src/board-workspace.ts",
+  "plugins/matrix-server/src/plugin.ts",
+  "plugins/opportunity-agenda/src/agenda-view.ts",
+  "plugins/playbooks/src/playbook-operations.ts",
+  "plugins/studio/src/editor-routes.ts",
+  "plugins/studio/ui-react/src/api.ts",
+  "plugins/studio/ui-react/src/App.tsx",
+  "plugins/studio/ui-react/src/project-home.tsx",
+  "plugins/studio/ui-react/src/studio-chat-workspace.tsx",
+  "plugins/studio/ui-react/src/studio-room.tsx",
+  "plugins/webdav/src/dav-saves.ts",
+  "shared/contracts/src/a2a.ts",
+  "shell/ai-service/src/turn-processor.ts",
+  "shell/auth-service/src/auth-runtime.ts",
+  "shell/auth-service/src/auth-service.ts",
+  "shell/entity-service/src/entity-queries.ts",
+  "shell/entity-service/src/entityService.ts",
+  "shell/plugins/src/operator/operator-view-schemas.ts",
+]
+rules = { "max-lines" = "off" }

@@ -330,6 +330,9 @@ export function createShellServices(options: {
       entityRegistry,
       logger,
       jobQueueService,
+      // The conversation layer below is ready before any cleanup runs.
+      reserveChatArtifact: async (id) =>
+        (await conversationService.reserveUnusedArtifact?.(id)) ?? null,
       messageBus,
       mutationAdmission: projectionRuntimeSupervisor,
       ...(dependencies?.projectionRuntime?.now && {

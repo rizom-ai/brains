@@ -93,6 +93,7 @@ import { EntitySerializer } from "./entity-serializer";
 import type { SharingRecord, SharingTarget } from "./entity-sharing";
 import { EntityQueries } from "./entity-queries";
 import { EntityMutations } from "./entity-mutations";
+import type { ReserveUnusedArtifact } from "./entity-deletion";
 import { EntityMaintenance } from "./entity-maintenance";
 import { reviewArtifact } from "./artifact-review";
 import { expiredStubPage } from "./generation-retention";
@@ -131,6 +132,8 @@ export interface EntityServiceOptions {
   entityRegistry: IEntityRegistry;
   logger?: Logger;
   jobQueueService?: IJobQueueService;
+  /** Guarded cleanup is disabled without a chat reservation. */
+  reserveChatArtifact?: ReserveUnusedArtifact;
   messageBus?: EntityEventBus;
   mutationAdmission?: EntityMutationAdmission;
   /** Clock used for durable projection-ingress timestamps. */
@@ -307,6 +310,7 @@ export class EntityService implements IEntityService {
         entitySerializer: this.entitySerializer,
         entityQueries: this.entityQueries,
         jobQueueService: this.jobQueueService,
+        reserveChatArtifact: options.reserveChatArtifact,
         logger: this.logger,
         ...(options.messageBus && { messageBus: options.messageBus }),
         ...(options.mutationAdmission && {

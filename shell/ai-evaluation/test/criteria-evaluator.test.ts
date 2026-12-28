@@ -548,53 +548,88 @@ describe("evaluateCriteria", () => {
 });
 
 // A run cannot pin its date, so "by Friday" is checked against the run's own
-// today: the due date may be today or later, never the past.
-describe("argsNotBeforeToday", () => {
+// today: the date must be a Friday, today at the earliest, a week on at most.
+describe("argsWeekday", () => {
   const saturday = new Date("2026-10-31T12:00:00.000Z");
-  const criteria = {
-    expectedTools: [
-      {
-        toolName: "action_item_create",
-        shouldBeCalled: true,
-        argsNotBeforeToday: ["due"],
-      },
-    ],
-  };
-  const created = (due: string): ReturnType<typeof evaluateCriteria> =>
+  const created = (
+    due: string,
+    weekday: "Friday" | "Saturday" = "Friday",
+  ): ReturnType<typeof evaluateCriteria> =>
     evaluateCriteria(
-      criteria,
+      {
+        expectedTools: [
+          {
+            toolName: "action_item_create",
+            shouldBeCalled: true,
+            argsWeekday: { due: weekday },
+          },
+        ],
+      },
       { text: "" },
       [{ toolName: "action_item_create", args: { due }, result: {} }],
       saturday,
     );
+  const passes = [
+    expect.objectContaining({ criterion: "expectedTool", passed: true }),
+  ];
 
-  it("passes a date on or after today", () => {
-    expect(created("2026-10-31")).toEqual([
-      expect.objectContaining({ criterion: "expectedTool", passed: true }),
-    ]);
-    expect(created("2026-11-06")).toEqual([
-      expect.objectContaining({ criterion: "expectedTool", passed: true }),
-    ]);
+  it("passes that weekday's next date", () => {
+    expect(created("2026-11-06")).toEqual(passes);
   });
 
-  it("fails a date before today", () => {
-    expect(created("2026-10-30")).toContainEqual(
-      expect.objectContaining({
-        criterion: "toolArgsNotBeforeToday",
-        passed: false,
-        message:
-          "action_item_create.due is not a date on or after today (2026-10-31)",
-      }),
-    );
+  it("passes today or a week on when today is that weekday", () => {
+    expect(created("2026-10-31", "Saturday")).toEqual(passes);
+    expect(created("2026-11-07", "Saturday")).toEqual(passes);
   });
 
-  it("fails a value that is not a date", () => {
-    expect(created("none")).toContainEqual(
-      expect.objectContaining({
-        criterion: "toolArgsNotBeforeToday",
-        passed: false,
-      }),
+  it("fails another day, a past one, a later one and what is no date", () => {
+    for (const due of ["2026-11-05", "2026-10-30", "2026-11-13", "none"]) {
+      expect(created(due)).toContainEqual(
+        expect.objectContaining({
+          criterion: "toolArgsWeekday",
+          passed: false,
+          message:
+            "action_item_create.due is not the coming Friday (today is 2026-10-31)",
+        }),
+      );
+    }
+  });
+});
+
+describe("responseWeekdaysMatchDates", () => {
+  const replied = (text: string): ReturnType<typeof evaluateCriteria> =>
+    evaluateCriteria(
+      { responseWeekdaysMatchDates: true },
+      { text },
+      [],
+      new Date("2026-12-28T12:00:00.000Z"),
     );
+
+  it("passes a weekday beside its own date, however it is written", () => {
+    expect(
+      replied(
+        "Check back **Thursday, December 31**, or Friday (2027-01-01). By Monday 4 January 2027 it is late. Tuesday is free.",
+      ),
+    ).toEqual([]);
+  });
+
+  it("fails a weekday beside another day's date", () => {
+    for (const [text, said] of [
+      [
+        "Check back on **Thursday, January 1, 2027**.",
+        "Thursday, January 1, 2027",
+      ],
+      ["Due Thursday, 1 January.", "Thursday, 1 January"],
+      ["Due Thursday (**2027-01-01**).", "Thursday (**2027-01-01"],
+    ]) {
+      expect(replied(text ?? "")).toEqual([
+        expect.objectContaining({
+          criterion: "responseWeekdaysMatchDates",
+          passed: false,
+          actual: `"${said}" is a Friday`,
+        }),
+      ]);
+    }
   });
 });
 
