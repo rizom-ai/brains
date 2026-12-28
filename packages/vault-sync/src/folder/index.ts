@@ -23,7 +23,8 @@ import {
   type SyncState,
 } from "../state";
 import type { SyncVault } from "../vault";
-import { jsonOf, type HttpFetch } from "../drive-client";
+import { jsonOf } from "../drive-client";
+import type { HttpFetch } from "../drive-http";
 
 /**
  * The folder's own, at its top: the sync state and the trash. Hidden, so it

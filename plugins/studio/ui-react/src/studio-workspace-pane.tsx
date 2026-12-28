@@ -21,7 +21,7 @@ import { usePhoneLayout } from "./use-phone-layout";
 import { ForYou } from "./for-you";
 import { studioPrincipalId } from "./ui-utils";
 import { phoneInbox } from "./studio-inbox";
-import { boardColumn } from "./tab-places";
+import { boardColumn, calendarPlace } from "./tab-places";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
@@ -143,6 +143,7 @@ export function StudioWorkspacePane(
     | "ask"
     | "workspaces"
     | "workspaceProject"
+    | "pageVersion"
     | "onRetryRead"
     | "groupings"
     | "selectWorkspace"
@@ -346,6 +347,14 @@ export function StudioWorkspacePane(
         )}
         <StudioPageHead
           model={declarativeHead}
+          barTitle={
+            calendar
+              ? declarativeHead.title.replace(
+                  /^([A-Za-z]{3})[a-z]+ (\d{4})$/,
+                  "$1 $2",
+                )
+              : undefined
+          }
           barMode={declarativeHead.primaryAction ? "labelled" : undefined}
           {...(detail
             ? {
@@ -441,9 +450,15 @@ export function StudioWorkspacePane(
             (block) =>
               block.type === "detail" && block.master.type === "matrix",
           ) ||
-          (project && calendar)) && (
+          (calendar && (project ?? props.besideChat))) && (
           <VisuallyHidden.Root asChild>
-            <h2>{calendar ? "Project events" : "Tasks by status"}</h2>
+            <h2>
+              {calendar
+                ? project
+                  ? "Project events"
+                  : "Calendar entries"
+                : "Tasks by status"}
+            </h2>
           </VisuallyHidden.Root>
         )}
         <OperatorViewRenderer
@@ -452,6 +467,7 @@ export function StudioWorkspacePane(
           components={{
             ...STUDIO_OPERATOR_COMPONENTS,
             compactMatrix: compactBoard,
+            monthPlace: calendar ? calendarPlace : undefined,
             matrixColumn:
               activeWorkspaceId === "action-board:board"
                 ? boardColumn(activeWorkspaceId)
@@ -517,6 +533,7 @@ export function StudioWorkspacePane(
           ask={ask}
           open={page}
           query={workspaceQuery}
+          pageVersion={props.pageVersion}
           tool={workspaceError ? undefined : active?.presentTool}
           revision={() => interaction.current}
           editing={editing}

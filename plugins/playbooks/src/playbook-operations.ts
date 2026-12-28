@@ -127,6 +127,9 @@ const NO_CONVERSATION =
   "Nothing started. A review gives its answer in a conversation, and this request came without one. Ask for it in a private chat with this brain instead.";
 
 /** What the operations read playbooks with, and where they keep runs. */
+/** How long an untouched run still holds back its guide's update. */
+const RUN_LEFT_MS = 7 * 24 * 60 * 60 * 1000;
+
 interface PlaybookOperationsDeps {
   readonly config: PlaybooksConfig;
   readonly reviews: ReviewComparisonReader;
@@ -209,6 +212,21 @@ export class PlaybookOperations {
       return this.handleStart(input, caller);
     }
     return this.handleSendEvent(input, caller);
+  }
+
+  /**
+   * Whether someone is partway through this version of a guide. Replacing it
+   * would end their run. One left for a week no longer counts.
+   */
+  async inProgress(playbookId: string, version: string): Promise<boolean> {
+    const since = new Date(Date.now() - RUN_LEFT_MS).toISOString();
+    return (await this.store.list()).some(
+      (run) =>
+        run.playbookId === playbookId &&
+        run.playbookVersion === version &&
+        run.status === "active" &&
+        run.updatedAt >= since,
+    );
   }
 
   async progress(

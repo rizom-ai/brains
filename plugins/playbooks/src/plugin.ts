@@ -21,15 +21,14 @@ import {
   entityCreatedChannel,
   entityUpdatedChannel,
   firstPartyTool,
-  internalFullScope,
   serviceRuntime,
   type ServiceRuntime,
   conversationMessageAddedChannel,
 } from "@brains/sdk/internal/service-runtime";
-import { parseMarkdown } from "@brains/utils/markdown";
-import { playbookEntity, playbookFrontmatterSchema } from "./entity";
+import { playbookEntity } from "./entity";
 import { buildInstructions } from "./lib/render";
 import { ReviewComparisonReader } from "./lib/review-comparison";
+import { seedGuide } from "./lib/seed-guide";
 import { playbookStatusResponseSchema } from "./lib/status";
 import { errorMessage, type GoalCheck } from "./lib/run-engine";
 import { createJudgeGoalCheck } from "./judge-goal-check";
@@ -44,6 +43,7 @@ import { playbooksConfigSchema } from "./playbooks-config";
 import inboxReview from "../content/playbook/inbox-review.md" with { type: "text" };
 import opportunityReview from "../content/playbook/opportunity-review.md" with { type: "text" };
 import boardReview from "../content/playbook/board-review.md" with { type: "text" };
+import shippedReviews from "../content/shipped-guides.json";
 
 const reviews = [
   {
@@ -278,35 +278,27 @@ export function createPlaybooksPackage(
           playbooks.goalCheck.evaluate(goalCheckInputSchema.parse(input)),
         );
 
-        // Built-in and contributed guides share the same no-overwrite rule.
-        const seed = async (
-          request: PlaybookSeed,
-        ): Promise<PlaybookSeedResult> => {
-          // Any stored record with the id, as the class looked: one whose
-          // metadata no longer validates is still the owner's.
-          const existing = await runtime.entityReads.getEntity({
-            entityType: playbookEntity.type,
-            id: request.id,
-            visibilityScope: internalFullScope(
-              "bundled playbook seed existence check",
-            ),
-          });
-          if (existing) return { created: false };
-          // Handed in whole, as an import hands a file: the record states
-          // what the bundled file states, its defaults included, in its order.
-          const document = parseMarkdown(request.markdown);
-          await entities.create(playbookEntity, {
-            id: request.id,
-            content: request.markdown,
-            contentForm: "document",
-            metadata: playbookFrontmatterSchema.parse(document.frontmatter),
-          });
-          return { created: true };
-        };
+        // Built-in and contributed guides share the same rule: never overwrite
+        // what an owner wrote.
+        const seed = (request: PlaybookSeed): Promise<PlaybookSeedResult> =>
+          seedGuide(
+            {
+              runtime,
+              entities,
+              inProgress: (playbookId, version) =>
+                playbooks.inProgress(playbookId, version),
+            },
+            request,
+          );
         runtime.answer(playbookSeedContract, ({ request }) => seed(request));
         runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
           for (const review of reviews) {
-            if (runtime.hasPlugin(review.plugin)) await seed(review);
+            if (runtime.hasPlugin(review.plugin))
+              await seed({
+                id: review.id,
+                markdown: review.markdown,
+                shipped: shippedReviews[review.id],
+              });
           }
         });
         runtime.answer(

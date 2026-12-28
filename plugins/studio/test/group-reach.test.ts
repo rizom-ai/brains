@@ -446,6 +446,36 @@ describe("a group's records throughout Studio", () => {
     ).toContain("note:room:minutes");
   });
 
+  it("resolves recent titles only for the current reader and still-readable entries", async () => {
+    const recent = ["open", "room:minutes", "missing"].map((id) => ({
+      entityType: "note",
+      id,
+    }));
+    const outsider = (await auth.listUsers()).find(
+      (user) => user.displayName === "Carol",
+    );
+    if (!outsider) throw new Error("No outsider");
+    const path = "related-entries";
+    expect(
+      await items(path, carol, { principal: outsider.userId, recent }),
+    ).toEqual(["note:open"]);
+    expect(await items(path, admin, { principal: adminId, recent })).toEqual([
+      "note:open",
+      "note:room:minutes",
+    ]);
+    expect(
+      (await send("POST", path, carol, { principal: adminId, recent })).status,
+    ).toBe(404);
+    expect(
+      (
+        await send("POST", path, admin, {
+          principal: adminId,
+          recent: [...recent, ...recent],
+        })
+      ).status,
+    ).toBe(400);
+  });
+
   it("counts them in the groupings and collections a member reads", async () => {
     const members = rows.parse(
       await json("collection-members?type=series&id=budget", alice),

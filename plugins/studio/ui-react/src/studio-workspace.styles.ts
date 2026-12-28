@@ -26,6 +26,7 @@ export const workspaceStyles: Record<
       paddingBottom: "calc(38px + env(safe-area-inset-bottom))",
       overflowY: "visible",
       "--operator-sections-gap": "22px",
+      "--operator-month-bleed": "-14px",
       "--operator-sections-padding-top": "18px",
     },
     "--operator-section-spacing": "0",

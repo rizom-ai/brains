@@ -129,6 +129,35 @@ describe("failed generation retention", () => {
     expect(await remove(retry.proof)).toBe(false);
     expect(await service.reviewArtifact(request, noChat)).toBeNull();
   });
+  test("a retry queued after review or the expiry scan protects the stub at deletion", async () => {
+    const { entityService: service, jobQueueService: jobs } = ctx;
+    const target = { entityType: "test", id: "late-retry" };
+    await allocate(target.id);
+    await fail(target.id);
+    const review = await service.reviewArtifact(
+      { ...target, visibilityScope: "restricted" },
+      noChat,
+    );
+    if (review?.kind !== "failed") throw new Error("Missing failure proof");
+    const enqueue = (): Promise<string> =>
+      jobs.enqueue({ type: "test:generation", data: { entityId: target.id } });
+    const job = await enqueue();
+    expect(
+      await service.deleteEntity({
+        ...target,
+        options: { reviewedStub: review.proof },
+      }),
+    ).toBe(false);
+    await jobs.complete(job, {});
+    setSystemTime(now + month);
+    expect(
+      await service.expireGenerationStubs(async () => {
+        await enqueue();
+        return false;
+      }),
+    ).toBe(0);
+    expect(await read(target.id)).toBeDefined();
+  });
   test("starts at failure, not allocation, and deletes through the export journal", async () => {
     const service = ctx.entityService;
     await allocate("late");

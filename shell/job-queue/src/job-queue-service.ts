@@ -23,7 +23,7 @@ import type {
 } from "./types";
 import { JOB_STATUS } from "./schemas";
 import { peerContentRead } from "@brains/operation-context";
-import { applySqlitePragmas } from "@brains/db";
+import { applySqlitePragmas, reserveSqliteCondition } from "@brains/db";
 import { createJobQueueDatabase } from "./db";
 import type { Client } from "@libsql/client";
 import { HandlerRegistry } from "./handler-registry";
@@ -696,6 +696,14 @@ export class JobQueueService implements IJobQueueService {
    */
   public async getActiveJobs(types?: string[]): Promise<JobInfo[]> {
     return this.repository.getActiveJobs(types);
+  }
+
+  public reserveUnusedArtifact(id: string): Promise<(() => void) | null> {
+    return reserveSqliteCondition(
+      this.client,
+      this.databaseUrl,
+      async () => !(await this.repository.activeJobMentions(id)),
+    );
   }
 
   /**

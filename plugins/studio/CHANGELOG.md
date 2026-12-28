@@ -1,5 +1,52 @@
 # @brains/studio
 
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1272
+  - @brains/document@0.2.0-alpha.1272
+  - @brains/operator-view-react@0.2.0-alpha.1272
+  - @brains/app-ui-react@0.2.0-alpha.1272
+  - @brains/brand-rizom@0.2.0-alpha.1272
+  - @brains/console-theme@0.2.0-alpha.1272
+  - @brains/contracts@0.2.0-alpha.1272
+  - @brains/installable@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2077](https://github.com/rizom-ai/brains/pull/2077) [`72a4b02`](https://github.com/rizom-ai/brains/commit/72a4b0222cc3234acc1393d446c439f6153be1a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Recent private to each signed-in tab and check access before showing titles. Preserve unconfirmed Chat requests separately from later messages. Restore writing focus after Keep editing, respect the link shortcut, and reduce repeated note layout requests. Calendar remembers the selected day on Back and fits the month, year and day controls on small phones.
+- Updated dependencies [[`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a), [`72a4b02`](https://github.com/rizom-ai/brains/commit/72a4b0222cc3234acc1393d446c439f6153be1a2), [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/contracts@0.2.0-alpha.1271
+  - @brains/operator-view-react@0.2.0-alpha.1271
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/sdk@0.2.0-alpha.1271
+  - @brains/document@0.2.0-alpha.1271
+  - @brains/app-ui-react@0.2.0-alpha.1271
+  - @brains/console-theme@0.2.0-alpha.1271
+  - @brains/brand-rizom@0.2.0-alpha.1271
+  - @brains/installable@0.2.0-alpha.1271
+
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- [#2075](https://github.com/rizom-ai/brains/pull/2075) [`4f6d4ca`](https://github.com/rizom-ai/brains/commit/4f6d4ca25808d292818f755a64e71070fd103755) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio Cleanup, **See where used** now lets admins show more than five readable references per file. Drafts on later pages have the same attachment review as the first five. Loading more keeps earlier entries and selections in place.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1270
+  - @brains/document@0.2.0-alpha.1270
+  - @brains/operator-view-react@0.2.0-alpha.1270
+  - @brains/app-ui-react@0.2.0-alpha.1270
+  - @brains/brand-rizom@0.2.0-alpha.1270
+  - @brains/console-theme@0.2.0-alpha.1270
+  - @brains/contracts@0.2.0-alpha.1270
+  - @brains/installable@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+
 ## 0.2.0-alpha.1269
 
 ### Patch Changes

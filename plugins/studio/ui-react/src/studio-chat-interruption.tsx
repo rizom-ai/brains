@@ -3,8 +3,13 @@ import { Button } from "@brains/app-ui-react";
 import type { ReactElement } from "react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import type { InterruptedResponse } from "./use-chat-stream";
+import type { StudioChatDraft } from "./studio-chat-drafts";
 
-const INTERRUPTION_LABELS: Record<InterruptedResponse["kind"], string> = {
+const INTERRUPTION_LABELS: Record<
+  InterruptedResponse["kind"] | "unconfirmed",
+  string
+> = {
+  unconfirmed: "Earlier message not confirmed",
   stopped: "Stopped",
   disconnected: "Connection lost",
   failed: "Response failed",
@@ -15,7 +20,10 @@ const INTERRUPTION_LABELS: Record<InterruptedResponse["kind"], string> = {
  * way to put it back in the composer for review rather than resending it.
  */
 export function StudioChatInterruption(props: {
-  interrupted: InterruptedResponse;
+  interrupted:
+    | InterruptedResponse
+    | { kind: "unconfirmed"; detail?: never; retry?: never };
+  recovery?: StudioChatDraft | undefined;
   /** The composer holds text or uploads a restored request would replace. */
   draftPending: boolean;
   /** Restoring waits while a response is sending or an upload runs. */
@@ -23,6 +31,7 @@ export function StudioChatInterruption(props: {
   onRestore: (retry: NonNullable<InterruptedResponse["retry"]>) => void;
 }): ReactElement {
   const { interrupted } = props;
+  const retry = interrupted.retry ?? props.recovery;
   return (
     <section
       className={chatClass("studio-chat-interruption", chatLayout.empty)}
@@ -30,12 +39,14 @@ export function StudioChatInterruption(props: {
       aria-atomic="true"
     >
       <strong>{INTERRUPTION_LABELS[interrupted.kind]}</strong>
-      <p>
-        Any received text is kept here. Stopping the response does not undo
-        completed actions; the server may still be working.
-      </p>
+      {interrupted.kind !== "unconfirmed" && (
+        <p>
+          Any received text is kept here. Stopping the response does not undo
+          completed actions; the server may still be working.
+        </p>
+      )}
       {interrupted.detail && <p>{interrupted.detail}</p>}
-      {interrupted.retry && (
+      {retry && (
         <>
           <p>
             Sending again may repeat completed actions. Review the request
@@ -46,8 +57,8 @@ export function StudioChatInterruption(props: {
             variant="ghost"
             disabled={props.restoreBlocked || props.draftPending}
             onClick={() => {
-              if (!interrupted.retry || props.draftPending) return;
-              props.onRestore(interrupted.retry);
+              if (props.restoreBlocked || props.draftPending) return;
+              props.onRestore(retry);
             }}
           >
             Review retry in composer

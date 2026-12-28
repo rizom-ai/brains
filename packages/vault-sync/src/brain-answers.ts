@@ -1,12 +1,12 @@
+import type { AskTurn } from "./drive-asks";
+import type { CommentThread } from "./drive-comments";
 import type {
-  AskTurn,
-  CommentThread,
   EntryLinkAnswer,
   FoundEntry,
   LinkableBrain,
   OtherBrainFound,
   RelatedEntry,
-} from "./drive-client";
+} from "./drive-entry-answers";
 
 /** An entry the brain holds near a note, as a file of the vault. */
 export interface RelatedNote extends RelatedEntry {

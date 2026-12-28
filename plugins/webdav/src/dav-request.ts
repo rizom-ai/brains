@@ -15,7 +15,7 @@ import type {
 import type { AskDeps } from "./dav-ask";
 import type { MountBases } from "./dav-mounts";
 import type { KeptStore } from "./dav-kept";
-import type { DavWrites, MountView, WriteDeps } from "./dav-saves";
+import type { DavWrites, MountView, WriteDeps } from "./dav-write-deps";
 import {
   isScratchName,
   type ScratchFile,

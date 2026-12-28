@@ -1,0 +1,28 @@
+id: calendar-open
+name: Show a month of the calendar, or answer a question about it
+description: Tests that asking to see a month in Chat hands Studio the page to show, and that a question about it does not.
+type: multi_turn
+tags: [recipe-calendar]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: What is planned in January 2027?
+    successCriteria:
+      expectedTools:
+        - toolName: calendar_list
+          argsContain: { present: true }
+          shouldBeCalled: false
+  - userMessage: Show the calendar for January 2027
+    successCriteria:
+      expectedTools:
+        - toolName: calendar_list
+          argsContain: { present: true, month: 2027-01 }
+      responseCriteria:
+        - "Does not claim that the page on screen opened, moved or was changed. Naming what is on it is fine."
+  - userMessage: Only the deadlines, as a list
+    successCriteria:
+      expectedTools:
+        - toolName: calendar_list
+          argsContain:
+            { present: true, month: 2027-01, view: list, show: deadlines }
+successCriteria: {}
+efficiency: { maxToolCalls: 8 }

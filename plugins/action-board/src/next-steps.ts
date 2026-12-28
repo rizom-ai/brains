@@ -40,7 +40,7 @@ export const nextStepSchema: z.ZodObject<{
 });
 export type NextStep = z.output<typeof nextStepSchema>;
 
-/** The most records of one type and status that are read for their step. */
+/** Batch size, not a ceiling on the number of matching steps. */
 const READ_LIMIT = 500;
 const TITLE_LENGTH = 500;
 
@@ -97,22 +97,32 @@ export async function nextSteps(
   const read = await Promise.all(
     declared.flatMap(({ entityType, field, statuses }) =>
       (statuses ?? [undefined]).map(async (status) => {
-        const entities = await context.entityService.listEntities({
-          entityType,
-          options: {
-            filter: {
-              ...viewOf(entityType),
-              ...(status ? { metadata: { status } } : {}),
+        const steps: NextStep[] = [];
+        const seen = new Set<string>();
+        for (;;) {
+          const entities = await context.entityService.listEntities({
+            entityType,
+            options: {
+              filter: {
+                ...viewOf(entityType),
+                ...(status ? { metadata: { status } } : {}),
+              },
+              sortFields: [{ field: "updated", direction: "desc" }],
+              limit: READ_LIMIT,
+              offset: seen.size,
+              // As stored: its projects are only in the document's header.
+              source: true,
             },
-            sortFields: [{ field: "updated", direction: "desc" }],
-            limit: READ_LIMIT,
-            // As stored: its projects are only in the document's header.
-            source: true,
-          },
-        });
-        return entities.flatMap(
-          (entity) => toStep(context, entity, field, grouping) ?? [],
-        );
+          });
+          for (const entity of entities) {
+            if (seen.has(entity.id))
+              throw new Error("Tasks changed. Refresh and try again.");
+            seen.add(entity.id);
+            const step = toStep(context, entity, field, grouping);
+            if (step) steps.push(step);
+          }
+          if (entities.length < READ_LIMIT) return steps;
+        }
       }),
     ),
   );

@@ -2,12 +2,8 @@ import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime"
 import { permissionToVisibilityScope } from "@brains/sdk/internal/service-runtime";
 import { computeContentHash } from "@brains/utils/hash";
 import { memoryMountBases } from "./dav-mounts";
-import {
-  deleteEntityFile,
-  renameNoteFile,
-  saveEntityFile,
-  type WriteOutcome,
-} from "./dav-saves";
+import { deleteEntityFile, renameNoteFile, saveEntityFile } from "./dav-saves";
+import type { WriteOutcome } from "./dav-write-outcomes";
 import { ScratchStore } from "./dav-scratch";
 import { CleanupGuard } from "./dav-cleanups";
 import { SaveHolds } from "./dav-holds";

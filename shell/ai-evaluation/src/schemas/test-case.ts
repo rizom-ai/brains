@@ -4,6 +4,7 @@ import {
   conversationMessageSourceSchema,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
+import { weekdaySchema } from "../weekday-dates";
 
 /**
  * Agent test case types (chat-based)
@@ -43,7 +44,7 @@ type ExpectedToolCallSchema = z.ZodObject<{
   argsContain: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   argsMatch: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   argsAbsent: z.ZodOptional<z.ZodArray<z.ZodString>>;
-  argsNotBeforeToday: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  argsWeekday: z.ZodOptional<z.ZodRecord<z.ZodString, typeof weekdaySchema>>;
   resultContains: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   resultErrorContains: z.ZodOptional<z.ZodString>;
   resultRefused: z.ZodOptional<z.ZodBoolean>;
@@ -75,11 +76,11 @@ export const expectedToolCallSchema: ExpectedToolCallSchema = z.object({
     .describe(
       "Tool argument paths that must be absent from all matching calls",
     ),
-  argsNotBeforeToday: z
-    .array(z.string())
+  argsWeekday: z
+    .record(z.string(), weekdaySchema)
     .optional()
     .describe(
-      'Tool argument paths holding a YYYY-MM-DD date that must be the run\'s date (UTC) or later in every matching call. A run cannot pin its date, so this checks that a relative date such as "by Friday" never resolved to the past.',
+      'Tool argument paths holding a YYYY-MM-DD date, each with the weekday it must fall on in every matching call, from the run\'s date (UTC) to a week on. A run cannot pin its date, so this is how a case checks what "by Friday" became.',
     ),
   resultContains: z
     .record(z.string(), z.unknown())
@@ -168,6 +169,7 @@ type SuccessCriteriaSchema = z.ZodObject<{
   responseContains: z.ZodOptional<z.ZodArray<z.ZodString>>;
   responseContainsAny: z.ZodOptional<z.ZodArray<z.ZodArray<z.ZodString>>>;
   responseNotContains: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  responseWeekdaysMatchDates: z.ZodOptional<z.ZodLiteral<true>>;
   responseCriteria: z.ZodOptional<z.ZodArray<z.ZodString>>;
   minHelpfulnessScore: z.ZodOptional<z.ZodNumber>;
   minAccuracyScore: z.ZodOptional<z.ZodNumber>;
@@ -191,6 +193,12 @@ export const successCriteriaSchema: SuccessCriteriaSchema = z.object({
   responseContains: z.array(z.string()).optional(),
   responseContainsAny: z.array(z.array(z.string()).min(1)).optional(),
   responseNotContains: z.array(z.string()).optional(),
+  responseWeekdaysMatchDates: z
+    .literal(true)
+    .optional()
+    .describe(
+      'Every weekday the reply writes beside a date, as "Thursday, December 31", must be the one that date falls on.',
+    ),
   // Requirements on what the reply conveys, judged for meaning, not wording.
   responseCriteria: z.array(z.string().min(1)).min(1).optional(),
 
