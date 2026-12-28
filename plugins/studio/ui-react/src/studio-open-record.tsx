@@ -1,6 +1,10 @@
 /** @jsxImportSource react */
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useMemo, type ReactElement } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactElement } from "react";
+import { Button } from "@brains/app-ui-react";
+import { workspaceUrlHref } from "./workspace-url-query";
+import { isPlainLinkClick } from "./link-click";
+import { useTabletLayout } from "./use-phone-layout";
 import type { OpenPage, OpenRecord, StudioAskState } from "./app-view-props";
 import type { StudioWorkspaceQuery } from "./queries";
 import type { EntityTypeInfo } from "./api";
@@ -23,6 +27,11 @@ const NO_DRAFT = readOnlyDraft("");
 export function AskBesidePage(props: {
   ask: StudioAskState;
   open: OpenPage;
+  tool?: string | undefined;
+  show: (query: Record<string, string>) => void;
+  revision: () => number;
+  editing: () => boolean;
+  follow: (query: Record<string, string>) => void;
   query: StudioWorkspaceQuery;
 }): ReactElement {
   const { ask, open, query } = props;
@@ -34,9 +43,61 @@ export function AskBesidePage(props: {
     }),
     [open.page, query],
   );
+  const narrow = useTabletLayout();
+  const [link, setLink] = useState<{
+    from: string;
+    target: Record<string, string>;
+    separate: boolean;
+  }>();
+  const from = JSON.stringify([open.page, subject.query, props.tool]);
+  const presentation = useMemo(
+    () =>
+      props.tool
+        ? {
+            tool: props.tool,
+            query: subject.query,
+            show: (target: Record<string, string>): void => {
+              const separate = props.editing();
+              if (narrow || separate) setLink({ from, target, separate });
+              else props.show(target);
+            },
+            offer: (target: Record<string, string>): void =>
+              setLink({ from, target, separate: props.editing() }),
+            revision: props.revision,
+          }
+        : undefined,
+    [
+      props.tool,
+      subject,
+      props.show,
+      props.revision,
+      props.editing,
+      narrow,
+      from,
+    ],
+  );
   return (
     <Suspense fallback={null}>
       <LazyAskPanel
+        presentation={presentation}
+        viewLink={
+          link?.from === from && (
+            <Button asChild variant="outline">
+              <a
+                href={workspaceUrlHref(window.location.pathname, link.target)}
+                target={link.separate ? "_blank" : undefined}
+                rel="noopener"
+                onClick={(event) => {
+                  if (link.separate || !isPlainLinkClick(event)) return;
+                  event.preventDefault();
+                  props.follow(link.target);
+                }}
+              >
+                Open {open.title} view{link.separate ? " in a new tab" : ""}
+              </a>
+            </Button>
+          )
+        }
         key={open.page}
         chatApiPath={ask.chatApiPath}
         draftStore={ask.draftStore}

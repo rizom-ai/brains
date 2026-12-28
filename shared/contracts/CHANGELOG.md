@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- [#2071](https://github.com/rizom-ai/brains/pull/2071) [`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask to open Opportunities in a private Chat and keep talking in the same conversation. Changing the project or view by hand updates the next question. What you are writing on the page stays when the view changes or a refresh fails. On a phone, choose when to open the page, and return to the conversation or to all of them.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1269
+  - @brains/utils@0.2.0-alpha.1269
+
 ## 0.2.0-alpha.1268
 
 ### Patch Changes

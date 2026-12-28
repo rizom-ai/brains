@@ -19,12 +19,22 @@ export const studioPageQuerySchema: z.ZodRecord<z.ZodString, z.ZodString> =
 export const studioPageContextRequestSchema: z.ZodObject<
   {
     page: z.ZodString;
+    beside: z.ZodOptional<
+      z.ZodObject<
+        { userId: z.ZodString; personId: z.ZodString },
+        z.core.$strict
+      >
+    >;
     query: typeof studioPageQuerySchema;
     level: z.ZodEnum<{ public: "public"; trusted: "trusted"; admin: "admin" }>;
   },
   z.core.$strict
 > = z.strictObject({
   page: z.string().min(1).max(200),
+  /** Supplied by Web Chat from the authenticated owner, never by the browser. */
+  beside: z
+    .strictObject({ userId: z.string().min(1), personId: z.string().min(1) })
+    .optional(),
   query: studioPageQuerySchema,
   /** The asker's own level: a page they may not open answers nothing. */
   level: z.enum(["public", "trusted", "admin"]),
@@ -36,6 +46,7 @@ export const studioPageContextResponseSchema: z.ZodNullable<
       label: z.ZodString;
       tool: z.ZodString;
       input: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+      presents: z.ZodOptional<z.ZodLiteral<true>>;
     },
     z.core.$strict
   >
@@ -46,6 +57,8 @@ export const studioPageContextResponseSchema: z.ZodNullable<
     /** The brain's own read of what the page shows, and its input there. */
     tool: z.string().min(1).max(200),
     input: z.record(z.string(), z.unknown()),
+    /** That read with `present: true` also says what the page shows next. */
+    presents: z.literal(true).optional(),
   })
   .nullable();
 

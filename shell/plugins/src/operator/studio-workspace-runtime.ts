@@ -713,6 +713,9 @@ export function createDeclarativeStudioWorkspaceRegistration<
   function askSurface(ask: StudioWorkspaceAsk): StudioWorkspaceAskSurface {
     return {
       permission: ask.read.permission,
+      ...(ask.presents && {
+        presentTool: `${input.publicServiceId}_${ask.read.name}`,
+      }),
       reading: (rawQuery): StudioWorkspaceReading => {
         const asked = ask.input(
           createOperatorQueryReader(definition.query, rawQuery, identity),

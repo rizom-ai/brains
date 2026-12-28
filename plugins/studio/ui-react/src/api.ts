@@ -3,6 +3,8 @@ import {
   cleanupPageSchema,
   cleanupResultSchema,
   cleanupRetryPreviewSchema,
+  cleanupUsesSchema,
+  type CleanupUses,
   type CleanupPage,
   type CleanupResult,
 } from "../../src/cleanup-contract";
@@ -410,6 +412,19 @@ export class StudioApi {
         signal,
         cache: "no-store",
       }),
+    );
+  }
+
+  async moreCleanupUses(
+    ticket: string,
+    signal: AbortSignal,
+  ): Promise<CleanupUses> {
+    return cleanupUsesSchema.parse(
+      await this.sendJson<unknown>(
+        this.path("cleanup"),
+        { action: "more-uses", ticket },
+        { signal },
+      ),
     );
   }
 

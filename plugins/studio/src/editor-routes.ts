@@ -979,6 +979,8 @@ async function handleGetWorkspace(
   }
 
   try {
+    if (workspace.ask?.presentTool && searchParams.getAll("project").length > 1)
+      return jsonResponse({ error: "Invalid project selection" }, 400);
     const query = workspaceQueryFromSearchParams(searchParams);
     let project;
     if (searchParams.has("projectScope")) {

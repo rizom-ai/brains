@@ -7,6 +7,14 @@ import {
 } from "./workspace-url-query";
 
 describe("workspace URL queries", () => {
+  it("rejects duplicate project values on a presentable page", () => {
+    expect(
+      initialWorkspaceUrlQuery(
+        { urlQuery: true, presentTool: "example_read" },
+        "?project=first&project=second",
+      ),
+    ).toEqual({ project: "" });
+  });
   it("does not silently choose one of two project bindings on a shared link", () => {
     const query = initialWorkspaceUrlQuery(
       { urlQuery: true },

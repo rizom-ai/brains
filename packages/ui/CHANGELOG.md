@@ -1,5 +1,9 @@
 # @rizom/brain-ui
 
+## 0.2.0-alpha.1269
+
+No changes in this release.
+
 ## 0.2.0-alpha.1268
 
 No changes in this release.

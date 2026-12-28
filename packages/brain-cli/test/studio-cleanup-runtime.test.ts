@@ -178,16 +178,14 @@ async function social(
   });
 }
 
-const pageSchema = z.object({
-  protected: z.array(
-    z.object({
-      newer: z.object({ id: z.string() }).optional(),
-      uses: z.array(
-        z.object({ id: z.string(), replaceTicket: z.uuid().optional() }),
-      ),
-    }),
+const usesSchema = z.object({
+  newer: z.object({ id: z.string() }).optional(),
+  moreTicket: z.uuid().optional(),
+  uses: z.array(
+    z.object({ id: z.string(), replaceTicket: z.uuid().optional() }),
   ),
 });
+const pageSchema = z.object({ protected: z.array(usesSchema) });
 async function draftTicket(read: () => Promise<Response>): Promise<string> {
   const page = pageSchema.parse(await (await read()).json());
   const group = page.protected[0];
@@ -268,6 +266,70 @@ test("a mention, duplicate, already attached replacement or publication date giv
     expect(group?.uses).toHaveLength(4);
     expect(group?.uses.some((use) => use.replaceTicket)).toBe(false);
     expect(group?.newer).toBeUndefined();
+  });
+});
+
+test("continuations are private, read-only and offer a separate review for a draft beyond the first five uses", async () => {
+  await withCleanup(async (store, read, send, reviewer) => {
+    for (const id of ["a", "b", "c", "d", "e"]) {
+      await store.service.createEntityFromMarkdown({
+        input: {
+          entityType: "note",
+          id,
+          visibility: "shared",
+          markdown: "Keep annual-report-v1.",
+        },
+      });
+    }
+    // Same id, different type, on opposite sides of the page boundary.
+    await social(store, "e", "draft");
+    const original = await store.stored("social-post", "e");
+    const first = pageSchema.parse(await (await read()).json()).protected[0];
+    if (!first?.moreTicket) throw new Error("Missing continuation");
+    expect(first.uses.map((use) => use.id)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(first.newer).toBeUndefined();
+    const ticket = first.moreTicket;
+    const more = { action: "more-uses", ticket };
+    expect((await send({ ...more, id: "other" })).status).toBe(400);
+    expect(
+      (await send({ action: "remove", tickets: [ticket], confirmed: true }))
+        .status,
+    ).toBe(409);
+    expect(
+      (await send({ action: "replace-attachment", ticket, confirmed: true }))
+        .status,
+    ).toBe(409);
+    reviewer.id = "other";
+    expect((await send(more)).status).toBe(409);
+    reviewer.id = "admin";
+    const response = await send(more);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const last = usesSchema.parse(await response.json());
+    expect(last.uses.map((use) => use.id)).toEqual(["e"]);
+    expect(last.moreTicket).toBeUndefined();
+    expect(last.newer?.id).toBe("annual-report-v3");
+    const replace = last.uses[0]?.replaceTicket;
+    if (!replace) throw new Error("Missing attachment review");
+    expect((await send({ ...more, ticket: replace })).status).toBe(409);
+    expect(await store.stored("social-post", "e")).toEqual(original);
+    expect(
+      await (
+        await send({
+          action: "replace-attachment",
+          ticket: replace,
+          confirmed: true,
+        })
+      ).json(),
+    ).toEqual({ status: "updated" });
+    expect((await store.stored("social-post", "e"))?.content).toContain(
+      "- annual-report-v3",
+    );
+    expect(await store.stored("document", "annual-report-v1")).not.toBeNull();
+    await store.service.deleteEntity({
+      entityType: "document",
+      id: "annual-report-v3",
+    });
+    expect((await send(more)).status).toBe(409);
   });
 });
 

@@ -17,3 +17,11 @@ export function readErrorMessage(error: unknown): string {
   }
   return `Studio could not load this data. Check your connection or retry later. ${errorMessage(error)}`;
 }
+
+/**
+ * Whether what was read is no longer theirs to see. Any other failure may pass,
+ * and what is on screen stays: they may be writing there.
+ */
+export function isWithdrawn(error: unknown): boolean {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status);
+}
