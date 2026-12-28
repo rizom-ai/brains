@@ -3,6 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { Button, ConfirmDialog, Input, Textarea } from "@brains/app-ui-react";
 import { ApiError, type ImageDetails } from "./api";
+import { OtherBrains } from "./other-brains";
 import { RecordSharing } from "./record-sharing";
 import { useStudioApi } from "./studio-api-context";
 import { StudioEntityImage } from "./studio-entity-image";
@@ -67,7 +68,7 @@ export function StudioImageDetails(props: {
       // Changed since it was shown: show the latest, so a second delete is
       // of the version the person now sees.
       if (error instanceof ApiError && error.status === 409)
-        await api.fetchImageDetails(details.id).then(
+        await api.media.fetchImageDetails(details.id).then(
           (latest) => {
             setDetails(latest);
             setTitle(latest.title);
@@ -88,7 +89,7 @@ export function StudioImageDetails(props: {
     setStatus(undefined);
     setReview(undefined);
     setShared(undefined);
-    void api.fetchImageDetails(props.imageId).then(
+    void api.media.fetchImageDetails(props.imageId).then(
       (loaded) => {
         if (!current) return;
         setDetails(loaded);
@@ -112,14 +113,14 @@ export function StudioImageDetails(props: {
     setReview(undefined);
     const audience = acknowledgement ?? details.audience;
     try {
-      await api.saveImageDetails({
+      await api.media.saveImageDetails({
         id: details.id,
         title,
         alt,
         baseContentHash: details.contentHash,
         ...(audience && { audience }),
       });
-      const reloaded = await api.fetchImageDetails(details.id);
+      const reloaded = await api.media.fetchImageDetails(details.id);
       setDetails(reloaded);
       setShared(undefined);
       setStatus({ tone: "good", text: "Image details saved." });
@@ -146,6 +147,18 @@ export function StudioImageDetails(props: {
       </p>
     );
 
+  // Who may read it changed, which is a newer version of it.
+  const reload = (): void => {
+    if (!details) return;
+    void api.media.fetchImageDetails(details.id).then(
+      (latest) => {
+        setDetails(latest);
+        setShared(undefined);
+      },
+      () => undefined,
+    );
+  };
+
   return (
     <div {...stylex.props(styles.details)} data-studio-image-details="">
       <StudioEntityImage
@@ -162,6 +175,14 @@ export function StudioImageDetails(props: {
                 ? "Could not verify who else can see this image."
                 : "Shared with additional readers · They can see the image and its title."}
             </StudioStatus>
+          )}
+          {details && (
+            <OtherBrains
+              key={`brains:${details.id}:${details.contentHash}`}
+              entity={{ ...details, entityType: "image" }}
+              dirty={saving || title !== details.title || alt !== details.alt}
+              onCleared={reload}
+            />
           )}
           <label {...stylex.props(styles.label)}>
             <span {...stylex.props(f.label)}>Title</span>
@@ -209,15 +230,7 @@ export function StudioImageDetails(props: {
                 }}
                 dirty={saving || title !== details.title || alt !== details.alt}
                 onChange={setShared}
-                onWritten={() =>
-                  void api.fetchImageDetails(details.id).then(
-                    (latest) => {
-                      setDetails(latest);
-                      setShared(undefined);
-                    },
-                    () => undefined,
-                  )
-                }
+                onWritten={reload}
               />
             )}
           </div>

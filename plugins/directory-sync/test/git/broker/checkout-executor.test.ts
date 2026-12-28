@@ -147,22 +147,26 @@ describe.skipIf(!LINUX)("checkout operation executor", () => {
     const remote = stallingRemote();
     await pointOriginAt(dataDir, remote.gitUrl);
     const held = executor.execute({ name: "pull" }).catch(() => undefined);
-    await Bun.sleep(300);
+    // Only once Git waits on the remote: a pull first commits what it finds,
+    // so a file written earlier would be its own to commit.
+    await remote.connected;
 
     await writeFile(join(dataDir, "worker.md"), "worker work\n");
-    const queued = executor.execute({
-      name: "commit",
-      message: "worker change",
-    });
-    await Bun.sleep(300);
+    let queuedStarted = false;
+    const queued = executor.execute(
+      { name: "commit", message: "worker change" },
+      { onStart: () => void (queuedStarted = true) },
+    );
 
     // Nothing of the second caller's has run while the first holds the turn.
     expect(await commitTouching(dataDir, "worker.md")).toEqual([]);
+    expect(queuedStarted).toBe(false);
 
     remote.release();
     await held;
     await queued;
 
+    expect(queuedStarted).toBe(true);
     expect(await commitTouching(dataDir, "worker.md")).toEqual(["worker.md"]);
   }, 120_000);
 

@@ -300,6 +300,18 @@ describe("auth admin API", () => {
       identity: { type: "slack", label: "U123ABC" },
     });
 
+    // A name for it is no substitute for the account itself.
+    await service.attachIdentity({
+      userId: member.userId,
+      type: "slack",
+      subject: "U456DEF",
+      label: "Mira at work",
+    });
+    expect(await service.listUserIdentities(member.userId)).toMatchObject([
+      { type: "slack", subject: "U123ABC", label: "U123ABC" },
+      { type: "slack", subject: "U456DEF", label: "Mira at work" },
+    ]);
+
     const invalidSubject = await service.handleRequest(
       adminRequest("/auth/admin/mutations", session.cookie, {
         action: "attachIdentity",

@@ -20,6 +20,7 @@ import {
   type OwnerCapability,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
+import { groupRecordsOf } from "@brains/sdk/internal/interface-runtime";
 import { faq } from "./faq-entity";
 import { faqDataSource, fetchFaqSection } from "./datasources/faq-datasource";
 import {
@@ -111,6 +112,7 @@ function listenForReplies(
   // brain is not a question a FAQ answers. Replies without a recorded
   // permission level have no known visibility and are never captured. In a
   // public channel the turn is public, but the asker may still be an operator.
+  // An answer to a guest from what is kept for their group stays the group's.
   runtime.listen(
     conversationMessageAddedChannel,
     async ({ payload: reply }) => {
@@ -118,6 +120,7 @@ function listenForReplies(
         reply.role !== "assistant" ||
         reply.metadata?.["userPermissionLevel"] !== "public" ||
         (reply.metadata["actorPermissionLevel"] ?? "public") !== "public" ||
+        groupRecordsOf(reply).length > 0 ||
         !(await gate.enabled())
       )
         return;

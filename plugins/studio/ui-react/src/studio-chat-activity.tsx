@@ -19,14 +19,12 @@ const statusLabels = {
 const activities = new Map([
   ["playbook_manage", { name: "Progress check", running: "Checking progress" }],
   ["unified-inbox_list", { name: "Inbox items", running: "Reading the Inbox" }],
-  [
-    "action-board_list",
-    { name: "Board cards", running: "Checking Board cards" },
-  ],
+  ["action-board_list", { name: "Tasks", running: "Checking tasks" }],
   [
     "opportunity-agenda_list",
     { name: "Opportunities", running: "Checking opportunities" },
   ],
+  ["comments_list", { name: "Comments", running: "Reading comments" }],
   ["system_get", { name: "Entry lookup", running: "Reading an entry" }],
 ]);
 

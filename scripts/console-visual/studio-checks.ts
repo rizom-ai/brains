@@ -184,7 +184,10 @@ export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
     if (Math.max(...widths) - Math.min(...widths) > 1)
       return "tab widths differ";
     const current = bar.querySelector('[aria-current="page"]');
-    return current?.getAttribute("data-studio-tab") === "home"
+    // The three summaries already include the three Inbox items as one line.
+    if (current?.getAttribute("aria-label") !== "Home, 3 need you")
+      return "Home should announce the same count as Needs you";
+    return current.getAttribute("data-studio-tab") === "home"
       ? null
       : "Home is not the current tab on Home";
   });
@@ -256,9 +259,7 @@ export async function verifyDirectStudioNavigation(
     leaf: document.querySelector(".studio-leaf-rail") !== null,
     mainWidth: Math.round(
       document
-        .querySelector(
-          "[data-studio-body] > :not(aside), .studio-chat-workspace",
-        )
+        .querySelector("[data-studio-body] main, .studio-chat-workspace")
         ?.getBoundingClientRect().width ?? 0,
     ),
     viewportWidth: document.documentElement.clientWidth,
@@ -327,9 +328,12 @@ export async function verifyStudioProfileNavigation(
           (input) => input.value === "Unsaved profile name",
         ),
     );
+    // From one of its sections the menu leads back to the whole Account.
+    const whole = new URL(originalUrl);
+    whole.searchParams.delete("section");
     if (
       !preserved ||
-      (await page.evaluate<string>("location.href")) !== originalUrl
+      (await page.evaluate<string>("location.href")) !== whole.href
     )
       throw new Error("Same-page Account navigation reset profile edits");
     return;

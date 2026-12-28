@@ -103,26 +103,37 @@ export async function typeAccessFields(
 }
 
 /**
- * The Access fields of one entry, where they are not its type's: a group's
+ * Access fields for each editable note and for other exceptions: a group's
  * entry, which a member leaves with the group or moves out to everyone
- * invited in, and a public one whose editor may not publish its type.
+ * invited in, and a public one whose editor may not publish its type. A
+ * guest, who does not read what those invited in read, moves nothing there.
  */
 export async function entryAccessFields(
   context: StudioContext,
   access: StudioRequestAccess,
   { entity, keptFor, viaGroup }: WorkEntity,
+  defaultNoteVisibility?: EditorRouteOptions["defaultNoteVisibility"],
 ): Promise<AccessField[] | undefined> {
   const { entityType } = entity;
   if (!(await canPerformEntityAction(context, entityType, "update", access)))
     return undefined;
+  if (!viaGroup && entityType === "note")
+    return typeAccessFields(
+      context,
+      access,
+      entityType,
+      defaultNoteVisibility,
+      entity.visibility === "public",
+    );
   const note = await publicNote(context, access, entityType);
   if (!viaGroup)
     return entity.visibility === "public" && note !== undefined
       ? typeAccessFields(context, access, entityType, undefined, true)
       : undefined;
+  const toShared = canWriteVisibility(access.permissionLevel, "shared");
   const levels: Visibility[] = [
     "restricted",
-    "shared",
+    ...(toShared ? (["shared"] as const) : []),
     ...(note === undefined ? (["public"] as const) : []),
   ];
   return [
@@ -133,7 +144,11 @@ export async function entryAccessFields(
       required: true,
       default: "restricted",
       description: [
-        "Shared lets everyone invited in read it. The group keeps working on it, and only an Admin can move it back.",
+        ...(toShared
+          ? [
+              "Shared lets everyone invited in read it. The group keeps working on it, and only an Admin can move it back.",
+            ]
+          : []),
         ...(note === undefined ? [] : [note]),
       ].join(" "),
       options: levels,

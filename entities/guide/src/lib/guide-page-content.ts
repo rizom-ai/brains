@@ -10,7 +10,7 @@ const recipeHighlights: Record<GuideRecipe, readonly string[]> = {
   personal: [
     "Notes and saved links, gathered into topics",
     "Documents and images kept beside them",
-    "Summaries, decisions and action items kept from your conversations",
+    "Summaries, decisions and tasks kept from your conversations",
     "Chat, Studio and your AI tools, all on the same brain",
   ],
   professional: [
@@ -22,8 +22,8 @@ const recipeHighlights: Record<GuideRecipe, readonly string[]> = {
   team: [
     "A shared site for the team",
     "Docs the team writes and keeps current",
-    "Decisions and action items shared with trusted members and admins by default",
-    "A board over the team's action items",
+    "Decisions and tasks shared with trusted members and admins by default",
+    "A page of the team's tasks, by who does them and where they stand",
     "Trusted members add and edit notes, links and docs",
   ],
 };

@@ -11,6 +11,7 @@ import {
 import { MCPService } from "../src/mcp-service";
 import type { IMessageBus } from "@brains/messaging-service";
 import { createMockMessageBus } from "@brains/messaging-service/test";
+import { notePeerContent } from "@brains/operation-context";
 import { createMockLogger, createSilentLogger } from "@brains/test-utils";
 import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
@@ -1324,6 +1325,51 @@ describe("MCPService", () => {
           ]);
           expect(answer.isError === true).toBe(response.success === false);
         }
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    });
+
+    it("names the brains whose shared content a call read, and what to do with it", async () => {
+      mcpService.registerTool("test", {
+        name: "read_note",
+        description: "Read a note",
+        visibility: "public",
+        directMcpExposure: "basic",
+        inputSchema: {},
+        outputSchema: z.object({ text: z.string() }),
+        handler: async () => ({ success: true, data: { text: "Hedges" } }),
+      });
+      const reads = [["third.example", "fourth.example"], []];
+      spyOn(mockMessageBus, "send").mockImplementation(async () => {
+        notePeerContent(reads.shift() ?? []);
+        return {
+          success: true,
+          data: { success: true, data: { text: "Hedges" } },
+        };
+      });
+      mcpService.setProtocolMode("debug");
+      const client = new Client({ name: "shared-test", version: "1.0.0" });
+      const server = mcpService.createMcpServer("admin");
+      const [local, remote] = InMemoryTransport.createLinkedPair();
+      await server.connect(remote);
+      await client.connect(local);
+      const read = (): ReturnType<typeof client.callTool> =>
+        client.callTool({ name: "read_note", arguments: {} });
+      try {
+        await client.listTools();
+        expect((await read()).structuredContent).toEqual({
+          success: true,
+          data: { text: "Hedges" },
+          fromBrains: ["fourth.example", "third.example"],
+          sharedContent:
+            "This uses what fourth.example and third.example shared with this brain only: pass these domains as writtenFrom when you save anything written from it.",
+        });
+        expect((await read()).structuredContent).toEqual({
+          success: true,
+          data: { text: "Hedges" },
+        });
       } finally {
         await client.close();
         await server.close();

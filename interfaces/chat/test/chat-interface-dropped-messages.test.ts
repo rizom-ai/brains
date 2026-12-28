@@ -52,6 +52,32 @@ async function queue(
   await settle();
 }
 
+/** Runs the turns of what waits in a thread, as the Chat SDK does. */
+async function drainTurns(
+  thread: MockThread,
+  handler: "subscribedMessages" | "mentions" = "subscribedMessages",
+): Promise<void> {
+  const chat = MockChatSdk.instances[0];
+  const takeAll = async (): Promise<QueueEntry["message"][]> => {
+    const entry = await chat?.config.state?.dequeue(thread.id);
+    return entry ? [entry.message, ...(await takeAll())] : [];
+  };
+  const waited = await takeAll();
+  const latest = waited.at(-1);
+  if (!latest) return;
+  await chat?.handlers[handler][0]?.(
+    thread,
+    // eslint-disable-next-line no-restricted-syntax, @typescript-eslint/consistent-type-assertions -- the harness's messages, back from the SDK's own type
+    latest as unknown as MockMessage,
+    {
+      // eslint-disable-next-line no-restricted-syntax, @typescript-eslint/consistent-type-assertions -- as above
+      skipped: waited.slice(0, -1) as unknown as MockMessage[],
+      totalSinceLastHandler: waited.length,
+    },
+  );
+  await drainTurns(thread, handler);
+}
+
 function givenThread(thread: Partial<MockThread> & { id: string }): MockThread {
   const created = createThread({
     channelId: "slack:C123",
@@ -380,21 +406,68 @@ describe("ChatInterface queued messages", () => {
         expect(attachments).toHaveLength(1);
       });
 
-      it("when two people mention it: the later one", async () => {
+      it("when two people mention it: each in a turn of their own", async () => {
         givenLevels();
-        await endTurn(
-          [
-            { ...mention, id: "17.01", author: admin, text: "@brain list all" },
-            { ...mention, author: guest, text: request },
-          ],
-          { ...chatter, author: other },
+        await install();
+        const thread = givenThread({ id: SLACK_THREAD });
+        thread.isSubscribed.mockResolvedValue(true);
+        await createThreadSubscriptionStore(
+          suite.harness.getMockShell().getRuntimeState(),
+          "slack",
+        ).set(SLACK_THREAD, {
+          subscribedAt: new Date().toISOString(),
+          routingMode: "mention-required",
+        });
+        await queue({
+          ...mention,
+          id: "17.01",
+          threadId: SLACK_THREAD,
+          author: admin,
+          text: "@brain list all",
+        });
+        await queue({
+          ...mention,
+          threadId: SLACK_THREAD,
+          author: guest,
+          text: request,
+        });
+        await queue({ ...chatter, threadId: SLACK_THREAD, author: other });
+        expect(marked()).toEqual(["17.01", "17.02"]);
+
+        // Who still waits while each turn runs.
+        const unmarked: unknown[][] = [];
+        suite.agentService.chat.mockImplementation(async () => {
+          await settle();
+          unmarked.push(
+            (lastAdapter.slack?.removeReaction.mock.calls ?? []).map(
+              ([, id]) => id,
+            ),
+          );
+          return {
+            text: "Agent response text.",
+            usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+          };
+        });
+        await drainTurns(thread);
+
+        const turns = suite.agentService.chat.mock.calls.map(
+          ([input, , context]) => ({
+            input,
+            level: context?.userPermissionLevel,
+            actor: context?.actor,
+          }),
         );
-        const { input, level, actor } = turn();
-        expect(level).toBe("public");
-        expect(actor).toEqual(saidBy(guest));
-        expect(input).toContain("- Ada: @brain list all");
-        expect(input).toContain("- Oz: The blue one, I think");
-        expect(input).toContain(`Message to answer:\n${request}`);
+        expect<unknown>(turns).toEqual([
+          { input: "@brain list all", level: "admin", actor: saidBy(admin) },
+          {
+            input: expect.stringContaining(`Message to answer:\n${request}`),
+            level: "public",
+            actor: saidBy(guest),
+          },
+        ]);
+        expect(turns[1]?.input).toContain("- Oz: The blue one, I think");
+        expect(turns[1]?.input).not.toContain("list all");
+        expect(unmarked).toEqual([["17.01"], ["17.01", "17.02"]]);
       });
 
       it("in a channel it does not follow yet", async () => {
@@ -414,20 +487,29 @@ describe("ChatInterface queued messages", () => {
         });
       });
 
-      it("unless no mention is needed, when the last message is answered", async () => {
+      it("each in a turn of their own where no mention is needed too", async () => {
         givenLevels();
         await install({ requireMention: false });
-        await MockChatSdk.instances[0]?.handlers.mentions[0]?.(
-          givenThread({ id: SLACK_THREAD }),
-          { ...chatter, author: admin },
-          {
-            skipped: [{ ...mention, author: guest, text: request }],
-            totalSinceLastHandler: 2,
-          },
-        );
-        const { input, level } = turn();
-        expect(level).toBe("admin");
-        expect(input).toContain(`- Gil: ${request}`);
+        const thread = givenThread({ id: SLACK_THREAD });
+        const threadId = SLACK_THREAD;
+        await queue({ ...mention, threadId, author: guest, text: request });
+        await queue({ ...chatter, threadId, author: admin });
+        await queue({ ...chatter, id: "17.04", threadId, author: admin });
+        await drainTurns(thread, "mentions");
+        expect(
+          suite.agentService.chat.mock.calls.map(([input, , context]) => [
+            input,
+            context?.userPermissionLevel,
+          ]),
+        ).toEqual([
+          [request, "public"],
+          [
+            expect.stringContaining(
+              "Message to answer:\nThe blue one, I think",
+            ),
+            "admin",
+          ],
+        ]);
       });
     });
 
@@ -458,8 +540,14 @@ describe("the real Chat SDK", () => {
     expect(result.expired.seen.sort()).toEqual(
       ["+late", "+fresh", "-late", "-fresh", "!late"].sort(),
     );
+    // One turn each, the first person's follow-up in theirs.
+    expect(result.people.turns).toEqual([
+      ["turn-3"],
+      ["ada-1", "ada-2"],
+      ["gil"],
+    ]);
     // Neither the message taken on elsewhere nor the waiting one got a turn.
-    expect(result.stopped.turns).toEqual([["turn-3"]]);
+    expect(result.stopped.turns).toEqual([["turn-4"]]);
     expect(result.stopped.seen).toEqual(["+waiting", "!waiting", "-waiting"]);
   });
 });

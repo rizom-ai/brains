@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  isOwnMachineRequest,
   isPrivatePeer,
   peerNetwork,
   trustsForwardedHost,
@@ -30,6 +31,30 @@ describe("trustsForwardedHost", () => {
     expect(trustsForwardedHost("172.18.0.2", "none")).toBe(false);
     for (const peer of ["127.0.0.1", "::ffff:127.0.0.1", "::1"])
       expect(trustsForwardedHost(peer, "none")).toBe(true);
+  });
+});
+
+describe("isOwnMachineRequest", () => {
+  const own = { host: "127.0.0.1:8080" };
+
+  it("takes a request made on this machine to its own address", () => {
+    for (const host of ["127.0.0.1:8080", "localhost", "[::1]:8080"])
+      expect(isOwnMachineRequest("127.0.0.1", new Headers({ host }))).toBe(
+        true,
+      );
+    expect(isOwnMachineRequest("::1", new Headers(own))).toBe(true);
+  });
+
+  it("takes no other peer, and no request a proxy passes on", () => {
+    expect(isOwnMachineRequest("172.18.0.2", new Headers(own))).toBe(false);
+    expect(isOwnMachineRequest(undefined, new Headers(own))).toBe(false);
+    expect(
+      isOwnMachineRequest("127.0.0.1", new Headers({ host: "brain.example" })),
+    ).toBe(false);
+    for (const name of ["x-forwarded-for", "cf-connecting-ip", "via"])
+      expect(
+        isOwnMachineRequest("127.0.0.1", new Headers({ ...own, [name]: "x" })),
+      ).toBe(false);
   });
 });
 

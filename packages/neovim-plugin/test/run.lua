@@ -2516,6 +2516,86 @@ test("closes the list with q, and takes the marks out of the note", function()
   vim.cmd("set nomodified")
 end)
 
+test("lists what the brain suggests above the threads, adds one to the comments and dismisses another", function()
+  local note = vim.fn.bufnr(commenting .. "/tea.md")
+  vim.api.nvim_set_current_win(vim.fn.win_findbuf(note)[1])
+  local function suggested(id, quote, text, proposed)
+    return {
+      id = id,
+      entityType = "note",
+      entityId = "tea",
+      passage = { quote = quote, before = "", after = "" },
+      created = "2026-01-02T10:00:00.000Z",
+      proposed = proposed,
+      remarks = { { by = "usr_writer", name = "Colleague", at = "2026-01-02T10:00:00.000Z", text = text } },
+    }
+  end
+  local threads = vim.json.decode(table.concat(vim.fn.readfile(commenting .. "/.rizom-brain/threads.json"), "\n"))
+  table.insert(threads, suggested("p1", "steeps", "Or brews?", { place = "Tea club" }))
+  -- Said somewhere without a name people know it under.
+  table.insert(threads, suggested("p2", "Tea", "Which tea?", vim.empty_dict()))
+  vim.fn.writefile({ vim.json.encode(threads) }, commenting .. "/.rizom-brain/threads.json")
+  vim.cmd("Brain comments")
+  wait_for("the suggestions listed", function()
+    return listed("## Suggested from conversations") and listed("> — 茶")
+  end)
+  local text, _, lines = comments_list()
+  assert(lines[2]:find("D remove · + add a suggestion to the comments · - dismiss a suggestion · q close", 1, true), lines[2])
+  local head = text:find("## Suggested from conversations", 1, true)
+  local first = text:find("_From the conversation in Tea club_\n> steeps\nColleague · %d+ %a+[^\n]*\n  Or brews%?")
+  local second = text:find("_From a conversation_\n> Tea\n", 1, true)
+  assert(first and second and head < first and first < second and second < text:find("> — 茶", 1, true), text)
+  -- A suggestion's passage is found, and not shown until it is gone to.
+  local function shown(at)
+    return vim.tbl_filter(function(mark)
+      return mark[5] == "RizomBrainComment" and (at == nil or vim.deep_equal(mark, at))
+    end, marked(note))
+  end
+  assert(#marked(note) == 5 and #shown() == 3, vim.inspect(marked(note)))
+  press("<CR>", "> steeps")
+  assert(vim.api.nvim_get_current_buf() == note, "not in the note")
+  assert(vim.deep_equal(vim.api.nvim_win_get_cursor(0), { 3, 14 }), vim.inspect(vim.api.nvim_win_get_cursor(0)))
+  assert(#shown() == 4 and #shown({ 2, 14, 2, 20, "RizomBrainComment" }) == 1, vim.inspect(marked(note)))
+  -- The other one gone to: only that one is shown.
+  press("<CR>", "> Tea")
+  assert(#shown() == 4 and #shown({ 0, 2, 0, 5, "RizomBrainComment" }) == 1, vim.inspect(marked(note)))
+
+  -- A suggestion is no thread yet: nothing is done with it as with one.
+  local before = #sent_comments("comment")
+  notices = {}
+  typing("Never sent")
+  press("r", "Which tea?")
+  press("x", "Which tea?")
+  press("D", "Which tea?")
+  wait_for("told it is a suggestion", function()
+    return told("This is a suggestion: add it to the comments with + first, or dismiss it with -.")
+  end)
+  press("+", "> — 茶")
+  wait_for("told it is a thread", function()
+    return told("Only a suggestion is added to the comments or dismissed.")
+  end)
+  assert(#sent_comments("comment") == before, "a suggestion was treated as a thread")
+
+  press("+", "> steeps")
+  wait_for("added to the comments", function()
+    return listed("> steeps") and not listed("Tea club")
+  end)
+  assert(listed("## Suggested from conversations") and listed("_From a conversation_"), comments_list())
+  press("-", "Which tea?")
+  wait_for("dismissed", function()
+    return not listed("Suggested from conversations")
+  end)
+  assert(not listed("Which tea?") and listed("\n  Or brews?"), comments_list())
+  local sent_now = sent_comments("comment")
+  assert(vim.deep_equal(sent_now[#sent_now - 1].action, { act = "accept", threadId = "p1" }), vim.inspect(sent_now[#sent_now - 1]))
+  assert(vim.deep_equal(sent_now[#sent_now].action, { act = "dismiss", threadId = "p2" }), vim.inspect(sent_now[#sent_now]))
+  -- A thread like any other from here on.
+  assert(#marked(note) == 4 and #shown() == 4, vim.inspect(marked(note)))
+  press("q", "# Comments on")
+  vim.api.nvim_set_current_win(vim.fn.win_findbuf(note)[1])
+  vim.cmd("set nomodified")
+end)
+
 test("says why a note cannot be commented on", function()
   -- Nothing selected, and a selection without words.
   notices = {}

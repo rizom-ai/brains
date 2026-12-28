@@ -7,7 +7,7 @@ import type { PersonSession } from "./person-sign-in";
 
 /** Device ids the brain's bot uses for its keys and for chat, per start. */
 const KEYS_DEVICE_PREFIX = "brain-keys-";
-const CHAT_DEVICE_PREFIX = "brain-chat-";
+export const CHAT_DEVICE_PREFIX = "brain-chat-";
 
 /**
  * What the brain keeps for its bot's encryption: the recovery key, the

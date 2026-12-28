@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
+import type { BaseEntity } from "@brains/entity-service";
+import { trackPeerContent } from "@brains/plugins";
 import { createTestDirectory, waitUntil } from "@brains/test-utils";
 import {
   openCaptureStorage,
@@ -230,6 +232,41 @@ for (const change of ["restricted", "shared", "question"] as const) {
     }
   });
 }
+
+test("an answer kept here is not merged into a public FAQ, but becomes its own", async () => {
+  const directory = await createTestDirectory("faq-capture-kept-here");
+  const fixture = await openCaptureStorage(directory.dir, {
+    targetId: "target",
+  });
+  try {
+    await seedTarget(fixture);
+    const result = await trackPeerContent(fixture.process, ["third.example"]);
+    expect(result).toMatchObject({ captured: true, merged: false });
+    if (!result.captured) throw new Error("Not captured");
+    const shown = async (id: string): Promise<BaseEntity | null> =>
+      fixture.service.getEntity({
+        entityType: "faq",
+        id,
+        visibilityScope: "public",
+      });
+    expect((await shown("target"))?.content).toContain("Original answer.");
+    expect((await shown("target"))?.content).not.toContain("example service");
+    expect(await shown(result.entityId)).toBeNull();
+    const own = await fixture.service.getEntity({
+      entityType: "faq",
+      id: result.entityId,
+      visibilityScope: "restricted",
+    });
+    expect(own?.fromBrains).toEqual(["third.example"]);
+    expect(await fixture.process()).toEqual({
+      captured: false,
+      reason: "already-captured",
+    });
+  } finally {
+    fixture.close();
+    await directory.cleanup();
+  }
+});
 
 for (const winnerWrites of [false, true]) {
   test(`an older attempt cannot override a newer ${winnerWrites ? "write" : "non-reusable decision"}`, async () => {

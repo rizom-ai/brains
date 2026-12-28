@@ -70,6 +70,7 @@ export function buildChatUserMessageMetadata(
   thread: RoutedThread,
   channelName: string,
   message: ChatMetadataMessage,
+  fromTeam: boolean,
   metadata?: Record<string, unknown>,
   principal?: AuthPrincipal,
 ): Record<string, unknown> {
@@ -87,6 +88,7 @@ export function buildChatUserMessageMetadata(
     source: buildChatSourceMetadata(thread, {
       messageId: message.id,
       channelName,
+      fromTeam,
       ...(metadata ? { metadata } : {}),
     }),
   };
@@ -103,6 +105,7 @@ export function buildChatSpaceMessageMetadata(
   channelName: string,
   spaceThreadId: string,
   message: ChatMetadataMessage,
+  fromTeam: boolean,
   principal: AuthPrincipal | undefined,
   placeLevel: UserPermissionLevel,
   room: {
@@ -148,6 +151,7 @@ export function buildChatSpaceMessageMetadata(
       channelId: spaceThreadId,
       channelName,
       ...(ids.threadId ? { threadId: ids.threadId } : {}),
+      fromTeam,
       metadata: {
         ...(ids.guildId ? { guildId: ids.guildId } : {}),
       },
@@ -160,6 +164,7 @@ export function buildChatActionEventMetadata(
   thread: RoutedThread,
   channelName: string,
   event: ChatMetadataActionEvent,
+  fromTeam: boolean,
   principal?: AuthPrincipal,
 ): Record<string, unknown> {
   return {
@@ -176,6 +181,7 @@ export function buildChatActionEventMetadata(
     source: buildChatSourceMetadata(thread, {
       messageId: event.messageId,
       channelName,
+      fromTeam,
       metadata: {
         actionId: event.actionId,
         ...(event.value ? { actionValue: event.value } : {}),
@@ -219,6 +225,7 @@ function buildChatSourceMetadata(
   input: {
     messageId: string;
     channelName: string;
+    fromTeam: boolean;
     metadata?: Record<string, unknown>;
   },
 ): Record<string, unknown> {
@@ -227,6 +234,7 @@ function buildChatSourceMetadata(
     messageId: input.messageId,
     channelId: thread.id,
     channelName: input.channelName,
+    fromTeam: input.fromTeam,
     ...(ids.threadId ? { threadId: ids.threadId } : {}),
     metadata: {
       ...(input.metadata ?? {}),

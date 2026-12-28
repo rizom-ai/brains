@@ -195,7 +195,8 @@ function server(overrides: Partial<Server> = {}): Server {
     ask: () =>
       Response.json({
         status: "confirm",
-        summary: "Generate refined-note from two notes? They will be removed.",
+        summary:
+          "Generate refined-note from two notes? They will be kept as history and hidden from normal search.",
         approval,
       }),
     refined: [],
@@ -367,7 +368,7 @@ describe("confirming a refine", () => {
     return mounted;
   }
 
-  it("asks one question that names every note and says they will be removed", async () => {
+  it("asks one question that names every note and explains where the originals go", async () => {
     const state = server();
     await pickTwoAndAsk(state);
 
@@ -376,13 +377,13 @@ describe("confirming a refine", () => {
     expect(dialog?.textContent).toContain("Onboarding call with Mira");
     expect(dialog?.textContent).toContain("Weekly digest had a 31% open rate");
     expect(dialog?.textContent).toContain(
-      "They will be removed once it is saved.",
+      "The originals stay as history, hidden from normal search. Existing links still work.",
     );
     // Removing entries is destructive: the red button, not the primary one.
     const confirm = Array.from(dialog?.querySelectorAll("button") ?? []).find(
       (each) => each.textContent.trim() === "Refine",
     );
-    expect(confirm?.getAttribute("data-variant")).toBe("danger");
+    expect(confirm?.getAttribute("data-variant")).toBe("primary");
     // None of these notes is on the site: no warning.
     expect(dialog?.textContent).not.toContain("on the site");
     expect(state.posted).toEqual([
@@ -439,7 +440,7 @@ describe("confirming a refine", () => {
     ]);
     await waitFor(() =>
       document.body.textContent.includes(
-        "Refining 2 notes into one. They are removed once it is saved.",
+        "Refining 2 notes into one. The originals will stay in Notes.",
       ),
     );
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();

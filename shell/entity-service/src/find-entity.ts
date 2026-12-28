@@ -1,4 +1,6 @@
 import type { EntitySharingTarget } from "@brains/contracts";
+import { outsidePeerContent } from "@brains/operation-context";
+import { noteEntryRead } from "./peer-content-reads";
 import type {
   BaseEntity,
   ContentVisibility,
@@ -64,9 +66,22 @@ export interface ResolveEntityOptions extends EntityLookupScope {
  * Propagates the visibility scope to every lookup path so the slug/title
  * fallbacks cannot leak entities the caller is not allowed to see.
  * `publishedOnly` holds on every path too, so a draft is not reachable by its
- * slug or title either.
+ * slug or title either. Only the entry it finds was read, not those it was
+ * looked for among.
  */
 export async function findEntityByIdentifier(
+  entityService: EntityLookupReads,
+  ref: EntityIdentifierRef,
+  scope: EntityLookupScope,
+): Promise<BaseEntity | null> {
+  const found = await outsidePeerContent(() =>
+    lookUp(entityService, ref, scope),
+  );
+  if (found) noteEntryRead(found);
+  return found;
+}
+
+async function lookUp(
   entityService: EntityLookupReads,
   { entityType, identifier }: EntityIdentifierRef,
   { visibilityScope, keptTargets, logger, read = {} }: EntityLookupScope,

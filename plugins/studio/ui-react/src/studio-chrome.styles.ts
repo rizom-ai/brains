@@ -100,6 +100,9 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       zIndex: 40,
       // One row at every width. Search yields to the page name first.
       display: { default: "grid", "@media (max-width: 640px)": "flex" },
+      "@media (max-height: 520px)": {
+        ":is([data-chat-keyboard] *)": { display: "none" },
+      },
       flex: "0 0 auto",
       gridTemplateColumns: {
         default: "232px minmax(0, 1fr) clamp(236px, 55vw - 260px, 420px) auto",

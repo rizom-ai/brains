@@ -1,5 +1,9 @@
 import type { ChatHost } from "./chat-host";
-import { spaceNoticeActionContract, type DoorSpeaker } from "@brains/contracts";
+import {
+  isDoorAccount,
+  spaceNoticeActionContract,
+  type DoorSpeaker,
+} from "@brains/contracts";
 import {
   captureUrlViaAgent,
   matchSpaceSelector,
@@ -14,7 +18,7 @@ import type {
 import { answeringTo } from "./answering";
 import type { ChatInputBuilder } from "./chat-input-builder";
 import { roomEntryAttachment, type ReadEntry } from "./room-entry";
-import { resolveOwnIdentity, resolveSpeaker } from "./chat-identity";
+import { isOfTeam, resolveOwnIdentity, resolveSpeaker } from "./chat-identity";
 import type {
   ChatIdentityAccess,
   ChatIdentityResolution,
@@ -62,6 +66,7 @@ import {
   audienceFor,
   readersFor,
   contentLevel,
+  onlyTeamReads,
   type Asker,
   type Place,
   type PlacedThread,
@@ -109,6 +114,8 @@ interface ChatTurnControllerDeps {
     account: string,
   ) => Promise<DoorSpeaker | undefined>;
   channelNames: ChannelNames;
+  /** Whether someone on Matrix is of the team, wherever they write. */
+  isMatrixTeammate: (userId: string) => Promise<boolean>;
   /** Who can read along, read anew for every answer. */
   placeOf: (thread: PlacedThread) => Promise<Place>;
   readEntry: ReadEntry;
@@ -279,13 +286,13 @@ export class ChatTurnController {
       if (!shouldHandleChatAction(event.thread, platformConfig)) return;
       // A configured space trusts whoever writes there, guests too. Undo asks
       // for the clicker's own level, wherever they click.
-      const { isAnchor, permissionLevel } = await resolveOwnIdentity(
+      const clicker = await resolveOwnIdentity(
         context.permissions,
         platform,
         event.user.userId,
         this.deps.identityAccess(),
       );
-      if (!isAnchor && permissionLevel === "public") {
+      if (!isOfTeam(clicker)) {
         await event.thread.post(
           formatChatNoticePayload(
             "Only team members can undo a record.",
@@ -335,15 +342,31 @@ export class ChatTurnController {
     return isMention || !platformConfig.requireMention;
   }
 
-  private async handlePromptAction(event: ActionEvent): Promise<void> {
-    if (!event.thread || !event.value) return;
+  /**
+   * Where a clicked button is, and what it carries, when the bot may act
+   * there. What the click runs answers through the thread registry, which has
+   * forgotten a thread idle for an hour and every thread at a restart, so the
+   * click's own thread is remembered before anything runs.
+   */
+  private clicked(
+    event: ActionEvent,
+  ): { platform: ChatPlatform; thread: ChatThread; value: string } | undefined {
+    const { thread, value } = event;
+    if (!thread || !value) return undefined;
     const platform = event.adapter.name;
-    if (!isEnabledChatPlatform(this.deps.config, platform)) return;
+    if (!isEnabledChatPlatform(this.deps.config, platform)) return undefined;
+    if (!shouldHandleChatAction(thread, this.getPlatformConfig(thread)))
+      return undefined;
+    this.deps.threadRegistry.set(thread, this.deps.owner);
+    return { platform, thread, value };
+  }
 
-    const thread = event.thread;
-    if (!shouldHandleChatAction(thread, this.getPlatformConfig(thread))) return;
+  private async handlePromptAction(event: ActionEvent): Promise<void> {
+    const click = this.clicked(event);
+    if (!click) return;
+    const { platform, thread, value } = click;
 
-    const action = this.deps.promptActions.get(event.value);
+    const action = this.deps.promptActions.get(value);
     if (action?.threadId !== thread.id) {
       await thread.post(
         formatChatNoticePayload(
@@ -353,7 +376,7 @@ export class ChatTurnController {
       );
       return;
     }
-    this.deps.promptActions.consume(event.value);
+    this.deps.promptActions.consume(value);
 
     const identity = await this.identityOf(platform, thread, event.user);
     const { permissionLevel: userPermissionLevel, isAnchor } = identity;
@@ -369,6 +392,8 @@ export class ChatTurnController {
     await this.runAgentTurn({
       thread,
       channelId,
+      conversationId,
+      messageId: event.messageId,
       logLabel: "Error handling chat prompt action",
       body: async () => {
         const attachments =
@@ -393,6 +418,7 @@ export class ChatTurnController {
               thread,
               channelName,
               event,
+              await this.fromTeam(platform, thread, place, [event.user]),
               identity.principal,
             ),
             ...(attachments.length > 0 ? { attachments } : {}),
@@ -433,17 +459,14 @@ export class ChatTurnController {
   }
 
   private async handleApprovalAction(event: ActionEvent): Promise<void> {
-    if (!event.thread || !event.value) return;
-    const platform = event.adapter.name;
-    if (!isEnabledChatPlatform(this.deps.config, platform)) return;
-
-    const thread = event.thread;
-    if (!shouldHandleChatAction(thread, this.getPlatformConfig(thread))) return;
+    const click = this.clicked(event);
+    if (!click) return;
+    const { platform, thread, value } = click;
 
     const conversationId = getChatConversationId(platform, thread.id);
     const approvalIds =
       await this.deps.responseCoordinator.getPendingApprovalIds(conversationId);
-    if (!approvalIds.has(event.value)) {
+    if (!approvalIds.has(value)) {
       await thread.post(
         formatChatNoticePayload("That approval is no longer pending."),
       );
@@ -451,11 +474,12 @@ export class ChatTurnController {
     }
 
     const identity = await this.identityOf(platform, thread, event.user);
+    const place = await this.deps.placeOf(thread);
 
     await this.deps.responseCoordinator.confirmApproval({
       thread,
       conversationId,
-      approvalId: event.value,
+      approvalId: value,
       confirmed:
         event.actionId === APPROVAL_CONFIRM_ACTION ||
         event.actionId === APPROVAL_PLAYBOOK_ACTION,
@@ -466,13 +490,14 @@ export class ChatTurnController {
         userId: event.user.userId,
         permissionLevel: identity.permissionLevel,
       },
-      place: await this.deps.placeOf(thread),
+      place,
       isAnchor: identity.isAnchor,
       metadata: buildChatActionEventMetadata(
         platform,
         thread,
         await this.deps.channelNames.nameOf(thread),
         event,
+        await this.fromTeam(platform, thread, place, [event.user]),
         identity.principal,
       ),
     });
@@ -519,6 +544,8 @@ export class ChatTurnController {
   private async runAgentTurn(input: {
     thread: ChatThread;
     channelId: string;
+    conversationId: string;
+    messageId: string;
     logLabel: string;
     body: () => Promise<void>;
   }): Promise<void> {
@@ -538,8 +565,10 @@ export class ChatTurnController {
       this.deps.logger.error(input.logLabel, {
         error,
         channelId: input.channelId,
+        conversationId: input.conversationId,
+        messageId: input.messageId,
       });
-      await this.postTurnError(input.thread, input.channelId, error);
+      await this.postTurnError(input.thread, input.channelId);
     } finally {
       endTurn();
       this.deps.host.endProcessingInput();
@@ -567,6 +596,47 @@ export class ChatTurnController {
     );
   }
 
+  /**
+   * Whether everything these people wrote there counts as the team's words.
+   * Where only the team reads, all of it does. Where guests read too, it goes
+   * by each one's own level, not by what the space lets anyone there do.
+   */
+  private async fromTeam(
+    platform: ChatPlatform,
+    thread: ChatThread,
+    place: Place,
+    authors: Pick<Message["author"], "userId">[],
+  ): Promise<boolean> {
+    if (onlyTeamReads(place)) return true;
+    const known = await Promise.all(
+      authors.map(({ userId }) => this.isTeammate(platform, thread, userId)),
+    );
+    return known.every(Boolean);
+  }
+
+  private async isTeammate(
+    platform: ChatPlatform,
+    thread: ChatThread,
+    userId: string,
+  ): Promise<boolean> {
+    if (platform === "matrix" && !isDoorAccount(userId))
+      return this.deps.isMatrixTeammate(userId);
+    // Through a connected channel, someone is who they are in that channel.
+    const speaker =
+      platform === "matrix"
+        ? await this.deps.doorSpeaker(nativeChannelId(thread.id) ?? "", userId)
+        : { platform, person: userId };
+    if (!speaker) return false;
+    return isOfTeam(
+      await resolveOwnIdentity(
+        this.deps.host.context.permissions,
+        speaker.platform,
+        speaker.person,
+        this.deps.identityAccess(),
+      ),
+    );
+  }
+
   private async stopTyping(thread: ChatThread): Promise<void> {
     if (!this.getPlatformConfig(thread)?.showTypingIndicator) return;
     const roomId = nativeChannelId(thread.id);
@@ -586,9 +656,8 @@ export class ChatTurnController {
   private async postTurnError(
     thread: ChatThread,
     channelId: string,
-    error: unknown,
   ): Promise<void> {
-    const payload = formatChatErrorPayload(error);
+    const payload = formatChatErrorPayload();
     const postOutput = toPlatformPostOutput(channelId, payload);
     if (postOutput !== undefined) {
       await thread.post(postOutput);
@@ -628,6 +697,10 @@ export class ChatTurnController {
       permissionLevel: userPermissionLevel,
     };
     const place = await this.deps.placeOf(thread);
+    const fromTeam = await this.fromTeam(platform, thread, place, [
+      message.author,
+      ...(context?.skipped ?? []).map(({ author }) => author),
+    ]);
     const agentInput = await this.deps.chatInputBuilder.build(
       platform,
       thread,
@@ -652,6 +725,8 @@ export class ChatTurnController {
     await this.runAgentTurn({
       thread,
       channelId,
+      conversationId,
+      messageId: message.id,
       logLabel: "Error handling chat message",
       body: async () => {
         const pendingApprovalIds =
@@ -673,6 +748,7 @@ export class ChatTurnController {
                 thread,
                 channelName,
                 message,
+                fromTeam,
                 undefined,
                 identity.principal,
               ),
@@ -708,6 +784,7 @@ export class ChatTurnController {
               thread,
               channelName,
               message,
+              fromTeam,
               coalescedInput.metadata,
               identity.principal,
             ),
@@ -781,6 +858,7 @@ export class ChatTurnController {
         channelName,
         spaceThreadId,
         message,
+        await this.fromTeam(platform, thread, place, [message.author]),
         identity.principal,
         contentLevel(place, {
           userId: message.author.userId,

@@ -4,8 +4,10 @@ import {
   captureConfigFromEnvironment,
 } from "./predeploy-backup-capture";
 import {
+  RESTORED_RECORD,
   renderHomeserverBackupStep,
   renderPredeployReadinessProgram,
+  renderRestoredPointFunction,
 } from "./predeploy-backup-remote-steps";
 import {
   appendWorkflowResult,
@@ -53,6 +55,8 @@ runtime_root="\${host_root}/brain-runtime"
 content_root="\${host_root}/brain-data"
 backup_root="\${state_root}/backups"
 
+${renderRestoredPointFunction()}
+
 mapfile -t containers < <(docker ps --filter "label=service=\${SERVICE_NAME}" --filter label=role=web --format '{{.ID}}')
 if [ "\${#containers[@]}" -gt 1 ]; then
   echo "pre-deploy snapshot: ambiguous runtime" >&2
@@ -67,6 +71,11 @@ if [ "\${#containers[@]}" -eq 0 ]; then
     fi
   done
   if [ "$has_state" = true ]; then
+    # Nothing ran on it yet, so the recovery point still holds all of it.
+    if point="$(restored_point)"; then
+      echo "pre-deploy snapshot: not applicable (restored from $point)"
+      exit 0
+    fi
     echo "pre-deploy snapshot: persistent state exists without an identifiable runtime" >&2
     exit 1
   fi
@@ -80,6 +89,7 @@ if [ "$status" != running ] || [ "$health" != healthy ]; then
   echo "pre-deploy snapshot: current runtime is not healthy" >&2
   exit 1
 fi
+rm -f "$host_root/${RESTORED_RECORD}"
 
 ${renderHomeserverBackupStep()}
 docker exec "$container" bun -e '

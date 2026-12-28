@@ -44,6 +44,12 @@ import {
 } from "./editor-validation";
 import { entryBodyFields } from "./section-fields";
 import type { StudioContext } from "./studio-context";
+import {
+  keptHereReview,
+  reviewedOptions,
+  statedBrains,
+  writtenFromPayload,
+} from "./other-brains";
 import { readEditorEntity } from "./editor-entity-read";
 import {
   groupOf,
@@ -63,6 +69,7 @@ const updateEntityPayloadSchema = z.object({
    * over a newer version is kept as a conflict, never written blind.
    */
   baseContentHash: z.string().min(1),
+  ...writtenFromPayload,
 });
 
 const deleteEntityPayloadSchema = z.object({
@@ -128,8 +135,9 @@ async function saveStudioEntity(
   if (!work) {
     return jsonResponse({ error: `Entity not found: ${id}` }, 404);
   }
-  const { entity: existing, viaGroup } = work;
+  const { entity: existing, viaGroup, keptFor } = work;
 
+  if (existing.frozen) return frozenEntry();
   const bodyError = rejectBodyForBodylessType(
     context,
     entityType,
@@ -307,7 +315,11 @@ async function saveStudioEntity(
     return jsonResponse(
       {
         error: group
-          ? `This is kept for ${group}. You can share it with everyone invited in; only an Admin gives it to another group or takes it from this one.`
+          ? `This is kept for ${group}. ${
+              canWriteVisibility(access.permissionLevel, "shared")
+                ? "You can share it with everyone invited in; only"
+                : "Only"
+            } an Admin gives it to another group or takes it from this one.`
           : "Keeping an entry for a group is chosen when it is written. Later an Admin changes it.",
       },
       403,
@@ -328,7 +340,9 @@ async function saveStudioEntity(
     );
     return jsonResponse(
       {
-        error: `Cannot set entity visibility to "${entity.visibility}" at ${access.permissionLevel} permission.`,
+        error: movesOut
+          ? `This is kept for ${keptFor.map(({ name }) => name).join(" and ")}. Your account does not read what is shared with everyone invited in, so it cannot move this there: ask an Admin.`
+          : `Cannot set entity visibility to "${entity.visibility}" at ${access.permissionLevel} permission.`,
       },
       403,
     );
@@ -341,6 +355,16 @@ async function saveStudioEntity(
     source.frontmatter,
   );
   if (assignmentError) return assignmentError;
+
+  // An edit taken back out holds nothing of the answer it came from.
+  const brains =
+    content === existing.content
+      ? []
+      : await statedBrains(context, payload.writtenFrom ?? []);
+  if (brains.length > 0)
+    entity.fromBrains = [...(existing.fromBrains ?? []), ...brains];
+  const reviewKeptHere = (): Response | undefined =>
+    keptHereReview(access, existing, brains, payload.keepHere === true);
 
   // Another writer (an agent, a drive, a file import) may have changed this
   // entity since it was opened. The edit is then kept as a conflict before
@@ -355,13 +379,22 @@ async function saveStudioEntity(
     ) {
       return jsonResponse({ entityId: id, jobId: "", skipped: true });
     }
-    return staleStudioSave(context, access, {
-      existing,
-      base: payload.baseContentHash,
-      text: content,
-      declared: entity.visibility,
-    });
+    // Told before the version is kept for later, as before it is saved:
+    // applying it is no way round what saving it needs.
+    return (
+      reviewKeptHere() ??
+      staleStudioSave(context, access, {
+        existing,
+        base: payload.baseContentHash,
+        text: content,
+        declared: entity.visibility,
+        brains,
+      })
+    );
   }
+
+  const keptHere = reviewKeptHere();
+  if (keptHere) return keptHere;
 
   const disclosure = await checkAudience(
     context,
@@ -390,14 +423,14 @@ async function saveStudioEntity(
   try {
     result = await context.entityService.updateEntity({
       entity,
-      options: {
+      options: reviewedOptions(existing, brains, {
         ...studioMutationOptions(access),
         // The check above and this write are one: a change made between
         // them is not overwritten.
         expectedContentHash: payload.baseContentHash,
         // The editor saves the whole document: its fields above its body.
-        contentForm: "document",
-      },
+        contentForm: "document" as const,
+      }),
     });
   } catch (error) {
     const invalid = editorValidationResponse(error);
@@ -410,6 +443,7 @@ async function saveStudioEntity(
       base: payload.baseContentHash,
       text: content,
       declared: entity.visibility,
+      brains,
     });
   }
   await recordStudioMutationAudit(
@@ -455,9 +489,10 @@ async function staleStudioSave(
     base: string;
     text: string;
     declared: BaseEntity["visibility"];
+    brains: string[];
   },
 ): Promise<Response> {
-  const { existing, base, text, declared } = lost;
+  const { existing, base, text, declared, brains } = lost;
   // The version to replace is read again: the one this request loaded may
   // already be behind the one that overtook it.
   const current =
@@ -474,6 +509,7 @@ async function staleStudioSave(
     base,
     current: current.contentHash,
     text,
+    ...(brains.length > 0 && { fromBrains: brains }),
     targetVisibility: current.visibility,
     ...(declared !== current.visibility && { declaredVisibility: declared }),
   });
@@ -532,6 +568,13 @@ export function deserializeStudioEntity(
   }
 }
 
+function frozenEntry(): Response {
+  return jsonResponse(
+    { error: "This entry is frozen. Make a copy to edit it." },
+    409,
+  );
+}
+
 export async function handleDeleteEntity(
   context: StudioContext,
   request: Request,
@@ -586,22 +629,30 @@ export async function handleDeleteEntity(
     return actionDenied;
   }
 
+  if (existing.frozen) return frozenEntry();
   // Another writer (an agent, a drive, a file import) may have changed this
   // entity since it was opened: its newer version is not deleted unseen.
   if (payload.baseContentHash !== existing.contentHash) {
     return staleStudioDelete(existing);
   }
 
-  const deleted = await context.entityService.deleteEntity({
-    entityType,
-    id,
-    options: {
-      ...studioMutationOptions(access),
-      // The check above and this delete are one: a change made between
-      // them is not deleted.
-      expectedContentHash: payload.baseContentHash,
-    },
-  });
+  let deleted;
+  try {
+    deleted = await context.entityService.deleteEntity({
+      entityType,
+      id,
+      options: {
+        ...studioMutationOptions(access),
+        // The check above and this delete are one: a change made between
+        // them is not deleted.
+        expectedContentHash: payload.baseContentHash,
+      },
+    });
+  } catch (error) {
+    const invalid = editorValidationResponse(error);
+    if (invalid) return invalid;
+    throw error;
+  }
   if (!deleted) {
     // Refused at the write: changed in between, or already gone.
     const current = await readEditorEntity(context, {

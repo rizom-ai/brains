@@ -7,6 +7,7 @@ import {
   createTempDataDir,
 } from "@brains/plugins/test";
 import { createPlaybookContent, parsePlaybookBody } from "../src";
+import { playbookStatusResponseSchema } from "../src/lib/status";
 import { playbookRunSchema, type PlaybookRun } from "../src/run-store";
 import { createPlaybooksPlugins } from "./playbooks-plugins";
 
@@ -125,6 +126,7 @@ describe("operational reviews", () => {
             content: "A priority.",
             timestamp,
             metadata: {
+              userPermissionLevel: "admin",
               assistantTurn: {
                 startedAt: timestamp,
                 retrieved: [],
@@ -217,6 +219,7 @@ describe("operational reviews", () => {
             content,
             timestamp,
             metadata: {
+              userPermissionLevel: "admin",
               assistantTurn: {
                 startedAt: timestamp,
                 retrieved: [],
@@ -243,14 +246,20 @@ describe("operational reviews", () => {
         },
       });
       expect(unstarted).not.toHaveProperty("data.activeRun");
-      expect(await start()).toMatchObject({
+      const started = await start();
+      const active = await status();
+      const pendingCheck = expect.stringContaining("checked after you reply");
+      for (const result of [started, active]) {
+        expect(result).toMatchObject({ data: { guidance: pendingCheck } });
+      }
+      expect(started).toMatchObject({
         data: {
           guidance: expect.stringContaining(
             "Never send an event to record a read",
           ),
         },
       });
-      expect(await status()).toMatchObject({
+      expect(active).toMatchObject({
         success: true,
         data: {
           activeRun: { status: "active" },
@@ -297,6 +306,11 @@ describe("operational reviews", () => {
       const handoff = await context("admin");
       expect(handoff[0]).toContain(playbookId);
       expect(handoff[0]).not.toContain("Resolve the dependency");
+      // The guide's own text is out of sight once the review is finished: what
+      // it asks of a follow-up has to be said here.
+      expect(handoff[0]?.includes("Name the task and its owner")).toBe(
+        playbookId === "board-review",
+      );
       expect(await context("trusted")).toEqual([]);
       expect(await context("admin", "unrelated")).toEqual([]);
       expect(await context("admin", conversationId, "confirmation")).toEqual(
@@ -333,9 +347,18 @@ describe("operational reviews", () => {
       const [pending] = await context("admin");
       expect(pending).toContain("Not yet. We still need to");
       expect(pending).toContain("instructions from status");
+      expect(pending).toEqual(pendingCheck);
       expect(pending).not.toContain("State instructions:");
       expect(pending).not.toContain("Goal status:");
-      expect(await status()).toMatchObject({
+      const current = await status();
+      if (!("data" in current)) throw new Error("Missing review status");
+      const { currentState } = playbookStatusResponseSchema.parse(current.data);
+      if (!currentState) throw new Error("Missing review step");
+      expect(currentState.doneWhen.length).toBeGreaterThan(0);
+      for (const outcome of currentState.doneWhen) {
+        expect(pending).toContain(outcome);
+      }
+      expect(current).toMatchObject({
         data: {
           activeRun: { id: resumed.id, playbookId },
           currentState: {
@@ -477,6 +500,7 @@ describe("operational reviews", () => {
             content: "Advice only: consider postponing until February.",
             timestamp,
             metadata: {
+              userPermissionLevel: "admin",
               assistantTurn: {
                 startedAt: timestamp,
                 retrieved: [
@@ -619,7 +643,7 @@ describe("seeding a bundled playbook", () => {
         id: "bundled-guide",
         markdown: bundled,
       }),
-    ).toEqual({ status: "answered", data: { created: true } });
+    ).toEqual({ status: "answered", data: { created: true, updated: false } });
     const stored = await harness.getEntityService().getEntity({
       entityType: "playbook",
       id: "bundled-guide",
@@ -651,7 +675,7 @@ describe("seeding a bundled playbook", () => {
         id: "bundled-guide",
         markdown: bundled,
       }),
-    ).toEqual({ status: "answered", data: { created: false } });
+    ).toEqual({ status: "answered", data: { created: false, updated: false } });
     const stored = await harness.getEntityService().getEntity({
       entityType: "playbook",
       id: "bundled-guide",

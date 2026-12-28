@@ -6,6 +6,7 @@ import { RuntimeAppPasswordStore } from "../src/app-password-store";
 import { AuthAuditStore } from "../src/audit-store";
 import { AuthIdentityStore } from "../src/identity-store";
 import { AuthPrincipalService } from "../src/principal-service";
+import { RuntimeRefreshTokenStore } from "../src/refresh-token-store";
 import { AuthRuntimeDatabase } from "../src/runtime-db";
 import type { AuthUser } from "../src/runtime-schema";
 import { RuntimeAuthSessionStore } from "../src/session-store";
@@ -41,6 +42,7 @@ describe("AuthPrincipalService", () => {
         users,
         identities: new AuthIdentityStore(database.db),
         sessions,
+        refreshTokens: new RuntimeRefreshTokenStore(database),
         ensureFirstAdminUser: (): Promise<AuthUser> =>
           users.ensureFirstAdminUser(),
         getJwks: async (): Promise<{ keys: [] }> => ({ keys: [] }),

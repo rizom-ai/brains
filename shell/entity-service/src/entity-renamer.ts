@@ -10,6 +10,7 @@ import type { EmbeddingIndexCoordinator } from "./embedding-index-coordinator";
 import { internalFullScope } from "./internal-scope";
 import type { ProjectionStore } from "./projection-store";
 import { entities } from "./schema/entities";
+import { assertNotFrozen } from "./current-entities";
 import type {
   EntityMutationAdmission,
   EntityRegistry,
@@ -125,9 +126,16 @@ export class EntityRenamer {
               and(eq(entities.entityType, entityType), eq(entities.id, newId)),
             );
           if (taken) throw new EntityWriteConflictError(entityType, newId);
-          await transaction
-            .insert(entities)
-            .values({ ...row, id: newId, sharingKey: null });
+          await assertNotFrozen(transaction, this.entityRegistry, {
+            entityType,
+            id,
+          });
+          await transaction.insert(entities).values({
+            ...row,
+            id: newId,
+            sharingKey: null,
+            generationStub: null,
+          });
           await transaction
             .delete(entities)
             .where(

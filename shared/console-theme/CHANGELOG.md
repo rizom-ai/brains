@@ -1,5 +1,426 @@
 # @brains/console-theme
 
+## 0.2.0-alpha.1277
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1277
+
+## 0.2.0-alpha.1276
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1276
+
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1275
+
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1271
+
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1269
+
+## 0.2.0-alpha.1268
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1268
+
+## 0.2.0-alpha.1267
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1267
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1266
+
+## 0.2.0-alpha.1265
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1265
+
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1264
+
+## 0.2.0-alpha.1263
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1263
+
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1262
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1260
+
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1254
+
+## 0.2.0-alpha.1253
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1253
+
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1252
+
+## 0.2.0-alpha.1251
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1251
+
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1248
+
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1247
+
+## 0.2.0-alpha.1246
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1246
+
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1244
+
+## 0.2.0-alpha.1243
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1243
+
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1242
+
+## 0.2.0-alpha.1241
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1241
+
+## 0.2.0-alpha.1240
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1240
+
+## 0.2.0-alpha.1239
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1239
+
+## 0.2.0-alpha.1238
+
+### Patch Changes
+
+- [#2025](https://github.com/rizom-ai/brains/pull/2025) [`3d25131`](https://github.com/rizom-ai/brains/commit/3d25131b83074cf4707c304b8d4b7e68870234a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio, Chat in Studio, the public dashboard and the brain's own Ask page now send a full Content-Security-Policy: a script that is not the brain's own does not run, and the page cannot be framed, given another base address or made to post a form elsewhere. Studio still shows the site preview, documents and linked images, and still hands an app password to `brain vault` on your computer. The dashboard and the Ask page still count in Cloudflare Web Analytics. Pages of your site are left as they were, including an Ask page your site brings itself, because they may hold embeds and scripts you chose.
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1238
+
+## 0.2.0-alpha.1237
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1237
+
+## 0.2.0-alpha.1236
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1236
+
+## 0.2.0-alpha.1235
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1235
+
+## 0.2.0-alpha.1234
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1234
+
+## 0.2.0-alpha.1233
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1233
+
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1232
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1231
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1222
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1221
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1218
+
 ## 0.2.0-alpha.1217
 
 ### Patch Changes

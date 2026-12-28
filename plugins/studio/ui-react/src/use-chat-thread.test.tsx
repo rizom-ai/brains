@@ -12,6 +12,7 @@ import {
 } from "./chat-workspace-model";
 import { studioChatKeys } from "./studio-chat-contracts";
 import { useChatThread, type ChatThread } from "./use-chat-thread";
+import { untilIdle } from "../../test/fixtures/settled";
 
 let restoreGlobals: RestoreGlobals;
 let windowInstance: Window;
@@ -108,9 +109,7 @@ async function renderThread(
       ),
     );
   });
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  });
+  await untilIdle(() => queryClient.isFetching() > 0);
   return {
     thread: (): ChatThread => {
       if (!latest) throw new Error("hook did not render");

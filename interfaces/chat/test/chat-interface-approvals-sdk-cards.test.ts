@@ -1,4 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
+import { agentTurnFailedMessage } from "@brains/contracts";
 import { PermissionService } from "@brains/plugins/test";
 import type { IConversationService } from "@brains/plugins";
 import {
@@ -419,7 +420,7 @@ describe("ChatInterface SDK card approvals", () => {
     expect(suite.agentService.confirmPendingAction).toHaveBeenCalledTimes(2);
     expect(thread.post).toHaveBeenCalledWith(
       expect.objectContaining({
-        fallbackText: "Message failed: Temporary approval failure",
+        fallbackText: agentTurnFailedMessage,
         card: expect.objectContaining({ title: "Message failed" }),
       }),
     );

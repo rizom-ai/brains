@@ -211,6 +211,17 @@ describe("a seminar as an exchange", () => {
     ]);
   });
 
+  it("tells a peer in every question that its answer is for publication", async () => {
+    const { asked } = await held();
+
+    // Three openings, two challenges and the rejoinder.
+    expect(asked).toHaveLength(6);
+    for (const { message } of asked)
+      expect(message).toContain(
+        "your answer may appear in public, in full and with its sources",
+      );
+  });
+
   it("gives each challenger the opening he answers and his follow-up, ending on the closing lines", async () => {
     const { asked } = await held();
 

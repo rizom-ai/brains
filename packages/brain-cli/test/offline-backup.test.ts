@@ -453,6 +453,10 @@ test("a restore holds workers, tools and Git until local approval of this snapsh
   expect(await readdir(join(target, "data"))).not.toContain(
     "restore-hold.json",
   );
+  // Placing the brain on a server still asks where it came from.
+  expect(
+    JSON.parse(await readFile(join(target, "recovery-point.json"), "utf8")),
+  ).toMatchObject({ snapshotId: id });
 });
 
 const recovery = (...args: string[]): ReturnType<typeof runCommand> =>
@@ -1053,6 +1057,15 @@ test("a failed capture keeps the preceding point usable and does not disclose co
   expect(failure.message).not.toContain("private-configuration-value");
   expect(await readdir(store)).toEqual([id]);
   expect((await restore(id)).success).toBe(true);
+});
+
+test("keeps the record `brain assets:migrate` leaves beside the database", async () => {
+  const record = "data/binary-asset-migration.json";
+  await writeFile(join(source, record), '{"runs":[]}\n');
+  const id = await capture();
+  const restored = await restore(id);
+  expect(restored.success, restored.message).toBe(true);
+  expect(await readFile(join(target, record), "utf8")).toBe('{"runs":[]}\n');
 });
 
 test("fails closed on missing databases, custom storage and external primaries", async () => {

@@ -1,8 +1,19 @@
 import type { EntitySharingTarget } from "@brains/contracts";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, ne, or, sql, type SQL } from "drizzle-orm";
+import type { FreezeRegistry } from "./entity-type-config";
+import { frozenColumn } from "./current-entities";
+import {
+  and,
+  eq,
+  getTableColumns,
+  inArray,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { EntityDB } from "./db";
-import { normalizeEntityRow, type EntityData } from "./entity-data";
+import { readEntityRow, type EntityData } from "./entity-data";
 import {
   publishedStatusCondition,
   type PublishGate,
@@ -86,9 +97,13 @@ export async function readGrantedEntityData(
   db: EntityDB,
   { entityType, entityId, sharingKey }: SharingTarget,
   publishGate?: { publishedStatuses: PublishGate | undefined },
+  registry?: FreezeRegistry,
 ): Promise<EntityData | null> {
   const [row] = await db
-    .select()
+    .select({
+      ...getTableColumns(entities),
+      ...frozenColumn(registry, entityType),
+    })
     .from(entities)
     .where(
       and(
@@ -99,7 +114,7 @@ export async function readGrantedEntityData(
     );
   // The equality predicate matched the exact ID, even if the driver would
   // truncate the returned text at an embedded NUL.
-  return row ? normalizeEntityRow({ ...row, id: entityId }) : null;
+  return row ? readEntityRow({ ...row, id: entityId }) : null;
 }
 
 /** Evaluate the old visibility and file reference in the write itself, not

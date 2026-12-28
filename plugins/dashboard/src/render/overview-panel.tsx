@@ -17,6 +17,7 @@ import {
 } from "@brains/operator-view-react";
 import {
   findSkills,
+  findTopWishes,
   READINESS_TONES,
   readinessState,
   type ReadinessState,
@@ -309,6 +310,29 @@ function Skills({
   );
 }
 
+function TopWishes({
+  input,
+}: {
+  input: DashboardRenderInput;
+}): JSX.Element | null {
+  const wishes = findTopWishes(input.widgets);
+  if (!wishes.length) return null;
+  return (
+    <div className="public-wishes-card">
+      <h3>Top Wishes</h3>
+      <OperatorPanelList>
+        {wishes.map(({ id, title, count = 0 }) => (
+          <OperatorPanelListItem
+            key={id}
+            label={title}
+            badge={`${count} ${count === 1 ? "request" : "requests"}`}
+          />
+        ))}
+      </OperatorPanelList>
+    </div>
+  );
+}
+
 export function OverviewPanel({
   input,
 }: {
@@ -323,6 +347,7 @@ export function OverviewPanel({
         <Identity input={input} />
         <Contacts input={input} />
         <Skills input={input} />
+        <TopWishes input={input} />
       </div>
     </OperatorSection>
   );

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { queryInteger } from "./query";
+import { queryInteger, queryOffsetSchema } from "./query";
+
+it("starts a list where its address says, and over when it says something else", () => {
+  expect(queryOffsetSchema.parse("50")).toBe(50);
+  for (const other of [undefined, "-1", "2.5", "last", "100001"])
+    expect(queryOffsetSchema.parse(other)).toBe(0);
+});
 
 describe("queryInteger", () => {
   it("converts only canonical non-negative integer strings", () => {

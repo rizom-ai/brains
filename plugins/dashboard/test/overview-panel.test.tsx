@@ -17,6 +17,68 @@ function input(): DashboardRenderInput {
   };
 }
 
+function wishesWidget(
+  items: { id: string; title: string; count: number }[],
+): DashboardRenderInput["widgets"] {
+  return {
+    "wishlist:top-wishes": {
+      widget: {
+        id: "top-wishes",
+        pluginId: "wishlist",
+        title: "Top Wishes",
+        group: "knowledge",
+        section: "secondary",
+        priority: 30,
+        rendererName: "DeclarativeOperatorWidget",
+        visibility: "public",
+      },
+      data: {
+        view: {
+          blocks: [
+            {
+              type: "list",
+              id: "wishes",
+              empty: "No wishes yet.",
+              items: items.map((item) => ({
+                ...item,
+                badges: [{ label: "critical", tone: "error" }],
+              })),
+            },
+          ],
+        },
+      },
+    },
+  };
+}
+
+test("overview lists the top wishes by title and count, and nothing else of them", () => {
+  const window = new Window();
+  window.document.body.innerHTML = renderToStaticMarkup(
+    <OverviewPanel
+      input={{
+        ...input(),
+        widgets: wishesWidget([
+          { id: "send-texts", title: "Send text messages", count: 3 },
+          { id: "book-trains", title: "Book trains", count: 1 },
+        ]),
+      }}
+    />,
+  );
+  const card = window.document.querySelector(".public-wishes-card");
+  expect(card?.querySelector("h3")?.textContent).toBe("Top Wishes");
+  expect(
+    [...(card?.querySelectorAll("li") ?? [])].map((row) => row.textContent),
+  ).toEqual(["Send text messages3 requests", "Book trains1 request"]);
+});
+
+test("overview leaves the wishes out while there are none", () => {
+  expect(
+    renderToStaticMarkup(
+      <OverviewPanel input={{ ...input(), widgets: wishesWidget([]) }} />,
+    ),
+  ).not.toContain("Top Wishes");
+});
+
 test("overview preserves native public destinations, cross-source deduplication, URL safety, and the five-door limit", async () => {
   const data = input();
   data.appInfo = createMockAppInfo({

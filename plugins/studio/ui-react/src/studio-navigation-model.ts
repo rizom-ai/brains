@@ -16,7 +16,9 @@ import {
 } from "./studio-navigation-parts";
 import {
   STUDIO_APPEARANCE_ID,
+  STUDIO_CAPABILITIES_ID,
   STUDIO_MODELS_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
 } from "../../src/account-workspace";
 import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
 
@@ -24,7 +26,10 @@ export interface NavigationTypeGroup {
   /** None where the section holds only this list. */
   label?: string | undefined;
   types: EntityTypeInfo[];
+  /** Pages listed before the types. */
   workspaces?: StudioWorkspaceInfo[];
+  /** Pages listed after them. */
+  trailing?: StudioWorkspaceInfo[];
 }
 
 /** One of Studio's five fixed sections, as navigation lists it. */
@@ -42,6 +47,18 @@ export const LEAF_AREAS: readonly StudioArea[] = [
   "publish",
   "brain",
 ];
+
+const PROJECTS_ID = "studio:projects";
+
+/** The page the menu marks: a project's own Tasks or Calendar is in Projects. */
+export function menuWorkspace(
+  activeWorkspace: string | null,
+  query: Readonly<Record<string, unknown>>,
+): string | null {
+  return activeWorkspace !== null && query["projectScope"] !== undefined
+    ? PROJECTS_ID
+    : activeWorkspace;
+}
 
 export interface NavigationModelInput {
   types: EntityTypeInfo[];
@@ -62,7 +79,7 @@ export interface NavigationModel {
   /** Home's page, and Chat's: each section in its own right. */
   overviewWorkspace: StudioWorkspaceInfo | undefined;
   chatWorkspace: StudioWorkspaceInfo | undefined;
-  /** Pages listed under Home, such as Inbox and Board. */
+  /** Pages listed under Home, such as Inbox and Tasks. */
   homeWorkspaces: StudioWorkspaceInfo[];
   /** Additional conversation destinations contributed by plugins. */
   chatWorkspaces: StudioWorkspaceInfo[];
@@ -105,39 +122,51 @@ export function sectionHasList(
   return LEAF_AREAS.includes(area);
 }
 
+/** Brain's pages by what a person comes to do, so none is only "the rest". */
 const BRAIN_GROUPS = [
   "Identity",
   "Intelligence",
-  "Appearance",
-  "Access & visitors",
-  "Operations",
+  "Site & dashboard",
+  "People & access",
+  "Services",
+  "Upkeep",
 ] as const;
 type BrainGroup = (typeof BRAIN_GROUPS)[number];
 
 function brainWorkspaceGroup(id: string): BrainGroup {
   switch (id) {
     case STUDIO_MODELS_ID:
+    case STUDIO_CAPABILITIES_ID:
       return "Intelligence";
     case STUDIO_APPEARANCE_ID:
-      return "Appearance";
+      return "Site & dashboard";
     case "admin:administration":
     case "web-chat:guest-chat":
-      return "Access & visitors";
+      return "People & access";
+    case "public-spend:spending":
+    case "studio:capacity":
+    case "studio:cleanup":
+    case "studio:history":
+      return "Upkeep";
+    // What the brain is connected to, where a plugin's own page belongs too.
     default:
-      return "Operations";
+      return "Services";
   }
 }
 
 function brainTypeGroup(id: string): BrainGroup {
   if (id === "profile") return "Identity";
   if (id === "site-info" || id === "siteInfo" || id === "settings")
-    return "Appearance";
+    return "Site & dashboard";
+  // Peer brains, beside the people who may use this one.
+  if (id === "agent") return "People & access";
+  if (id === "grouping-definitions") return "Intelligence";
   const group = SYSTEM_TYPE_GROUPS.find((item) =>
     item.types.some((type) => type === id),
   );
   return group?.label === "Intelligence" || group?.label === "Identity"
     ? group.label
-    : "Operations";
+    : "Upkeep";
 }
 
 const CONTENT_ORDER = [
@@ -155,14 +184,20 @@ const CONTENT_ORDER = [
   "doc",
 ];
 const INSIGHT_ORDER = ["topic", "opportunity", "reference"];
+/** The page of what the brain learned from its channels, beside its topics. */
+const MEMORY_ID = "conversation-memory:memory";
 
-/** Place each type once, independently of activity or count. A topic can
- * collect entries and a reference can publish, but both belong in Insights. */
+/** Place each type and page once, independently of activity or count. A topic
+ * can collect entries and a reference can publish, but both belong in Insights.
+ * A page a plugin adds is content of its own, under its own name. */
 export function libraryShelves(model: NavigationModel): {
   content: EntityTypeInfo[];
   insights: EntityTypeInfo[];
   collections: EntityTypeInfo[];
   more: EntityTypeInfo[];
+  sharedPages: StudioWorkspaceInfo[];
+  contentPages: StudioWorkspaceInfo[];
+  insightPages: StudioWorkspaceInfo[];
 } {
   const content: EntityTypeInfo[] = [];
   const insights: EntityTypeInfo[] = [];
@@ -187,7 +222,18 @@ export function libraryShelves(model: NavigationModel): {
     (a, b) =>
       INSIGHT_ORDER.indexOf(a.entityType) - INSIGHT_ORDER.indexOf(b.entityType),
   );
-  return { content, insights, collections, more };
+  const pages = model.libraryWorkspaces;
+  return {
+    content,
+    insights,
+    collections,
+    more,
+    sharedPages: pages.filter(({ id }) => id === STUDIO_SHARED_WORKSPACE_ID),
+    contentPages: pages.filter(
+      ({ id }) => id !== STUDIO_SHARED_WORKSPACE_ID && id !== MEMORY_ID,
+    ),
+    insightPages: pages.filter(({ id }) => id === MEMORY_ID),
+  };
 }
 
 export function deriveNavigationModel(
@@ -216,7 +262,7 @@ export function deriveNavigationModel(
   const publishWorkspaces = inSection("publish");
   const brain = inSection("brain");
   // Chat has a dedicated project browser. Do not offer a second, generic
-  // creation form under Operations that asks people to choose a storage ID.
+  // creation form under Brain that asks people to choose a storage ID.
   const system = types.filter(
     (info) =>
       info.classification === "system" &&
@@ -228,20 +274,19 @@ export function deriveNavigationModel(
   const libraryTypes = types.filter(
     (info) =>
       studioTypeGroup(info) === "Content" &&
+      // A page that is the kind's list as well is listed in its place.
+      !workspaces.some(
+        ({ opens }) => opens?.list && opens.entityType === info.entityType,
+      ) &&
       !mediaPages.some((page) => page.entityType === info.entityType),
   );
   const brainTypeGroups = BRAIN_GROUPS.map((label) => {
     const groupTypes = system.filter(
       (type) => brainTypeGroup(type.entityType) === label,
     );
-    const workspaces = brain
-      .filter((page) => brainWorkspaceGroup(page.id) === label)
-      .map((page) =>
-        // Distinguish Dashboard appearance from the website's own settings.
-        page.id === STUDIO_APPEARANCE_ID && groupTypes.length
-          ? { ...page, label: "Dashboard appearance" }
-          : page,
-      );
+    const workspaces = brain.filter(
+      (page) => brainWorkspaceGroup(page.id) === label,
+    );
     return {
       label,
       types: groupTypes,

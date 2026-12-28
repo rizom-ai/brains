@@ -66,6 +66,7 @@ type Name =
   | "phoneWide"
   | "quietDanger"
   | "roleLink"
+  | "apart"
   | "rename"
   | "renameForm"
   | "renameInput"
@@ -77,11 +78,15 @@ type Name =
   | "pane";
 
 export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
-  // In landscape Studio's own bar already names the page.
+  // The landscape bar names the page visually, but isn't a heading.
   pageHead: {
-    display: {
-      default: "block",
-      "@media (min-width: 641px) and (max-height: 520px)": "none",
+    display: "block",
+    "@media (min-width: 641px) and (max-height: 520px)": {
+      position: "absolute",
+      width: 1,
+      height: 1,
+      overflow: "hidden",
+      clipPath: "inset(50%)",
     },
   },
   detailHeader: {
@@ -363,6 +368,8 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
   sectionTitle: {
     margin: "0 0 16px",
     color: "var(--console-text)",
+    // Focused on arrival for screen readers; it is no control to ring.
+    outline: "none",
   },
   subsection: {
     minWidth: 0,
@@ -538,6 +545,7 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
   },
   // On a phone the link is a finger tall: its own line, so the sentence
   // above keeps its spacing.
+  apart: { marginTop: 32 },
   roleLink: {
     display: { default: "inline-flex", [PHONE]: "flex" },
     width: "fit-content",

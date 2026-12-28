@@ -244,6 +244,13 @@ echo "$ALIAS_CODE"
         type: "boolean",
         default: false,
       },
+      move_to_backup_volume: {
+        description:
+          "Move the running brain into a volume for live backups; it is down for the last part of the copy",
+        required: false,
+        type: "boolean",
+        default: false,
+      },
       skip_predeploy_backup: {
         description:
           "Skip the predeploy backup, operator-confirmed, when the running runtime cannot go idle; its last verified backup stands",
@@ -261,6 +268,71 @@ echo "$ALIAS_CODE"
         "${{ !inputs.skip_predeploy_backup }}",
       ],
     ]);
+  });
+
+  describe("backups set up by the Deploy workflow", () => {
+    const deploy = z
+      .object({
+        jobs: z.object({
+          deploy: z.object({
+            concurrency: z.unknown().optional(),
+            steps: z.array(
+              z.looseObject({
+                name: z.string().optional(),
+                if: z.string().optional(),
+                run: z.string().optional(),
+                env: z.record(z.string(), z.string()).optional(),
+              }),
+            ),
+          }),
+        }),
+      })
+      .parse(
+        Bun.YAML.parse(
+          renderDeployWorkflow({
+            secretNames: ["BRAIN_BACKUP_KEY"],
+            bootstrapSecrets: [],
+          }),
+        ),
+      ).jobs.deploy;
+    const at = (run: string): number =>
+      deploy.steps.findIndex((step) => step.run?.includes(run));
+
+    it("prepares the volume on the verified server, before anything is deployed", () => {
+      const prepare = at("prepare-brain-volume.ts");
+      expect(prepare).toBeGreaterThan(at("verify-host.ts"));
+      expect(prepare).toBeLessThan(at("create-predeploy-backup.ts"));
+      expect(prepare).toBeLessThan(at("kamal setup"));
+      expect(deploy.steps[prepare]).toMatchObject({
+        if: "vars.BRAIN_VOLUME_DEVICE != ''",
+        env: { BRAIN_VOLUME_DEVICE: "${{ vars.BRAIN_VOLUME_DEVICE }}" },
+      });
+    });
+
+    it("moves a running brain only when asked, after its backup", () => {
+      const move = at("move-brain-volume.ts");
+      expect(move).toBeGreaterThan(at("create-predeploy-backup.ts"));
+      expect(move).toBeLessThan(at("kamal setup"));
+      expect(deploy.steps[move]?.if).toBe(
+        "${{ inputs.move_to_backup_volume }}",
+      );
+    });
+
+    it("installs the nightly backup last, only when switched on", () => {
+      const install = at("install-nightly-backup.ts");
+      expect(install).toBeGreaterThan(at("kamal setup"));
+      expect(install).toBeGreaterThan(at("/health/live"));
+      expect(deploy.steps[install]?.if).toBe(
+        "vars.BRAIN_NIGHTLY_BACKUP == 'true'",
+      );
+    });
+
+    it("queues a second deploy instead of running it beside the first", () => {
+      expect(deploy.concurrency).toEqual({
+        group: "deploy-${{ github.repository }}",
+        "cancel-in-progress": false,
+      });
+    });
   });
 
   it("ships a dedicated host watchdog installer that records incidents before restart", () => {

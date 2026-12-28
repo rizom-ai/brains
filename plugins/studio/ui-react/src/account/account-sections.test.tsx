@@ -2,10 +2,11 @@
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
-import { act, createElement } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { AuthAccountSnapshot } from "@brains/contracts";
-import { AccountApp } from "./account-view";
+import { AccountApp, type AccountAppProps } from "./account-view";
 import { AccountClient } from "./account-api";
 import { listenForStudioInstall } from "../studio-install";
 
@@ -13,6 +14,14 @@ let windowInstance: Window;
 let root: Root;
 let requests: number;
 let restoreGlobals: RestoreGlobals;
+const queries = new QueryClient();
+/** The page within the queries the whole of Studio shares. */
+const accountPage = (props: AccountAppProps): ReactElement =>
+  createElement(
+    QueryClientProvider,
+    { client: queries },
+    createElement(AccountApp, props),
+  );
 const snapshot: AuthAccountSnapshot = {
   displayName: "Mira",
   role: "trusted",
@@ -109,7 +118,7 @@ it("starts Add passkey on its injected client without losing the method receiver
   });
   await act(async () =>
     root.render(
-      createElement(AccountApp, {
+      accountPage({
         bootstrap: {
           displayName: "Mira",
           role: "trusted",
@@ -314,7 +323,7 @@ async function mountAccount(
   });
   function open(initialSection?: string): void {
     root.render(
-      createElement(AccountApp, {
+      accountPage({
         bootstrap: {
           displayName: "Mira",
           role: "trusted",
@@ -541,7 +550,7 @@ async function mountDrive(
   });
   await act(async () =>
     root.render(
-      createElement(AccountApp, {
+      accountPage({
         bootstrap: {
           displayName: "Mira",
           role: "trusted",
@@ -797,7 +806,7 @@ it("keeps the name editor open when the server refuses the rename", async () => 
   });
   await act(async () =>
     root.render(
-      createElement(AccountApp, {
+      accountPage({
         bootstrap: {
           displayName: "Mira",
           role: "trusted",

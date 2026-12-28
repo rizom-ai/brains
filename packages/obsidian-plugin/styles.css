@@ -251,6 +251,24 @@ button.rizom-brain-comment-quote {
   resize: vertical;
 }
 
+/* What the brain suggests as a thread: not one yet, so outlined with dashes. */
+.rizom-brain-comments-suggested-title {
+  margin-bottom: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.rizom-brain-comment-suggestion {
+  border-style: dashed;
+}
+
+.rizom-brain-comment-source {
+  margin-bottom: var(--size-4-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
 .rizom-brain-comments-resolved > summary {
   margin-bottom: var(--size-4-2);
   color: var(--text-muted);

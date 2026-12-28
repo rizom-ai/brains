@@ -3,6 +3,7 @@ import { resolveStudioChatApiPath } from "./chat-workspace";
 import type { EditorRouteOptions } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import type { ApiRoute, RequireAccess } from "./editor-route-guard";
+import { clearFromBrains } from "./other-brains";
 import { publishedFile, publishedRecords } from "./published-library";
 import {
   manageRecordSharing,
@@ -25,7 +26,7 @@ export function sharingRoutes({
 }: {
   api: ApiRoute;
   getContext: () => StudioContext;
-  options: Pick<EditorRouteOptions, "sharedChat">;
+  options: Pick<EditorRouteOptions, "sharedChat" | "recordAuditEvent">;
   requireAccess: RequireAccess;
   requireTrustedAccess: RequireAccess;
 }): WebRouteDefinition[] {
@@ -104,6 +105,19 @@ export function sharingRoutes({
       { level: "admin", sameOrigin: "json" },
       async (request, access): Promise<Response> => {
         return manageRecordSharing(getContext(), request, access);
+      },
+    ),
+    api(
+      "POST",
+      "clear-from-brains",
+      { level: "admin", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
+        return clearFromBrains(
+          getContext(),
+          request,
+          access,
+          options.recordAuditEvent,
+        );
       },
     ),
   ];

@@ -1,3 +1,4 @@
+import { readFromBrains } from "@brains/contracts";
 import { coerceConversationMetadata } from "./metadata";
 
 /**
@@ -13,6 +14,24 @@ export const ANSWER_LEVEL_METADATA_KEY = "answerLevel" as const;
  * whose room a message was said in.
  */
 export const GROUP_RECORDS_METADATA_KEY = "groupRecordsOf" as const;
+
+/**
+ * On an answer that may hold what other brains shared with this one: their
+ * domains. It was made from a copy, from a brain's own answer or from an
+ * entry written from either, or in a conversation where an earlier answer
+ * was. Their owners consented to this brain alone, so nothing is made from
+ * the answer that this brain would share onward. The first answers so marked
+ * hold `true`, and name no brain.
+ */
+export const FROM_SHARED_COPY_METADATA_KEY = "fromSharedCopy" as const;
+
+/**
+ * On an answer whose own turn read what other brains shared: their domains.
+ * Only these mark the answers after them: one marked for an earlier answer
+ * alone passes nothing on, so the effect ends when the last real read leaves
+ * the history.
+ */
+export const READ_SHARED_COPY_METADATA_KEY = "readSharedCopy" as const;
 
 interface StoredMessage {
   id: string;
@@ -30,6 +49,47 @@ export function groupRecordsOf(
   if (groups === undefined) return [];
   // Anything but a list names a group nobody is in.
   return Array.isArray(groups) ? groups.map(String) : [String(groups)];
+}
+
+/** Whether an answer may hold what another brain shared with this one. */
+export function isFromSharedCopy(
+  message: Pick<StoredMessage, "metadata">,
+): boolean {
+  return (
+    coerceConversationMetadata(message.metadata)[
+      FROM_SHARED_COPY_METADATA_KEY
+    ] !== undefined
+  );
+}
+
+/** The brains whose shared content an answer may hold, by domain. */
+export function sharedContentBrains(
+  message: Pick<StoredMessage, "metadata">,
+): string[] {
+  return readFromBrains(
+    coerceConversationMetadata(message.metadata)[FROM_SHARED_COPY_METADATA_KEY],
+  );
+}
+
+/** What an answer says of other brains' content, which a copy of it says too. */
+export function sharedContentMetadata(
+  message: Pick<StoredMessage, "metadata">,
+): Record<string, unknown> {
+  const metadata = coerceConversationMetadata(message.metadata);
+  return Object.fromEntries(
+    [FROM_SHARED_COPY_METADATA_KEY, READ_SHARED_COPY_METADATA_KEY]
+      .filter((key) => metadata[key] !== undefined)
+      .map((key) => [key, metadata[key]]),
+  );
+}
+
+/** The brains whose shared content an answer's own turn read, by domain. */
+export function brainsReadFor(
+  message: Pick<StoredMessage, "metadata">,
+): string[] {
+  return readFromBrains(
+    coerceConversationMetadata(message.metadata)[READ_SHARED_COPY_METADATA_KEY],
+  );
 }
 
 /** Whether what an answer was made from is known to be the team's to read. */

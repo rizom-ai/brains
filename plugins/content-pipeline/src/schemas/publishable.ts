@@ -1,4 +1,7 @@
-import { baseEntitySchema } from "@brains/sdk/internal/entity-runtime";
+import {
+  type BaseEntity,
+  baseEntitySchema,
+} from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -61,3 +64,17 @@ export const publishableEntitySchema: ReturnType<
 });
 
 export type PublishableEntity = z.output<typeof publishableEntitySchema>;
+
+/**
+ * A stored entry as the publish pipeline handles it, with the brains it was
+ * written from: they are stored beside the type's own fields, and the
+ * publish gate asks for them.
+ */
+export function publishableEntity(
+  entity: BaseEntity,
+): PublishableEntity & Pick<BaseEntity, "fromBrains"> {
+  return {
+    ...publishableEntitySchema.parse(entity),
+    ...(entity.fromBrains && { fromBrains: entity.fromBrains }),
+  };
+}

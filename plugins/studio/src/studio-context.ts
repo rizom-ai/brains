@@ -32,6 +32,7 @@ export interface StudioEntityService
       | "queryEntityHierarchy"
       | "deserializeEntity"
       | "openAsset"
+      | "statAsset"
       | "fileTextOf"
     >,
     Pick<ServiceEntityWrites, "createEntity" | "updateEntity" | "deleteEntity">,
@@ -67,6 +68,10 @@ export interface PostOrigin {
 }
 type PostOrigins = Pick<IRuntimeStateStore<PostOrigin>, "get" | "set">;
 
+export type ArtifactReview = NonNullable<
+  Awaited<ReturnType<ServiceRuntime["reviewArtifact"]>>
+>;
+
 /**
  * What Studio's editor, workspaces and jump destinations read, write and
  * ask through, as its class did through its context, built from its
@@ -96,6 +101,11 @@ export interface StudioContext {
   readonly entityDisplay: ServiceRuntime["entityDisplay"];
   readonly readiness: ServiceRuntime["readiness"];
   readonly capacity: ServiceRuntime["capacity"];
+  readonly reviewArtifact: ServiceRuntime["reviewArtifact"];
+  readonly getEntityWriteSnapshot: ServiceRuntime["entityMutations"]["getEntityWriteSnapshot"];
+  readonly recentRefinements: () => ReturnType<
+    ServiceRuntime["jobs"]["getRecentJobs"]
+  >;
   readonly channelDescriptors: ServiceRuntime["channelDescriptors"];
   readonly routeByRole: ServiceRuntime["routeByRole"];
   readonly ownerSurfaces: ServiceRuntime["ownerSurfaces"];
@@ -135,6 +145,7 @@ export function studioContextOf(
         entityReads.deserializeEntity(markdown, type),
       // Previews stream the bytes of an image read at the caller's scope.
       openAsset: (ref) => entityReads.openAsset(ref),
+      statAsset: (ref) => entityReads.statAsset(ref),
       // The details panel says how far a document read at its scope was read.
       fileTextOf: (entity) => entityReads.fileTextOf(entity),
       createEntity: (request) => entityWrites.createEntity(request),
@@ -163,6 +174,11 @@ export function studioContextOf(
     entityDisplay: runtime.entityDisplay,
     readiness: () => runtime.readiness(),
     capacity: () => runtime.capacity(),
+    reviewArtifact: (request) => runtime.reviewArtifact(request),
+    getEntityWriteSnapshot: (request) =>
+      runtime.entityMutations.getEntityWriteSnapshot(request),
+    recentRefinements: () =>
+      runtime.jobs.getRecentJobs(["refined-note:generation"], 100),
     channelDescriptors: () => runtime.channelDescriptors(),
     routeByRole: (role) => runtime.routeByRole(role),
     ownerSurfaces: () => runtime.ownerSurfaces(),

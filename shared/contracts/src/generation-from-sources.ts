@@ -16,6 +16,9 @@ type GenerateFromSourcesRequestSchema = z.ZodObject<{
   }>;
   prompt: z.ZodOptional<z.ZodString>;
   approval: z.ZodOptional<typeof approvalSchema>;
+  reviewedFailure: z.ZodOptional<
+    z.ZodObject<{ id: z.ZodString; proof: z.ZodString }>
+  >;
   actor: typeof actorRefSchema;
   interfaceType: z.ZodString;
   userPermissionLevel: z.ZodEnum<{
@@ -41,6 +44,10 @@ export const generateFromSourcesRequestSchema: GenerateFromSourcesRequestSchema 
     /** What the writing should focus on; omitted, it is written from the sources alone. */
     prompt: z.string().trim().min(1).max(2_000).optional(),
     approval: approvalSchema.optional(),
+    /** Internal retry precondition; never included in the approval shown to a client. */
+    reviewedFailure: z
+      .strictObject({ id: z.string().min(1), proof: z.string().min(1) })
+      .optional(),
     actor: actorRefSchema,
     interfaceType: z.string().min(1),
     userPermissionLevel: z.enum(["admin", "trusted", "public"]),

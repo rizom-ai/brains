@@ -1,13 +1,13 @@
 {
   "name": "@brains/book-import",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1217",
+  "version": "0.2.0-alpha.1277",
   "description": "Imports published books into book entities",
   "dependencies": {
     "@brains/book": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/utils": "workspace:*",
-    "happy-dom": "^20.10.6",
+    "happy-dom": "^20.14.6",
     "yaml": "^2.9.0"
   },
   "devDependencies": {

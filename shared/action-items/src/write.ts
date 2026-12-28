@@ -3,13 +3,22 @@ import {
   type ContentVisibility,
 } from "@brains/sdk/internal/service-runtime";
 import type { IEntityService } from "@brains/sdk/internal/entity-runtime";
-import { actorRefKey, type ActorRef } from "@brains/contracts";
+import {
+  actorRefKey,
+  type ActorRef,
+  type EntitySharingTarget,
+} from "@brains/contracts";
 import { ACTION_ITEM_ENTITY_TYPE } from "./constants";
 import {
   actionItemAssigneeHash,
   actionItemBodyHash,
+  actionItemWordsHash,
+  actionItemNotesHash,
+  actionItemParts,
+  isActionItemRevision,
   applyMove,
   applyNote,
+  applyWords,
   isBoardOwned,
 } from "./board";
 import { createShortId } from "@brains/utils/id";
@@ -48,6 +57,8 @@ export interface ActionItemMoveDeps {
   entityService: Pick<IEntityService, "getEntity" | "updateEntity">;
   /** The writer's reach: a card they cannot read is a card they cannot change. */
   visibilityScope: ContentVisibility;
+  /** The cards kept for the writer's groups, beside those of their level. */
+  keptTargets?: readonly EntitySharingTarget[] | undefined;
   now?: () => Date;
 }
 
@@ -66,6 +77,8 @@ export type ActionItemMoveResult =
 export interface ActionItemNoteRequest {
   id: string;
   text: string;
+  /** The notes shown to the writer, held across retries after a lost reply. */
+  notesRevision?: string | undefined;
   /** The writer's name, as it appears on the note. */
   actorName?: string | undefined;
 }
@@ -92,6 +105,7 @@ async function writeActionItem(
     entity: ActionItemEntity,
     at: string,
   ) => ActionItemEntity | { refused: ActionItemStatus },
+  options: { carriesNoReadContent?: true } = {},
 ): Promise<WriteOutcome> {
   const attempt = async (attemptsLeft: number): Promise<WriteOutcome> => {
     const entity = await deps.entityService.getEntity(
@@ -99,6 +113,7 @@ async function writeActionItem(
         entityType: ACTION_ITEM_ENTITY_TYPE,
         id,
         visibilityScope: deps.visibilityScope,
+        ...(deps.keptTargets && { keptTargets: deps.keptTargets }),
       },
       actionItemSchema,
     );
@@ -109,7 +124,7 @@ async function writeActionItem(
     }
     const result = await deps.entityService.updateEntity({
       entity: changed,
-      options: { expectedContentHash: entity.contentHash },
+      options: { ...options, expectedContentHash: entity.contentHash },
     });
     if (result.skipReason !== "content-conflict") {
       return { status: "written", entity: changed };
@@ -126,10 +141,14 @@ export async function moveActionItem(
   deps: ActionItemMoveDeps,
   request: ActionItemMoveRequest,
 ): Promise<ActionItemMoveResult> {
-  const outcome = await writeActionItem(deps, request.id, (entity) =>
-    entity.metadata.status === request.from
-      ? applyMove(entity, { from: request.from, to: request.to })
-      : { refused: entity.metadata.status },
+  const outcome = await writeActionItem(
+    deps,
+    request.id,
+    (entity) =>
+      entity.metadata.status === request.from
+        ? applyMove(entity, { from: request.from, to: request.to })
+        : { refused: entity.metadata.status },
+    { carriesNoReadContent: true },
   );
   return outcome.status === "written"
     ? { status: "moved", entity: outcome.entity }
@@ -181,14 +200,52 @@ export async function addActionItemNote(
   deps: ActionItemMoveDeps,
   request: ActionItemNoteRequest,
 ): Promise<ActionItemNoteResult> {
-  const outcome = await writeActionItem(deps, request.id, (entity, at) =>
-    applyNote(entity, {
+  const outcome = await writeActionItem(deps, request.id, (entity, at) => {
+    if (
+      request.notesRevision !== undefined &&
+      request.notesRevision !==
+        actionItemNotesHash(actionItemParts(entity.content).notes)
+    )
+      return { refused: entity.metadata.status };
+    return applyNote(entity, {
       text: request.text,
       actorName: request.actorName,
       at,
-    }),
-  );
+    });
+  });
   return outcome.status === "written" ? { status: "noted" } : outcome;
+}
+
+export interface ActionItemWordsRequest {
+  id: string;
+  /**
+   * The words the writer read, as `actionItemWordsHash` gives them. For a
+   * title alone the version a list gives will do: a list shows the title.
+   */
+  wordsRevision: string;
+  /** Left out, the title stays. */
+  title?: string | undefined;
+  /** Left out, the text stays; empty, it goes. */
+  text?: string | undefined;
+}
+
+export interface ActionItemWordsResult {
+  status: "reworded" | "conflict" | "not-found";
+}
+
+/** Reword a card, unless someone else changed its words since they were read. */
+export async function rewordActionItem(
+  deps: ActionItemMoveDeps,
+  request: ActionItemWordsRequest,
+): Promise<ActionItemWordsResult> {
+  const { wordsRevision } = request;
+  const { status } = await writeActionItem(deps, request.id, (entity) =>
+    actionItemWordsHash(entity) === wordsRevision ||
+    (request.text === undefined && isActionItemRevision(entity, wordsRevision))
+      ? applyWords(entity, request)
+      : { refused: entity.metadata.status },
+  );
+  return { status: status === "written" ? "reworded" : status };
 }
 
 /** A brain member a card is assigned to: its name and its actor key. */
@@ -205,14 +262,18 @@ export async function updateActionItemPlan(
     id: string;
     revision: string;
     membership?: Membership | undefined;
+    planning?: { commitment: boolean; dependsOn: string[]; milestone: string };
     assignee?: ActionItemAssigneeMember | undefined;
     dueDate?: string | undefined;
+    /** The columns it goes from and to along with the rest. */
+    move?: { from: ActionItemStatus; to: ActionItemStatus } | undefined;
   },
 ): Promise<WriteOutcome> {
   return writeActionItem(deps, request.id, (entity) => {
     if (
-      entity.contentHash !== request.revision ||
-      entity.metadata.status === "dropped"
+      !isActionItemRevision(entity, request.revision) ||
+      entity.metadata.status === "dropped" ||
+      (request.move && entity.metadata.status !== request.move.from)
     ) {
       return { refused: entity.metadata.status };
     }
@@ -228,8 +289,23 @@ export async function updateActionItemPlan(
             ...(original.dueDate ? { projectedDueDate: original.dueDate } : {}),
           }
         : {}),
-      ...(request.assignee ? { assignedTo: [request.assignee] } : {}),
+      ...(request.assignee
+        ? {
+            assignedTo: [request.assignee],
+            ...(original.commitment &&
+            original.assignedTo?.[0]?.id !== request.assignee.id
+              ? { commitment: false }
+              : {}),
+          }
+        : {}),
+      ...(request.planning
+        ? {
+            ...request.planning,
+            milestone: request.planning.milestone || undefined,
+          }
+        : {}),
       ...(request.dueDate ? { dueDate: request.dueDate } : {}),
+      ...(request.move ? { status: request.move.to } : {}),
     };
     const content = withMembership(
       actionItemAdapter.toMarkdown({ ...entity, metadata }),
@@ -371,6 +447,18 @@ function originMetadata(
   };
 }
 
+/** A card's heading, and its words: its text, or its title before any cut. */
+function wording(request: { title: string; text: string }): {
+  title: string;
+  text: string;
+} {
+  const whole = request.title.replace(/\s+/g, " ").trim();
+  return {
+    title: truncateText(whole, 80),
+    text: request.text.trim() || whole,
+  };
+}
+
 /** Add an open card someone asked for, naming who asked and where. */
 export async function createActionItem(
   deps: Omit<TrackInboxItemDeps, "entityService"> & {
@@ -378,7 +466,7 @@ export async function createActionItem(
   },
   request: CreateActionItemRequest,
 ): Promise<CreateActionItemResult> {
-  const title = truncateText(request.title.replace(/\s+/g, " ").trim(), 80);
+  const { title, text } = wording(request);
   const id = request.id ?? boardCardId(title);
   if (
     request.id !== undefined &&
@@ -406,7 +494,6 @@ export async function createActionItem(
       },
     ],
   };
-  const text = request.text.trim() || title;
   const card = request.projected
     ? foundCard(title, text, metadata)
     : {
@@ -504,8 +591,8 @@ export async function reviseActionItem(
     dueDate: _dueDate,
     ...unassigned
   } = entity.metadata;
-  const title = truncateText(request.title.replace(/\s+/g, " ").trim(), 80);
-  const revised = foundCard(title, request.text.trim() || title, {
+  const { title, text } = wording(request);
+  const revised = foundCard(title, text, {
     ...unassigned,
     ...(request.dueDate ? { dueDate: request.dueDate } : {}),
     ...(request.assignee

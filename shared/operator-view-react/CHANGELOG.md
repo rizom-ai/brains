@@ -1,5 +1,507 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.1277
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1277
+  - @brains/app-ui-react@0.2.0-alpha.1277
+
+## 0.2.0-alpha.1276
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1276
+  - @brains/app-ui-react@0.2.0-alpha.1276
+
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1275
+  - @brains/app-ui-react@0.2.0-alpha.1275
+
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1274
+  - @brains/app-ui-react@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1273
+  - @brains/app-ui-react@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1272
+  - @brains/app-ui-react@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2077](https://github.com/rizom-ai/brains/pull/2077) [`72a4b02`](https://github.com/rizom-ai/brains/commit/72a4b0222cc3234acc1393d446c439f6153be1a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Recent private to each signed-in tab and check access before showing titles. Preserve unconfirmed Chat requests separately from later messages. Restore writing focus after Keep editing, respect the link shortcut, and reduce repeated note layout requests. Calendar remembers the selected day on Back and fits the month, year and day controls on small phones.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1271
+  - @brains/app-ui-react@0.2.0-alpha.1271
+
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1270
+  - @brains/app-ui-react@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1269
+  - @brains/app-ui-react@0.2.0-alpha.1269
+
+## 0.2.0-alpha.1268
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1268
+  - @brains/app-ui-react@0.2.0-alpha.1268
+
+## 0.2.0-alpha.1267
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1267
+  - @brains/app-ui-react@0.2.0-alpha.1267
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1266
+  - @brains/app-ui-react@0.2.0-alpha.1266
+
+## 0.2.0-alpha.1265
+
+### Patch Changes
+
+- [#2066](https://github.com/rizom-ai/brains/pull/2066) [`a3067b0`](https://github.com/rizom-ai/brains/commit/a3067b084fb57983006c3882a0e027d95fbbe4a9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Board prevents duplicate notes after an interrupted submission and checks the saved text when a reply is lost. Studio no longer offers to discard an edit while it is saving, and Keep editing restores keyboard focus and selection.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1265
+  - @brains/app-ui-react@0.2.0-alpha.1265
+
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1264
+  - @brains/app-ui-react@0.2.0-alpha.1264
+
+## 0.2.0-alpha.1263
+
+### Patch Changes
+
+- [#2062](https://github.com/rizom-ai/brains/pull/2062) [`a9d90a1`](https://github.com/rizom-ai/brains/commit/a9d90a165e2febf39c750ad97b3cfa6ed11b0fb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Calendar shows everything that has a day. Next to events you now see when cards and assignments are due, the deadlines and decision days of opportunities, and the targets of milestones, each marked when it is overdue. Choose one to open it on its own page. **Month** and **List** are two ways to see the same days, and you can show everything, only events or only deadlines. A project's Calendar shows the same for that project.
+
+  You see a deadline when you may read its entry, and a card kept for a group shows to that group only. Deadlines never go to calendars outside the brain.
+
+  A month shows whole titles where there is room, and a full day opens in place. The list can go to another month.
+
+  A plugin's type of entry can put its own dates on the Calendar with `dates`.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1263
+  - @brains/app-ui-react@0.2.0-alpha.1263
+
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- [#2061](https://github.com/rizom-ai/brains/pull/2061) [`b1e7c22`](https://github.com/rizom-ai/brains/commit/b1e7c220d85346d9a6c0f2e2e06fc024876c1c63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio asks before leaving unfinished card edits. Live updates preserve the writing cursor and selection in unchanged passages, and Library boards keep their column and keyboard focus. Card views avoid duplicate reads and hovered Library titles are easier to read in both climates.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1262
+  - @brains/app-ui-react@0.2.0-alpha.1262
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1261
+  - @brains/app-ui-react@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2058](https://github.com/rizom-ai/brains/pull/2058) [`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards have one page. **Board** and **List** are two ways to see it, and you can move a card in both. The list finds a card by its words, shows one status, dropped cards included, and can put the cards due first on top. The Library no longer has a second, read-only list of the same cards, and links to it lead to this page.
+
+  A project's Board is that same page with only the project's cards. The project's name and tabs stay in view when you open a card, and Back returns you to where you were.
+
+  Each column says how many cards it holds, for everyone or for you alone, and leads to the rest when it shows only some.
+
+  After you move a card from a list, the **Move** window closes by itself. It stays open when the move did not work, and says why.
+
+- Updated dependencies [[`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb)]:
+  - @brains/app-ui-react@0.2.0-alpha.1260
+  - @brains/sdk@0.2.0-alpha.1260
+
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1259
+  - @brains/app-ui-react@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1258
+  - @brains/app-ui-react@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1257
+  - @brains/app-ui-react@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1256
+  - @brains/app-ui-react@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1255
+  - @brains/app-ui-react@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1254
+  - @brains/app-ui-react@0.2.0-alpha.1254
+
+## 0.2.0-alpha.1253
+
+### Patch Changes
+
+- Updated dependencies [[`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277)]:
+  - @brains/sdk@0.2.0-alpha.1253
+  - @brains/app-ui-react@0.2.0-alpha.1253
+
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1252
+  - @brains/app-ui-react@0.2.0-alpha.1252
+
+## 0.2.0-alpha.1251
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1251
+  - @brains/app-ui-react@0.2.0-alpha.1251
+
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- [#2048](https://github.com/rizom-ai/brains/pull/2048) [`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell Ask what to change in an open note, post or any other entry, and the brain changes the text itself, with **Undo**. It works on what you have not saved yet, and leaves the text alone when you changed it meanwhile. Ideas still wait for **Apply**, now replace only the passage they are about, and can be undone too. An event has one page as well: it opens beside the calendar, is edited or cancelled there, and follows when someone else or the brain changes it; the brain changes its title, notes, place, link and repeating directly instead of asking for approval. The Calendar page no longer fails in a month with events on more than 30 days. For plugin authors, a workspace that `opens` an entity type now refreshes when an entry of that type changes, and a month block takes the `chosen` day. In `calendar_list`, each time an event happens is told apart by `occurrence` instead of `id`; `event` is the id a change names.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1250
+  - @brains/app-ui-react@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- A Board card and an opportunity each have one page in Studio, shared by you, others and the brain. A link or search result opens it there, beside the list it belongs to, and the page follows when someone else or the brain changes it. Edit its title and text where they stand; if someone changed the text meanwhile, Studio says so and keeps your words. Ask is one button for whatever is open, and the brain moves or rewrites a card or an opportunity itself when you ask. Selecting an opportunity in the agenda opens it instead of the editor, **Start triage** uses the same page, and **Close** brings the overview back. Plugin authors can make a workspace the page of an entity type with `opens`, edit text with an `in-place` form, and open an item beside a page of sections.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1249
+  - @brains/app-ui-react@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1248
+  - @brains/app-ui-react@0.2.0-alpha.1248
+
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1247
+  - @brains/app-ui-react@0.2.0-alpha.1247
+
+## 0.2.0-alpha.1246
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1246
+  - @brains/app-ui-react@0.2.0-alpha.1246
+
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1245
+  - @brains/app-ui-react@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1244
+  - @brains/app-ui-react@0.2.0-alpha.1244
+
+## 0.2.0-alpha.1243
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1243
+  - @brains/app-ui-react@0.2.0-alpha.1243
+
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1242
+  - @brains/app-ui-react@0.2.0-alpha.1242
+
+## 0.2.0-alpha.1241
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1241
+  - @brains/app-ui-react@0.2.0-alpha.1241
+
+## 0.2.0-alpha.1240
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1240
+  - @brains/app-ui-react@0.2.0-alpha.1240
+
+## 0.2.0-alpha.1239
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1239
+  - @brains/app-ui-react@0.2.0-alpha.1239
+
+## 0.2.0-alpha.1238
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1238
+  - @brains/app-ui-react@0.2.0-alpha.1238
+
+## 0.2.0-alpha.1237
+
+### Patch Changes
+
+- Updated dependencies [[`a150aa4`](https://github.com/rizom-ai/brains/commit/a150aa4a29a3b76193ad691e29ea8d5b99a8e348)]:
+  - @brains/sdk@0.2.0-alpha.1237
+  - @brains/app-ui-react@0.2.0-alpha.1237
+
+## 0.2.0-alpha.1236
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1236
+  - @brains/app-ui-react@0.2.0-alpha.1236
+
+## 0.2.0-alpha.1235
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1235
+  - @brains/app-ui-react@0.2.0-alpha.1235
+
+## 0.2.0-alpha.1234
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1234
+  - @brains/app-ui-react@0.2.0-alpha.1234
+
+## 0.2.0-alpha.1233
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1233
+  - @brains/app-ui-react@0.2.0-alpha.1233
+
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1232
+  - @brains/app-ui-react@0.2.0-alpha.1232
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1231
+  - @brains/app-ui-react@0.2.0-alpha.1231
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1230
+  - @brains/app-ui-react@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1229
+  - @brains/app-ui-react@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1228
+  - @brains/app-ui-react@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/sdk@0.2.0-alpha.1227
+  - @brains/app-ui-react@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1226
+  - @brains/app-ui-react@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1225
+  - @brains/app-ui-react@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/sdk@0.2.0-alpha.1224
+  - @brains/app-ui-react@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1223
+  - @brains/app-ui-react@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- [#2018](https://github.com/rizom-ai/brains/pull/2018) [`dd62252`](https://github.com/rizom-ai/brains/commit/dd6225264a79699cc594a7b734646fb3c9f925c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Chat's message field and Send button above the landscape keyboard. Browser Back now returns from an Inbox item to the filtered list. Studio also gives screen readers clearer page headings, landmarks and Home status updates.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1222
+  - @brains/app-ui-react@0.2.0-alpha.1222
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1221
+  - @brains/app-ui-react@0.2.0-alpha.1221
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1220
+  - @brains/app-ui-react@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1219
+  - @brains/app-ui-react@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1218
+  - @brains/app-ui-react@0.2.0-alpha.1218
+
 ## 0.2.0-alpha.1217
 
 ### Patch Changes

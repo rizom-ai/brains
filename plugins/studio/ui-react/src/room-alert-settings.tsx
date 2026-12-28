@@ -6,7 +6,6 @@ import { saveRoomFocus, useRoomFocus, type RoomFocus } from "./room-focus";
 import { chatClass } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 import { useStudioApi } from "./studio-api-context";
-import { WatchSetup } from "./room-watch";
 
 export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
   const focus = useRoomFocus(room);
@@ -18,7 +17,7 @@ export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
   const save = async (next: RoomFocus): Promise<void> => {
     setPending(true);
     tell("Saving…");
-    const result = await saveRoomFocus(api, room, next);
+    const result = await saveRoomFocus(api.rooms, room, next);
     setPending(false);
     if (result && next.keyword === keyword.trim()) edit(undefined);
     tell(
@@ -86,7 +85,6 @@ export function RoomAlertSettings({ room }: { room: Room }): ReactElement {
         </Button>
       </form>
       <small role="status">{notice}</small>
-      <WatchSetup room={room} />
     </section>
   );
 }

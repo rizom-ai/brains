@@ -84,7 +84,10 @@ export async function followSourceRename(
         ...faq,
         ...faqRecord(frontmatter, answer, alternatives, cited),
       },
-      options: { expectedContentHash: faq.contentHash },
+      options: {
+        expectedContentHash: faq.contentHash,
+        carriesNoReadContent: true,
+      },
     });
     updated.push(faq.id);
   }

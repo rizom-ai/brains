@@ -103,9 +103,10 @@ export type PlacedThread = CommentThread & { at?: BufferRange };
 /**
  * The threads of a note: the open ones in the order of their passages, those
  * whose passage is gone after them, then the resolved ones, newest first.
+ * And what the brain suggests as threads, in the order it gave them.
  */
 export type PlacedCommentsAnswer =
-  | { status: "ok"; threads: PlacedThread[] }
+  | { status: "ok"; threads: PlacedThread[]; proposals: PlacedThread[] }
   | Exclude<CommentsAnswer, { status: "ok" }>;
 
 /** The selection holds no words, or more than a passage may: nothing was asked. */

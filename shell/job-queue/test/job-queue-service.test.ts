@@ -10,11 +10,20 @@ import {
 } from "bun:test";
 import { SdkError } from "@brains/contracts";
 import { JobQueueService } from "../src/job-queue-service";
-import type { JobHandler, JobQueueDbConfig } from "../src/types";
+import type {
+  JobHandler,
+  JobHandlerRegistrationMode,
+  JobQueueDbConfig,
+} from "../src/types";
 import type { JobOptions } from "../src/schema/types";
 import { createTestJobQueueDatabase } from "./helpers/test-job-queue-db";
-import { createSilentLogger, waitUntil } from "@brains/test-utils";
+import {
+  createMockLogger,
+  createSilentLogger,
+  waitUntil,
+} from "@brains/test-utils";
 import { createId } from "@brains/utils/id";
+import type { Logger } from "@brains/utils/logger";
 import type { ProgressReporter } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import { OperationContext } from "@brains/operation-context";
@@ -684,6 +693,40 @@ describe("JobQueueService", () => {
       expect(service.getSlottedTypes()).toEqual([
         { type: "shell:slotted", slots: 3 },
       ]);
+    });
+
+    it("names configured slots no job type has, where the jobs run", () => {
+      const slots = { "shell:slotted": 2, "shell:sloted": 5, retired: 3 };
+      const warningsOf = (
+        registrationMode: JobHandlerRegistrationMode,
+      ): string[] => {
+        const warnings: string[] = [];
+        const logger: Logger = {
+          ...createMockLogger(),
+          warn: (message) => {
+            warnings.push(message);
+          },
+          child: () => logger,
+        };
+        const configured = JobQueueService.createFresh(config, logger, {
+          slots,
+          handlerRegistrationMode: registrationMode,
+        });
+        configured.registerHandler(
+          "shell:slotted",
+          new TestJobHandler(),
+          "shell",
+        );
+        configured.finalizeHandlerRegistrations();
+        return warnings;
+      };
+
+      expect(warningsOf("execution-only")).toEqual([
+        'brain.yaml jobQueue.slots names "shell:sloted", which is not a job type of this brain; it is ignored. Did you mean "shell:slotted"?',
+        'brain.yaml jobQueue.slots names "retired", which is not a job type of this brain; it is ignored. Known: shell:slotted',
+      ]);
+      // The web process declares the same types; the worker has said it.
+      expect(warningsOf("validation-only")).toEqual([]);
     });
 
     it("gives a type the slots the brain configures, over its own", () => {

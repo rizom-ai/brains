@@ -4,6 +4,7 @@ import { createEditorDocument } from "./editor-document";
 import {
   applyFieldChange,
   changedVersions,
+  creationIdPath,
   editorWorkflowReducer,
   hasUnsavedEditorChanges,
   initialEditorWorkflowState,
@@ -88,6 +89,34 @@ describe("hasUnsavedEditorChanges", () => {
       prefilled: true,
     });
     expect(hasUnsavedEditorChanges(prefilled)).toBe(true);
+  });
+
+  it("keeps an Inbox subject out of the address, including after recovery", () => {
+    const inboxId = `inbox-${crypto.randomUUID()}`;
+    const capture = {
+      draft: { title: "Sensitive subject", visibility: "restricted" },
+      body: "Summary",
+      inboxId,
+    };
+    const start = editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "creationStarted",
+      prefilled: true,
+      ...capture,
+    });
+    const blank = editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "creationStarted",
+      draft: {},
+      prefix: null,
+    });
+    const resumed = editorWorkflowReducer(blank, {
+      type: "draftRestored",
+      ...capture,
+    });
+    for (const editor of [start, resumed]) {
+      expect(creationIdPath(editor.mode)).toEqual([inboxId]);
+      expect(editor.draft).toEqual(capture.draft);
+      expect(hasUnsavedEditorChanges(editor)).toBe(true);
+    }
   });
 
   it("snapshots singleton defaults instead of retaining a mutable baseline", () => {
@@ -538,6 +567,64 @@ describe("an entry's language versions", () => {
         texts: { title: "x" },
       }).versions,
     ).toBeUndefined();
+  });
+});
+
+describe("the brains whose answers are in a draft", () => {
+  const applied = (
+    state: EditorWorkflowState,
+    ...brains: string[]
+  ): EditorWorkflowState =>
+    editorWorkflowReducer(state, { type: "answerApplied", brains });
+  const reopened = (
+    state: EditorWorkflowState,
+    body: string,
+  ): EditorWorkflowState =>
+    editorWorkflowReducer(state, {
+      type: "documentOpened",
+      document: createEditorDocument({ ...entity("hash-2"), body }),
+      save: { kind: "saved" },
+    });
+
+  it("are kept until the entry is saved with them", () => {
+    const typed = editorWorkflowReducer(editingState(), {
+      type: "bodyChanged",
+      body: "Theirs",
+    });
+    const draft = applied(applied(typed, "a.example"), "b.example");
+    expect(draft.writtenFrom).toEqual(["a.example", "b.example"]);
+    const saving = editorWorkflowReducer(draft, { type: "saveStarted" });
+    expect(reopened(saving, "Theirs")).not.toHaveProperty("writtenFrom");
+    expect(
+      applied(editingState()),
+      // An answer that holds nothing of another brain's names none.
+    ).not.toHaveProperty("writtenFrom");
+  });
+
+  it("are kept for an answer put in while the entry was being saved", () => {
+    const saving = editorWorkflowReducer(
+      editorWorkflowReducer(editingState(), {
+        type: "bodyChanged",
+        body: "Mine",
+      }),
+      { type: "saveStarted" },
+    );
+    const later = applied(
+      editorWorkflowReducer(saving, { type: "bodyChanged", body: "Theirs" }),
+      "a.example",
+    );
+    expect(reopened(later, "Mine").writtenFrom).toEqual(["a.example"]);
+  });
+
+  it("come back with a draft this browser kept", () => {
+    expect(
+      editorWorkflowReducer(editingState(), {
+        type: "draftRestored",
+        draft: {},
+        body: "Theirs",
+        writtenFrom: ["a.example"],
+      }).writtenFrom,
+    ).toEqual(["a.example"]);
   });
 });
 

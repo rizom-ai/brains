@@ -85,10 +85,14 @@ function render(
   overrides: Partial<AccountBootstrap> = {},
 ): string {
   return renderToStaticMarkup(
-    createElement(AccountApp, {
-      bootstrap: { ...bootstrap, ...overrides },
-      initialAccount: snapshot,
-    }),
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient() },
+      createElement(AccountApp, {
+        bootstrap: { ...bootstrap, ...overrides },
+        initialAccount: snapshot,
+      }),
+    ),
   );
 }
 
@@ -258,7 +262,11 @@ describe("Account page", () => {
       ["Security", "?section=security"],
       ["Connected accounts", "?section=identities"],
     ]);
-    expect(html).toContain("Linked identities · Mailbox");
+    expect(html).toContain("Email · Mailbox");
+    expect(html).toContain("Passkeys, sessions, brains");
+    expect(render({ ...account, connectedChannels: [] })).toContain(
+      "None linked yet",
+    );
     const linked = render(
       { ...account, pluginSettings: [mailbox] },
       { initialSection: "settings" },

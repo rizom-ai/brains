@@ -42,7 +42,7 @@ export interface OperatorViewRendererProps {
   renderAllTabs?: boolean | undefined;
   /** Host-owned controls; Dashboard keeps the CSS defaults, Studio supplies app controls. */
   components?: OperatorViewComponents | undefined;
-  /** Studio may render the normalized head while this renderer keeps the body. */
+  /** When false the host owns both the page heading and the main landmark. */
   renderHead?: boolean | undefined;
   /** Told when an item's detail opens and closes, to carry its way back. */
   onDetailChange?: ((detail: OperatorOpenDetail | null) => void) | undefined;
@@ -73,6 +73,7 @@ export function OperatorViewRenderer(
     if (actionReceipt && components.persistButtonResults)
       receipt.current?.scrollIntoView({ block: "nearest" });
   }, [actionReceipt, components.persistButtonResults]);
+  const Frame = props.renderHead === false ? "div" : "main";
   const frame = stylex.props(
     workspace.frame,
     props.renderHead === false && workspace.embedded,
@@ -117,7 +118,7 @@ export function OperatorViewRenderer(
       }}
     >
       <ChangeQueryContext.Provider value={changeQuery}>
-        <main
+        <Frame
           {...frame}
           data-operator-view=""
           data-control-engine={components.engine}
@@ -201,7 +202,7 @@ export function OperatorViewRenderer(
               </section>
             ))}
           </div>
-        </main>
+        </Frame>
       </ChangeQueryContext.Provider>
     </OperatorRendererHostContext.Provider>
   );

@@ -2,6 +2,8 @@ export { App } from "./app";
 export { buildShellConfig } from "./shell-config";
 export { defineConfig } from "./config";
 export { handleCLI } from "./cli";
+// For a generated entrypoint, which imports from this package alone.
+export { ConsoleLogger } from "@brains/utils/logger";
 export {
   CLI_OPERATOR_ACTOR,
   CLI_OPERATOR_PRINCIPAL,
@@ -70,6 +72,7 @@ export {
   type InstalledPackageImport,
 } from "./register-brain-definition-packages";
 export {
+  parseBrainYaml,
   parseInstanceOverrides,
   InstanceOverridesParseError,
   applyConventionalSiteRefs,
@@ -82,7 +85,7 @@ export {
   registerConventionalSitePackage,
   registerConventionalSiteTheme,
 } from "./register-conventional-site-theme";
-export type { InstanceOverrides } from "./instance-overrides";
+export type { BrainYaml, InstanceOverrides } from "./instance-overrides";
 export type {
   BrainAnchorConfigKind,
   BrainDefinition,

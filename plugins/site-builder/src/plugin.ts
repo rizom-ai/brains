@@ -215,6 +215,23 @@ async function setUpSiteBuilder(
         publishedOnly,
         visibilityScope: "public",
       })) !== null,
+    listKeptHereContent: async () =>
+      (
+        await runtime.entityReads.listEntities({
+          entityType: "site-content",
+          options: {
+            filter: {
+              visibilityScope: internalFullScope(
+                "name the section texts a build leaves out",
+              ),
+            },
+          },
+        })
+      ).flatMap(({ id, visibility, fromBrains }) =>
+        visibility === "public" && fromBrains?.length
+          ? [{ id, fromBrains }]
+          : [],
+      ),
     isCopyStarted,
   };
   const builder = SiteBuilder.createFresh(

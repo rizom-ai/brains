@@ -276,17 +276,24 @@ export function SystemPanel({
                 className="card system-runtime-card"
                 wash="neutral"
                 heading="Runtime"
-                source="public metadata"
+                source={input.runtime ? "seen by an admin" : "public metadata"}
               >
                 <OperatorFacts
                   density="compact"
                   presentation="reference"
                   items={[
-                    { label: "Version", value: `v${input.appInfo.version}` },
-                    {
-                      label: "Uptime",
-                      value: formatUptime(input.appInfo.uptime),
-                    },
+                    ...(input.runtime
+                      ? [
+                          {
+                            label: "Version",
+                            value: `v${input.runtime.version}`,
+                          },
+                          {
+                            label: "Uptime",
+                            value: formatUptime(input.runtime.uptime),
+                          },
+                        ]
+                      : []),
                     {
                       label: "Entities",
                       value: `${input.appInfo.entities} public`,

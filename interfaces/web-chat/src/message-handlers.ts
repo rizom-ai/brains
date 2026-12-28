@@ -4,6 +4,7 @@ import {
   getStoredMessageAttachments as getSharedStoredMessageAttachments,
   getStoredMessageCards,
   heldMessageIds,
+  sharedContentBrains,
 } from "@brains/sdk/internal/interface-runtime";
 import {
   ASSISTANT_TURN_METADATA_KEY,
@@ -72,10 +73,12 @@ export async function handleMessagesRequest(
         ? { playbook: progress.data }
         : {}),
       messages: messages.map((message) => {
+        // What the brain read along with a question, such as the open entry,
+        // has no source: nobody attached it, so nobody is shown it.
         const attachments = getStoredMessageAttachments(
           message.metadata,
           message.timestamp,
-        );
+        ).filter(({ source }) => source !== undefined);
         const cards = getStoredMessageCards(message.metadata);
         // Only host-recorded names, outcomes and public error codes. Never
         // expose retrieval facts, tool inputs, or results as activity history.
@@ -87,6 +90,7 @@ export async function handleMessagesRequest(
                 ],
               )
             : undefined;
+        const fromBrains = sharedContentBrains(message);
         const toolCalls = turn?.success ? turn.data.toolCalls : undefined;
         return {
           ...(toolCalls?.length ? { toolCalls } : {}),
@@ -95,6 +99,7 @@ export async function handleMessagesRequest(
             ? authorOf(message.metadata, access)
             : {}),
           ...(onlyYours.has(message.id) ? { onlyYou: true } : {}),
+          ...(fromBrains.length > 0 ? { fromBrains } : {}),
           role: message.role,
           content: stripInternalEntityMemoryNote(message.content),
           ...(attachments.length > 0 ? { attachments } : {}),

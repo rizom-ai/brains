@@ -277,12 +277,15 @@ export function DisclosureSheet(props: {
   triggerLabel: ReactNode;
   triggerVariant?: "outline" | "link" | "primary" | undefined;
   defaultOpen?: boolean | undefined;
+  /** Open or not as the caller says, who then follows `onOpenChange`. */
+  open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
   children: ReactNode;
   className?: string | undefined;
 }): ReactElement {
   return (
     <Dialog
+      {...(props.open !== undefined ? { open: props.open } : {})}
       {...(props.defaultOpen ? { defaultOpen: true } : {})}
       {...(props.onOpenChange ? { onOpenChange: props.onOpenChange } : {})}
     >

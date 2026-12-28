@@ -4,7 +4,7 @@ import type {
 } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
 import { createPrefixedId } from "@brains/utils/id";
-import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import type { AuthRuntimeDB, AuthTransaction } from "./runtime-db";
 import { requireAuthUser } from "./user-store";
 import {
@@ -26,6 +26,27 @@ export function verifiedEvidence(): SQL | undefined {
     eq(authIdentityEvidence.assurance, "verified"),
     isNotNull(authIdentityEvidence.verifiedAt),
   );
+}
+
+/**
+ * The claims of one identity, as a condition. An account on another brain is
+ * matched by its issuer as well as its key: the key joins the two with a
+ * colon, which an issuer's port and a subject can both hold.
+ */
+export function matchesIdentity(
+  input: ResolveAuthIdentityInput,
+): SQL | undefined {
+  const key = eq(
+    authIdentities.identityKeyHash,
+    hashIdentityKey(normalizeIdentityKey(input)),
+  );
+  return input.type === "oauth"
+    ? and(
+        key,
+        eq(authIdentities.type, "oauth"),
+        eq(authIdentities.issuer, input.issuer?.trim() ?? ""),
+      )
+    : and(key, ne(authIdentities.type, "oauth"));
 }
 
 /** Whether a claim’s delivery address is the one its identity key was made from. */
@@ -102,16 +123,10 @@ export class AuthIdentityStore {
   async ensureIdentity(
     input: AttachAuthIdentityInput,
   ): Promise<{ identity: AuthIdentityRecord; created: boolean }> {
-    const identityKeyHash = hashIdentityKey(normalizeIdentityKey(input));
     const [existing] = await this.db
       .select({ id: authIdentities.id })
       .from(authIdentities)
-      .where(
-        and(
-          eq(authIdentities.identityKeyHash, identityKeyHash),
-          isNull(authIdentities.revokedAt),
-        ),
-      )
+      .where(and(matchesIdentity(input), isNull(authIdentities.revokedAt)))
       .limit(1);
     return {
       identity: await this.attachIdentity(input),
@@ -135,7 +150,6 @@ export class AuthIdentityStore {
   ): Promise<string> {
     assertValidIdentityType(input.type, this.isChannelTypeRegistered);
     const user = await requireAuthUser(tx, input.userId);
-    const identityKeyHash = hashIdentityKey(normalizeIdentityKey(input));
     const sourceKind = input.source?.kind ?? "admin";
     const sourceId = input.source?.id ?? null;
     const verifiedAt =
@@ -145,12 +159,7 @@ export class AuthIdentityStore {
     const [existing] = await tx
       .select()
       .from(authIdentities)
-      .where(
-        and(
-          eq(authIdentities.identityKeyHash, identityKeyHash),
-          isNull(authIdentities.revokedAt),
-        ),
-      )
+      .where(and(matchesIdentity(input), isNull(authIdentities.revokedAt)))
       .limit(1);
 
     if (existing && existing.personId !== user.personId) {
@@ -189,8 +198,8 @@ export class AuthIdentityStore {
         id: createPrefixedId("aid"),
         personId: user.personId,
         type: input.type,
-        issuer: input.issuer ?? null,
-        identityKeyHash,
+        issuer: input.issuer?.trim() ?? null,
+        identityKeyHash: hashIdentityKey(normalizeIdentityKey(input)),
         deliverySubject: input.deliverySubject ?? null,
         label: input.label ?? null,
         visibility: input.visibility ?? "private",
@@ -261,13 +270,12 @@ export class AuthIdentityStore {
     input: ResolveAuthIdentityInput & { userId: string },
   ): Promise<AuthIdentityRecord | undefined> {
     const user = await requireAuthUser(this.db, input.userId);
-    const identityKeyHash = hashIdentityKey(normalizeIdentityKey(input));
     const [identity] = await this.db
       .select()
       .from(authIdentities)
       .where(
         and(
-          eq(authIdentities.identityKeyHash, identityKeyHash),
+          matchesIdentity(input),
           eq(authIdentities.personId, user.personId),
           isNull(authIdentities.revokedAt),
         ),
@@ -312,13 +320,26 @@ export class AuthIdentityStore {
   async resolveIdentityAccess(
     input: ResolveAuthIdentityInput,
   ): Promise<AuthIdentityLookupResult> {
-    return this.resolveIdentityHashAccess(
-      hashIdentityKey(normalizeIdentityKey(input)),
+    return this.resolveAccess(matchesIdentity(input));
+  }
+
+  /**
+   * The person behind a channel account, by its key alone. An account on
+   * another brain is never found this way: its key does not say which brain.
+   */
+  async resolveIdentityHashAccess(
+    identityKeyHash: string,
+  ): Promise<AuthIdentityLookupResult> {
+    return this.resolveAccess(
+      and(
+        eq(authIdentities.identityKeyHash, identityKeyHash),
+        ne(authIdentities.type, "oauth"),
+      ),
     );
   }
 
-  async resolveIdentityHashAccess(
-    identityKeyHash: string,
+  private async resolveAccess(
+    identity: SQL | undefined,
   ): Promise<AuthIdentityLookupResult> {
     const [row] = await this.db
       .select({ user: authUsers })
@@ -330,7 +351,7 @@ export class AuthIdentityStore {
       )
       .where(
         and(
-          eq(authIdentities.identityKeyHash, identityKeyHash),
+          identity,
           isNull(authIdentities.revokedAt),
           verifiedEvidence(),
           eq(authUsers.status, "active"),
@@ -342,7 +363,7 @@ export class AuthIdentityStore {
     const [knownBinding] = await this.db
       .select({ id: authIdentities.id })
       .from(authIdentities)
-      .where(eq(authIdentities.identityKeyHash, identityKeyHash))
+      .where(identity)
       .limit(1);
     return knownBinding ? { state: "denied" } : { state: "unbound" };
   }

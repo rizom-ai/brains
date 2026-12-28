@@ -4,6 +4,7 @@ import {
 } from "@brains/contracts";
 import {
   ConfirmationArgsStore,
+  notePeerContent,
   type Tool,
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
@@ -158,6 +159,7 @@ export function createAgentSharedEntitiesTool(
       if (action === "show") {
         const asked = await askFor(context, wanted);
         if ("success" in asked) return asked;
+        notePeerContent([agent]);
         return {
           success: true,
           data: {

@@ -9,6 +9,7 @@ import {
 } from "../src/entity";
 import { PlaybookRunStore, type PlaybookRun } from "../src/run-store";
 import { RunEngine, type GoalCheckResult } from "../src/lib/run-engine";
+import { RunResolver, type RunGuide } from "../src/lib/run-resolver";
 
 const body: PlaybookBody = playbookBodySchema.parse({
   purpose: "Test playbook",
@@ -44,8 +45,23 @@ function createEngine(options?: {
 } {
   const store = new PlaybookRunStore(createMockShell().getRuntimeState());
   const goalCheckCalls: number[] = [];
+  const getPlaybook = async (
+    playbookId: string,
+  ): Promise<RunGuide | undefined> =>
+    playbookId === "test-playbook"
+      ? {
+          version: "hash-1",
+          body: options?.playbook ?? body,
+          entity: { metadata: { title: "Test", audience: "admin" } },
+        }
+      : undefined;
   const engine = new RunEngine({
     store,
+    resolver: new RunResolver({
+      store,
+      getPlaybook,
+      isReview: (): boolean => false,
+    }),
     goalCheck: {
       evaluate: async (): Promise<GoalCheckResult> => {
         goalCheckCalls.push(1);
@@ -58,12 +74,7 @@ function createEngine(options?: {
         );
       },
     },
-    getPlaybook: async (
-      playbookId: string,
-    ): Promise<{ version: string; body: PlaybookBody } | undefined> =>
-      playbookId === "test-playbook"
-        ? { version: "hash-1", body: options?.playbook ?? body }
-        : undefined,
+    getPlaybook,
     withRunLock: <T>(_runId: string, operation: () => Promise<T>): Promise<T> =>
       operation(),
   });
@@ -122,6 +133,7 @@ The review is ready.`);
           content: "Resolve access first.",
           timestamp: new Date().toISOString(),
           metadata: {
+            userPermissionLevel: "admin",
             assistantTurn: {
               startedAt: "2020-01-01T00:00:00.000Z",
               retrieved: [],
@@ -181,7 +193,12 @@ Your original is saved.`);
         body: guide,
         conversationId,
       });
-      const item = { conversationId, entityType, entityId: "first" };
+      const item = {
+        userPermissionLevel: "admin" as const,
+        conversationId,
+        entityType,
+        entityId: "first",
+      };
       await engine.recordEntityEventEvidence("updated", item);
       await engine.recordEntityEventEvidence("created", {
         ...item,
@@ -190,6 +207,7 @@ Your original is saved.`);
       expect((await store.findById(run.id))?.currentState).toBe("capture");
       await engine.recordEntityEventEvidence("created", item);
       await engine.recordEntityEventEvidence("created", {
+        userPermissionLevel: "admin",
         conversationId,
         entityType: "note",
         entityId: "garden",
@@ -206,6 +224,7 @@ Your original is saved.`);
           content: "Here is the outline.",
           timestamp: new Date().toISOString(),
           metadata: {
+            userPermissionLevel: "admin",
             assistantTurn: {
               startedAt: "2020-01-01T00:00:00.000Z",
               retrieved: [],
@@ -228,6 +247,7 @@ Your original is saved.`);
         content: "1. Problem\n2. Solution",
         timestamp,
         metadata: {
+          userPermissionLevel: "admin",
           assistantTurn: {
             startedAt: timestamp,
             retrieved: [{ entityType, entityId: "first" }],
@@ -248,6 +268,7 @@ Your original is saved.`);
         currentState: "finish",
       });
       await engine.recordEntityEventEvidence("updated", {
+        userPermissionLevel: "admin",
         conversationId,
         entityType: "anchor-profile",
         entityId: "anchor-profile",
@@ -360,6 +381,7 @@ describe("recordEntityEventEvidence", () => {
   const payload = (run: PlaybookRun): EntityChangePayload => ({
     entityType: "note",
     entityId: "note-1",
+    userPermissionLevel: "admin",
     runId: run.id,
   });
 
@@ -369,6 +391,7 @@ describe("recordEntityEventEvidence", () => {
 
     expect(
       await engine.recordEntityEventEvidence("created", {
+        userPermissionLevel: "admin",
         entityType: "note",
         entityId: "note-1",
       }),
@@ -387,6 +410,7 @@ describe("recordEntityEventEvidence", () => {
     const run = await startRun(engine, "conv-1");
 
     const result = await engine.recordEntityEventEvidence("created", {
+      userPermissionLevel: "admin",
       entityType: "note",
       entityId: "note-1",
       conversationId: "conv-1",

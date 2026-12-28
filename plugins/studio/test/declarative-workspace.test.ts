@@ -154,6 +154,7 @@ describe("public declarative Studio workspace", () => {
           entityTypes: [],
         },
         { label: "Capacity", entityTypes: [] },
+        { label: "Cleanup", entityTypes: [] },
         { label: "History", entityTypes: [] },
       ],
     });

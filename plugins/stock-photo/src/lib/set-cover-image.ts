@@ -39,7 +39,10 @@ export async function setCoverImage(
       metadata: { ...target.metadata, coverImageId: imageEntityId },
     }),
     write: (entity, expectedContentHash) =>
-      entityService.updateEntity({ entity, options: { expectedContentHash } }),
+      entityService.updateEntity({
+        entity,
+        options: { expectedContentHash, carriesNoReadContent: true },
+      }),
   });
   return outcome === "written";
 }

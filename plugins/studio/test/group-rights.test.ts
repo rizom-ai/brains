@@ -19,7 +19,16 @@ import { createMockShell } from "@brains/plugins/test";
 import { PermissionService } from "@brains/templates";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
-import { studioPlugin, type StudioPlugin } from "./studio-plugins";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import type { StudioRequestAccess } from "../src/editor-contracts";
+import { handleCreateEntity } from "../src/editor-entity-create";
+import { handleGetEntities } from "../src/editor-entity-read";
+import { handleUpdateEntity } from "../src/editor-entity-update";
+import {
+  studioContextOn,
+  studioPlugin,
+  type StudioPlugin,
+} from "./studio-plugins";
 
 const field = z.object({
   name: z.string(),
@@ -313,7 +322,7 @@ describe("what a group may do in Studio", () => {
       });
     });
 
-    it("refuses anyone else as before, and a Public account in the group", async () => {
+    it("refuses anyone else as before, and a Public account at the door", async () => {
       await add("note", "open", "shared");
       const create = await write(carol, "note", { visibility: "shared" });
       expect(create.status).toBe(403);
@@ -661,6 +670,264 @@ describe("what a group may do in Studio", () => {
         (await save(pia, "ledger", "kept", { visibility: "shared" })).status,
       ).toBe(403);
       expect((await stored("ledger", "kept")).visibility).toBe("restricted");
+    });
+  });
+
+  /**
+   * What a save by a guest, whose account is Public, is answered once past
+   * the check that keeps the editor for Trusted accounts.
+   */
+  describe("for a guest, beneath the editor closed to a Public account", () => {
+    let circleId: string;
+    beforeEach(async () => {
+      // Its members may do nothing their role does not allow.
+      circleId = (
+        await auth.peopleGroups.apply(adminId, {
+          action: "create",
+          name: "Circle",
+        })
+      ).id;
+      const reader = await auth.createUser({
+        displayName: "Reader",
+        role: "public",
+        status: "active",
+      });
+      const press = (await auth.peopleGroups.list()).find(
+        ({ name }) => name === "Press",
+      );
+      const editor = await auth.createUser({
+        displayName: "Editor",
+        role: "public",
+        status: "active",
+      });
+      for (const [groupId, personId] of [
+        [circleId, reader.personId],
+        [press?.id ?? "", editor.personId],
+      ] as const)
+        await auth.peopleGroups.apply(adminId, {
+          action: "add-member",
+          groupId,
+          personId,
+        });
+    });
+
+    /** A request of its own: nothing is kept from one to the next. */
+    async function as(name: string): Promise<StudioRequestAccess> {
+      const found = (await auth.listUsers()).find(
+        ({ displayName }) => displayName === name,
+      );
+      if (!found) throw new Error(`Missing ${name}`);
+      return {
+        principal: found,
+        actor: { kind: "user", userId: found.userId },
+        permissionLevel: "public",
+        visibilityScope: "public",
+        isAnchor: false,
+      };
+    }
+    const request = (path: string, body?: unknown): Request =>
+      new Request(`https://brain.test/studio/api/${path}`, {
+        ...(body !== undefined && {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+      });
+    const createAs = async (
+      name: string,
+      frontmatter: Record<string, unknown>,
+    ): Promise<Response> =>
+      handleCreateEntity(
+        await studioContextOn(shell),
+        request("entities", {
+          entityType: "note",
+          frontmatter,
+          body: "Something new",
+        }),
+        await as(name),
+        undefined,
+        new StudioWorkspaceRegistry(),
+      );
+    const saveAs = async (
+      name: string,
+      entityType: string,
+      id: string,
+      frontmatter: Record<string, unknown>,
+    ): Promise<{ status: number; error?: string }> => {
+      const read = await handleGetEntities(
+        await studioContextOn(shell),
+        request(`entities?type=${entityType}&id=${id}`),
+        await as(name),
+      );
+      const audience = read.ok
+        ? opened.parse(await read.json()).entity.audience
+        : undefined;
+      const response = await handleUpdateEntity(
+        await studioContextOn(shell),
+        request("entities", {
+          entityType,
+          id,
+          frontmatter,
+          body: "By a guest",
+          ...(audience && { audience }),
+          baseContentHash: (await stored(entityType, id)).contentHash,
+        }),
+        await as(name),
+        undefined,
+      );
+      return z
+        .object({ error: z.string().optional() })
+        .transform(({ error }) => ({
+          status: response.status,
+          ...(error !== undefined && { error }),
+        }))
+        .parse(await response.json());
+    };
+    const openAs = async (
+      name: string,
+      id: string,
+    ): Promise<z.output<typeof opened>["entity"]> => {
+      const response = await handleGetEntities(
+        await studioContextOn(shell),
+        request(`entities?type=note&id=${id}`),
+        await as(name),
+      );
+      expect(response.status).toBe(200);
+      return opened.parse(await response.json()).entity;
+    };
+    async function keep(
+      entityType: string,
+      id: string,
+      groupId: string,
+    ): Promise<void> {
+      await add(entityType, id, "restricted");
+      await (
+        await studioContextOn(shell)
+      )
+        .entitySharing()
+        .keep(
+          (await auth.listUsers()).find(({ userId }) => userId === adminId) ??
+            (await as("Guest")).principal,
+          { entityType, id },
+          groupId,
+        );
+    }
+
+    it("reads and changes nothing without a right of the group's", async () => {
+      await keep("note", "minutes", circleId);
+      const before = await stored("note", "minutes");
+      const entry = await openAs("Reader", "minutes");
+      expect(entry.body).toContain("Text of minutes");
+      expect(entry.accessFields).toBeUndefined();
+      expect(await saveAs("Reader", "note", "minutes", {})).toEqual({
+        status: 403,
+        error:
+          "Updating `note` requires Admin permission; your current permission is Public.",
+      });
+      expect((await createAs("Reader", { forGroup: "Circle" })).status).toBe(
+        403,
+      );
+      expect(await stored("note", "minutes")).toEqual(before);
+    });
+
+    it("writes for the group, and edits its records, where the group may", async () => {
+      const id = await written(await createAs("Guest", { forGroup: "Team" }));
+      expect(await stored("note", id)).toMatchObject({
+        visibility: "restricted",
+        groups: ["Team"],
+      });
+      expect((await open(alice, "note", id)).body).toContain("Something new");
+      expect(await saveAs("Guest", "note", id, {})).toEqual({ status: 200 });
+      expect(await stored("note", id)).toMatchObject({
+        content: expect.stringContaining("By a guest"),
+        visibility: "restricted",
+        groups: ["Team"],
+      });
+      // Not for a group they are not in, nor what is not their group's.
+      expect((await createAs("Guest", { forGroup: "Press" })).status).toBe(400);
+      await add("note", "handbook", "shared");
+      expect((await saveAs("Guest", "note", "handbook", {})).status).toBe(404);
+    });
+
+    it("moves nothing out to everyone invited in, and is told why", async () => {
+      await keep("note", "minutes", teamId);
+      const before = await stored("note", "minutes");
+      expect((await openAs("Guest", "minutes")).accessFields).toMatchObject([
+        { name: "visibility", options: ["restricted"] },
+      ]);
+      for (const frontmatter of [
+        { visibility: "shared" },
+        { forGroup: "Team", visibility: "shared" },
+        { forGroup: "", visibility: "shared" },
+      ])
+        expect(await saveAs("Guest", "note", "minutes", frontmatter)).toEqual({
+          status: 403,
+          error:
+            "This is kept for Team. Your account does not read what is shared with everyone invited in, so it cannot move this there: ask an Admin.",
+        });
+      expect(
+        await saveAs("Guest", "note", "minutes", { forGroup: "" }),
+      ).toEqual({
+        status: 403,
+        error:
+          "This is kept for Team. Only an Admin gives it to another group or takes it from this one.",
+      });
+      expect(await stored("note", "minutes")).toEqual(before);
+      // A new entry of theirs goes there no more than an old one.
+      expect((await createAs("Guest", { visibility: "shared" })).status).toBe(
+        403,
+      );
+    });
+
+    it("makes public only what their group may publish", async () => {
+      await keep("note", "minutes", teamId);
+      expect(
+        await saveAs("Guest", "note", "minutes", { visibility: "public" }),
+      ).toMatchObject({
+        status: 403,
+        error: expect.stringContaining(
+          "ask an Admin to set its visibility to public",
+        ),
+      });
+      expect((await createAs("Guest", {})).status).toBe(403);
+      expect((await stored("note", "minutes")).visibility).toBe("restricted");
+
+      const press = (await auth.peopleGroups.list()).find(
+        ({ name }) => name === "Press",
+      );
+      await keep("note", "release", press?.id ?? "");
+      expect(
+        (await openAs("Editor", "release")).accessFields?.[0]?.options,
+      ).toEqual(["restricted", "public"]);
+      expect(
+        await saveAs("Editor", "note", "release", { visibility: "public" }),
+      ).toEqual({ status: 200 });
+      expect((await stored("note", "release")).visibility).toBe("public");
+    });
+
+    it("never does what is set to never, and stops when they leave", async () => {
+      const ledger = await handleCreateEntity(
+        await studioContextOn(shell),
+        request("entities", {
+          entityType: "ledger",
+          frontmatter: { forGroup: "Team" },
+          body: "Something new",
+        }),
+        await as("Guest"),
+        undefined,
+        new StudioWorkspaceRegistry(),
+      );
+      expect(ledger.status).toBe(403);
+
+      await keep("note", "minutes", teamId);
+      expect((await saveAs("Guest", "note", "minutes", {})).status).toBe(200);
+      const { personId } = (await as("Guest")).principal;
+      await auth.peopleGroups.apply(adminId, {
+        action: "remove-member",
+        groupId: teamId,
+        personId,
+      });
+      expect((await saveAs("Guest", "note", "minutes", {})).status).toBe(404);
+      expect((await createAs("Guest", { forGroup: "Team" })).status).toBe(403);
     });
   });
 });

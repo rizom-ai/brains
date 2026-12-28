@@ -19,7 +19,7 @@ If none fits, keep the material out of the Brain. **Restricted does not mean “
 3. Open the saved note in **Library → Notes**. Read the audience above the text. To change it, use **Details → Visibility**, save and reopen it.
 4. For the Shared example, ask a trusted colleague to open the same note. Don't make a real confidential note Public to test access.
 
-A team Brain normally keeps decisions and action items it picks up from conversations **Shared**. In Studio, a fresh Home tab and new Library notes also start **Shared** on Team brains. Home remembers an explicit audience choice in that tab. This does not change existing notes, uploads or file sync.
+A team Brain normally keeps decisions and tasks it picks up from conversations **Shared**. In Studio, a fresh Home tab and new Library notes also start **Shared** on Team brains. Home remembers an explicit audience choice in that tab. This does not change existing notes, uploads or file sync.
 
 ## <a name="before-sync"></a>Before syncing a folder
 
@@ -51,7 +51,7 @@ groups:
 # Minutes
 ```
 
-- The members of **Board** read the record, and so do administrators. With `visibility: shared`, everyone with trusted access reads it too.
+- The members of **Board** read the record, and so do administrators. A member with a Public account, such as an advisor, reads it too, and reads nothing else that is not public: under **Library → Shared with me** in Studio, or by asking the brain over MCP or in a direct message. With `visibility: shared`, everyone with trusted access reads it too.
 - The name is the group's name in **Administration → Groups**; capitals don't matter. If there is no such group yet, only the people of its level read the record until an Admin creates it.
 - To place many records at once, add `groups` to their files and sync, or save them on the drive as an Admin. Take a name out to end that group's access. To take out the last one, write `groups: []`: a file without the line keeps the stored groups.
 - A `public` record is not kept for a group. A synced file that says both is not imported; a Markdown file is set aside as `.invalid`.

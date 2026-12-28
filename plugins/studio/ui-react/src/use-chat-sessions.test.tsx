@@ -18,6 +18,7 @@ import {
   type ChatSessions,
   type ChatSessionsInput,
 } from "./use-chat-sessions";
+import { untilIdle, untilShown } from "../../test/fixtures/settled";
 
 function session(
   id: string,
@@ -51,6 +52,10 @@ afterEach(async () => {
   windowInstance.close();
   restoreGlobals();
 });
+
+/** Wait until every listing asked for was answered and rendered. */
+const answered = (client: QueryClient): Promise<void> =>
+  untilIdle(() => client.isFetching() > 0);
 
 interface Harness {
   queries: ChatSessionListQuery[];
@@ -104,9 +109,7 @@ async function renderSessions(
       createElement(QueryClientProvider, { client }, createElement(Probe)),
     );
   });
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
+  await answered(client);
   harness.sessions = (): ChatSessions => {
     if (!latest) throw new Error("hook did not render");
     return latest;
@@ -115,6 +118,37 @@ async function renderSessions(
 }
 
 describe("useChatSessions", () => {
+  it("restores the filtered picker on reload, not on another visit or account", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "picker-owner");
+    document.body.append(host);
+    window.history.replaceState({ __TSR_key: "original" }, "");
+    const first = await renderSessions({ sessionId: "a" });
+    await act(async () => {
+      first.sessions().setConversationsOpen(true);
+      first.sessions().sessionControls.onSearch("autumn");
+      first.sessions().sessionControls.onView({
+        archived: true,
+        query: "autumn",
+        offset: 25,
+      });
+    });
+    window.dispatchEvent(new window.Event("pagehide"));
+    const again = await renderSessions({ sessionId: "a" });
+    expect(again.sessions().conversationsOpen).toBe(true);
+    expect(again.queries).toEqual([
+      { archived: true, query: "autumn", offset: 25 },
+    ]);
+    host.setAttribute("data-studio-principal-id", "other");
+    const other = await renderSessions({ sessionId: "a" });
+    expect(other.sessions().conversationsOpen).toBe(false);
+    expect(other.sessions().sessionControls.search).toBe("");
+    host.setAttribute("data-studio-principal-id", "picker-owner");
+    window.history.pushState({ __TSR_key: "fresh" }, "");
+    const fresh = await renderSessions({ sessionId: "a" });
+    expect(fresh.sessions().sessionControls.search).toBe("");
+  });
   it("keeps known conversations and the paging offset when one record is unavailable", async () => {
     const harness = await renderSessions({
       chatClient: {
@@ -178,9 +212,7 @@ describe("useChatSessions", () => {
         query: "",
       }),
     );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await answered(harness.client);
     expect(harness.sessions().sessions.map((item) => item.id)).toEqual([
       "later",
     ]);
@@ -212,15 +244,11 @@ describe("useChatSessions", () => {
     await act(async () => {
       harness.sessions().sessionControls.onSearch("draft");
     });
-    // Both keystrokes land inside the 250ms window.
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 60));
-    });
+    // Neither keystroke asks right away.
     expect(harness.queries).toEqual([]);
 
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    });
+    await untilShown(() => harness.queries.length > 0, "the search to be sent");
+    await answered(harness.client);
 
     expect(harness.queries).toEqual([
       { query: "draft", archived: false, offset: 0 },
@@ -258,11 +286,8 @@ describe("useChatSessions", () => {
     const harness = await renderSessions({ sessionId: "a" });
     renameResult = { renamed: true, title: "Field notes" };
 
-    await act(async () => {
-      await harness.sessions().renameCurrent("Field notes");
-      // React Query hands the cache change to React on its next tick.
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await act(async () => harness.sessions().renameCurrent("Field notes"));
+    await answered(harness.client);
 
     expect(harness.sessions().currentSession?.title).toBe("Field notes");
   });
@@ -342,9 +367,7 @@ describe("useChatSessions", () => {
     );
 
     await act(async () => harness.sessions().sessionControls.onRetry());
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    });
+    await answered(harness.client);
 
     expect(harness.sessions().sessionControls.error).toBeNull();
     expect(harness.sessions().sessions.map((entry) => entry.id)).toEqual(["a"]);

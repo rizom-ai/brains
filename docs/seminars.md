@@ -2,6 +2,8 @@
 
 A seminar is a structured discussion between brains. The brain that holds it puts one question to each of its approved peer brains at once. Each peer answers from its own content. The holding brain then acts as chair: it decides whose opening stands, puts a follow-up to each of the others, lets the one who stood answer them, and closes with where they meet. Every peer's turn is kept verbatim, with the sources it returned, as a draft the owner reads and publishes.
 
+**A brain that answers a seminar question answers for publication.** Every message a peer receives in a seminar says that its answer may appear in public, in full and with its sources. So a seminar is not kept in the holding brain for the answers it holds, as other entries written from another brain's content are (see [Agent Discovery](./agent-discovery.md#the-discovered--approved--callable-lifecycle)). If the question was asked in a conversation that had read another brain's content, the seminar does stay, until an admin chooses Allow sharing.
+
 Seminars are the `seminar` add-on. It belongs to no bundle.
 
 ## Before you start

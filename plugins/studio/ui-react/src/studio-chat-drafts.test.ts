@@ -75,6 +75,28 @@ test("a new question never inherits the previous attachments, even after switchi
   expect(store.read("sent").uploads).toEqual([]);
 });
 
+test("unconfirmed submissions move with their session and are reviewed separately, once", () => {
+  const store = new StudioChatDraftStore();
+  const first = { text: "Same prompt", uploads: [] };
+  const second = { ...first };
+  store.keepRetry("new", first);
+  store.keepRetry("new", second);
+  store.adopt("new", "created");
+  expect(store.retry("new")).toBeUndefined();
+  expect(store.hasDrafts()).toBe(true);
+  store.update("created", { text: "Another question" });
+  store.reviewRetry("created", second);
+  expect(store.read("created").text).toBe("Another question");
+  store.update("created", { text: "" });
+  store.reviewRetry("created", second);
+  store.update("created", { text: "" });
+  store.reviewRetry("created", second);
+  expect(store.retry("created")).toBe(first);
+  store.reviewRetry("created", first);
+  expect(store.read("created")).toEqual(first);
+  expect(store.retry("created")).toBeUndefined();
+});
+
 test("a handoff never overwrites an existing conversation's draft", () => {
   const store = new StudioChatDraftStore();
   store.update("from", { text: "New unsent thought" });

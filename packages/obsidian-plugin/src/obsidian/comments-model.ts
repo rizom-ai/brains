@@ -98,6 +98,36 @@ export function remarkTime(at: string, now: Date = new Date()): string {
       });
 }
 
+/** Where a suggested thread's remarks were said, as one line. */
+export function proposalSource(thread: CommentThread): string {
+  return thread.proposed?.place
+    ? `From the conversation in ${thread.proposed.place}`
+    : "From a conversation";
+}
+
+/**
+ * What the editor marks: the threads, and the suggestion being looked at,
+ * so its passage can be seen before it is added.
+ */
+export function markedThreads(
+  threads: readonly CommentThread[],
+  proposals: readonly CommentThread[],
+  active: string | undefined,
+): CommentThread[] {
+  const shown = proposals.find(({ id }) => id === active);
+  return shown ? [...threads, shown] : [...threads];
+}
+
+/** What is still suggested once an action's answer has come back. */
+function withoutProposal(
+  proposals: readonly CommentThread[],
+  action: CommentAction,
+): CommentThread[] {
+  return action.act === "accept" || action.act === "dismiss"
+    ? proposals.filter(({ id }) => id !== action.threadId)
+    : [...proposals];
+}
+
 /** The threads as they are once an action's answer has come back. */
 function withThread(
   threads: readonly CommentThread[],
@@ -168,7 +198,9 @@ export interface CommentsShown {
   /** Whether the brain is being asked for a note nothing is known of yet. */
   waiting: boolean;
   threads: CommentThread[];
-  /** The thread being looked at. */
+  /** What the brain suggests as threads, for this person to add or dismiss. */
+  proposals: CommentThread[];
+  /** The thread, or the suggestion, being looked at. */
   active: string | undefined;
   /** The words a new thread is being written about. */
   draft: CommentPassage | undefined;
@@ -189,6 +221,7 @@ export class NoteComments {
     says: NO_NOTE,
     waiting: false,
     threads: [],
+    proposals: [],
     active: undefined,
     draft: undefined,
   };
@@ -220,6 +253,7 @@ export class NoteComments {
         says: path === undefined ? NO_NOTE : undefined,
         waiting: false,
         threads: [],
+        proposals: [],
         active: undefined,
         draft: undefined,
       });
@@ -233,7 +267,11 @@ export class NoteComments {
     if (path === undefined) return;
     this.reads += 1;
     const mine = this.reads;
-    if (this.state.threads.length === 0 && this.state.says === undefined) {
+    if (
+      this.state.threads.length === 0 &&
+      this.state.proposals.length === 0 &&
+      this.state.says === undefined
+    ) {
       this.set({ waiting: true });
     }
     const answer = await reach(() => this.brain.read(path));
@@ -249,7 +287,10 @@ export class NoteComments {
         waiting: false,
         says: undefined,
         threads: answer.threads,
-        active: answer.threads.some(({ id }) => id === active)
+        proposals: answer.proposals,
+        active: [...answer.threads, ...answer.proposals].some(
+          ({ id }) => id === active,
+        )
           ? active
           : undefined,
       });
@@ -260,6 +301,7 @@ export class NoteComments {
         waiting: false,
         says: said(answer),
         threads: [],
+        proposals: [],
         active: undefined,
       });
     }
@@ -280,7 +322,7 @@ export class NoteComments {
     this.set({ draft: undefined });
   }
 
-  /** Look at a thread, or at none. */
+  /** Look at a thread or a suggestion, or at none. */
   look(threadId: string | undefined): void {
     if (threadId !== this.state.active) this.set({ active: threadId });
   }
@@ -299,10 +341,13 @@ export class NoteComments {
     if (path !== this.state.path) return undefined;
     this.set({
       threads: withThread(this.state.threads, action, answer.thread),
-      ...(action.act === "open" && {
-        draft: undefined,
+      proposals: withoutProposal(this.state.proposals, action),
+      ...(action.act === "open" && { draft: undefined }),
+      // What was opened or added is looked at; what was dismissed is gone.
+      ...((action.act === "open" || action.act === "accept") && {
         active: answer.thread?.id,
       }),
+      ...(action.act === "dismiss" && { active: undefined }),
     });
     void this.read();
     return undefined;

@@ -1,5 +1,6 @@
 import { SdkError } from "@brains/contracts";
 import type {
+  InboxAction,
   InboxSource,
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
@@ -201,7 +202,7 @@ export class InboxOperatorService {
       });
     }
     return {
-      summary: `${offered.action.label} "${offered.title}"?`,
+      summary: confirmationOf(offered),
       revision: sha256Hex(
         JSON.stringify({
           sourceId: request.sourceId,
@@ -209,6 +210,7 @@ export class InboxOperatorService {
           actionId: offered.action.id,
           actionLabel: offered.action.label,
           confirm: offered.action.confirm === true,
+          ...(offered.action.notice && { notice: offered.action.notice }),
           title: offered.title,
         }),
       ),
@@ -230,7 +232,7 @@ export class InboxOperatorService {
     if (offered.action.confirm === true && !request.confirmed) {
       return {
         kind: "confirmation",
-        summary: `${offered.action.label} "${offered.title}"?`,
+        summary: confirmationOf(offered),
       };
     }
 
@@ -351,17 +353,23 @@ function summarizeProjection(
   };
 }
 
+interface OfferedAction {
+  title: string;
+  action: InboxAction;
+}
+
+/** What a person is asked before an action is taken, and told of it. */
+function confirmationOf({ title, action }: OfferedAction): string {
+  return [`${action.label} "${title}"?`, action.notice]
+    .filter(Boolean)
+    .join(" ");
+}
+
 async function findOfferedAction(
   source: InboxSource,
   itemId: string,
   actionId: string,
-): Promise<
-  | {
-      title: string;
-      action: { id: string; label: string; confirm?: boolean | undefined };
-    }
-  | undefined
-> {
+): Promise<OfferedAction | undefined> {
   const item = (await source.list()).find(
     (candidate) => candidate.id === itemId,
   );

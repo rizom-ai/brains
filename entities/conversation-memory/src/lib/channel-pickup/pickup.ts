@@ -14,6 +14,8 @@ import {
 import {
   conversationMessageMetadataSchema,
   groupHeldMessageIds,
+  isFromSharedCopy,
+  outsidePeerContent,
   type ClassRuntimeState,
   type ClassRuntimeStateStore,
   type ContentVisibility,
@@ -28,6 +30,7 @@ import {
   commentsOnlyFor,
   entryOf,
   groupOf,
+  markGuestWords,
   sourcePositionOf,
 } from "./messages";
 import { claimEntityType, pickUpClaims } from "./claims";
@@ -128,6 +131,7 @@ type ChannelBookmarkSchema = z.ZodObject<{
   notices: z.ZodOptional<z.ZodArray<ChannelNoticeSchema>>;
   rejected: z.ZodOptional<z.ZodArray<z.ZodString>>;
   own: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+  forget: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }>;
 
 const channelBookmarkSchema: ChannelBookmarkSchema = z.object({
@@ -153,7 +157,16 @@ const channelBookmarkSchema: ChannelBookmarkSchema = z.object({
    * read.
    */
   own: z.record(z.string(), z.string()).optional(),
+  /**
+   * Messages of a room about an entry, by the chat app's own ids, that were
+   * read for comments and are read along with nothing that follows: the chat
+   * interface takes what they said out of the store.
+   */
+  forget: z.array(z.string().min(1)).optional(),
 });
+
+/** The most messages one bookmark holds to be forgotten; the oldest go first. */
+export const FORGET_KEPT = 500;
 
 export type ChannelBookmark = z.output<typeof channelBookmarkSchema>;
 
@@ -380,19 +393,22 @@ async function ownCards(
   from: number,
 ): Promise<OwnCardWithAssignee[]> {
   const prefix = `${flatId(key, "message")}-`;
-  const entities = await deps.entityService.listEntities(
-    {
-      entityType: ACTION_ITEM_ENTITY_TYPE,
-      options: {
-        filter: {
-          metadata: { conversationId, status: "open" },
-          visibilityScope: deps.visibility,
+  // Shown to be changed, each on its own: a new card is what the messages say.
+  const entities = await outsidePeerContent(() =>
+    deps.entityService.listEntities(
+      {
+        entityType: ACTION_ITEM_ENTITY_TYPE,
+        options: {
+          filter: {
+            metadata: { conversationId, status: "open" },
+            visibilityScope: deps.visibility,
+          },
+          sortFields: [{ field: "created", direction: "desc" }],
+          limit: OWN_CARDS_LIMIT,
         },
-        sortFields: [{ field: "created", direction: "desc" }],
-        limit: OWN_CARDS_LIMIT,
       },
-    },
-    actionItemSchema,
+      actionItemSchema,
+    ),
   );
   return entities
     .filter((entity) => {
@@ -472,13 +488,16 @@ export async function pickUpChannel(
   });
   // An answer made from a group's own records becomes nobody else's memory.
   const held = groupHeldMessageIds(messages, []);
+  // Nor does one made from a copy: a memory is this brain's own to share.
   const read: PositionedMessage[] = messages
     .map((message, index) => ({
       position: firstRead + index,
       message,
       withBrain: isWithBrain(message),
     }))
-    .filter(({ message }) => !held.has(message.id));
+    .filter(
+      ({ message }) => !held.has(message.id) && !isFromSharedCopy(message),
+    );
   // One batch is for one audience: up to where the room changed hands.
   const [first] = read.filter(({ position }) => position >= from);
   const groupId = first && groupOf(first.message);
@@ -529,16 +548,19 @@ export async function pickUpChannel(
             sameUse(item),
         );
   const key = batchKey(conversationId, groupId);
-  const context = positioned.filter(({ position }) => position < from);
   const fresh = positioned.filter(({ position }) => position >= from);
+  // A record or a proposal is made only from what the team said.
+  const heard = markGuestWords(positioned);
+  const heardContext = heard.filter(({ position }) => position < from);
+  const heardFresh = heard.filter(({ position }) => position >= from);
   const own = fresh.length
     ? await ownCards(deps, conversationId, key, from)
     : [];
   const { items, updates, withdrawals } =
     fresh.length && !forComments
       ? await deps.extractor.extract({
-          context,
-          fresh,
+          context: heardContext,
+          fresh: heardFresh,
           members: (await deps.members()).filter(
             ({ id }) => !group || group.userIds.has(id),
           ),
@@ -570,10 +592,19 @@ export async function pickUpChannel(
             ...(channelName ? { place: channelName } : {}),
             audience,
             about,
-            context,
-            fresh,
+            context: heardContext,
+            fresh: heardFresh,
           })
         : [];
+    // Kept only to read what follows: what the next batch no longer reads
+    // along is to be taken out of the store.
+    const done = read
+      .filter(
+        (item) => item.position <= through - contextSize && onlyComments(item),
+      )
+      .flatMap(({ message }) => chatMessageIdOf(message) ?? []);
+    const toForget = (latest: ChannelBookmark): string[] =>
+      [...new Set([...(latest.forget ?? []), ...done])].slice(-FORGET_KEPT);
     const passed = await updateBookmark(
       deps.bookmarks,
       conversationId,
@@ -584,6 +615,7 @@ export async function pickUpChannel(
               ...(latest.notices && { notices: latest.notices }),
               ...(latest.rejected && { rejected: latest.rejected }),
               ...(latest.own && { own: latest.own }),
+              ...(toForget(latest).length > 0 && { forget: toForget(latest) }),
             }
           : undefined,
     );
@@ -744,8 +776,8 @@ export async function pickUpChannel(
               ...(channelName ? { channelName } : {}),
             },
             key,
-            context,
-            fresh,
+            context: heardContext,
+            fresh: heardFresh,
             rejected,
             own: current.own ?? {},
             stillClaimed,
@@ -762,8 +794,8 @@ export async function pickUpChannel(
           ...(channelName ? { place: channelName } : {}),
           ...(group ? { audience: [...group.userIds] } : {}),
           ...(about ? { about } : {}),
-          context,
-          fresh,
+          context: heardContext,
+          fresh: heardFresh,
         })
       : [];
   const decisionCards = [

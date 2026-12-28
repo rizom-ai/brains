@@ -35,7 +35,10 @@ function attentionItem(
   };
 }
 
-function createService(input?: { rejectActor?: (actor: InboxActor) => void }): {
+function createService(input?: {
+  rejectActor?: (actor: InboxActor) => void;
+  actions?: InboxItem["actions"];
+}): {
   service: InboxOperatorService;
   actors: InboxActor[];
 } {
@@ -45,7 +48,7 @@ function createService(input?: { rejectActor?: (actor: InboxActor) => void }): {
   registry.registerSource("mail-plugin", {
     sourceId: "mail-items",
     displayName: "Email Triage",
-    list: async () => (open ? [attentionItem()] : []),
+    list: async () => (open ? [attentionItem(input?.actions)] : []),
     act: async (_itemId, _actionId, actor) => {
       actors.push(actor);
       input?.rejectActor?.(actor);
@@ -444,6 +447,33 @@ describe("InboxOperatorService", () => {
 
     expect(fixture.actors).toEqual([{ permissionLevel: "admin" }]);
     expect(completed).toEqual({ kind: "completed" });
+  });
+
+  it("tells what an action does beside its label when it asks", async () => {
+    const { service } = createService({
+      actions: [
+        {
+          id: "apply",
+          label: "Apply",
+          confirm: true,
+          notice: "The site leaves it out.",
+        },
+      ],
+    });
+    const action = {
+      sourceId: "mail-items",
+      itemId: "mail-opaque",
+      actionId: "apply",
+    };
+    const summary =
+      'Apply "Time-sensitive work request"? The site leaves it out.';
+    expect(
+      await service.act(
+        { ...action, confirmed: false },
+        { permissionLevel: "admin" },
+      ),
+    ).toEqual({ kind: "confirmation", summary });
+    expect(await service.prepareAction(action)).toMatchObject({ summary });
   });
 
   it("builds a five-entry Dashboard allowlist without source identifiers or actions", async () => {

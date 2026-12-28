@@ -324,3 +324,23 @@ rules = { "@typescript-eslint/no-require-imports" = "off" }
 [[lint.overrides]]
 files = ["interfaces/web-chat/ui-react/src/ui/**/*.{ts,tsx}", "interfaces/web-chat/ui-react/src/ai-elements/**/*.{ts,tsx}"]
 rules = { "@typescript-eslint/explicit-function-return-type" = "off", "@typescript-eslint/explicit-module-boundary-types" = "off", "@typescript-eslint/prefer-nullish-coalescing" = "off", "@typescript-eslint/no-unnecessary-condition" = "off" }
+
+# A source file holds at most 1,000 lines, comments and blank lines included.
+#
+# Longer files are hard to read, to review and to edit without breaking
+# something elsewhere in them, and they only grow. Split one by job: move a
+# part that stands on its own into a file beside it, under a name that says
+# what it does.
+#
+# Tests and their fixtures may be longer. So may the book importer, which is
+# throwaway tooling for one corpus.
+[[lint.overrides]]
+files = ["**/*.{ts,tsx,mts,cts,js,mjs,cjs}"]
+excludeFiles = ["**/test/**", "**/tests/**", "**/fixtures/**", "**/*.test.{ts,tsx}", "**/*.fixtures.{ts,tsx}", "packages/book-import/**"]
+rules = { "max-lines" = ["error", { "max" = 1000 }] }
+
+# The one source file that is long by nature: the export list of
+# @brains/plugins.
+[[lint.overrides]]
+files = ["shell/plugins/src/index.ts"]
+rules = { "max-lines" = "off" }

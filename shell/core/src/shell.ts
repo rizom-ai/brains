@@ -36,7 +36,7 @@ import {
   ProjectionJsonObjectSchema,
   resolvePrompt,
   toPublicAppInfo,
-  toPublicHealthInfo,
+  toOperatorHealthInfo,
   type IAttachmentsNamespace,
   type IChannelRegistry,
   type IInboxFollowUpRegistry,
@@ -52,6 +52,7 @@ import {
 } from "@brains/plugins";
 
 // Entity service types
+import { readForOthers } from "@brains/entity-service";
 import type {
   DataSourceRegistry,
   IEntityRegistry,
@@ -263,6 +264,7 @@ export class Shell implements IShell {
               agentCapabilities: this.agentCapabilities,
               query: (prompt, context) => this.query(prompt, context),
               getAppInfo: () => this.getAppInfo(),
+              getReadiness: () => this.getRuntimeReadiness(),
               getCapacity: () => this.getCapacity(),
               pageUrlOf: (entry) =>
                 entityPageUrl(
@@ -352,10 +354,12 @@ export class Shell implements IShell {
       .getProjectionRulesSnapshot()
       .find(({ id }) => id === ruleId);
     if (!rule) throw new Error(`Unknown projection rule "${ruleId}"`);
-    const input = await rule.selectInput(
-      { waveId: "eval", inputs: options.inputs ?? [] },
-      this.createProjectionInputContext(),
-      signal,
+    const input = await readForOthers(() =>
+      rule.selectInput(
+        { waveId: "eval", inputs: options.inputs ?? [] },
+        this.createProjectionInputContext(),
+        signal,
+      ),
     );
     const derived = await rule.derive(
       input,
@@ -758,10 +762,6 @@ export class Shell implements IShell {
 
   // Plugin, daemon, and endpoint registration
 
-  public getPluginPackageName(pluginId: string): string | undefined {
-    return this.services.pluginManager.getPluginPackageName(pluginId);
-  }
-
   public hasPlugin(id: string): boolean {
     return this.services.pluginManager.hasPlugin(id);
   }
@@ -913,7 +913,7 @@ export class Shell implements IShell {
             ({ plugin }) => plugin,
           ),
         getOperationalInfo: async () =>
-          toPublicHealthInfo(toPublicAppInfo(await this.getAppInfo())),
+          toOperatorHealthInfo(toPublicAppInfo(await this.getAppInfo())),
         getReadinessData: () => this.getRuntimeReadiness(),
       }),
       HTTP_HOST_ID,

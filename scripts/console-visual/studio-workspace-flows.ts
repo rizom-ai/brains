@@ -21,6 +21,106 @@ import {
 } from "./page";
 import { verifyCollectionFiltersFit } from "./studio-checks";
 
+export async function verifyBoardLeave(page: Bun.WebView): Promise<void> {
+  await clickText(page, "[data-matrix-cell] [data-row-link]", "Fix RSS");
+  const pane = "[data-operator-detail-pane]";
+  await waitForSelector(page, `${pane} button`);
+  await waitForPage("edit card text", () =>
+    evaluatePage(page, () =>
+      [...document.querySelectorAll("[data-operator-detail-pane] button")].some(
+        (button) => /^(Edit|Add) text$/.test(button.textContent.trim()),
+      ),
+    ),
+  );
+  await clickText(page, `${pane} button`, " text");
+  await fillLabel(page, "Text", "Check the feed first.");
+  await evaluatePage(page, () => {
+    const field = document.querySelector<HTMLTextAreaElement>(
+      '[data-operator-detail-pane] textarea[name="text"]',
+    );
+    field?.focus();
+    field?.setSelectionRange(6, 14);
+    history.back();
+  });
+  await waitForSelector(page, "#discard-navigation-title");
+  await clickText(page, "button", "Keep editing");
+  await waitForPage("unsaved card kept", () =>
+    evaluatePage(
+      page,
+      () =>
+        !document.querySelector("#discard-navigation-title") &&
+        document.activeElement instanceof HTMLTextAreaElement &&
+        document.activeElement.selectionStart === 6 &&
+        document.activeElement.selectionEnd === 14 &&
+        document.activeElement.value === "Check the feed first.",
+    ),
+  );
+  await evaluatePage(page, () => history.back());
+  await waitForSelector(page, "#discard-navigation-title");
+  await clickText(page, "button", "Discard and continue");
+  await waitForPage("returned to Board", () =>
+    evaluatePage(
+      page,
+      () =>
+        !new URLSearchParams(location.search).has("card") &&
+        !document.querySelector("[data-operator-detail-pane]"),
+    ),
+  );
+}
+
+export async function verifyInboxHistory(page: Bun.WebView): Promise<void> {
+  const item = "Could we share your field notes?";
+  const detail = '[aria-label="Back to Inbox"]';
+  await clickText(page, "main button", "High priority");
+  await waitForPage("filtered Inbox", () =>
+    evaluatePage(
+      page,
+      () => new URLSearchParams(location.search).get("urgency") === "high",
+    ),
+  );
+  const list = await evaluatePage(page, () => location.href);
+  await waitForText(page, item);
+  await clickText(page, "main button, main [data-row-link]", item);
+  await waitForSelector(page, detail);
+  await evaluatePage(page, () => history.back());
+  await waitForPage("Back to the filtered Inbox list", () =>
+    evaluatePageWith(
+      page,
+      (href) =>
+        location.href === href &&
+        !document.querySelector('[aria-label="Back to Inbox"]') &&
+        !!document.querySelector('main button[aria-pressed="true"]'),
+      list,
+    ),
+  );
+  await waitForText(page, item);
+  const waitForMessageFocus = (): Promise<void> =>
+    waitForPage("focus returned to the Inbox message", () =>
+      evaluatePageWith(
+        page,
+        (title) =>
+          document.activeElement?.matches("[data-row-id] button") === true &&
+          document.activeElement.textContent.trim() === title,
+        item,
+      ),
+    );
+  await waitForMessageFocus();
+  await evaluatePage(page, () => history.forward());
+  await waitForSelector(page, detail);
+  await waitForText(page, item);
+  await evaluatePageWith(
+    page,
+    (selector) => {
+      const back = document.querySelector<HTMLButtonElement>(selector);
+      if (!back) throw new Error("Missing Inbox back button");
+      back.focus();
+      back.click();
+    },
+    detail,
+  );
+  await waitForMessageFocus();
+}
+
 /**
  * Desktop collapses the sidebar, then browses Publish without leaving the
  * document; phone opens the context sheet. Collapsed surfaces capture the
@@ -69,6 +169,60 @@ export async function exerciseStudioNavigation({
     await clickSelector(page, '[data-studio-tab="library"]');
     await waitForSelector(page, ".studio-tab-sheet");
   }
+}
+
+/** Back returns to the same result, Forward to the same passage. */
+export async function verifyLibraryReturn(page: Bun.WebView): Promise<void> {
+  const row = 'a[data-studio-record][href$="/archive-20"]';
+  await waitForSelector(page, row);
+  const top = await evaluatePageWith(
+    page,
+    (selector) => {
+      const link = document.querySelector(selector);
+      if (!link) throw new Error("Missing archive entry");
+      link.scrollIntoView({ block: "center" });
+      return link.getBoundingClientRect().top;
+    },
+    row,
+  );
+  await clickSelector(page, row);
+  await waitForPage("long archive entry", () =>
+    evaluatePage(
+      page,
+      () => (document.querySelector(".cm-scroller")?.scrollHeight ?? 0) > 3000,
+    ),
+  );
+  await evaluatePage(page, () => {
+    document.querySelector(".cm-scroller")?.scrollTo(0, 2500);
+  });
+  await waitForPage("reading in the middle", () =>
+    evaluatePage(
+      page,
+      () => (document.querySelector(".cm-scroller")?.scrollTop ?? 0) > 2000,
+    ),
+  );
+  await evaluatePage(page, () => history.back());
+  await waitForPage("same Library position", () =>
+    evaluatePageWith(
+      page,
+      ({ selector, y }) =>
+        Math.abs(
+          (document.querySelector(selector)?.getBoundingClientRect().top ??
+            -1) - y,
+        ) < 2,
+      { selector: row, y: top },
+    ),
+  );
+  await evaluatePage(page, () => history.forward());
+  await waitForPage("reopened at the passage", () =>
+    evaluatePage(
+      page,
+      () =>
+        Math.abs(
+          (document.querySelector(".cm-scroller")?.scrollTop ?? 0) - 2500,
+        ) < 200,
+    ),
+  );
 }
 
 /** Pages, searches, filters, and walks history through the library. */

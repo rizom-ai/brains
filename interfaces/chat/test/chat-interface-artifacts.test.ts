@@ -1,4 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
+import { agentTurnFailedMessage } from "@brains/contracts";
 import { PermissionService, createPluginHarness } from "@brains/plugins/test";
 import {
   allowPublicSpending,
@@ -19,8 +20,10 @@ import type {
 describe("ChatInterface artifacts", () => {
   const suite = setupChatInterfaceTest();
 
-  it("sends an error message when agent chat fails", async () => {
-    suite.agentService.chat.mockRejectedValueOnce(new Error("Agent failed"));
+  it("says a turn failed, and not why", async () => {
+    suite.agentService.chat.mockRejectedValueOnce(
+      new Error("SQLITE_BUSY at /data/brain.db"),
+    );
     const plugin = createPlugin();
     await suite.harness.installPlugin(plugin);
     const chat = MockChatSdk.instances[0];
@@ -30,10 +33,11 @@ describe("ChatInterface artifacts", () => {
 
     expect(thread.post).toHaveBeenCalledWith(
       expect.objectContaining({
-        fallbackText: "Message failed: Agent failed",
+        fallbackText: agentTurnFailedMessage,
         card: expect.objectContaining({ title: "Message failed" }),
       }),
     );
+    expect(JSON.stringify(thread.post.mock.calls)).not.toContain("SQLITE_BUSY");
   });
 
   it("posts structured artifact cards as SDK cards with concise fallback text", async () => {

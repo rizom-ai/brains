@@ -138,27 +138,26 @@ describe("HTTP message signatures", () => {
     );
   });
 
-  it("refetches JWKS once when kid is missing from cache", async () => {
+  it("refetches a cached JWKS once when it lacks the kid", async () => {
     const { privateJwk, publicJwk, keyId } = createKeys();
     const req = request();
+    const now = new Date("2026-07-07T00:00:00Z");
+    let clock = now.getTime();
     let calls = 0;
     const resolver = new JwksResolver({
       resolveHostname: publicHost,
+      now: (): number => clock,
       fetch: async (): Promise<Response> => {
         calls++;
-        return new Response(
-          JSON.stringify({ keys: calls === 1 ? [] : [publicJwk] }),
-          { status: 200 },
-        );
+        return Response.json({ keys: calls === 1 ? [] : [publicJwk] });
       },
     });
+    await signRequest(req, privateJwk, keyId, { now });
+    await expectVerificationError(verifyRequest(req, resolver, { now }));
 
-    await signRequest(req, privateJwk, keyId, {
-      now: new Date("2026-07-07T00:00:00Z"),
-    });
-    const verified = await verifyRequest(req, resolver, {
-      now: new Date("2026-07-07T00:00:00Z"),
-    });
+    // The signer publishes a new key while its old set is still cached.
+    clock += 11_000;
+    const verified = await verifyRequest(req, resolver, { now });
 
     expect(verified?.domain).toBe("peer.example");
     expect(calls).toBe(2);
@@ -419,5 +418,106 @@ describe("JWKS resolution", () => {
       "three.example",
       "one.example",
     ]);
+  });
+
+  /** A key set's host that counts what it is asked, on a clock of its own. */
+  function countingResolver(answer: () => Response): {
+    resolver: JwksResolver;
+    calls: () => number;
+    wait: (ms: number) => void;
+  } {
+    let calls = 0;
+    let clock = 1_000_000;
+    return {
+      calls: () => calls,
+      wait: (ms): void => {
+        clock += ms;
+      },
+      resolver: new JwksResolver({
+        resolveHostname: publicHost,
+        now: () => clock,
+        fetch: async (): Promise<Response> => {
+          calls++;
+          return answer();
+        },
+      }),
+    };
+  }
+
+  const refusedKey = (
+    resolver: JwksResolver,
+    kid = "absent",
+  ): Promise<boolean> =>
+    resolver
+      .resolveKey(jwksUrl("peer.example").replace(/#.*$/, `#${kid}`))
+      .then(
+        () => false,
+        () => true,
+      );
+
+  it("asks once for a burst of requests that name a key it does not have", async () => {
+    const { publicJwk, keyId } = createKeys();
+    const { resolver, calls, wait } = countingResolver(() =>
+      Response.json({ keys: [publicJwk] }),
+    );
+
+    // Together, one after the other, and under several names.
+    await Promise.all([refusedKey(resolver), refusedKey(resolver)]);
+    expect(await refusedKey(resolver)).toBe(true);
+    expect(await refusedKey(resolver, "another")).toBe(true);
+    expect(calls()).toBe(1);
+    // A key that is there is still found.
+    expect((await resolver.resolveKey(keyId))["kid"]).toBe("test-key");
+    expect(calls()).toBe(1);
+
+    wait(11_000);
+    expect(await refusedKey(resolver)).toBe(true);
+    expect(calls()).toBe(2);
+  });
+
+  it("asks once for a burst of requests whose key set cannot be read", async () => {
+    const { resolver, calls, wait } = countingResolver(
+      () => new Response("Down", { status: 503 }),
+    );
+
+    expect(await refusedKey(resolver)).toBe(true);
+    expect(await refusedKey(resolver)).toBe(true);
+    expect(calls()).toBe(1);
+
+    wait(11_000);
+    expect(await refusedKey(resolver)).toBe(true);
+    expect(calls()).toBe(2);
+  });
+
+  it("asks once for a burst even when the key set says not to keep it", async () => {
+    const { publicJwk, keyId } = createKeys();
+    const { resolver, calls } = countingResolver(() =>
+      Response.json(
+        { keys: [publicJwk] },
+        { headers: { "cache-control": "max-age=0" } },
+      ),
+    );
+
+    await resolver.resolveKey(keyId);
+    await resolver.resolveKey(keyId);
+
+    expect(calls()).toBe(1);
+  });
+
+  it("keeps the keys it has when asking again fails", async () => {
+    const { publicJwk, keyId } = createKeys();
+    let up = true;
+    const { resolver, wait } = countingResolver(() =>
+      up
+        ? Response.json({ keys: [publicJwk] })
+        : new Response("Down", { status: 503 }),
+    );
+    await resolver.resolveKey(keyId);
+
+    up = false;
+    wait(11_000);
+
+    expect(await refusedKey(resolver)).toBe(true);
+    expect((await resolver.resolveKey(keyId))["kid"]).toBe("test-key");
   });
 });

@@ -10,6 +10,7 @@ import {
 import {
   channelBookmarks,
   pickUpChannel,
+  type ChannelBookmark,
   type ChannelPickupDeps,
 } from "../../../src/lib/channel-pickup/pickup";
 import { installConversationMemory } from "../../conversation-memory-plugins";
@@ -49,6 +50,7 @@ function message(
         role: "user",
         displayName: name,
       },
+      userPermissionLevel: "trusted",
       source: { messageId: `discord-${position}` },
       spaceId: "discord:1466",
       ...(groupId ? { groupId } : {}),
@@ -75,16 +77,25 @@ describe("proposing comments while picking up a channel", () => {
   let found: FoundComment[];
   let extract: ReturnType<typeof mock>;
   let proposed: CommentProposal[];
+  let readInRoom: boolean[];
+
+  const bookmark = (): Promise<ChannelBookmark | null> =>
+    channelBookmarks(harness.getMockShell().getRuntimeState()).get(
+      CONVERSATION,
+    );
 
   function commenting(): ChannelPickupDeps {
     const comments: CommentPickupDeps = {
       extractor: { extract },
       about: entryLinkedIn,
-      entry: async ({ entityType, id }) => ({
-        entityType,
-        id,
-        content: "The lanterns go out at eleven, before the last ferry.",
-      }),
+      entry: async ({ entityType, id }, inItsRoom) => {
+        readInRoom.push(inItsRoom);
+        return {
+          entityType,
+          id,
+          content: "The lanterns go out at eleven, before the last ferry.",
+        };
+      },
       propose: async (proposal) => {
         proposed.push(proposal);
         return "proposed";
@@ -102,6 +113,7 @@ describe("proposing comments while picking up a channel", () => {
     ];
     found = [raised];
     proposed = [];
+    readInRoom = [];
     extract = mock(async () => ({ comments: found }));
     const base: ChannelPickupDeps = {
       conversations: {
@@ -153,6 +165,44 @@ describe("proposing comments while picking up a channel", () => {
     ]);
   });
 
+  it("reads a linked entry only as the whole team may, and forgets nothing", async () => {
+    said = [
+      ...said,
+      message(3, "Noor", "One more."),
+      message(4, "Noor", "And another."),
+    ];
+    await pickUpChannel(commenting(), CONVERSATION, "job-1");
+    expect(readInRoom).toEqual([false]);
+    expect(await bookmark()).not.toHaveProperty("forget");
+  });
+
+  it("passes over a guest where guests can read, and the entry they link to", async () => {
+    const inOpenSpace = (one: Message, fromTeam: boolean): Message => ({
+      ...one,
+      metadata: {
+        ...one.metadata,
+        userPermissionLevel: "public",
+        source: { messageId: one.id, ...(fromTeam && { fromTeam }) },
+      },
+    });
+    said = [
+      inOpenSpace(message(1, "Noor", `The programme is here: ${LINK}`), true),
+      inOpenSpace(message(2, "Gina", `Better: ${LINK}-by-gina`), false),
+      inOpenSpace(message(3, "Tomas", remark.text), true),
+    ];
+
+    await pickUpChannel(commenting(), CONVERSATION, "job-1");
+
+    expect(extract.mock.calls[0]?.[0]).toMatchObject({
+      entry: { id: "lantern-night" },
+      fresh: [
+        expect.not.objectContaining({ guestWords: true }),
+        { position: 2, guestWords: true },
+        expect.not.objectContaining({ guestWords: true }),
+      ],
+    });
+  });
+
   it("still knows the entry when the link is a few messages back", async () => {
     await pickUpChannel(commenting(), CONVERSATION, "job-1");
     proposed = [];
@@ -198,6 +248,24 @@ describe("proposing comments while picking up a channel", () => {
         entityType: "note",
         entityId: "lantern-night",
         audience: ["usr_noor", "usr_tomas"],
+      });
+    });
+
+    it("reads the room's entry as the room's own, whoever else may read it", async () => {
+      await pickUpChannel(commenting(), CONVERSATION, "job-1");
+      expect(readInRoom).toEqual([true]);
+    });
+
+    it("lists what was said to be forgotten once it is no longer needed to read what follows", async () => {
+      said = [
+        ...said,
+        inRoom(message(3, "Noor", "And the choir starts too late.")),
+        inRoom(message(4, "Tomas", "Half past eight then.")),
+      ];
+      await pickUpChannel(commenting(), CONVERSATION, "job-1");
+      expect(await bookmark()).toEqual({
+        processedThrough: 4,
+        forget: ["discord-1", "discord-2"],
       });
     });
 

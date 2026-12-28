@@ -300,7 +300,7 @@ export async function upsertAgentFromCard(
       write: (entity, expectedContentHash) =>
         context.entityService.updateEntity({
           entity,
-          options: { expectedContentHash },
+          options: { expectedContentHash, carriesNoReadContent: true },
         }),
     });
     return { agent: written.agent, created: false };
@@ -316,7 +316,10 @@ export async function upsertAgentFromCard(
     created: now,
     updated: now,
   };
-  await context.entityService.createEntity({ entity: agent });
+  await context.entityService.createEntity({
+    entity: agent,
+    options: { carriesNoReadContent: true },
+  });
   return { agent, created: true };
 }
 
@@ -487,7 +490,7 @@ async function archiveExpiredStaleCandidate(
     write: (entity, expectedContentHash) =>
       context.entityService.updateEntity({
         entity,
-        options: { expectedContentHash },
+        options: { expectedContentHash, carriesNoReadContent: true },
       }),
   });
 }

@@ -106,6 +106,11 @@ export function resolveOwnIdentity(
   return resolveChatIdentity(permissions, platform, userId, {}, identityAccess);
 }
 
+/** Whether someone's own identity makes them one of the team, not a guest. */
+export function isOfTeam(own: ChatIdentityResolution): boolean {
+  return own.isAnchor || own.permissionLevel !== "public";
+}
+
 /**
  * Resolve who is speaking, also through a channel connected to a room. Such
  * a person keeps in the room what they may do in their channel: connecting it

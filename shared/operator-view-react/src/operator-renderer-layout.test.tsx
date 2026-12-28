@@ -136,7 +136,8 @@ for (const width of [1440, 768, 390])
           onOpenEntity={() => {}}
         />,
       );
-      const embedded = doc.querySelector("main");
+      expect(doc.querySelector("main")).toBeNull();
+      const embedded = doc.querySelector("[data-operator-view]");
       if (!embedded) throw Error("Missing embedded frame");
       // An embedding host may set the frame beside its navigation; its
       // blocks answer to the frame as well as the window.

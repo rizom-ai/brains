@@ -1,3 +1,4 @@
+import { posix } from "path";
 import {
   COMMENT_ENTITY_TYPE,
   MAX_ENTRY_SEARCH_QUERY,
@@ -134,6 +135,14 @@ const CONTENT_TYPES: Record<string, string> = {
   ".pdf": "application/pdf",
   ".epub": "application/epub+zip",
 };
+
+/** What a file on the drive is, by its name's extension. */
+export function contentTypeOf(name: string): string {
+  return (
+    CONTENT_TYPES[posix.extname(name).toLowerCase()] ??
+    "application/octet-stream"
+  );
+}
 
 /**
  * A brain's entities as the folders and files `brain-data/` holds, for one
@@ -589,7 +598,7 @@ export class DavTree {
         extension,
         this.containment,
       ).split("/"),
-      contentType: CONTENT_TYPES[extension] ?? "application/octet-stream",
+      contentType: contentTypeOf(`file${extension}`),
       etag: `"${entity.contentHash}"`,
       modified: new Date(entity.updated),
     };

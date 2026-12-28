@@ -256,7 +256,10 @@ describe("the stock-photo package's registered surface", () => {
           metadata: { ...post.metadata, coverImageId: "abc123" },
         },
         // Over the version it read only.
-        options: { expectedContentHash: post.contentHash },
+        options: {
+          carriesNoReadContent: true,
+          expectedContentHash: post.contentHash,
+        },
       },
     ]);
     expect(handler.validateAndParse({ photoId: "x" })).toBeNull();
@@ -293,7 +296,10 @@ describe("the stock-photo package's registered surface", () => {
           metadata: { ...post.metadata, coverImageId: "existing-image" },
         },
         // Over the version it read only.
-        options: { expectedContentHash: post.contentHash },
+        options: {
+          carriesNoReadContent: true,
+          expectedContentHash: post.contentHash,
+        },
       },
     ]);
   });

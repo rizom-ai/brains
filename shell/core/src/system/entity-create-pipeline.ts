@@ -1,5 +1,6 @@
 import {
   canWriteVisibility,
+  permissionToVisibilityScope,
   makesPublic,
   type CreateInput,
 } from "@brains/entity-service";
@@ -11,9 +12,17 @@ import {
 } from "@brains/mcp-service";
 import type { z } from "@brains/utils/zod";
 import { entityActionRefusal } from "./entity-action-policy";
+import {
+  consentMissing,
+  withConsentAsked,
+  writeAgreed,
+  type PeerContentConsent,
+  type PeerContentInput,
+} from "./peer-content-consent";
 import type { createInputSchema } from "./schemas";
 import type { SystemServices } from "./types";
 import {
+  buildEntityMutationEventContext,
   entityTypeRefusal,
   guardError,
   guardRefusal,
@@ -112,22 +121,23 @@ export interface CreateConfirmationRequest {
  */
 export async function confirmOrRun(params: {
   gate: ConfirmationGate;
-  input: {
-    confirmed?: true | undefined;
-    confirmationToken?: string | undefined;
-  };
+  input: PeerContentInput & { confirmationToken?: string | undefined };
+  /** What the person is told of the words it is written from. */
+  consent: PeerContentConsent;
   replacesFailed: FailedCreateTarget | undefined;
   confirmation: () => CreateConfirmationRequest;
   run: () => Promise<ToolResponse>;
 }): Promise<ToolResponse> {
-  const { gate, input, replacesFailed } = params;
+  const { gate, input, replacesFailed, consent } = params;
   if (input.confirmed) {
     const gateError = gate.validateConfirmed(input.confirmationToken, input);
     if (gateError) return gateError;
-    return params.run();
   }
+  const missing = consentMissing(consent, input);
+  if (missing) return missing;
+  if (input.confirmed) return writeAgreed(params.run);
   const { toolName, summary, completionSummary, preview, args } =
-    params.confirmation();
+    withConsentAsked(consent, input, params.confirmation());
   return {
     needsConfirmation: true,
     toolName,
@@ -158,8 +168,49 @@ export async function runCreate(
     persist(createInput: CreateInput): Promise<ToolResponse>;
   },
 ): Promise<ToolResponse> {
-  const replaceError = await removeFailedTarget(services, run.replacesFailed);
-  if (replaceError) return replaceError;
+  const target = run.replacesFailed;
+  const expected = toolContext.reviewedFailure;
+  if (
+    expected &&
+    (target?.entityType !== expected.entityType || target.id !== expected.id)
+  )
+    return {
+      success: false,
+      error: "The reviewed failure is no longer the target.",
+    };
+  if (target && (expected || toolContext.interfaceType === "studio")) {
+    // Studio retry must not turn a failed delivery or a concurrent edit into
+    // a delete. Require the same untouched failure as an explicit cleanup.
+    const eventContext = buildEntityMutationEventContext(toolContext);
+    const review = await services.entityService.reviewArtifact(
+      {
+        ...target,
+        visibilityScope: permissionToVisibilityScope(
+          toolContext.userPermissionLevel,
+        ),
+      },
+      async (id) =>
+        (await services.conversationService.mentionsArtifact?.(id)) ?? true,
+    );
+    if (
+      review?.kind !== "failed" ||
+      (expected && expected.proof !== review.proof) ||
+      !(await services.entityService.deleteEntity({
+        ...target,
+        options: {
+          reviewedStub: review.proof,
+          ...(eventContext && { eventContext }),
+        },
+      }))
+    )
+      return {
+        success: false,
+        error: "The failed entry changed or is in use. Check it again.",
+      };
+  } else {
+    const replaceError = await removeFailedTarget(services, target);
+    if (replaceError) return replaceError;
+  }
   if (!run.interceptor) return run.persist(run.createInput);
   const outcome = await runCreateInterceptor(
     services,

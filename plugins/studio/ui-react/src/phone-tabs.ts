@@ -13,6 +13,8 @@ export interface PhoneTabOption {
 }
 
 export interface PhoneTabGroup {
+  /** A roll-up already includes the attention of its destinations. */
+  attention?: number | undefined;
   area: StudioArea;
   label: string;
   options: readonly PhoneTabOption[];
@@ -28,7 +30,7 @@ export interface PhoneTab {
   options: readonly PhoneTabOption[];
   /** The page open now is in this section. */
   active: boolean;
-  /** What in the section asks for attention, summed. */
+  /** What in the section asks for attention. */
   attention: number;
 }
 
@@ -52,10 +54,12 @@ export function phoneTabs(
         options: group.options,
         active,
         opensSheet: group.options.length > 1,
-        attention: group.options.reduce(
-          (sum, option) => sum + (option.attention ?? 0),
-          0,
-        ),
+        attention:
+          group.attention ??
+          group.options.reduce(
+            (sum, option) => sum + (option.attention ?? 0),
+            0,
+          ),
       },
     ];
   });

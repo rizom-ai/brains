@@ -123,6 +123,46 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
+      routePath: "/studio/api/room-review",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-review", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-plan",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-plan", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-assignment",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-assignment", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/room-assignment-update",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/room-assignment-update", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/room-readers",
       request: (cookie) => request("/studio/api/room-readers", { cookie }),
     },
@@ -237,6 +277,20 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/comments", { cookie, method: "POST", body: {} }),
     },
     {
+      routePath: "/studio/api/changes",
+      request: (cookie) => request("/studio/api/changes", { cookie }),
+    },
+    {
+      routePath: "/studio/api/cleanup",
+      request: (cookie) => request("/studio/api/cleanup", { cookie }),
+    },
+    {
+      routePath: "/studio/api/cleanup",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/cleanup", { cookie, method: "POST", body: {} }),
+    },
+    {
       routePath: "/studio/api/shared-records",
       request: (cookie) => request("/studio/api/shared-records", { cookie }),
     },
@@ -280,6 +334,16 @@ function apiRouteRequests(): RouteRequest[] {
       method: "POST",
       request: (cookie) =>
         request("/studio/api/record-sharing", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
+      routePath: "/studio/api/clear-from-brains",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/clear-from-brains", {
           cookie,
           method: "POST",
           body: {},
@@ -435,6 +499,20 @@ function apiRouteRequests(): RouteRequest[] {
       routePath: "/studio/api/collection-members",
       request: (cookie) =>
         request("/studio/api/collection-members", { cookie }),
+    },
+    {
+      routePath: "/studio/api/library-context",
+      request: (cookie) => request("/studio/api/library-context", { cookie }),
+    },
+    {
+      routePath: "/studio/api/library-context",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/library-context", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
     },
     {
       routePath: "/studio/api/hierarchy",
@@ -659,10 +737,12 @@ describe("Studio active-session gate inversion", () => {
       expect(trustedResponse.status).not.toBe(401);
       const adminOnly =
         routeCase.routePath === "/studio/api/sync-status" ||
+        routeCase.routePath === "/studio/api/cleanup" ||
         routeCase.routePath === "/studio/api/room-invitation" ||
         routeCase.routePath === "/studio/api/room-doors" ||
         routeCase.routePath === "/studio/api/room-notes" ||
-        routeCase.routePath === "/studio/api/record-sharing";
+        routeCase.routePath === "/studio/api/record-sharing" ||
+        routeCase.routePath === "/studio/api/clear-from-brains";
       if (adminOnly) {
         expect(trustedResponse.status).toBe(403);
         expect(await trustedResponse.json()).toEqual({

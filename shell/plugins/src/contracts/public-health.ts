@@ -1,6 +1,5 @@
 import { z } from "@brains/utils/zod";
 import type { AppInfo } from "./app-info";
-import { backgroundWorkInfoSchema } from "./runtime-app-info";
 import type {
   RuntimeHealthCheck,
   RuntimeProjectionCircuitSignal,
@@ -10,137 +9,130 @@ import type {
 } from "./runtime-health";
 
 /**
- * A daemon's state as a caller without a session may see it. The message and
- * details a daemon reports stay out: they carry URLs (the webserver names its
- * admin-only preview host) and raw error text.
+ * A daemon's state as the health answers show it. The message and details a
+ * daemon reports stay out for everyone: they carry URLs (the webserver names
+ * its admin-only preview host) and raw error text.
  */
-export const publicDaemonHealthSchema: z.ZodObject<{
-  name: z.ZodString;
-  pluginId: z.ZodString;
-  status: z.ZodString;
-  health: z.ZodOptional<
-    z.ZodObject<{
-      status: z.ZodEnum<{
-        healthy: "healthy";
-        warning: "warning";
-        error: "error";
-        unknown: "unknown";
-      }>;
-      lastCheck: z.ZodOptional<z.ZodString>;
-    }>
-  >;
-}> = z.object({
-  name: z.string(),
-  pluginId: z.string(),
-  status: z.string(),
-  health: z
-    .object({
-      status: z.enum(["healthy", "warning", "error", "unknown"]),
-      lastCheck: z.string().optional(),
-    })
-    .optional(),
-});
+export interface OperatorDaemonHealth {
+  name: string;
+  pluginId: string;
+  status: string;
+  health?: { status: DaemonHealthStatus; lastCheck?: string };
+}
 
-export type PublicDaemonHealth = z.output<typeof publicDaemonHealthSchema>;
+type DaemonHealthStatus = NonNullable<
+  AppInfo["daemons"][number]["health"]
+>["status"];
+
+/** The app half of `/health/operate` for an operator. */
+export interface OperatorHealthInfo {
+  version: string;
+  uptime: number;
+  daemons: OperatorDaemonHealth[];
+}
 
 /**
- * Every runtime health field a caller without a session may see. Entry
- * counts, entity and embedding totals, models, endpoints and interactions are
- * operator data and stay on authenticated surfaces.
- */
-const publicHealthFieldsSchema = z.object({
-  version: z.string(),
-  uptime: z.number(),
-  backgroundWork: backgroundWorkInfoSchema,
-  daemons: z.array(publicDaemonHealthSchema),
-});
-
-/**
- * The app half of the unauthenticated `/health/operate` response. Background
- * work is left to the readiness half of the same response, which reports it
- * as worker, queue and lease checks.
+ * The app half of `/health/operate` for a caller without a session: what a
+ * deploy checks from outside. `brains-ops verify-user` reads each daemon's
+ * state, and the stress run records the version it measured.
  */
 export const publicHealthInfoSchema: z.ZodObject<{
   version: z.ZodString;
-  uptime: z.ZodNumber;
-  daemons: z.ZodArray<typeof publicDaemonHealthSchema>;
-}> = publicHealthFieldsSchema.omit({ backgroundWork: true });
+  daemons: z.ZodArray<
+    z.ZodObject<{
+      name: z.ZodString;
+      status: z.ZodString;
+      health: z.ZodOptional<
+        z.ZodObject<{
+          status: z.ZodEnum<{
+            healthy: "healthy";
+            warning: "warning";
+            error: "error";
+            unknown: "unknown";
+          }>;
+        }>
+      >;
+    }>
+  >;
+}> = z.object({
+  version: z.string(),
+  daemons: z.array(
+    z.object({
+      name: z.string(),
+      status: z.string(),
+      health: z
+        .object({ status: z.enum(["healthy", "warning", "error", "unknown"]) })
+        .optional(),
+    }),
+  ),
+});
 
 export type PublicHealthInfo = z.output<typeof publicHealthInfoSchema>;
 
-/**
- * `system_status` for a public caller. Daemons stay out of that tool at every
- * level, so its output stays compact and stable across calls.
- */
-export const publicStatusInfoSchema: z.ZodObject<{
-  version: z.ZodString;
-  uptime: z.ZodNumber;
-  backgroundWork: typeof backgroundWorkInfoSchema;
-}> = publicHealthFieldsSchema.omit({ daemons: true });
-
-export type PublicStatusInfo = z.output<typeof publicStatusInfoSchema>;
-
-function toPublicDaemonHealth(
-  daemon: AppInfo["daemons"][number],
-): PublicDaemonHealth {
-  const { name, pluginId, status, health } = daemon;
-  return {
-    name,
-    pluginId,
-    status,
-    ...(health && {
-      health: {
-        status: health.status,
-        ...(health.lastCheck !== undefined && { lastCheck: health.lastCheck }),
-      },
-    }),
-  };
-}
-
-export function toPublicHealthInfo(info: AppInfo): PublicHealthInfo {
+export function toOperatorHealthInfo(info: AppInfo): OperatorHealthInfo {
   return {
     version: info.version,
     uptime: info.uptime,
-    daemons: info.daemons.map(toPublicDaemonHealth),
+    daemons: info.daemons.map(({ name, pluginId, status, health }) => ({
+      name,
+      pluginId,
+      status,
+      ...(health && {
+        health: {
+          status: health.status,
+          ...(health.lastCheck !== undefined && {
+            lastCheck: health.lastCheck,
+          }),
+        },
+      }),
+    })),
+  };
+}
+
+export function toPublicHealthInfo(info: OperatorHealthInfo): PublicHealthInfo {
+  return {
+    version: info.version,
+    daemons: info.daemons.map(({ name, status, health }) => ({
+      name,
+      status,
+      ...(health && { health: { status: health.status } }),
+    })),
   };
 }
 
 /**
- * A readiness check as a caller without a session may see it: its name and
- * one of the fixed statuses. The message and details stay out: they carry raw
+ * A readiness check as the health answers show it: its name and one of the
+ * fixed statuses. The message and details stay out: they carry raw
  * error text (paths, SQL, stack fragments, upstream responses) and entity ids.
  */
-export type PublicRuntimeHealthCheck = Pick<
-  RuntimeHealthCheck,
-  "name" | "status"
->;
+export type HealthCheckStatus = Pick<RuntimeHealthCheck, "name" | "status">;
 
 /** An open projection circuit without its reason, which names entities. */
-export type PublicProjectionCircuitSignal = Omit<
+export type OperatorProjectionCircuitSignal = Omit<
   RuntimeProjectionCircuitSignal,
   "reason"
 >;
 
 /**
- * The unauthenticated `/health/ready` and `/health/operate` readiness. Status
- * fields and numeric signals are kept for probes and the deploy gate; the
- * full readiness stays in-process (`context.readiness()`) and in the log.
+ * `/health/ready` and `/health/operate` for an operator: status fields and
+ * numeric signals. The full readiness stays in-process (`context.readiness()`)
+ * and in the log.
  */
-export type PublicRuntimeReadiness = Omit<
+export type OperatorRuntimeReadiness = Omit<
   RuntimeReadiness,
   "checks" | "resources"
 > & {
-  checks: PublicRuntimeHealthCheck[];
+  checks: HealthCheckStatus[];
   resources: Omit<RuntimeResourceSignals, "projection"> & {
     projection: Omit<RuntimeProjectionSignals, "openCircuits"> & {
-      openCircuits: PublicProjectionCircuitSignal[];
+      openCircuits: OperatorProjectionCircuitSignal[];
     };
   };
 };
 
-export function toPublicRuntimeReadiness(
+export function toOperatorRuntimeReadiness(
   readiness: RuntimeReadiness,
-): PublicRuntimeReadiness {
+): OperatorRuntimeReadiness {
   const { projection } = readiness.resources;
   return {
     status: readiness.status,
@@ -161,5 +153,34 @@ export function toPublicRuntimeReadiness(
         ),
       },
     },
+  };
+}
+
+/** `/health/ready`, and `system_status`, for a public caller. */
+export type PublicRuntimeReadiness = Pick<RuntimeReadiness, "status">;
+
+export function toPublicRuntimeReadiness(
+  readiness: RuntimeReadiness,
+): PublicRuntimeReadiness {
+  return { status: readiness.status };
+}
+
+/**
+ * The readiness half of `/health/operate` for a caller without a session: the
+ * verdict, and each check's name and status, which `brains-ops verify-user`
+ * prints when a deploy fails or a check warns.
+ */
+export type PublicOperationalStatus = Pick<
+  RuntimeReadiness,
+  "status" | "operationalStatus"
+> & { checks: HealthCheckStatus[] };
+
+export function toPublicOperationalStatus(
+  readiness: RuntimeReadiness,
+): PublicOperationalStatus {
+  return {
+    status: readiness.status,
+    operationalStatus: readiness.operationalStatus,
+    checks: readiness.checks.map(({ name, status }) => ({ name, status })),
   };
 }

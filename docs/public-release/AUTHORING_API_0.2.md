@@ -264,10 +264,15 @@ A record read through an `EntityReader`, or handed to any declared slot, is an `
 - `contentRepo: false` keeps the type's records out of the content repository: no file is written for one and no file is read as one. The default is `true`.
 - `deletedHistory: "kept" | "purged"` says what happens to a deleted record's file in the content repository's history. The default is `"kept"`; a `"purged"` type's deleted files are taken out of every commit, locally and on the remote.
 - `defaultSort` sets the default `system_list` order: at most ten `{ field, direction: "asc" | "desc", nullsFirst?, nullsLast? }` entries with field names of 1–100 characters.
+- `dates: [{ field, label, statuses? }]` names the calendar days its entries wait for, one to six, such as `{ field: "deadline", label: "Deadline", statuses: ["open"] }`. The Calendar page shows each on its day under that label, to those who may read the entry, and opens the entry from there. The field holds a `YYYY-MM-DD` day and must be in the metadata schema. With `statuses`, only entries in one of them show the date.
+- `nextStep: { field, statuses? }` names the metadata field that says in words what is to be done next about an entry, such as `{ field: "nextStep", statuses: ["open"] }`. The Tasks page lists it under To do, to those who may read the entry, and opens the entry from there. It is not a task of its own: the entry holds it. With `statuses`, only entries in one of them have a step to do.
 - `markdownImport: true` opts into upload text extraction through `system_create`; it grants no write permission.
 - `retiredFields` and `translatedFields` name frontmatter keys the type no longer owns: retired keys are read past and removed on start, translated keys are still read and moved to their new field.
+- `guardedFields` names fields an ordinary write leaves as stored, and a create leaves out, whoever writes. Only an action of the brain that names the field, or the import of the record’s own file, sets one.
 - `containedIn` names the type whose records contain this one, as a book contains its sections.
 - `memberGroup: { label, multiple }` declares the group this collection type's members join it through, as posts join a series: a list field on the member named after this type, holding the collection's title.
+- `freezesReferences: { field, statuses, types }` holds local entries read-only while an owner has a matching status and names them in its array of entry addresses. Only the listed target types are affected. A heading freezes the entire entry. Remote links have no effect. Frozen entries remain readable but are excluded from normal search.
+- `supersedesSources` names the source types a generation keeps as history. Their schemas must support `superseded: true` and optional `supersededBy: type/id`. After saving the result, the runtime updates unchanged originals under the requester's update policy. Studio offers this action as Refine.
 - `consumesSources` names the source types this type's generation uses up: once the generated record is saved, the sources of these types are deleted under the requester's delete policy, and a source of any other type is refused. Absent, a generation keeps every source.
 - `requiresGroupingMembership: true` refuses a create or update of a record that carries no value in any grouping that applies to the type. A brain with no grouping for the type asks nothing more.
 - `fixedVisibility: "public" | "shared" | "restricted"` stores every record of the type at that one visibility: a create or update at any other is refused, and Studio offers no visibility choice for the type. Absent, each record has its own.
@@ -372,6 +377,7 @@ Definitions and schema vocabulary:
 - `defineRead`
 - `defineAction`
 - `workspaceActionOf`
+- `workspaceAskOf`
 - `defineRoute`
 - `defineServicePlugin`
 - `defineSharedState`
@@ -399,6 +405,7 @@ Types:
 - `AccountSettingsFieldDefinition`
 - `AccountSettingsSecret`
 - `AccountSettingsValue`
+- `StudioWorkspaceAsk`
 - `StudioWorkspaceDefinition`
 - `StudioWorkspaceView`
 - `StudioWorkspaceViewBlock`
@@ -510,6 +517,8 @@ An action is what the brain's agent does to a package's work, one item at a time
 A call runs in two steps. First every item is parsed and, where the action has `prepare`, prepared from current state: an item that fails either refuses the whole batch, naming the item, and nothing runs. The caller is then asked once for the batch, each item described by its prepared `summary`; one item of an action that neither confirms nor is `destructive` runs at once, unasked, as its Studio button does. The confirmed call is bound to the caller, the action, the items in order and each prepared `revision`; it is honored once, within five minutes, and forgotten when the package shuts down. A replay by another caller, with items changed, added, dropped or reordered, or after its permission is gone runs nothing. Each item is then prepared again and runs only if its revision is unchanged, otherwise it is skipped as changed; an item that fails does not stop the rest, and the answer counts the items done, skipped and failed with each one's result.
 
 `execute` acts as its caller, as a workspace action's does, with the parsed `input` and `confirmed`, which says a confirmation the runtime checked covers the run. A Studio page offers the same action with `workspaceActionOf(action, { label, catalog, palette })`, which keeps its name, input, output, permission and confirmation; a `conditional` prepared confirmation lets the page run it without one, with `confirmed` false. An action only Studio runs, such as one that launches the browser or returns a credential, stays a `defineWorkspaceAction`.
+
+`ask: workspaceAskOf(read, (query) => input)` lets people ask the brain about the whole page. `read` is one of the plugin's own reads; the function turns the page's filters into its input. The brain runs that read as the person asking, so it returns no more than they may see, and Studio offers the question only to someone who may open the page and run the read.
 
 An action that is a step of an entity lifecycle names it, `lifecycle`, in the shape a workspace declares; the lifecycle must have a step the action takes. Its input names the entry as `{ entityType, entityId }`, and an item whose entry's state does not allow the step refuses the batch before anything runs, or is skipped once the batch is confirmed. Studio refuses the step by the same check.
 

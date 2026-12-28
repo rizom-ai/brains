@@ -11,5 +11,5 @@ packages:
 bundles: [site, add-on]
 docs: [docs/publishing-integrations]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1090
+checkedAt: 0.2.0-alpha.1226 # Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
 ---

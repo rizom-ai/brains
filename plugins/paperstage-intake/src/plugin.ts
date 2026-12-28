@@ -48,6 +48,7 @@ import {
   notificationsSendContract,
 } from "@brains/contracts";
 import { ownOrigins } from "./origins";
+import { insecurePage } from "./page";
 import { busPaidCalls } from "./paid-calls";
 import { OutlineWriting, outlineRuntime } from "./outline";
 import { OutlineTidying, tidyRuntime } from "./tidy";
@@ -163,6 +164,7 @@ function accessRuntime(
   runtime: ServiceRuntime,
   use?: Pick<PaperstageUse, "count">,
 ): AccessRuntime {
+  const origins = ownOrigins(runtime);
   return {
     signedIn: async (how): Promise<void> => {
       await use
@@ -170,7 +172,13 @@ function accessRuntime(
         .catch(() => undefined);
     },
     state: runtime.classRuntimeState,
-    origins: ownOrigins(runtime),
+    origins,
+    insecurePage: (asked) =>
+      insecurePage({
+        themeCSS: runtime.themeCSS,
+        asked,
+        secure: origins.find((origin) => origin.startsWith("https:")),
+      }),
     sendLink: async (
       email,
       link,

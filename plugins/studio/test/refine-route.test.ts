@@ -1,3 +1,4 @@
+import { createTestEntity } from "@brains/entity-service/test";
 import type { AuthPrincipal } from "@brains/contracts";
 import { generateFromSourcesContract } from "@brains/contracts";
 import { createMockShell, type MockShell } from "@brains/plugins/test";
@@ -12,7 +13,7 @@ import { studioContextOn } from "./studio-plugins";
 
 /**
  * Studio offers Refine on a collection whose entries another type's
- * generation uses up, to a caller who may delete those entries and create
+ * generation supersedes, to a caller who may update those entries and create
  * that type. The route asks and confirms through the system's own
  * generation, as that caller.
  */
@@ -89,7 +90,7 @@ async function fixture(
     "refined-note",
     baseEntitySchema,
     new FixtureAdapter("refined-note"),
-    { consumesSources: ["note"] },
+    { supersedesSources: ["note"] },
   );
   registry.getEffectiveFrontmatterSchema = (
     entityType,
@@ -172,15 +173,17 @@ async function refinesInto(level: Level, entityType: string): Promise<unknown> {
 
 const confirmation = {
   status: "confirm",
-  summary: 'Generate refined-note from "A" and "B"? They will be removed.',
+  summary:
+    'Generate refined-note from "A" and "B"? They will be kept as history and hidden from normal search.',
   completionSummary:
-    'Generating refined-note from "A" and "B", which will be removed once it is saved.',
-  preview: "Entity type: refined-note\nRemoves: note/a\nRemoves: note/b",
+    'Generating refined-note from "A" and "B", which will be kept as history and hidden from normal search once it is saved.',
+  preview:
+    "Entity type: refined-note\nKeeps as history: note/a\nKeeps as history: note/b",
   approval: { operation: { kind: "prompt-from-source" }, confirmed: true },
 };
 
 describe("which collections Studio offers Refine on", () => {
-  it("offers it on a type another type's generation uses up", async () => {
+  it("offers it on a type another type's generation supersedes", async () => {
     expect(await refinesInto("admin", "note")).toEqual({
       entityType: "refined-note",
       label: "Refined note",
@@ -192,12 +195,48 @@ describe("which collections Studio offers Refine on", () => {
     expect(await refinesInto("admin", "refined-note")).toBeUndefined();
   });
 
-  it("does not offer it to a caller who may not delete the entries", async () => {
-    expect(await refinesInto("trusted", "note")).toBeUndefined();
+  it("offers it to an editor without delete permission", async () => {
+    expect(await refinesInto("trusted", "note")).toMatchObject({
+      entityType: "refined-note",
+    });
   });
 });
 
 describe("the Studio refine route", () => {
+  it("opens history with a link only while the reader can see the replacement", async () => {
+    const { routes, shell } = await fixture("trusted");
+    const original = createTestEntity("note", {
+      id: "draft",
+      content:
+        "---\ntitle: Original\nsuperseded: true\nsupersededBy: refined-note/project/final\n---\nSource text",
+      metadata: {
+        superseded: true,
+        supersededBy: "refined-note/project/final",
+      },
+    });
+    const result = createTestEntity("refined-note", {
+      id: "project/final",
+      content: "---\ntitle: Final\n---\nResult text",
+    });
+    shell.addEntities([original, result]);
+    const read = async (): Promise<unknown> =>
+      (
+        await route(routes, "/studio/api/entities", "GET").handler(
+          new Request(
+            "https://yeehaa.io/studio/api/entities?type=note&id=draft",
+          ),
+        )
+      ).json();
+    expect(await read()).toMatchObject({
+      entity: {
+        superseded: true,
+        replacement: { entityType: "refined-note", id: result.id },
+      },
+    });
+    shell.addEntities([{ ...result, visibility: "restricted" }]);
+    expect(await read()).not.toHaveProperty("entity.replacement");
+  });
+
   it("asks the system for the confirmation, as the caller", async () => {
     const { routes, asked } = await fixture("admin", () => confirmation);
 
@@ -261,7 +300,7 @@ describe("the Studio refine route", () => {
     [
       {
         status: "refused",
-        error: "Deleting `note` requires Admin permission.",
+        error: "Updating `note` requires Admin permission.",
       },
       422,
     ],
@@ -283,8 +322,8 @@ describe("the Studio refine route", () => {
     expect(asked).toEqual([]);
   });
 
-  it("refuses a caller who may not delete the entries, without asking", async () => {
-    const { routes, asked } = await fixture("trusted", () => confirmation);
+  it("refuses a caller who may not update the entries, without asking", async () => {
+    const { routes, asked } = await fixture("public", () => confirmation);
 
     const response = await refine(routes, { entityType: "note", ids: ["a"] });
 

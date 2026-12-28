@@ -1,32 +1,33 @@
 export {
   DriveAuthError,
-  DriveClient,
   DriveMissingError,
   DriveOfflineError,
   DriveUnavailableError,
+} from "./drive-errors";
+export {
+  DriveClient,
   MIN_BRAIN_VERSION,
-  driveUrl,
   jsonOf,
-  parseMultistatus,
   type DriveCredentials,
-  type DriveEntry,
-  type HttpFetch,
-  type HttpRequest,
-  type AskConfirmation,
-  type AskSource,
-  type AskTurn,
-  type HttpResponse,
-  type RelatedEntry,
-  type FoundEntry,
-  type OtherBrainFound,
-  type EntryLinkAnswer,
-  type LinkableBrain,
-  type CommentAction,
-  type CommentMark,
-  type CommentPassage,
-  type CommentRemark,
-  type CommentThread,
 } from "./drive-client";
+export { driveUrl } from "./drive-address";
+export { parseMultistatus, type DriveEntry } from "./drive-listing";
+export type { HttpFetch, HttpRequest, HttpResponse } from "./drive-http";
+export type { AskConfirmation, AskSource, AskTurn } from "./drive-asks";
+export type {
+  RelatedEntry,
+  FoundEntry,
+  OtherBrainFound,
+  EntryLinkAnswer,
+  LinkableBrain,
+} from "./drive-entry-answers";
+export type {
+  CommentAction,
+  CommentMark,
+  CommentPassage,
+  CommentRemark,
+  CommentThread,
+} from "./drive-comments";
 export {
   ChangeFollower,
   mergePartial,

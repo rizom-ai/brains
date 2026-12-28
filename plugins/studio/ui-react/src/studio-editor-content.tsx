@@ -115,7 +115,7 @@ export function StudioEditorProperties({
         hidden && (sheet ? layout.phoneOnly : layout.colophonHidden),
         sheet && layout.detailsSheet,
       )}
-      aria-label={sheet ? "Details" : undefined}
+      aria-label={sheet ? "Details" : "Properties"}
       data-studio-details-sheet={sheet ? "" : undefined}
       data-studio-sheet={sheet ? "" : undefined}
     >

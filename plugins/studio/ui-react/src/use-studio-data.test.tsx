@@ -1,9 +1,5 @@
 /** @jsxImportSource react */
-import {
-  installDomGlobals,
-  waitUntil,
-  type RestoreGlobals,
-} from "@brains/test-utils";
+import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Window } from "happy-dom";
@@ -18,6 +14,7 @@ import {
   type StudioDataInput,
 } from "./use-studio-data";
 import { studioTypeHierarchy } from "../../src/config";
+import { untilIdle } from "../../test/fixtures/settled";
 
 const noteType: EntityTypeInfo = {
   entityType: "note",
@@ -123,18 +120,7 @@ async function renderData(
       createElement(QueryClientProvider, { client }, createElement(Probe)),
     );
   });
-  // A settled query can enable a dependent one only after React flushes, so
-  // idle must hold across two flushes before the data is final.
-  const idleAfterFlush = async (): Promise<boolean> => {
-    await act(async () => {
-      await Bun.sleep(5);
-    });
-    return client.isFetching() === 0;
-  };
-  await waitUntil(
-    async () => (await idleAfterFlush()) && (await idleAfterFlush()),
-    "the Studio queries to settle",
-  );
+  await untilIdle(() => client.isFetching() > 0);
   return {
     current: (): StudioData => {
       if (!latest) throw new Error("hook did not render");

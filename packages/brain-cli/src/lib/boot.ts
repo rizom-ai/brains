@@ -21,6 +21,8 @@ export interface BootedBrain {
       getCliTools(): Array<{ pluginId: string; tool: Tool }>;
       listTools(): Array<{ pluginId: string; tool: Tool }>;
     };
+    /** Holds the auth service a brain bound, if it has one. */
+    getAuthRegistry?(): { get(): unknown };
   };
   stop?(): Promise<void>;
 }

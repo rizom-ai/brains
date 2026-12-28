@@ -1,3 +1,4 @@
+import { answerReadersSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -31,12 +32,14 @@ export const directorySyncRequestJobSchema: z.ZodObject<{
   runId: z.ZodOptional<z.ZodString>;
   interfaceType: z.ZodOptional<z.ZodString>;
   channelId: z.ZodOptional<z.ZodString>;
+  readers: z.ZodOptional<typeof answerReadersSchema>;
   full: z.ZodOptional<z.ZodBoolean>;
 }> = z.object({
   source: z.string().min(1),
   runId: z.string().min(1).optional(),
   interfaceType: z.string().optional(),
   channelId: z.string().optional(),
+  readers: answerReadersSchema.optional(),
   /** Rescan every file instead of the changes since the durable checkpoint. */
   full: z.boolean().optional(),
 });

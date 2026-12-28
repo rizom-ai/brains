@@ -46,6 +46,33 @@ if (health.operationalStatus !== "operational") {
 }
 
 /**
+ * What `place-restored-brain.ts` leaves on the server: the recovery point in a
+ * comment, and a `sha256sum --check` line for each file it placed. In a
+ * directory that no recovery point includes.
+ */
+export const RESTORED_RECORD = "brain-state/backups/restored.sha256";
+
+/**
+ * A bash function that prints the recovery point this server was restored
+ * from, and fails unless its data is still exactly what was placed: every file
+ * unchanged, none added, nothing built. Once a brain has run on it, it is not.
+ */
+export function renderRestoredPointFunction(): string {
+  return `restored_point() (
+  cd "$host_root" || exit 1
+  record='${RESTORED_RECORD}'
+  point="$(sed -n '1s/^# \\([0-9a-f-]\\{36\\}\\)$/\\1/p' "$record" 2>/dev/null)"
+  [ -n "$point" ] || exit 1
+  [ -z "$(find brain-dist -mindepth 1 -print -quit 2>/dev/null)" ] || exit 1
+  placed="$(grep -vc '^#' "$record")"
+  present="$(find brain-state brain-runtime brain-data ! -type d ! -path "$record" -printf . | wc -c)"
+  [ "$placed" = "$present" ] || exit 1
+  sha256sum --check --status --strict "$record" || exit 1
+  echo "$point"
+)`;
+}
+
+/**
  * Before a deploy, a fresh online backup of the brain's homeserver, when one
  * runs beside it: a SIGUSR2 makes Tuwunel back its database up into
  * `<dir>/backup`, beside the configuration that holds its secrets, and the

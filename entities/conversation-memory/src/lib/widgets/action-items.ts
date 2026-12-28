@@ -3,6 +3,7 @@ import {
   actionItemStatusSchema,
   type ActionItemStatus,
   ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   formatAge,
   actionItemCapturedAt,
   actionItemSource,
@@ -52,7 +53,7 @@ export type ActionItemsWidgetData = z.output<
 
 const actionItemsWidget = defineDashboardWidget({
   id: WIDGET_ID,
-  title: "Open action items",
+  title: "Open tasks",
   group: "knowledge",
   placement: "secondary",
   priority: 25,
@@ -62,7 +63,7 @@ const actionItemsWidget = defineDashboardWidget({
   data: actionItemsWidgetDataSchema,
   digest: ({ data }) => ({
     items: [
-      { label: "Open actions", value: String(data.unfinishedCount) },
+      { label: "Open tasks", value: String(data.unfinishedCount) },
       {
         label: "Blocked",
         value: String(data.blockedCount),
@@ -71,13 +72,14 @@ const actionItemsWidget = defineDashboardWidget({
     ],
     // Open work is the board's business; a blocker is what needs someone.
     attention: data.blockedCount,
+    attentionInInbox: ACTION_ITEM_INBOX_SOURCE,
   }),
   view: ({ data }) => ({
     blocks: [
       {
         type: "list",
         id: "action-items",
-        empty: "No action items yet.",
+        empty: "No tasks yet.",
         items: listBlockItems(data.items, (status) =>
           status === "blocked" ? "warn" : "neutral",
         ),
@@ -85,7 +87,7 @@ const actionItemsWidget = defineDashboardWidget({
       {
         type: "links",
         items: [
-          { label: "Open the board", target: { launch: { target: "board" } } },
+          { label: "Open Tasks", target: { launch: { target: "board" } } },
         ],
       },
     ],
@@ -137,10 +139,13 @@ export async function buildActionItemsWidgetData(
 
   return {
     items: sorted.slice(0, MAX_ITEMS).map((entity) => ({
-      ...listItemOf(entity, [
-        actionItemSource(entity).place,
-        formatAge(actionItemCapturedAt(entity), now),
-      ]),
+      ...listItemOf(
+        entity,
+        [
+          actionItemSource(entity).place,
+          formatAge(actionItemCapturedAt(entity), now),
+        ].filter((part) => part !== undefined),
+      ),
       status: entity.metadata.status,
     })),
     unfinishedCount: unfinished.length,

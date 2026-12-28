@@ -4,7 +4,7 @@ import {
   guestConversationOwnershipSchema,
 } from "@brains/contracts/chat";
 import { consultationInterfaceType } from "@brains/contracts";
-import { applySqlitePragmas } from "@brains/db";
+import { applySqlitePragmas, reserveSqliteCondition } from "@brains/db";
 import { createConversationDatabase } from "./database";
 import type { ConversationDB } from "./database";
 import { coerceConversationMetadata } from "./metadata";
@@ -550,9 +550,33 @@ export class ConversationService implements IConversationService {
     return query.where(and(...filters));
   }
 
-  /**
-   * Search conversations by content
-   */
+  /** A saved card can hold the only link to a file. Include every conversation,
+   * even those excluded from search, without exposing messages to the job. */
+  async mentionsArtifact(id: string): Promise<boolean> {
+    const [mention] = await this.db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(
+        or(
+          ...[...new Set([id, encodeURIComponent(id)])].map(
+            (value) =>
+              sql`instr(${messages.metadata}, ${value}) > 0 OR instr(${messages.content}, ${value}) > 0`,
+          ),
+        ),
+      )
+      .limit(1);
+    return mention !== undefined;
+  }
+
+  async reserveUnusedArtifact(id: string): Promise<(() => void) | null> {
+    if (!this.dbClient || !this.dbUrl) return null;
+    return reserveSqliteCondition(
+      this.dbClient,
+      this.dbUrl,
+      async () => !(await this.mentionsArtifact(id)),
+    );
+  }
+
   async searchConversations(
     query: string,
     sessionId?: string,

@@ -58,6 +58,7 @@ const harbor = [
   row("opportunity", "offer", "Harbor town: from reports to insight", {}),
   row("decision", "commit", "We go ahead with the tender.", {
     status: "active",
+    visibility: "shared",
   }),
   row("decision", "wait", "Wait for the next round.", {
     status: "superseded",

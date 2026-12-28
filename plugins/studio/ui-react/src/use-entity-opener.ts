@@ -18,7 +18,7 @@ import {
   entityListQueryOptions,
   entitySchemaQueryOptions,
 } from "./queries";
-import { emptyDraft } from "./ui-utils";
+import { emptyDraft, studioPrincipalId } from "./ui-utils";
 import { readErrorMessage } from "./read-error";
 
 import { collectionQuery, collectionSearch } from "./collection-url-query";
@@ -104,6 +104,9 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
   } = input;
   // Primitives, so a refetched type list that changed nothing else does not
   // restart an open that is already under way.
+  // Filters and paging only change the list query. Only creation uses the
+  // search string to choose a starter or a destination folder.
+  const creationSearch = createMode ? routeSearch : "";
   const canCreateType = activeType?.capabilities.canCreate === true;
   const nestsType = activeType?.hierarchy.nested !== false;
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -146,17 +149,34 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
     let active = true;
     const isCurrentRequest = (): boolean =>
       active && requestId === openRequestId.current;
-    queryClient
-      .fetchQuery({
-        // An entry whose fields are its own opens with them.
-        ...entitySchemaQueryOptions(
-          api,
-          entityType,
-          activeTypeRef.current?.fieldsPerEntry === true ? routeEntityId : null,
-        ),
-        staleTime: 0,
-      })
-      .then(async (loadedSchema) => {
+    // Both reads are independently authorised. Open only when both succeed
+    // and this is still the current route. Creation and singletons need schema first.
+    // Only the common note layout can be reused: the fresh note supplies
+    // today's access fields. New drafts always need current defaults.
+    const reuseLayout =
+      entityType === "note" &&
+      !createMode &&
+      !!studioPrincipalId() &&
+      activeTypeRef.current?.entityType === entityType &&
+      !activeTypeRef.current.fieldsPerEntry;
+    const schemaRead = queryClient.fetchQuery({
+      // An entry whose fields are its own opens with them.
+      ...entitySchemaQueryOptions(
+        api,
+        entityType,
+        activeTypeRef.current?.fieldsPerEntry === true ? routeEntityId : null,
+      ),
+      staleTime: reuseLayout ? 15_000 : 0,
+    });
+    const entryRead =
+      routeEntityId === null
+        ? null
+        : queryClient.fetchQuery({
+            ...entityDetailQueryOptions(api, entityType, routeEntityId),
+            staleTime: 0,
+          });
+    Promise.all([schemaRead, entryRead])
+      .then(async ([loadedSchema, entity]) => {
         if (!active || requestId !== openRequestId.current) return undefined;
         const nextPane = mobileEditorEntry(
           loadedSchema,
@@ -180,7 +200,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
           );
           const starter = prefill
             ? undefined
-            : routeStarter(activeTypeRef.current, routeSearch);
+            : routeStarter(activeTypeRef.current, creationSearch);
           const next = starter
             ? createStarterDraft(loadedSchema.fields, starter)
             : createPrefilledDraft(loadedSchema.fields, prefill);
@@ -190,41 +210,40 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
             body: next.body,
             ...(loadedSchema.isSingleton && { singleton: true }),
             ...(prefill && { prefilled: true }),
+            // Never turn a private email subject into the saved note URL.
+            ...(prefill?.source.href.startsWith("entity://") && {
+              inboxId: `inbox-${crypto.randomUUID()}`,
+            }),
             ...(!prefill &&
               !loadedSchema.isSingleton && {
-                prefix: nestsType ? collectionQuery(routeSearch).prefix : null,
+                prefix: nestsType
+                  ? collectionQuery(creationSearch).prefix
+                  : null,
               }),
           });
           return undefined;
         }
-        if (routeEntityId !== null) {
-          return queryClient
-            .fetchQuery({
-              ...entityDetailQueryOptions(api, entityType, routeEntityId),
-              staleTime: 0,
-            })
-            .then((entity) => {
-              if (!active || requestId !== openRequestId.current) return;
-              const document = createEditorDocument(entity);
-              const pending = pendingOpenState.current;
-              const canonicalPath = studioEntityPath(
-                studioBasePath,
-                entityType,
-                routeEntityId,
-              );
-              const nextSave: SaveState =
-                pending?.pathname === canonicalPath
-                  ? pending.save
-                  : { kind: "idle" };
-              if (pending?.pathname === canonicalPath) {
-                pendingOpenState.current = null;
-              }
-              dispatchEditor({
-                type: "documentOpened",
-                document,
-                save: nextSave,
-              });
-            });
+        if (routeEntityId !== null && entity) {
+          const document = createEditorDocument(entity);
+          const pending = pendingOpenState.current;
+          const canonicalPath = studioEntityPath(
+            studioBasePath,
+            entityType,
+            routeEntityId,
+          );
+          const nextSave: SaveState =
+            pending?.pathname === canonicalPath
+              ? pending.save
+              : { kind: "idle" };
+          if (pending?.pathname === canonicalPath) {
+            pendingOpenState.current = null;
+          }
+          dispatchEditor({
+            type: "documentOpened",
+            document,
+            save: nextSave,
+          });
+          return undefined;
         }
         // Singletons skip the list: open the record, or start creating it.
         if (loadedSchema.isSingleton) {
@@ -272,7 +291,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
     loadAttempt,
     queryClient,
     routePathname,
-    routeSearch,
+    creationSearch,
     routeTarget,
     canCreateType,
     nestsType,

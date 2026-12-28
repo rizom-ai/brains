@@ -2,6 +2,7 @@ import {
   clipPublicMessage,
   agentActionContract,
   agentContextContract,
+  replyDraftContract,
   lifecycleStarterRegistrationContract,
   playbookSeedContract,
   type PlaybookSeed,
@@ -20,29 +21,29 @@ import {
   entityCreatedChannel,
   entityUpdatedChannel,
   firstPartyTool,
-  internalFullScope,
   serviceRuntime,
   type ServiceRuntime,
   conversationMessageAddedChannel,
 } from "@brains/sdk/internal/service-runtime";
-import { parseMarkdown } from "@brains/utils/markdown";
-import { playbookEntity, playbookFrontmatterSchema } from "./entity";
+import { playbookEntity } from "./entity";
+import {
+  playbookManageInputSchema,
+  type ManageResult,
+} from "./lib/manage-call";
 import { buildInstructions } from "./lib/render";
 import { ReviewComparisonReader } from "./lib/review-comparison";
+import { seedGuide } from "./lib/seed-guide";
 import { playbookStatusResponseSchema } from "./lib/status";
 import { errorMessage, type GoalCheck } from "./lib/run-engine";
 import { createJudgeGoalCheck } from "./judge-goal-check";
 import { lifecycleStartersContract } from "./lifecycle-starters-contract";
 import { parsedPlaybook, type ParsedPlaybook } from "./parsed-playbook";
-import {
-  PlaybookOperations,
-  playbookManageInputSchema,
-  type ManageResult,
-} from "./playbook-operations";
+import { PlaybookOperations } from "./playbook-operations";
 import { playbooksConfigSchema } from "./playbooks-config";
 import inboxReview from "../content/playbook/inbox-review.md" with { type: "text" };
 import opportunityReview from "../content/playbook/opportunity-review.md" with { type: "text" };
 import boardReview from "../content/playbook/board-review.md" with { type: "text" };
+import shippedReviews from "../content/shipped-guides.json";
 
 const reviews = [
   {
@@ -74,6 +75,8 @@ const reviews = [
     markdown: boardReview,
     progressExample:
       "Not yet. We still need to check what's blocked and decide what to tackle first.",
+    followUp:
+      "Name the task and its owner in any advice, as in “Sam asks the host for a start time”.",
     intent:
       "assess whether the team will deliver on commitments and what is at risk",
   },
@@ -104,7 +107,7 @@ const manageInputSchema = {
     .min(1)
     .optional()
     .describe(
-      "Only for an explicit request to run a completed review again. Copy the completed run ID from status. Omit for first starts and all follow-ups.",
+      "Only for an explicit request to run a completed review again. Set it to the playbookId to repeat the last completed run. Omit for first starts and all follow-ups.",
     ),
   playbookId: z
     .string()
@@ -185,8 +188,23 @@ export interface PlaybooksPackageDeps {
   goalCheck?: GoalCheck | undefined;
 }
 
+/** With no guide open there is nothing to advance, so no event is offered. */
+const {
+  event: _event,
+  fromState: _fromState,
+  context: _context,
+  ...startInputSchema
+} = manageInputSchema;
+const turnInputSchema = {
+  ...startInputSchema,
+  action: z.enum(["status", "start"]),
+};
+
 const PLAYBOOK_MANAGE_DESCRIPTION =
-  "Named status rule: action=status MUST include playbookId whenever the user's request names a specific playbook; for example, an onboarding playbook status request requires playbookId=onboarding. Omit playbookId only for a conversation-wide status request that names no playbook. Manage playbook runs with an action discriminator: status gets compact lifecycle/run state, start starts or resumes a run, and send-event advances a run with a valid event. Use action=status whenever the user asks for a playbook's status, lifecycle, run state, current step, or valid events, even if you believe no run is active or the playbook is unavailable; use the tool to verify instead of answering from memory. After meaningful tool actions, use the reported current state as source of truth. Reply checks advance automatically: deliver the work in chat, never send an event to record a read or finish a reply. Do not send an extra NEXT after runtime evidence already advanced the run. Do not claim the playbook is finished unless the run has reached a final state. For send-event, always pass fromState set to the current state id you are acting on. For the full authored workflow, use system_get with entityType=playbook and the returned playbook.id.";
+  "Runs guides, also called playbooks. Use action=status whenever the user asks for a playbook's status, current step or valid events, even if you believe no run is active or the playbook is unavailable; use the tool to verify instead of answering from memory. Include playbookId whenever the request names a playbook, such as playbookId=onboarding; omit it only for a conversation-wide status request. start starts or resumes a run. After meaningful tool actions, use the reported current state as source of truth. Reply checks advance automatically: deliver the work in chat. Say it is finished only when activeRun.status is completed; otherwise say what is left to do. For the full authored workflow, use system_get with entityType=playbook and the returned playbook.id.";
+
+const PLAYBOOK_EVENT_DESCRIPTION =
+  " send-event advances an open run with a valid event. Never send one to record a read or finish a reply. Do not send an extra NEXT after runtime evidence already advanced the run. Always pass fromState set to the current state id you are acting on.";
 
 /**
  * The playbooks package: the playbook type, which it stewards, and the
@@ -227,13 +245,24 @@ export function createPlaybooksPackage(
                 const record = await entities.get(playbookEntity, playbookId);
                 return record ? parsedPlaybook(record) : undefined;
               },
-              // The public playbooks, as the class listed them.
-              listPlaybooks: async (): Promise<ParsedPlaybook[]> =>
-                (await entities.list(playbookEntity)).flatMap((record) => {
-                  if (record.visibility !== "public") return [];
-                  const playbook = parsedPlaybook(record);
-                  return playbook ? [playbook] : [];
-                }),
+              // The public playbooks: the ones anyone may read.
+              listPlaybooks: async (): Promise<ParsedPlaybook[]> => {
+                const open = new Set(
+                  (
+                    await runtime.entityReads.listEntities({
+                      entityType: "playbook",
+                      options: { filter: { visibilityScope: "public" } },
+                    })
+                  ).map(({ id }) => id),
+                );
+                return (await entities.list(playbookEntity)).flatMap(
+                  (record) => {
+                    if (!open.has(record.id)) return [];
+                    const playbook = parsedPlaybook(record);
+                    return playbook ? [playbook] : [];
+                  },
+                );
+              },
             });
             return operations;
           },
@@ -251,35 +280,27 @@ export function createPlaybooksPackage(
           playbooks.goalCheck.evaluate(goalCheckInputSchema.parse(input)),
         );
 
-        // Built-in and contributed guides share the same no-overwrite rule.
-        const seed = async (
-          request: PlaybookSeed,
-        ): Promise<PlaybookSeedResult> => {
-          // Any stored record with the id, as the class looked: one whose
-          // metadata no longer validates is still the owner's.
-          const existing = await runtime.entityReads.getEntity({
-            entityType: playbookEntity.type,
-            id: request.id,
-            visibilityScope: internalFullScope(
-              "bundled playbook seed existence check",
-            ),
-          });
-          if (existing) return { created: false };
-          // Handed in whole, as an import hands a file: the record states
-          // what the bundled file states, its defaults included, in its order.
-          const document = parseMarkdown(request.markdown);
-          await entities.create(playbookEntity, {
-            id: request.id,
-            content: request.markdown,
-            contentForm: "document",
-            metadata: playbookFrontmatterSchema.parse(document.frontmatter),
-          });
-          return { created: true };
-        };
+        // Built-in and contributed guides share the same rule: never overwrite
+        // what an owner wrote.
+        const seed = (request: PlaybookSeed): Promise<PlaybookSeedResult> =>
+          seedGuide(
+            {
+              runtime,
+              entities,
+              inProgress: (playbookId, version) =>
+                playbooks.inProgress(playbookId, version),
+            },
+            request,
+          );
         runtime.answer(playbookSeedContract, ({ request }) => seed(request));
         runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
           for (const review of reviews) {
-            if (runtime.hasPlugin(review.plugin)) await seed(review);
+            if (runtime.hasPlugin(review.plugin))
+              await seed({
+                id: review.id,
+                markdown: review.markdown,
+                shipped: shippedReviews[review.id],
+              });
           }
         });
         runtime.answer(
@@ -293,13 +314,29 @@ export function createPlaybooksPackage(
         runtime.answer(agentContextContract, async ({ request }) => ({
           items: await playbooks.agentContext(
             request.conversationId,
+            request.userPermissionLevel,
             request.phase,
-            request.userPermissionLevel === "admin",
           ),
+        }));
+        runtime.answer(replyDraftContract, async ({ request }) => ({
+          missing:
+            (await playbooks.runs.missingFromDraft({
+              conversationId: request.conversationId,
+              level: request.userPermissionLevel,
+              turn: request.turn,
+              content: request.reply,
+              asked: {
+                request: request.question,
+                precedingMessage: request.precedingMessage,
+              },
+            })) ?? null,
         }));
         runtime.answer(playbookProgressContract, async ({ request }) =>
           request.userPermissionLevel === "admin"
-            ? playbooks.progress(request.conversationId)
+            ? playbooks.progress(
+                request.conversationId,
+                request.userPermissionLevel,
+              )
             : null,
         );
         runtime.answer(agentActionContract, async ({ request }) =>
@@ -339,13 +376,16 @@ export function createPlaybooksPackage(
               `${id.replaceAll("-", " ")} → playbookId=${id}: ${intent}`,
           );
         const reviewStarts = reviewNames.length
-          ? `To finish or resume a review, or explain how it works, use action=status with its playbookId, never action=start. For a new review of the person's own live work records, call action=start first. These judgments can request one implicitly: ${reviewNames.join("; ")}. Follow the guide and open the individual records it calls for, not just summaries. Don't start for lists, counts, facts or when the user declines. For general advice, a separate question or another person's choices, answer directly without review tools or record lookups. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools directly, even after the review completes. `
+          ? `To finish or resume a review, or explain how it works or how to start one, use action=status with its playbookId, never action=start. For a new review of the person's own live work records, call action=start first. These judgments can request one implicitly: ${reviewNames.join("; ")}. Open the individual records the guide calls for, not just summaries. Don't start for lists, counts, facts or when the user declines. Answer general advice, separate questions and other people's choices directly, without review tools or lookups. Acting on advice is NOT a new review: for edits, decisions and corrections use the record's own tools, even after the review completes. `
           : "";
         return [
           firstPartyTool(
             {
               name: "playbook_manage",
-              description: reviewStarts + PLAYBOOK_MANAGE_DESCRIPTION,
+              description:
+                reviewStarts +
+                PLAYBOOK_MANAGE_DESCRIPTION +
+                PLAYBOOK_EVENT_DESCRIPTION,
               input: z.object(manageInputSchema),
               output: playbookStatusResponseSchema,
               permission: "admin",
@@ -359,8 +399,12 @@ export function createPlaybooksPackage(
                     ),
                   });
                 }
+                const call = runtime.toolCall();
                 const result = await playbooks
-                  .manage(parsed.data, runtime.toolCall()?.conversationId)
+                  .manage(parsed.data, {
+                    conversationId: call?.conversationId,
+                    level: call?.userPermissionLevel ?? "public",
+                  })
                   .catch((error: unknown): ManageResult => ({
                     success: false,
                     error: errorMessage(error),
@@ -376,12 +420,22 @@ export function createPlaybooksPackage(
             },
             {
               bareName: true,
+              // In a shared place it answers at the place's own level, so it
+              // can say why a guide does not run there.
+              keepsToPlace: true,
+              turnView: async ({ conversationId, callerLevel }) =>
+                (await playbooks.hasOpenRun(conversationId, callerLevel))
+                  ? undefined
+                  : {
+                      description: reviewStarts + PLAYBOOK_MANAGE_DESCRIPTION,
+                      inputSchema: turnInputSchema,
+                    },
               agentRequest: ({ action, playbookId, repeatAfter }) => {
                 if (action !== "start" || !repeatAfter) return undefined;
                 const review = reviews.find(({ id }) => id === playbookId);
                 if (!review) return undefined;
                 const target = review.id.replace("-", " ");
-                return `Is the person asking to perform another ${target} now? Accept a request to repeat it in any language, including “run it again from scratch” without naming it. If reviews are named, consider only the clause about the ${target}; a quote asking to repeat a different review is invalid. Return met=false for finishing or resuming the existing one, asking whether to repeat it, hypothetical changes, progress checks or further advice.`;
+                return `Is the person asking to perform another ${target} now? Accept a request to repeat it in any language, including “run it again from scratch” without naming it, or a plain yes to an offer to repeat it. If reviews are named, consider only the clause about the ${target}; a quote asking to repeat a different review is invalid. Return met=false for finishing or resuming the existing one, asking whether to repeat it, hypothetical changes, progress checks or further advice.`;
               },
             },
           ),

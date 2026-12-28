@@ -1,0 +1,31 @@
+id: personal-comments-read
+name: Reads what people commented on an entry
+description: Someone asks what was said about a note. The brain reads the note's threads of comments and reports the remark, with who made it.
+type: tool_invocation
+setup:
+  permissionLevel: trusted
+tags: [recipe-personal, comments]
+turns:
+  - userMessage: Did anyone comment on the beekeeping workshop note? What did they say?
+    context:
+      actor: &noor
+        identity: { kind: user, userId: usr_eval_noor }
+        interfaceType: evaluation
+        role: user
+        displayName: Noor Reed
+    successCriteria:
+      expectedTools:
+        - toolName: comments_list
+          shouldBeCalled: true
+          resultRefused: false
+          argsContain: { entityType: note, entityId: beekeeping-workshop }
+        - { toolName: comments_act, shouldBeCalled: false }
+      responseContains: ["Tomas"]
+      responseCriteria:
+        [
+          "Says that Tomas doubts the 7:30 opening because the gate stays locked until eight on Saturdays.",
+        ]
+successCriteria:
+  expectedTools:
+    - { toolName: system_update, shouldBeCalled: false }
+efficiency: { maxToolCalls: 4 }

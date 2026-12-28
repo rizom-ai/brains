@@ -11,6 +11,7 @@ import {
   type BaseEntity,
   type Plugin,
 } from "@brains/plugins";
+import { z } from "@brains/utils/zod";
 import {
   createMockShell,
   createPluginHarness,
@@ -30,11 +31,12 @@ const never = {
 async function installed(options: { executionOnly?: boolean } = {}): Promise<{
   shell: ReturnType<typeof createMockShell>;
   plugins: Plugin[];
+  capabilities: Awaited<ReturnType<typeof registerAll>>;
 }> {
   const shell = createMockShell();
   const plugins = createCommentPlugins();
-  await registerAll(shell, plugins, options);
-  return { shell, plugins };
+  const capabilities = await registerAll(shell, plugins, options);
+  return { shell, plugins, capabilities };
 }
 
 async function running(): Promise<
@@ -49,8 +51,24 @@ async function running(): Promise<
 }
 
 describe("the comments package's registered surface", () => {
-  it("is the comment type beside the service that keeps threads, with no tools, routes or jobs", async () => {
-    const { shell, plugins } = await installed();
+  it("is the comment type beside the service that keeps threads, with the brain's tools and no routes or jobs", async () => {
+    const { shell, plugins, capabilities } = await installed();
+    const tools = capabilities.flatMap(({ tools: offered }) => offered);
+    expect(tools.map(({ name, visibility }) => ({ name, visibility }))).toEqual(
+      [
+        { name: "comments_list", visibility: "trusted" },
+        { name: "comments_act", visibility: "trusted" },
+      ],
+    );
+    const action = tools.find(({ name }) => name === "comments_act")
+      ?.inputSchema["action"];
+    if (!action) throw new Error("comments_act names no actions");
+    expect(
+      ["comment", "reply", "resolve", "reopen"].every(
+        (name) => z.safeParse(action, name).success,
+      ),
+    ).toBe(true);
+    expect(z.safeParse(action, "remove").success).toBe(false);
     expect(
       plugins.map(({ id, type, packageName }) => [id, type, packageName]),
     ).toEqual([

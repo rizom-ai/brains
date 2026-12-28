@@ -8,6 +8,22 @@ const identity = {
   values: ["clarity"],
 };
 
+/** The instructions for a message sent on Monday, December 28, 2026. */
+function onMonday(userText?: string): string {
+  return buildInstructions(
+    identity,
+    "admin",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    new Date("2026-12-28T09:00:00.000Z"),
+    undefined,
+    userText,
+  );
+}
+
 describe("brain instructions", () => {
   it("tell the agent today's date, so it can resolve relative dates", () => {
     const instructions = buildInstructions(
@@ -21,7 +37,9 @@ describe("brain instructions", () => {
       new Date("2026-10-24T16:00:00.000Z"),
     );
 
-    expect(instructions).toContain("Today is Saturday 2026-10-24 (UTC).");
+    expect(instructions).toContain(
+      "Today is Saturday, October 24, 2026 (2026-10-24), UTC.",
+    );
   });
 
   // On a Saturday the model read "by Friday" as the day before, even when
@@ -39,8 +57,61 @@ describe("brain instructions", () => {
     );
 
     expect(instructions).toContain(
-      'A bare weekday ("Friday", "by Friday") is its next date on or after today, never a past one: Saturday 2026-10-31, Sunday 2026-11-01, Monday 2026-11-02, Tuesday 2026-11-03, Wednesday 2026-11-04, Thursday 2026-11-05, Friday 2026-11-06.',
+      'A bare weekday ("Friday", "by Friday") is its next date on or after today, never a past one. Saturday means October 31, 2026 (2026-10-31). Sunday means November 1, 2026 (2026-11-01). Monday means November 2, 2026 (2026-11-02). Tuesday means November 3, 2026 (2026-11-03). Wednesday means November 4, 2026 (2026-11-04). Thursday means November 5, 2026 (2026-11-05). Friday means November 6, 2026 (2026-11-06).',
     );
+  });
+
+  // The model remembers January 1 as last year's weekday: in the last week of
+  // 2026 it put "Thursday" on January 1, 2027, a Friday, and saved that date.
+  it("tell which weekday the coming January 1 falls on", () => {
+    const on = (day: string): string =>
+      buildInstructions(
+        identity,
+        "trusted",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        new Date(`${day}T12:00:00.000Z`),
+      );
+
+    const lastWeek = on("2026-12-28");
+    expect(lastWeek).toContain(
+      "Thursday means December 31, 2026 (2026-12-31). Friday means January 1, 2027 (2027-01-01).",
+    );
+    const newYear =
+      "January 1 was a Thursday in 2026, but January 1, 2027 is a Friday and the Thursday before it is December 31, 2026.";
+    expect(lastWeek).toContain(newYear);
+    expect(on("2027-01-01")).toContain(newYear);
+    // A leap year moves it two days on.
+    expect(on("2028-12-28")).toContain(
+      "January 1 was a Saturday in 2028, but January 1, 2029 is a Monday and the Saturday before it is December 30, 2028.",
+    );
+  });
+
+  // With every weekday listed, it still put "Thursday" on January 1 in some
+  // replies. Told the one that was asked about, it did not.
+  it.each([
+    ["Check back on Thursday.", "The coming Thursday is December 31, 2026"],
+    [
+      "Zet de deadline op donderdag.",
+      "The coming Thursday is December 31, 2026",
+    ],
+    ["Bis Mittwoch, bitte.", "The coming Wednesday is December 30, 2026"],
+    ["On se voit vendredi ?", "The coming Friday is January 1, 2027"],
+    ["Lo vemos el sábado.", "The coming Saturday is January 2, 2027"],
+  ])("say the date of the weekday named in %p", (message, expected) => {
+    expect(onMonday(message)).toContain(expected);
+  });
+
+  it("say each named weekday once, and nothing for a message without one", () => {
+    const coming = (message?: string): number =>
+      onMonday(message).split("The coming").length - 1;
+
+    expect(coming("Monday or Friday? Friday is better.")).toBe(2);
+    expect(coming("What is on the Board?")).toBe(0);
+    expect(coming()).toBe(0);
   });
 
   // The system tools' Entity CRUD rules say how a write is confirmed; a second

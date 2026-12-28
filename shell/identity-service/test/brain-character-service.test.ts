@@ -121,11 +121,13 @@ values:
           entityType: "brain-character",
           content: expect.stringContaining("Knowledge assistant"),
         }),
+        options: { carriesNoReadContent: true },
       });
       expect(createCall).toEqual({
         entity: expect.objectContaining({
           content: expect.stringContaining("clarity"),
         }),
+        options: { carriesNoReadContent: true },
       });
     });
 
@@ -281,16 +283,19 @@ values:
         entity: expect.objectContaining({
           content: expect.stringContaining("Research assistant"),
         }),
+        options: { carriesNoReadContent: true },
       });
       expect(createCall).toEqual({
         entity: expect.objectContaining({
           content: expect.stringContaining("rigor"),
         }),
+        options: { carriesNoReadContent: true },
       });
       expect(createCall).not.toEqual({
         entity: expect.objectContaining({
           content: expect.stringContaining("Knowledge assistant"),
         }),
+        options: { carriesNoReadContent: true },
       });
     });
 

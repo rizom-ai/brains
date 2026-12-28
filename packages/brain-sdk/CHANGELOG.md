@@ -1,5 +1,741 @@
 # @brains/sdk
 
+## 0.2.0-alpha.1277
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1277
+  - @brains/utils@0.2.0-alpha.1277
+  - @brains/entity-service@0.2.0-alpha.1277
+  - @brains/plugins@0.2.0-alpha.1277
+  - @brains/scheduler@0.2.0-alpha.1277
+  - @brains/templates@0.2.0-alpha.1277
+
+## 0.2.0-alpha.1276
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1276
+  - @brains/utils@0.2.0-alpha.1276
+  - @brains/entity-service@0.2.0-alpha.1276
+  - @brains/plugins@0.2.0-alpha.1276
+  - @brains/scheduler@0.2.0-alpha.1276
+  - @brains/templates@0.2.0-alpha.1276
+
+## 0.2.0-alpha.1275
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1275
+  - @brains/contracts@0.2.0-alpha.1275
+  - @brains/utils@0.2.0-alpha.1275
+  - @brains/entity-service@0.2.0-alpha.1275
+  - @brains/scheduler@0.2.0-alpha.1275
+  - @brains/templates@0.2.0-alpha.1275
+
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+  - @brains/entity-service@0.2.0-alpha.1274
+  - @brains/plugins@0.2.0-alpha.1274
+  - @brains/scheduler@0.2.0-alpha.1274
+  - @brains/templates@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- Updated dependencies [[`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741)]:
+  - @brains/contracts@0.2.0-alpha.1273
+  - @brains/entity-service@0.2.0-alpha.1273
+  - @brains/plugins@0.2.0-alpha.1273
+  - @brains/templates@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+  - @brains/scheduler@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies [[`3238f9e`](https://github.com/rizom-ai/brains/commit/3238f9ea8195218d8c68476f7a409e9edd0ae918)]:
+  - @brains/entity-service@0.2.0-alpha.1272
+  - @brains/plugins@0.2.0-alpha.1272
+  - @brains/contracts@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+  - @brains/scheduler@0.2.0-alpha.1272
+  - @brains/templates@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- Updated dependencies [[`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a), [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/contracts@0.2.0-alpha.1271
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/entity-service@0.2.0-alpha.1271
+  - @brains/plugins@0.2.0-alpha.1271
+  - @brains/templates@0.2.0-alpha.1271
+  - @brains/scheduler@0.2.0-alpha.1271
+
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- Updated dependencies [[`4f6d4ca`](https://github.com/rizom-ai/brains/commit/4f6d4ca25808d292818f755a64e71070fd103755)]:
+  - @brains/entity-service@0.2.0-alpha.1270
+  - @brains/plugins@0.2.0-alpha.1270
+  - @brains/contracts@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+  - @brains/scheduler@0.2.0-alpha.1270
+  - @brains/templates@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- Updated dependencies [[`3774451`](https://github.com/rizom-ai/brains/commit/3774451027fc8cabd3566fc2e4bb388d7865a04a), [`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20)]:
+  - @brains/plugins@0.2.0-alpha.1269
+  - @brains/contracts@0.2.0-alpha.1269
+  - @brains/entity-service@0.2.0-alpha.1269
+  - @brains/templates@0.2.0-alpha.1269
+  - @brains/utils@0.2.0-alpha.1269
+  - @brains/scheduler@0.2.0-alpha.1269
+
+## 0.2.0-alpha.1268
+
+### Patch Changes
+
+- Updated dependencies [[`1930b86`](https://github.com/rizom-ai/brains/commit/1930b868b0775ad18ef17321408e0c6e026b34d0)]:
+  - @brains/contracts@0.2.0-alpha.1268
+  - @brains/entity-service@0.2.0-alpha.1268
+  - @brains/plugins@0.2.0-alpha.1268
+  - @brains/templates@0.2.0-alpha.1268
+  - @brains/utils@0.2.0-alpha.1268
+  - @brains/scheduler@0.2.0-alpha.1268
+
+## 0.2.0-alpha.1267
+
+### Patch Changes
+
+- Updated dependencies [[`8c5c688`](https://github.com/rizom-ai/brains/commit/8c5c688a2675fb5bdc134175da030e0e088126f9)]:
+  - @brains/entity-service@0.2.0-alpha.1267
+  - @brains/plugins@0.2.0-alpha.1267
+  - @brains/contracts@0.2.0-alpha.1267
+  - @brains/utils@0.2.0-alpha.1267
+  - @brains/scheduler@0.2.0-alpha.1267
+  - @brains/templates@0.2.0-alpha.1267
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- Updated dependencies [[`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226)]:
+  - @brains/contracts@0.2.0-alpha.1266
+  - @brains/utils@0.2.0-alpha.1266
+  - @brains/entity-service@0.2.0-alpha.1266
+  - @brains/plugins@0.2.0-alpha.1266
+  - @brains/templates@0.2.0-alpha.1266
+  - @brains/scheduler@0.2.0-alpha.1266
+
+## 0.2.0-alpha.1265
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1265
+  - @brains/utils@0.2.0-alpha.1265
+  - @brains/entity-service@0.2.0-alpha.1265
+  - @brains/plugins@0.2.0-alpha.1265
+  - @brains/scheduler@0.2.0-alpha.1265
+  - @brains/templates@0.2.0-alpha.1265
+
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1264
+  - @brains/utils@0.2.0-alpha.1264
+  - @brains/entity-service@0.2.0-alpha.1264
+  - @brains/plugins@0.2.0-alpha.1264
+  - @brains/scheduler@0.2.0-alpha.1264
+  - @brains/templates@0.2.0-alpha.1264
+
+## 0.2.0-alpha.1263
+
+### Patch Changes
+
+- Updated dependencies [[`a9d90a1`](https://github.com/rizom-ai/brains/commit/a9d90a165e2febf39c750ad97b3cfa6ed11b0fb6)]:
+  - @brains/plugins@0.2.0-alpha.1263
+  - @brains/entity-service@0.2.0-alpha.1263
+  - @brains/contracts@0.2.0-alpha.1263
+  - @brains/utils@0.2.0-alpha.1263
+  - @brains/scheduler@0.2.0-alpha.1263
+  - @brains/templates@0.2.0-alpha.1263
+
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1262
+  - @brains/utils@0.2.0-alpha.1262
+  - @brains/entity-service@0.2.0-alpha.1262
+  - @brains/plugins@0.2.0-alpha.1262
+  - @brains/scheduler@0.2.0-alpha.1262
+  - @brains/templates@0.2.0-alpha.1262
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- Updated dependencies [[`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c)]:
+  - @brains/utils@0.2.0-alpha.1261
+  - @brains/contracts@0.2.0-alpha.1261
+  - @brains/entity-service@0.2.0-alpha.1261
+  - @brains/plugins@0.2.0-alpha.1261
+  - @brains/scheduler@0.2.0-alpha.1261
+  - @brains/templates@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- Updated dependencies [[`d14bce9`](https://github.com/rizom-ai/brains/commit/d14bce93719f3e032adcbcb28f54f85411e233ae), [`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb), [`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8)]:
+  - @brains/plugins@0.2.0-alpha.1260
+  - @brains/contracts@0.2.0-alpha.1260
+  - @brains/entity-service@0.2.0-alpha.1260
+  - @brains/templates@0.2.0-alpha.1260
+  - @brains/utils@0.2.0-alpha.1260
+  - @brains/scheduler@0.2.0-alpha.1260
+
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- Updated dependencies [[`d672f95`](https://github.com/rizom-ai/brains/commit/d672f9591f5e48231b3bd74950600e0b6268a5b2)]:
+  - @brains/plugins@0.2.0-alpha.1259
+  - @brains/contracts@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+  - @brains/entity-service@0.2.0-alpha.1259
+  - @brains/scheduler@0.2.0-alpha.1259
+  - @brains/templates@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- Updated dependencies [[`82ccb25`](https://github.com/rizom-ai/brains/commit/82ccb255cbac10e6e554c8e58832b8de7c9be931)]:
+  - @brains/plugins@0.2.0-alpha.1258
+  - @brains/contracts@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+  - @brains/entity-service@0.2.0-alpha.1258
+  - @brains/scheduler@0.2.0-alpha.1258
+  - @brains/templates@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- Updated dependencies [[`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13)]:
+  - @brains/contracts@0.2.0-alpha.1257
+  - @brains/entity-service@0.2.0-alpha.1257
+  - @brains/plugins@0.2.0-alpha.1257
+  - @brains/templates@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+  - @brains/scheduler@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- Updated dependencies [[`890bbc4`](https://github.com/rizom-ai/brains/commit/890bbc4674e11f782c2632c051ac1e432201db68)]:
+  - @brains/plugins@0.2.0-alpha.1256
+  - @brains/contracts@0.2.0-alpha.1256
+  - @brains/utils@0.2.0-alpha.1256
+  - @brains/entity-service@0.2.0-alpha.1256
+  - @brains/scheduler@0.2.0-alpha.1256
+  - @brains/templates@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- Updated dependencies [[`5b8dabe`](https://github.com/rizom-ai/brains/commit/5b8dabe3a5e315aca44851cdef7e030f232466d1)]:
+  - @brains/plugins@0.2.0-alpha.1255
+  - @brains/contracts@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+  - @brains/entity-service@0.2.0-alpha.1255
+  - @brains/scheduler@0.2.0-alpha.1255
+  - @brains/templates@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- Updated dependencies [[`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713)]:
+  - @brains/plugins@0.2.0-alpha.1254
+  - @brains/entity-service@0.2.0-alpha.1254
+  - @brains/contracts@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+  - @brains/scheduler@0.2.0-alpha.1254
+  - @brains/templates@0.2.0-alpha.1254
+
+## 0.2.0-alpha.1253
+
+### Patch Changes
+
+- [#2050](https://github.com/rizom-ai/brains/pull/2050) [`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask the brain about a whole page. On the Board, Opportunities and Calendar, **Ask** with nothing open is about everything the page shows, at the filters you chose: "What is stuck here?" It can change several items at once, and one approval names each item and what happens to it. Moving cards and giving them an owner or a date is now one change. Lists in the brain's answers no longer lose their marks at the edge of the panel, an approval you gave is no longer offered again there, and a page opened from a link with a plain colon in its address follows your clicks.
+
+  A plugin's page can take part with `ask: workspaceAskOf(read, (query) => input)` on its Studio workspace.
+
+- Updated dependencies [[`d841daf`](https://github.com/rizom-ai/brains/commit/d841dafd75d5d2fbb69c5abb770778531a271277)]:
+  - @brains/plugins@0.2.0-alpha.1253
+  - @brains/contracts@0.2.0-alpha.1253
+  - @brains/entity-service@0.2.0-alpha.1253
+  - @brains/templates@0.2.0-alpha.1253
+  - @brains/utils@0.2.0-alpha.1253
+  - @brains/scheduler@0.2.0-alpha.1253
+
+## 0.2.0-alpha.1252
+
+### Patch Changes
+
+- Updated dependencies [[`bbf7281`](https://github.com/rizom-ai/brains/commit/bbf7281984406392616e5fc58bf056e32e05ef43)]:
+  - @brains/plugins@0.2.0-alpha.1252
+  - @brains/contracts@0.2.0-alpha.1252
+  - @brains/utils@0.2.0-alpha.1252
+  - @brains/entity-service@0.2.0-alpha.1252
+  - @brains/scheduler@0.2.0-alpha.1252
+  - @brains/templates@0.2.0-alpha.1252
+
+## 0.2.0-alpha.1251
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1251
+  - @brains/utils@0.2.0-alpha.1251
+  - @brains/entity-service@0.2.0-alpha.1251
+  - @brains/plugins@0.2.0-alpha.1251
+  - @brains/scheduler@0.2.0-alpha.1251
+  - @brains/templates@0.2.0-alpha.1251
+
+## 0.2.0-alpha.1250
+
+### Patch Changes
+
+- Updated dependencies [[`2b6b5e0`](https://github.com/rizom-ai/brains/commit/2b6b5e022d4f2d47862c78a1b19f5dee095f3540)]:
+  - @brains/plugins@0.2.0-alpha.1250
+  - @brains/contracts@0.2.0-alpha.1250
+  - @brains/entity-service@0.2.0-alpha.1250
+  - @brains/templates@0.2.0-alpha.1250
+  - @brains/utils@0.2.0-alpha.1250
+  - @brains/scheduler@0.2.0-alpha.1250
+
+## 0.2.0-alpha.1249
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1249
+  - @brains/contracts@0.2.0-alpha.1249
+  - @brains/entity-service@0.2.0-alpha.1249
+  - @brains/templates@0.2.0-alpha.1249
+  - @brains/utils@0.2.0-alpha.1249
+  - @brains/scheduler@0.2.0-alpha.1249
+
+## 0.2.0-alpha.1248
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/entity-service@0.2.0-alpha.1248
+  - @brains/plugins@0.2.0-alpha.1248
+  - @brains/contracts@0.2.0-alpha.1248
+  - @brains/utils@0.2.0-alpha.1248
+  - @brains/scheduler@0.2.0-alpha.1248
+  - @brains/templates@0.2.0-alpha.1248
+
+## 0.2.0-alpha.1247
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1247
+  - @brains/utils@0.2.0-alpha.1247
+  - @brains/entity-service@0.2.0-alpha.1247
+  - @brains/plugins@0.2.0-alpha.1247
+  - @brains/scheduler@0.2.0-alpha.1247
+  - @brains/templates@0.2.0-alpha.1247
+
+## 0.2.0-alpha.1246
+
+### Patch Changes
+
+- Updated dependencies [[`1a97837`](https://github.com/rizom-ai/brains/commit/1a97837a0b77c861bd998974f5cbdd6bc3d157c3)]:
+  - @brains/plugins@0.2.0-alpha.1246
+  - @brains/contracts@0.2.0-alpha.1246
+  - @brains/entity-service@0.2.0-alpha.1246
+  - @brains/templates@0.2.0-alpha.1246
+  - @brains/utils@0.2.0-alpha.1246
+  - @brains/scheduler@0.2.0-alpha.1246
+
+## 0.2.0-alpha.1245
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1245
+  - @brains/utils@0.2.0-alpha.1245
+  - @brains/entity-service@0.2.0-alpha.1245
+  - @brains/plugins@0.2.0-alpha.1245
+  - @brains/scheduler@0.2.0-alpha.1245
+  - @brains/templates@0.2.0-alpha.1245
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- Updated dependencies [[`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33)]:
+  - @brains/plugins@0.2.0-alpha.1244
+  - @brains/utils@0.2.0-alpha.1244
+  - @brains/contracts@0.2.0-alpha.1244
+  - @brains/entity-service@0.2.0-alpha.1244
+  - @brains/scheduler@0.2.0-alpha.1244
+  - @brains/templates@0.2.0-alpha.1244
+
+## 0.2.0-alpha.1243
+
+### Patch Changes
+
+- Updated dependencies [[`d58bc91`](https://github.com/rizom-ai/brains/commit/d58bc917c35e4209d5b169c1db952b72bb503fc3)]:
+  - @brains/plugins@0.2.0-alpha.1243
+  - @brains/contracts@0.2.0-alpha.1243
+  - @brains/utils@0.2.0-alpha.1243
+  - @brains/entity-service@0.2.0-alpha.1243
+  - @brains/scheduler@0.2.0-alpha.1243
+  - @brains/templates@0.2.0-alpha.1243
+
+## 0.2.0-alpha.1242
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1242
+  - @brains/utils@0.2.0-alpha.1242
+  - @brains/entity-service@0.2.0-alpha.1242
+  - @brains/plugins@0.2.0-alpha.1242
+  - @brains/scheduler@0.2.0-alpha.1242
+  - @brains/templates@0.2.0-alpha.1242
+
+## 0.2.0-alpha.1241
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1241
+  - @brains/utils@0.2.0-alpha.1241
+  - @brains/entity-service@0.2.0-alpha.1241
+  - @brains/plugins@0.2.0-alpha.1241
+  - @brains/scheduler@0.2.0-alpha.1241
+  - @brains/templates@0.2.0-alpha.1241
+
+## 0.2.0-alpha.1240
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1240
+  - @brains/utils@0.2.0-alpha.1240
+  - @brains/entity-service@0.2.0-alpha.1240
+  - @brains/plugins@0.2.0-alpha.1240
+  - @brains/scheduler@0.2.0-alpha.1240
+  - @brains/templates@0.2.0-alpha.1240
+
+## 0.2.0-alpha.1239
+
+### Patch Changes
+
+- Updated dependencies [[`cbd4d5a`](https://github.com/rizom-ai/brains/commit/cbd4d5a0952fe53e34b12e1fac46843106495f4f)]:
+  - @brains/utils@0.2.0-alpha.1239
+  - @brains/entity-service@0.2.0-alpha.1239
+  - @brains/plugins@0.2.0-alpha.1239
+  - @brains/contracts@0.2.0-alpha.1239
+  - @brains/scheduler@0.2.0-alpha.1239
+  - @brains/templates@0.2.0-alpha.1239
+
+## 0.2.0-alpha.1238
+
+### Patch Changes
+
+- Updated dependencies [[`3d25131`](https://github.com/rizom-ai/brains/commit/3d25131b83074cf4707c304b8d4b7e68870234a3)]:
+  - @brains/utils@0.2.0-alpha.1238
+  - @brains/contracts@0.2.0-alpha.1238
+  - @brains/entity-service@0.2.0-alpha.1238
+  - @brains/plugins@0.2.0-alpha.1238
+  - @brains/scheduler@0.2.0-alpha.1238
+  - @brains/templates@0.2.0-alpha.1238
+
+## 0.2.0-alpha.1237
+
+### Patch Changes
+
+- [#2021](https://github.com/rizom-ai/brains/pull/2021) [`a150aa4`](https://github.com/rizom-ai/brains/commit/a150aa4a29a3b76193ad691e29ea8d5b99a8e348) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry the brain writes from what another brain shared now stays in this brain. This protection follows what the brain reads and writes; it is not a guarantee about text. It covers an entry created, changed or generated after reading a shared copy, a peer's text or a peer's answer, one written from such an entry, a comment or a lost edit that quotes one, and an answer put into an entry from Studio's Ask panel. A write that only sets a link, a flag or a status marks nothing, so a post keeps its place on the site when its cover is made or it is published. Your own people read it as before; other brains, public pages, feeds, published posts and topics do not get it, whatever its visibility. The entry names the brains it came from in its `fromBrains` header, Studio shows them, and an admin can choose Allow sharing for that entry, which the audit log records. Before a public entry would leave the site for this, the approval says so and names the brains; a direct tool call is refused until it passes `keepHere`. Nothing else takes a public entry off the site: a job, a file saved from a drive or any other write that would is refused, writes nothing and says why. Studio and the Inbox ask an Admin before a lost edit that would is applied, and a FAQ kept here is not merged into a public one that asks the same. A site build warns about a section text it leaves out. The brain's own profile, character and site details cannot be written from another brain's content. A tool result that used such content names the brains, and an outside assistant passes them on as `writtenFrom`, which takes contacts of this brain only and needs an Admin on an entry that is public already. Not covered: text a person types or pastes, an answer the brain repeats after the last read has left the conversation's 50 messages, titles, and what a question to another brain says. Entries written before this update are not marked.
+- Updated dependencies [[`a150aa4`](https://github.com/rizom-ai/brains/commit/a150aa4a29a3b76193ad691e29ea8d5b99a8e348)]:
+  - @brains/contracts@0.2.0-alpha.1237
+  - @brains/entity-service@0.2.0-alpha.1237
+  - @brains/plugins@0.2.0-alpha.1237
+  - @brains/templates@0.2.0-alpha.1237
+  - @brains/utils@0.2.0-alpha.1237
+  - @brains/scheduler@0.2.0-alpha.1237
+
+## 0.2.0-alpha.1236
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1236
+  - @brains/utils@0.2.0-alpha.1236
+  - @brains/entity-service@0.2.0-alpha.1236
+  - @brains/plugins@0.2.0-alpha.1236
+  - @brains/scheduler@0.2.0-alpha.1236
+  - @brains/templates@0.2.0-alpha.1236
+
+## 0.2.0-alpha.1235
+
+### Patch Changes
+
+- Updated dependencies [[`2897cec`](https://github.com/rizom-ai/brains/commit/2897cec266fa6c849ebbbf5cd258bac26e6cd799)]:
+  - @brains/contracts@0.2.0-alpha.1235
+  - @brains/plugins@0.2.0-alpha.1235
+  - @brains/entity-service@0.2.0-alpha.1235
+  - @brains/templates@0.2.0-alpha.1235
+  - @brains/utils@0.2.0-alpha.1235
+  - @brains/scheduler@0.2.0-alpha.1235
+
+## 0.2.0-alpha.1234
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1234
+  - @brains/utils@0.2.0-alpha.1234
+  - @brains/entity-service@0.2.0-alpha.1234
+  - @brains/plugins@0.2.0-alpha.1234
+  - @brains/scheduler@0.2.0-alpha.1234
+  - @brains/templates@0.2.0-alpha.1234
+
+## 0.2.0-alpha.1233
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1233
+  - @brains/utils@0.2.0-alpha.1233
+  - @brains/entity-service@0.2.0-alpha.1233
+  - @brains/plugins@0.2.0-alpha.1233
+  - @brains/scheduler@0.2.0-alpha.1233
+  - @brains/templates@0.2.0-alpha.1233
+
+## 0.2.0-alpha.1232
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1232
+  - @brains/utils@0.2.0-alpha.1232
+  - @brains/entity-service@0.2.0-alpha.1232
+  - @brains/plugins@0.2.0-alpha.1232
+  - @brains/scheduler@0.2.0-alpha.1232
+  - @brains/templates@0.2.0-alpha.1232
+
+## 0.2.0-alpha.1231
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1231
+  - @brains/utils@0.2.0-alpha.1231
+  - @brains/entity-service@0.2.0-alpha.1231
+  - @brains/plugins@0.2.0-alpha.1231
+  - @brains/scheduler@0.2.0-alpha.1231
+  - @brains/templates@0.2.0-alpha.1231
+
+## 0.2.0-alpha.1230
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1230
+  - @brains/utils@0.2.0-alpha.1230
+  - @brains/entity-service@0.2.0-alpha.1230
+  - @brains/plugins@0.2.0-alpha.1230
+  - @brains/scheduler@0.2.0-alpha.1230
+  - @brains/templates@0.2.0-alpha.1230
+
+## 0.2.0-alpha.1229
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1229
+  - @brains/utils@0.2.0-alpha.1229
+  - @brains/entity-service@0.2.0-alpha.1229
+  - @brains/plugins@0.2.0-alpha.1229
+  - @brains/scheduler@0.2.0-alpha.1229
+  - @brains/templates@0.2.0-alpha.1229
+
+## 0.2.0-alpha.1228
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1228
+  - @brains/utils@0.2.0-alpha.1228
+  - @brains/entity-service@0.2.0-alpha.1228
+  - @brains/plugins@0.2.0-alpha.1228
+  - @brains/scheduler@0.2.0-alpha.1228
+  - @brains/templates@0.2.0-alpha.1228
+
+## 0.2.0-alpha.1227
+
+### Patch Changes
+
+- [#2011](https://github.com/rizom-ai/brains/pull/2011) [`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What another brain shared with this one no longer reaches a third brain through channel memory. When the brain answers in a chat space from a copy of another brain's entry, that answer and the ones among the next 50 messages of the conversation are left out when decisions, insights and action items are picked up. What people wrote themselves is picked up as before. Answers given before this update are not marked.
+- Updated dependencies [[`3554ee1`](https://github.com/rizom-ai/brains/commit/3554ee11a4d77ce51548dec37c2b3ecf9018ebce)]:
+  - @brains/entity-service@0.2.0-alpha.1227
+  - @brains/plugins@0.2.0-alpha.1227
+  - @brains/contracts@0.2.0-alpha.1227
+  - @brains/utils@0.2.0-alpha.1227
+  - @brains/scheduler@0.2.0-alpha.1227
+  - @brains/templates@0.2.0-alpha.1227
+
+## 0.2.0-alpha.1226
+
+### Patch Changes
+
+- Updated dependencies [[`d673e7f`](https://github.com/rizom-ai/brains/commit/d673e7fe641893df0f50567fd75d3a0dbf92f40a)]:
+  - @brains/entity-service@0.2.0-alpha.1226
+  - @brains/plugins@0.2.0-alpha.1226
+  - @brains/contracts@0.2.0-alpha.1226
+  - @brains/utils@0.2.0-alpha.1226
+  - @brains/scheduler@0.2.0-alpha.1226
+  - @brains/templates@0.2.0-alpha.1226
+
+## 0.2.0-alpha.1225
+
+### Patch Changes
+
+- Updated dependencies [[`e934570`](https://github.com/rizom-ai/brains/commit/e93457061fed259f8256bf2a77e065b171c1d3f0), [`a9d457e`](https://github.com/rizom-ai/brains/commit/a9d457e472a1bf1eb62de518983cf9815ac7beaa), [`3ee6d24`](https://github.com/rizom-ai/brains/commit/3ee6d24d506ea81520f6337481157659bde7c903)]:
+  - @brains/contracts@0.2.0-alpha.1225
+  - @brains/entity-service@0.2.0-alpha.1225
+  - @brains/plugins@0.2.0-alpha.1225
+  - @brains/templates@0.2.0-alpha.1225
+  - @brains/utils@0.2.0-alpha.1225
+  - @brains/scheduler@0.2.0-alpha.1225
+
+## 0.2.0-alpha.1224
+
+### Patch Changes
+
+- [#2014](https://github.com/rizom-ai/brains/pull/2014) [`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can review earlier renders, failed placeholders and superseded records in Studio → Brain → Operations → Cleanup. The list is read-only.
+
+  The brain removes unused generation placeholders 30 days after failure, only when it can verify they were never edited. Older unverified failures, uploads and finished work whose publication failed stay in place.
+
+  Refine keeps the original notes as history. Existing links still work, and Studio links to the refined note when it can. Search and agent listings omit superseded entries and frozen applications unless you ask for history.
+
+  Local notes and refined notes linked as applications are read-only while their opportunity is submitted, won or lost. Make a copy for revisions. References to other brains are unaffected.
+
+  After a successful render, the brain removes unused older versions of the same attachment. Files referenced in saved entries or chat, shared directly, or kept under a fixed name stay in place. Rendering does not change a published post's attachments.
+
+- Updated dependencies [[`d3144a1`](https://github.com/rizom-ai/brains/commit/d3144a1573eb34ab00e63e44180083f9a8002e33)]:
+  - @brains/contracts@0.2.0-alpha.1224
+  - @brains/plugins@0.2.0-alpha.1224
+  - @brains/entity-service@0.2.0-alpha.1224
+  - @brains/templates@0.2.0-alpha.1224
+  - @brains/utils@0.2.0-alpha.1224
+  - @brains/scheduler@0.2.0-alpha.1224
+
+## 0.2.0-alpha.1223
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1223
+  - @brains/utils@0.2.0-alpha.1223
+  - @brains/entity-service@0.2.0-alpha.1223
+  - @brains/plugins@0.2.0-alpha.1223
+  - @brains/scheduler@0.2.0-alpha.1223
+  - @brains/templates@0.2.0-alpha.1223
+
+## 0.2.0-alpha.1222
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1222
+  - @brains/utils@0.2.0-alpha.1222
+  - @brains/entity-service@0.2.0-alpha.1222
+  - @brains/plugins@0.2.0-alpha.1222
+  - @brains/scheduler@0.2.0-alpha.1222
+  - @brains/templates@0.2.0-alpha.1222
+
+## 0.2.0-alpha.1221
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1221
+  - @brains/utils@0.2.0-alpha.1221
+  - @brains/entity-service@0.2.0-alpha.1221
+  - @brains/plugins@0.2.0-alpha.1221
+  - @brains/scheduler@0.2.0-alpha.1221
+  - @brains/templates@0.2.0-alpha.1221
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- Updated dependencies [[`6597fdd`](https://github.com/rizom-ai/brains/commit/6597fdd9c58684dd53fe208aaa666aea85f81656), [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3)]:
+  - @brains/contracts@0.2.0-alpha.1220
+  - @brains/utils@0.2.0-alpha.1220
+  - @brains/entity-service@0.2.0-alpha.1220
+  - @brains/plugins@0.2.0-alpha.1220
+  - @brains/templates@0.2.0-alpha.1220
+  - @brains/scheduler@0.2.0-alpha.1220
+
+## 0.2.0-alpha.1219
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1219
+  - @brains/utils@0.2.0-alpha.1219
+  - @brains/entity-service@0.2.0-alpha.1219
+  - @brains/plugins@0.2.0-alpha.1219
+  - @brains/scheduler@0.2.0-alpha.1219
+  - @brains/templates@0.2.0-alpha.1219
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- Updated dependencies [[`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c)]:
+  - @brains/plugins@0.2.0-alpha.1218
+  - @brains/utils@0.2.0-alpha.1218
+  - @brains/contracts@0.2.0-alpha.1218
+  - @brains/entity-service@0.2.0-alpha.1218
+  - @brains/scheduler@0.2.0-alpha.1218
+  - @brains/templates@0.2.0-alpha.1218
+
 ## 0.2.0-alpha.1217
 
 ### Patch Changes

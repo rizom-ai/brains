@@ -442,6 +442,9 @@ export interface IJobQueueService {
    */
   getActiveJobs(types?: string[]): Promise<JobInfo[]>;
 
+  /** Exclude queue writes until release; null if in use or not protected. */
+  reserveUnusedArtifact?(id: string): Promise<(() => void) | null>;
+
   /**
    * Get recent jobs of any status, newest first
    */
@@ -456,6 +459,9 @@ export interface IJobQueueService {
    * Get registered job types
    */
   getRegisteredTypes(): string[];
+
+  /** Database-backed queues signal when close starts, before closing the client. */
+  readonly closeSignal?: AbortSignal;
 
   /**
    * Close the underlying database connection.

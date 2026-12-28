@@ -31,17 +31,18 @@ export interface ButtondownClientDeps {
 const BUTTONDOWN_API_URL = "https://api.buttondown.email/v1";
 
 /**
- * Subscriber status in Buttondown
- * "already_subscribed" is a local status indicating the subscriber already exists
+ * The API version every request asks for. Without it the version is the one
+ * the key was made with, and they differ: in field names, and in whether an
+ * issue may be sent without an extra header (2026-04-01 and later refuse).
  */
-const subscriberTypeSchema: z.ZodEnum<{
-  unactivated: "unactivated";
-  regular: "regular";
-  unsubscribed: "unsubscribed";
-  already_subscribed: "already_subscribed";
-}> = z.enum(["unactivated", "regular", "unsubscribed", "already_subscribed"]);
+const BUTTONDOWN_API_VERSION = "2026-01-01";
 
-export type SubscriberType = z.output<typeof subscriberTypeSchema>;
+/**
+ * A subscriber's status, in Buttondown's own word. It has many ("premium",
+ * "gifted", "churning", "undeliverable") and can add more, so any is taken.
+ * "already_subscribed" is a local status: a new address it already had.
+ */
+export type SubscriberType = string;
 
 /**
  * Input for creating a subscriber
@@ -89,23 +90,22 @@ const subscriberSchema: z.ZodObject<
   {
     id: z.ZodString;
     email: z.ZodString;
-    subscriber_type: typeof subscriberTypeSchema;
-    metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+    subscriber_type: z.ZodString;
+    metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   },
   z.core.$loose
 > = z.looseObject({
   id: z.string(),
   email: z.string(),
-  subscriber_type: subscriberTypeSchema,
-  metadata: z.record(z.string(), z.string()).optional(),
+  subscriber_type: z.string(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type Subscriber = z.output<typeof subscriberSchema>;
 
 /**
  * A subscriber as Buttondown sends one. API versions since 2024-08-01 name
- * the address `email_address` and the status `type`; which version answers
- * depends on the API key. The status can be any of theirs, such as "premium".
+ * the address `email_address` and the status `type`; both are read.
  */
 const wireSubscriberSchema = z
   .looseObject({
@@ -218,6 +218,7 @@ export class ButtondownClient {
       headers: {
         Authorization: `Token ${this.config.apiKey}`,
         "Content-Type": "application/json",
+        "X-API-Version": BUTTONDOWN_API_VERSION,
         ...options.headers,
       },
     });
@@ -248,7 +249,8 @@ export class ButtondownClient {
   /**
    * Create a new subscriber
    * Returns subscriber with subscriber_type "already_subscribed" if they
-   * exist, and one who unsubscribed as pending, asked by Buttondown to confirm
+   * exist, and one who unsubscribed or never confirmed as pending, asked by
+   * Buttondown to confirm
    */
   async createSubscriber(input: CreateSubscriberInput): Promise<Subscriber> {
     const body: {
@@ -288,12 +290,14 @@ export class ButtondownClient {
         const existing = wireSubscriberSchema.parse(
           await this.request(`/subscribers/${encodeURIComponent(input.email)}`),
         );
-        const returning =
-          existing.subscriber_type === "unsubscribed" &&
-          (await this.askToConfirm(input.email));
+        const pending =
+          existing.subscriber_type === "unactivated"
+            ? await this.remindToConfirm(input.email)
+            : existing.subscriber_type === "unsubscribed" &&
+              (await this.askToConfirm(input.email));
         return subscriberSchema.parse({
           ...existing,
-          subscriber_type: returning ? "unactivated" : "already_subscribed",
+          subscriber_type: pending ? "unactivated" : "already_subscribed",
         });
       }
       throw error;
@@ -324,6 +328,16 @@ export class ButtondownClient {
     }
   }
 
+  /** Have Buttondown mail an address that never confirmed once more. */
+  private async remindToConfirm(email: string): Promise<true> {
+    this.logger.info("Reminding a pending address to confirm");
+    await this.request(
+      `/subscribers/${encodeURIComponent(email)}/send-reminder`,
+      { method: "POST" },
+    );
+    return true;
+  }
+
   /**
    * Get a subscriber by email address
    */
@@ -334,14 +348,36 @@ export class ButtondownClient {
   }
 
   /**
-   * Unsubscribe a subscriber by email
+   * Unsubscribe a subscriber by email. The address stays on record as
+   * unsubscribed: DELETE would, since API version 2024-09-30, erase it and
+   * with it that it unsubscribed. Buttondown ends a paid subscription too.
+   *
+   * Only who gets the newsletter can be unsubscribed. For one who already is,
+   * there is nothing to do; any other status is reported, and left.
    */
   async unsubscribe(email: string): Promise<void> {
     this.logger.info("Unsubscribing");
 
-    await this.request(`/subscribers/${encodeURIComponent(email)}`, {
-      method: "DELETE",
-    });
+    try {
+      await this.request(`/subscribers/${encodeURIComponent(email)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ type: "unsubscribed" }),
+      });
+    } catch (error) {
+      if (
+        !(error instanceof ButtondownApiError) ||
+        error.code !== "subscriber_type_invalid"
+      )
+        throw error;
+      const { subscriber_type: status } =
+        await this.getSubscriberByEmail(email);
+      if (status === "unsubscribed") return;
+      throw new ButtondownApiError(
+        `Not changed: this address has the status "${status}" at Buttondown, which only unsubscribes active subscribers`,
+        error.status,
+        error.code,
+      );
+    }
   }
 
   /**

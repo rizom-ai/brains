@@ -3,7 +3,11 @@ import { generateText, stepCountIs, tool } from "ai";
 import { z } from "@brains/utils/zod";
 import { MockLanguageModelV3 } from "ai/test";
 
-import { createExternalActorId } from "@brains/contracts";
+import {
+  agentTurnFailedMessage,
+  approvedActionFailedMessage,
+  createExternalActorId,
+} from "@brains/contracts";
 import { TestRunner } from "../src/test-runner";
 import type { ILLMJudge, RequirementVerdict } from "../src/types";
 import type { AgentTestCase, TestCase } from "../src/schemas";
@@ -46,6 +50,7 @@ describe("TestRunner", () => {
   // to reach its recorded calls.
   let mockAgentService: IAgentService & {
     chat: Mock<IAgentService["chat"]>;
+    confirmPendingAction: Mock<IAgentService["confirmPendingAction"]>;
   };
   let testRunner: TestRunner;
 
@@ -119,6 +124,71 @@ describe("TestRunner", () => {
       expect(result.turnResults[0]?.criteriaResults).toEqual([
         expect.objectContaining({ criterion: "agentError", passed: false }),
       ]);
+    });
+
+    it("names the provider's error where the room was told only that it failed", async () => {
+      const cause =
+        "Rate limit reached for gpt-x in organization org-SECRET123";
+      mockAgentService.chat.mockResolvedValue({
+        ...createMockResponse({
+          text: agentTurnFailedMessage,
+          error: agentTurnFailedMessage,
+        }),
+        failureCause: cause,
+      });
+
+      const result = await testRunner.runTest(judgedCase());
+
+      expect(result.failures).toEqual([
+        expect.objectContaining({
+          criterion: "agentError",
+          actual: cause,
+          message: `Turn 0: the agent failed: ${cause}`,
+        }),
+      ]);
+      expect(result.turnResults[0]?.assistantResponse).toBe(
+        agentTurnFailedMessage,
+      );
+    });
+
+    it("names the error an approved action threw", async () => {
+      mockAgentService.confirmPendingAction.mockResolvedValue({
+        ...createMockResponse({
+          text: "Failed: Delete the note",
+          toolResults: [
+            {
+              toolName: "system_delete",
+              error: { message: approvedActionFailedMessage },
+            },
+          ],
+        }),
+        failureCause: "Database unavailable",
+      });
+      mockAgentService.chat.mockResolvedValue(
+        createMockResponse({
+          pendingConfirmations: [
+            {
+              id: "approval-1",
+              toolName: "system_delete",
+              summary: "Delete the note",
+              args: {},
+            },
+          ],
+        }),
+      );
+
+      const result = await testRunner.runTest({
+        ...judgedCase(),
+        turns: [
+          { userMessage: "Delete the note" },
+          { userMessage: "yes", confirmPendingAction: true },
+        ],
+      });
+
+      expect(result.turnResults[1]?.toolCalls[0]?.result).toEqual({
+        success: false,
+        error: "Database unavailable",
+      });
     });
 
     it("names a provider that declined the turn", async () => {

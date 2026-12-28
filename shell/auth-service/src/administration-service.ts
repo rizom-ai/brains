@@ -18,7 +18,7 @@ import type {
   AuthAdminUserSummary,
   AuthBrainAnchorConfigKind,
   AuthBrainAnchorSummary,
-  AuthIdentitySummary,
+  AuthIdentityDetail,
   AuthInvitationSummary,
   AuthPasskeySummary,
   AuthSetupDeliveryInput,
@@ -26,7 +26,7 @@ import type {
 import type { AuthAuditStore } from "./audit-store";
 import type { AuthCredentialStore } from "./credential-store";
 import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
-import { identitySummary } from "./identity-summary";
+import { identityDetail, identitySummary } from "./identity-summary";
 import type { AuthInvitationService } from "./invitation-service";
 import type { AuthInvitation } from "./invitation-schema";
 import { auditActor } from "./mutation-context";
@@ -384,9 +384,9 @@ export class AuthAdministrationService {
     return this.externalPeers.listByPersonId(personId);
   }
 
-  async listUserIdentities(userId: string): Promise<AuthIdentitySummary[]> {
+  async listUserIdentities(userId: string): Promise<AuthIdentityDetail[]> {
     return (await this.identities.listIdentities(userId)).map((identity) =>
-      identitySummary(identity, userId, {
+      identityDetail(identity, userId, {
         genericChannelLabel: "keep",
         getChannelDescriptor: this.getChannelDescriptor,
       }),

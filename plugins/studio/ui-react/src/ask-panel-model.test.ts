@@ -7,6 +7,7 @@ import {
   peerAnswerError,
   peerPassage,
   replaceSelection,
+  pageQuery,
 } from "./ask-panel-model";
 
 const body = "One. The usual reason is privacy. Three.";
@@ -151,4 +152,11 @@ describe("the composer", () => {
       "Rewrite",
     ]);
   });
+});
+
+it("carries a page's filters, and nothing that is not one", () => {
+  expect(
+    pageQuery({ assigned: "me", offset: 20, card: undefined, project: "" }),
+  ).toEqual({ assigned: "me", offset: "20" });
+  expect(pageQuery({ trackSummary: "x".repeat(501) })).toEqual({});
 });

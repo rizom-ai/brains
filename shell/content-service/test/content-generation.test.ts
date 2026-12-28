@@ -27,7 +27,9 @@ const caller: Caller = {
 };
 import { describe, expect, mock, spyOn, test } from "bun:test";
 import { z } from "@brains/utils/zod";
+import { trackPeerContent } from "@brains/operation-context";
 import { ContentService } from "../src/content-service";
+import { submitContentGeneration } from "../src/generation-submission";
 import {
   assertGenerationRequestLimits,
   GenerationLimitError,
@@ -115,6 +117,27 @@ const jobData: ContentGenerationJobData = {
   },
   expectedRevision: null,
 };
+
+describe("submitContentGeneration", () => {
+  test("queues no public text from another brain's words with nobody to ask later", async () => {
+    const { service } = createFixture();
+    const enqueue = mock(async () => "job-1");
+    const submit = (dryRun: boolean): Promise<unknown> =>
+      trackPeerContent(
+        () =>
+          submitContentGeneration(
+            service,
+            { caller, targets: [chapterTarget], options: { dryRun } },
+            { enqueue },
+          ),
+        ["third.example"],
+        "approval",
+      );
+    await expect(submit(false)).rejects.toThrow("third.example");
+    expect(await submit(true)).toMatchObject({ plannedTargets: 1 });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
+});
 
 describe("ContentService.planGeneration", () => {
   test("plans a structured destination, private ID and absent precondition", async () => {

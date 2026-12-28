@@ -339,7 +339,10 @@ async function inventory(
       if (destination) await copyFile(source, join(destination, path));
     } else throw new RecoveryError("Backup refuses links and special files.");
   }
-  const names = await readdir(root);
+  const names = [
+    ...(await readdir(root)),
+    ...(await readdir(join(root, "data"))).map((name) => join("data", name)),
+  ];
   for (const path of [...requiredFiles, ...optionalFiles, ...trees]) {
     if (path in databases) continue;
     if (
@@ -450,7 +453,11 @@ async function checkStorage(
       }
       missing.delete(file);
       const base = file.replace(/-(wal|shm)$/, "");
-      if (!(base in databases) && base !== "data/embeddings.db")
+      if (
+        !(base in databases) &&
+        base !== "data/embeddings.db" &&
+        !optionalFiles.includes(file)
+      )
         throw new RecoveryError(`Unsupported storage: ${file}.`);
       if (!(await lstat(join(root, file))).isFile())
         throw new RecoveryError(`Expected a regular file: ${file}.`);
@@ -508,9 +515,9 @@ export async function stageOfflineBrain(
       throw new RecoveryError(
         "data/brain.db holds a lease a crash left. If no brain runs on this database, rerun with --ignore-stale-heartbeat.",
       );
+    await mkdir(join(stage, "data/auth"), { recursive: true, mode: 0o700 });
     const before = await inventory(root, stage);
     await verifyConfig(stage, domain);
-    await mkdir(join(stage, "data/auth"), { recursive: true, mode: 0o700 });
     await captureDatabases(
       {
         backupDir: stage,

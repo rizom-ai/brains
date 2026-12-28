@@ -209,5 +209,6 @@ export async function writeGenerationLink(
           ? { ...target.metadata, [field]: value }
           : target.metadata,
     },
+    options: { carriesNoReadContent: true },
   });
 }

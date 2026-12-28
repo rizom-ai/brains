@@ -14,6 +14,7 @@ import {
   jobSlotsSchema,
   logLevelSchema,
 } from "@brains/core/config-schemas";
+import { unknownFields, type UnknownField } from "./unknown-fields";
 
 /**
  * Zod schema for instance overrides parsed from brain.yaml.
@@ -303,6 +304,13 @@ const instanceOverridesSchema: InstanceOverridesSchema = z.strictObject({
 
 export type InstanceOverrides = z.output<typeof instanceOverridesSchema>;
 
+/** brain.yaml as someone wrote it, before the build adds anything to it. */
+export interface BrainYaml {
+  overrides: InstanceOverrides;
+  /** Fields it names that no setting has. */
+  unknownFields: UnknownField[];
+}
+
 /**
  * Instance overrides — parsed from brain.yaml.
  *
@@ -526,6 +534,11 @@ function formatValidationIssues(error: ValidationIssueList): string {
  * config. Failing loud is a deliberate choice.
  */
 export function parseInstanceOverrides(yamlContent: string): InstanceOverrides {
+  return parseBrainYaml(yamlContent).overrides;
+}
+
+/** As parseInstanceOverrides, with what parsing left out of the result. */
+export function parseBrainYaml(yamlContent: string): BrainYaml {
   const yamlResult = parseYamlDocument(yamlContent);
   if (!yamlResult.ok) {
     throw new InstanceOverridesParseError(
@@ -541,5 +554,8 @@ export function parseInstanceOverrides(yamlContent: string): InstanceOverrides {
     throw new InstanceOverridesParseError(formatValidationIssues(parsed.error));
   }
 
-  return parsed.data;
+  return {
+    overrides: parsed.data,
+    unknownFields: unknownFields(instanceOverridesSchema, normalized),
+  };
 }

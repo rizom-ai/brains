@@ -1,3 +1,5 @@
+import { keptHereReason } from "@brains/contracts";
+import { z } from "@brains/utils/zod";
 import type {
   EntityDefinition,
   EntityInboxDeclaration,
@@ -18,8 +20,14 @@ import {
 
 type FaqDefinition = EntityDefinition<"faq", typeof faqMetadataSchema>;
 
+const keptForSchema = z.object({
+  fromBrains: z.array(z.string()).default([]),
+});
+
 interface ParsedFaq {
   entity: FaqEntity;
+  /** The brains whose words it was written from, which keep it here. */
+  fromBrains: string[];
   frontmatter: FaqFrontmatter;
   answer: string;
   sources: FaqSource[];
@@ -32,14 +40,23 @@ const MAX_ALTERNATIVES = 9;
 
 function parse(record: unknown): ParsedFaq {
   const entity = faqSchema.parse(record);
-  return { entity, ...readFaq(entity, "body") };
+  const { fromBrains } = keptForSchema.parse(record);
+  return { entity, fromBrains, ...readFaq(entity, "body") };
 }
 
 function asked(count: number): string {
   return `Asked ${count} ${count === 1 ? "time" : "times"}.`;
 }
 
-function toItem({ entity, frontmatter, alternatives }: ParsedFaq): InboxItem[] {
+/** Why a FAQ is not merged with a public one that asks the same, if it is not. */
+function keptApart({ entity, fromBrains }: ParsedFaq): string | undefined {
+  return fromBrains.length > 0 && entity.visibility === "public"
+    ? `${keptHereReason(fromBrains)} It is not merged into a public FAQ that asks the same, which would take that one off the site.`
+    : undefined;
+}
+
+function toItem(faq: ParsedFaq): InboxItem[] {
+  const { entity, frontmatter, alternatives } = faq;
   const base = {
     id: entity.id,
     title: frontmatter.question.slice(0, 160),
@@ -51,7 +68,9 @@ function toItem({ entity, frontmatter, alternatives }: ParsedFaq): InboxItem[] {
     return [
       {
         ...base,
-        summary: `New question. ${asked(frontmatter.asked)}`,
+        summary: [`New question. ${asked(frontmatter.asked)}`, keptApart(faq)]
+          .filter(Boolean)
+          .join(" "),
         actions: [
           { id: "publish", label: "Publish" },
           { id: "decline", label: "Decline", confirm: true },
@@ -123,10 +142,13 @@ export const faqInbox: EntityInboxDeclaration<FaqDefinition> = {
     signal.throwIfAborted();
     const record = await records.get(itemId);
     if (!record) throw new Error("FAQ not found");
-    const { frontmatter, answer, alternatives, sources } = parse(record);
+    const faq = parse(record);
+    const { frontmatter, answer, alternatives, sources } = faq;
     signal.throwIfAborted();
+    const apart = keptApart(faq);
     const sections = [
       frontmatter.question,
+      ...(apart ? [apart] : []),
       `${frontmatter.status === "draft" ? "Drafted answer" : "Current answer"}:\n${answer}`,
       ...alternatives.map(
         (alternative, index) =>

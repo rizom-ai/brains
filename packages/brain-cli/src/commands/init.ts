@@ -402,6 +402,15 @@ HCLOUD_SSH_KEY_NAME=
 HCLOUD_SERVER_TYPE=
 HCLOUD_LOCATION=
 KAMAL_SSH_PRIVATE_KEY=
+
+# Optional nightly backups off the server (see "Nightly backups off the server"
+# in the deployment guide). Keep a copy of the backup key elsewhere.
+# BRAIN_BACKUP_KEY=
+# BRAIN_BACKUP_S3_ENDPOINT=
+# BRAIN_BACKUP_S3_BUCKET=
+# BRAIN_BACKUP_S3_ACCESS_KEY_ID=
+# BRAIN_BACKUP_S3_SECRET_ACCESS_KEY=
+# BRAIN_BACKUP_S3_REGION=
 `;
 
   writeScaffoldFile(join(dir, ".env.example"), content);
@@ -495,6 +504,7 @@ const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "predeploy-backup-report.ts",
   "prepare-brain-volume.ts",
   "move-brain-volume.ts",
+  "place-restored-brain.ts",
   "cloudflare-api.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",

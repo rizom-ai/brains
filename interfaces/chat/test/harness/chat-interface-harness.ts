@@ -28,7 +28,7 @@ import type {
   GatewayListenerOptions,
 } from "../../src/types";
 import type { Mock } from "bun:test";
-import type { ActionEvent, CardElement, StateAdapter } from "chat";
+import type { ActionEvent, Adapter, CardElement, StateAdapter } from "chat";
 import type { ChatInterfaceDeps } from "../../src/chat-interface";
 import type { ChatIdentityAccess } from "../../src/chat-identity";
 
@@ -783,7 +783,9 @@ export interface MockThread {
   id: string;
   channelId: string;
   isDM: boolean;
-  adapter: { name: string; userName?: string };
+  adapter: { name: string; userName?: string } & Partial<
+    Pick<Adapter, "editMessage" | "fetchChannelInfo" | "channelIdFromThreadId">
+  >;
   isSubscribed: Mock<() => Promise<boolean>>;
   subscribe: Mock<() => Promise<void>>;
   post: Mock<(message: MockPostMessage) => Promise<MockSentMessage>>;

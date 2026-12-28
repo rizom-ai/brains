@@ -10,7 +10,7 @@ import type {
   ResolvedSetupToken,
   SetupFlow,
 } from "./setup-flow";
-import { setupTokenId } from "./setup-state-store";
+import { setupTokenId, type HandedOutSetupLink } from "./setup-state-store";
 import type {
   SetupIdentity,
   TargetedSetupService,
@@ -141,6 +141,16 @@ export class PasskeySetupCoordinator {
     return this.setupFlow.getPasskeySetupRequired(issuer, {
       rotateHidden: true,
     });
+  }
+
+  replaceSetupLink(
+    issuer: string = this.issuer,
+  ): Promise<PasskeySetupRequired | undefined> {
+    return this.setupFlow.replaceSetupLink(issuer);
+  }
+
+  handedOutSetupLink(): Promise<HandedOutSetupLink | undefined> {
+    return this.setupFlow.handedOutSetupLink();
   }
 
   hasSetupEmailDelivery(

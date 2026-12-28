@@ -15,6 +15,7 @@ import {
   peopleChangedChannel,
   matrixBotCredentialsContract,
   roomsListContract,
+  type AuthIdentityDetail,
   type AuthPrincipal,
   type ProvisionOAuthClientInput,
 } from "@brains/contracts";
@@ -22,7 +23,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createMatrixServerPackage } from "../src";
-import type { MatrixServerDeps } from "../src/plugin";
+import type { MatrixServerDeps } from "../src/matrix-server-config";
 import type { DeviceProcess } from "../src/devices/device-client";
 import type { OpenDevice, OpenedStatus } from "../src/devices/protocol";
 import type { KeysDevice, KeysOutcome } from "../src/bot-keys";
@@ -103,6 +104,7 @@ async function installed(
     auth?: Parameters<typeof createMockAuthBackend>[0];
     setUpBotKeys?: MatrixServerDeps["setUpBotKeys"];
     devices?: DeviceProcess;
+    peerRoomsRoundMs?: number;
   } = {},
 ): Promise<{
   plugins: Plugin[];
@@ -136,6 +138,7 @@ async function installed(
         options.fetch ??
         (async (): Promise<Response> => Response.json({ access_token: "t" })),
       devices: options.devices,
+      peerRoomsRoundMs: options.peerRoomsRoundMs,
       // Real key set-up needs a homeserver; by default the bot's keys belong
       // to another app, which ends the set-up at once.
       setUpBotKeys:
@@ -175,7 +178,7 @@ describe("the matrix-server plugin", () => {
       "GET /.well-known/matrix/server exact true",
       "GET /.well-known/matrix/client exact true",
       "GET /matrix/link exact true",
-      ...["/_matrix", "/_tuwunel"].flatMap((path) =>
+      ...["/_matrix", "/_tuwunel/oidc", "/_tuwunel/sso"].flatMap((path) =>
         ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"].map(
           (method) => `${method} ${path} prefix true`,
         ),
@@ -381,6 +384,23 @@ describe("the brain's device on each person's account", () => {
   });
 });
 
+/** A Matrix account of Ada's, as sign-in keeps it. */
+const attached = (
+  id: string,
+  label: string,
+  subject?: string,
+): AuthIdentityDetail => ({
+  id,
+  personId: "prs_usr_ada",
+  userId: "usr_ada",
+  type: "matrix",
+  visibility: "private",
+  evidence: [],
+  label,
+  ...(subject && { subject }),
+  createdAt: 0,
+});
+
 describe("the team's room", () => {
   it("is made once the devices run, and the person's device joins it", async () => {
     const callback = "https://brain.example.com/callback";
@@ -441,20 +461,28 @@ describe("the team's room", () => {
           { ...person("usr_cy", "active"), role: "public" },
         ],
         listUserIdentities: async (userId) =>
-          userId === "usr_cy"
+          userId === "usr_ada"
             ? [
-                {
-                  id: "idn_cy",
-                  personId: "prs_usr_cy",
-                  userId,
-                  type: "matrix",
-                  visibility: "private",
-                  evidence: [],
-                  label: "@cy:matrix.org",
-                  createdAt: 0,
-                },
+                // As an admin attached them under People: one with a name of
+                // their choosing, and one kept from before ids were shown.
+                attached("idn_1", "Ada at work", "@ada:work.example"),
+                attached("idn_2", "@ada:matrix.org"),
+                attached("idn_3", "Ada's phone"),
               ]
-            : [],
+            : userId === "usr_cy"
+              ? [
+                  {
+                    id: "idn_cy",
+                    personId: "prs_usr_cy",
+                    userId,
+                    type: "matrix",
+                    visibility: "private",
+                    evidence: [],
+                    label: "@cy:matrix.org",
+                    createdAt: 0,
+                  },
+                ]
+              : [],
         authorizeForUser: async () => callback,
       },
       devices,
@@ -465,7 +493,11 @@ describe("the team's room", () => {
     await until(() => asked.some((what) => what.startsWith("join")));
     expect(asked).toContain("create as Bearer bot");
     expect(asked).toContain("join as Bearer ADA");
-    expect([...members.keys()]).toEqual([ada]);
+    expect([...members.keys()]).toEqual([
+      ada,
+      "@ada:work.example",
+      "@ada:matrix.org",
+    ]);
     const roomsOf = async (userId: string): Promise<unknown> =>
       shell.getMessageBus().send({
         type: roomsListContract.name,
@@ -624,6 +656,87 @@ describe("rooms for trusted peers, as the plugin hears them", () => {
       "GET /_matrix/client/v3/directory/room/#team-rizom-ai:brain.example.com",
       "POST /_matrix/client/v3/rooms/!peer:brain.example.com/kick",
       "PUT /_matrix/client/v3/rooms/!peer:brain.example.com/state/m.room.server_acl/",
+    ]);
+  });
+});
+
+describe("a room for a trusted peer from before those were encrypted", () => {
+  it("is encrypted once both bots are seen to hold keys", async () => {
+    let chatDevice = "";
+    let theirDevices: Record<string, unknown> = {};
+    let asked = 0;
+    const turnedOn: string[] = [];
+    const { shell, plugins } = await installed({
+      peerRoomsRoundMs: 5,
+      setUpBotKeys: async () => ({
+        outcome: { status: "created", recoveryKey: "BOT KEY" },
+        device: keysDevice,
+      }),
+      auth: {
+        listA2APeerTrust: async () => [
+          {
+            domain: "team.rizom.ai",
+            keyFingerprint: "k1",
+            grantedLevel: "trusted",
+          },
+          {
+            domain: "other.example",
+            keyFingerprint: "k2",
+            grantedLevel: "public",
+          },
+        ],
+      },
+      fetch: async (input, init) => {
+        const path = decodeURIComponent(new URL(String(input)).pathname);
+        if (path.includes("/directory/room/")) {
+          return Response.json({ room_id: `!${path.split("#")[1]}` });
+        }
+        if (path.endsWith("/keys/query")) {
+          asked += 1;
+          return Response.json({
+            device_keys: {
+              "@_brain:brain.example.com": { [chatDevice]: {} },
+              "@_brain:team.rizom.ai": theirDevices,
+            },
+          });
+        }
+        if (path.endsWith("/state/m.room.encryption/")) {
+          if (init?.method !== "PUT")
+            return Response.json({ errcode: "M_NOT_FOUND" }, { status: 404 });
+          turnedOn.push(path);
+        }
+        return Response.json({
+          user_id: "@_brain:brain.example.com",
+          access_token: "t",
+          device_id: "brain-keys-1",
+        });
+      },
+    });
+    await Promise.all(
+      plugins.map((plugin) => plugin.ready?.() ?? Promise.resolve()),
+    );
+    await until(async () => {
+      const answer = await shell.getMessageBus().send({
+        type: matrixBotCredentialsContract.name,
+        payload: { purpose: "chat" },
+        sender: "chat",
+      });
+      chatDevice =
+        z.object({ data: z.object({ deviceId: z.string() }) }).safeParse(answer)
+          .data?.data.deviceId ?? "";
+      return chatDevice !== "";
+    });
+
+    const before = asked;
+    await until(() => asked > before + 2);
+    expect(asked).toBeGreaterThan(before + 2);
+    expect(turnedOn).toEqual([]);
+
+    theirDevices = { "brain-chat-9": {} };
+    await until(() => turnedOn.length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(turnedOn).toEqual([
+      "/_matrix/client/v3/rooms/!team-rizom-ai:brain.example.com/state/m.room.encryption/",
     ]);
   });
 });

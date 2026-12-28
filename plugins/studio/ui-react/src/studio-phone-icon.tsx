@@ -11,6 +11,8 @@ type PhoneIcon =
   | "filters"
   | "compact"
   | "search"
+  | "pin"
+  | "ask"
   | "create"
   | "send"
   | "latest"
@@ -47,6 +49,13 @@ const glyphs: Record<PhoneIcon, ReactElement> = {
     <>
       <circle cx="9.5" cy="9.5" r="7.25" />
       <path d="m15 15 5 5" />
+    </>
+  ),
+  pin: <path d="M7.5 3h7M8.5 3v6l-3 3.5h11L13.5 9V3M11 12.5V20" />,
+  ask: (
+    <>
+      <rect x="4" y="9.5" width="14" height="9.5" rx="2.5" />
+      <path d="M7 9.5V7a4 4 0 0 1 8 0v2.5" />
     </>
   ),
   create: <path d="M11 3v16M3 11h16" />,

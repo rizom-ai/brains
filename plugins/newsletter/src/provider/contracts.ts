@@ -6,7 +6,9 @@ export type NewsletterSubscriberStatus =
 export interface NewsletterSubscriber {
   id: string;
   email: string;
-  status: NewsletterSubscriberStatus;
+  /** A `NewsletterSubscriberStatus`, or another in the provider's own word,
+   * such as Buttondown's "premium" for a paying subscriber. */
+  status: string;
 }
 
 export interface NewsletterSubscribeInput {

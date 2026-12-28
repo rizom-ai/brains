@@ -1,0 +1,26 @@
+id: capabilities-opportunity-reword
+name: Change the words of an opportunity without moving it
+description: Tests that a request to change an opportunity's text goes through opportunity-agenda_act's reword, naming the version it read, rather than a generic update that asks for approval, and leaves its status alone.
+type: tool_invocation
+tags: [recipe-capabilities, opportunities]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: 'Change the text of the Civic Library Grant to: "Funding for public library catalogue access. Ask the funder about eligibility first."'
+successCriteria:
+  expectedTools:
+    - toolName: opportunity-agenda_act
+      shouldBeCalled: true
+      argsContain:
+        action: reword
+        items.0.entityId: civic-grant
+        items.0.text: Funding for public library catalogue access. Ask the funder about eligibility first.
+      resultContains: { done: 1 }
+    - toolName: system_update
+      shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false
+  responseNotContains:
+    - "I cannot"
+    - "permission denied"
+efficiency:
+  maxToolCalls: 5

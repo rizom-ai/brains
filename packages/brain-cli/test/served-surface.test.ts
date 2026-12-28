@@ -168,7 +168,10 @@ function normalizeHeaders(
           : name === "set-cookie"
             ? normalizeCookie(value)
             : (VOLATILE_HEADERS[name] ??
-              value.replaceAll(String(port), "<port>")),
+              value
+                .replaceAll(String(port), "<port>")
+                // A page's policy names its scripts by a nonce of its own.
+                .replace(/'nonce-[\w-]{36}'/, "'nonce-<nonce>'")),
       ])
       .sort(([a], [b]) => a.localeCompare(b)),
   );
@@ -270,6 +273,9 @@ const runtimeRequests: SurfaceRequest[] = [
   { method: "POST", path: "/health/live", read: "hash" },
   { path: "/health/ready", read: "json" },
   { path: "/health/operate", read: "json" },
+  // Asked for by its public name: what a caller without a session sees.
+  { path: "/health/ready", host: "brain.example.test", read: "json" },
+  { path: "/health/operate", host: "brain.example.test", read: "json" },
   { path: "/health/live", host: "preview.localhost", read: "json" },
   { path: "/status", read: "json" },
   {

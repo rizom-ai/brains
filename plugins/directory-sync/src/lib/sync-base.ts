@@ -18,7 +18,9 @@ export interface SyncBaseStore {
   /**
    * The hash of the file's bytes when that version was recorded, where
    * directory-sync knew them: what tells an untouched file from one that
-   * may have been edited, before it is read as its type reads it.
+   * may have been edited, before it is read as its type reads it. For a
+   * document it is the hash of what its sidecar said, as its bytes are in
+   * the version already (`documentSidecarHash`).
    */
   fileBytes(entityType: string, id: string): Promise<string | undefined>;
   set(

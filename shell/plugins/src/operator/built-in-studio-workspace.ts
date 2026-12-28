@@ -5,7 +5,10 @@ import {
   type AnyStudioWorkspaceDefinition,
   type BoundStudioWorkspace,
 } from "./operator-definition-contract";
-import { createDeclarativeStudioWorkspaceRegistration } from "./studio-workspace-runtime";
+import {
+  createDeclarativeStudioWorkspaceRegistration,
+  type ReadStepEntry,
+} from "./studio-workspace-runtime";
 
 /** First-party Studio workspaces, bound and registered through a plugin context. */
 
@@ -41,6 +44,7 @@ interface BuiltInStudioWorkspaceInput<
     undefined
   >;
   readonly runtimeSignal?: AbortSignal | undefined;
+  readonly stepEntry?: ReadStepEntry | undefined;
 }
 
 /**
@@ -80,6 +84,7 @@ export function createBuiltInStudioWorkspaceRegistration<
     config: builtInBindingContext.config,
     state: builtInBindingContext.state,
     binding,
+    stepEntry: input.stepEntry,
     context: input.context,
     runtimeSignal: input.runtimeSignal ?? new AbortController().signal,
   });

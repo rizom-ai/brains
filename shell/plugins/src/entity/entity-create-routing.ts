@@ -133,6 +133,7 @@ function attributionJobOptions(
       ...(attribution.channel === true &&
         executionContext.channelId !== undefined && {
           channelId: executionContext.channelId,
+          readers: executionContext.readers,
         }),
       interfaceType: executionContext.interfaceType,
       requestedByActor: executionContext.actor,
@@ -537,7 +538,10 @@ export class EntityCreateRouter {
             toolContext: {
               interfaceType: executionContext.interfaceType,
               actor: executionContext.actor,
-              ...definedFields({ channelId: executionContext.channelId }),
+              ...definedFields({
+                channelId: executionContext.channelId,
+                readers: executionContext.readers,
+              }),
             },
           });
       const attachment =
@@ -612,6 +616,8 @@ export class EntityCreateRouter {
       },
       options: {
         deduplicateId: true,
+        ...(allocation.delegate.job === "generation" &&
+          input.from?.kind !== "upload" && { generationStub: true }),
         eventContext: eventContextOf(executionContext),
       },
     });
@@ -654,9 +660,10 @@ export class EntityCreateRouter {
           created: now,
           updated: now,
         },
-        ...(attributed && {
-          options: { eventContext: eventContextOf(executionContext) },
-        }),
+        options: {
+          ...(placeholder.generationStub && { generationStub: true }),
+          ...(attributed && { eventContext: eventContextOf(executionContext) }),
+        },
       });
       if (
         placeholder.visibility !== undefined &&
@@ -700,6 +707,7 @@ export class EntityCreateRouter {
       },
       options: {
         deduplicateId: true,
+        ...(placeholder.generationStub && { generationStub: true }),
         ...(isAttributed(queued) && {
           eventContext: eventContextOf(executionContext),
         }),

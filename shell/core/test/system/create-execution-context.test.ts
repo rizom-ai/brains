@@ -13,6 +13,7 @@ describe("the create execution context", () => {
         conversationId: "discord-general",
         channelId: "discord:guild:general",
         channelName: "general",
+        readers: { kind: "place", permissionLevel: "trusted" },
       }),
     ).toEqual({
       interfaceType: "discord",
@@ -21,6 +22,7 @@ describe("the create execution context", () => {
       conversationId: "discord-general",
       channelId: "discord:guild:general",
       channelName: "general",
+      readers: { kind: "place", permissionLevel: "trusted" },
     });
   });
 

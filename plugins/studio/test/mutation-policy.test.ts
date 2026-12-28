@@ -762,6 +762,46 @@ describe("Studio entity mutation policy", () => {
       expect(unavailable.status).toBe(503);
     });
 
+    it("asks an Admin first when applying takes a public entry off the site", async () => {
+      const applied = async (
+        level: "admin" | "trusted",
+        keepHere?: true,
+      ): Promise<{ status: number; body: unknown }> => {
+        const { routes, shell } = await createMutationFixture(level);
+        shell
+          .getMessageBus()
+          .subscribe(resolveConflictContract.name, async ({ payload }) => ({
+            success: true,
+            data: resolveConflictRequestSchema.parse(payload).keepHere
+              ? { resolved: true }
+              : { resolved: false, fromBrains: ["third.example"] },
+          }));
+        const response = await resolve(routes, {
+          conflictId: CONFLICT,
+          action: "apply",
+          ...(keepHere && { keepHere }),
+        });
+        return { status: response.status, body: await response.json() };
+      };
+
+      expect(await applied("admin")).toEqual({
+        status: 412,
+        body: {
+          code: "kept-here",
+          acknowledgement: "kept-here",
+          error: expect.stringContaining("the site leaves it out"),
+        },
+      });
+      expect(await applied("trusted")).toEqual({
+        status: 403,
+        body: { error: expect.stringContaining("Only an Admin") },
+      });
+      expect(await applied("admin", true)).toEqual({
+        status: 200,
+        body: { resolved: true },
+      });
+    });
+
     it("refuses a request that names no conflict or an unknown action", async () => {
       const { routes, shell } = await createMutationFixture("trusted");
       const asked = resolveConflicts(shell);

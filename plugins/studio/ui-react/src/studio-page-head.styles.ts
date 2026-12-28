@@ -11,6 +11,8 @@ export const headStyles: Record<
   | "hasAction"
   | "controlAndAction"
   | "control"
+  | "switches"
+  | "besideSwitches"
   | "copy"
   | "title"
   | "titleInput"
@@ -33,6 +35,7 @@ export const headStyles: Record<
   | "totalLabel"
   | "totalValue"
   | "action"
+  | "actions"
   | "navigation"
   | "intro",
   stylex.StyleXStyles
@@ -130,6 +133,7 @@ export const headStyles: Record<
     alignSelf: "center",
     justifySelf: "end",
     minWidth: 0,
+    maxWidth: "100%",
     "@media (max-width: 640px)": { gridColumn: "1 / -1", justifySelf: "start" },
   },
   row: {
@@ -309,6 +313,19 @@ export const headStyles: Record<
     fontFamily: "var(--console-mono)",
     fontSize: 12,
     fontWeight: 600,
+  },
+  // A page with more than one action keeps them apart.
+  actions: { display: "flex", alignItems: "center", gap: 8 },
+  // With Ask docked, stack the view and lens rather than splitting the page title.
+  besideSwitches: {
+    width: { default: 360, "@media (max-width: 900px)": "100%" },
+  },
+  switches: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 8,
+    minWidth: 0,
   },
   action: {
     position: "relative",

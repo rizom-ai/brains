@@ -32,6 +32,26 @@ module.exports = {
       },
     },
     {
+      name: "only-consent-paths-agree-to-keep-a-public-entry-here",
+      severity: "error",
+      comment:
+        "The entity service refuses a write that takes a public entry off the site unless someone agreed to it. " +
+        "Only what asks a person, or reads a file in which a person states it, may say they did. " +
+        "Handle the refusal anywhere else.",
+      from: {
+        pathNot: [
+          "^shell/entity-service/",
+          "^packages/brain-sdk/src/internal/kept-here-consent\\.ts$",
+          "^shell/core/src/system/peer-content-consent\\.ts$",
+          "^plugins/studio/src/other-brains\\.ts$",
+          "^entities/conflict/src/lib/conflict-store\\.ts$",
+          "^plugins/directory-sync/src/lib/import-persistence\\.ts$",
+          "\\.test\\.(ts|tsx)$",
+        ],
+      },
+      to: { path: "/kept-here-consent\\.ts$" },
+    },
+    {
       name: "not-to-unresolvable",
       severity: "error",
       comment:

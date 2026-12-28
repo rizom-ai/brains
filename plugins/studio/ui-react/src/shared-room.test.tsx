@@ -11,6 +11,7 @@ import { AnswerInvitation } from "./room-invitation";
 import { RoomList } from "./room-list";
 import { whoReads } from "./room-words";
 import { StudioApiProvider } from "./studio-api-context";
+import { watchRequests } from "../../test/fixtures/settled";
 import { StudioRoom } from "./studio-room";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 
@@ -47,17 +48,20 @@ let queries: QueryClient;
 let messages: RoomMessageView[];
 let posted: [path: string, body: unknown][];
 
+const { watch, held, settle } = watchRequests();
 const api = new StudioApi({
   basePath: "/studio",
-  fetch: async (input, init): Promise<Response> => {
+  fetch: watch(async (input, init): Promise<Response> => {
     const path = new URL(String(input), "http://brain.test").pathname
       .split("/")
       .at(-1);
     if (path === "room-news") {
       if (new URL(String(input), "http://b").searchParams.has("seen"))
-        await new Promise((_, reject) =>
-          init?.signal?.addEventListener("abort", () =>
-            reject(new Error("aborted")),
+        await held(
+          new Promise((_, reject) =>
+            init?.signal?.addEventListener("abort", () =>
+              reject(new Error("aborted")),
+            ),
           ),
         );
       return Response.json({ seen: "v1" });
@@ -70,13 +74,9 @@ const api = new StudioApi({
     return Response.json(
       path === "room-doors" ? { channels: [] } : { messages },
     );
-  },
+  }),
 });
 
-const settle = (): Promise<void> =>
-  act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 15));
-  });
 const render = async (view: ReactElement): Promise<void> => {
   await act(async () =>
     root.render(

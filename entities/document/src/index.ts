@@ -83,6 +83,7 @@ function descriptionDeps(runtime: ServiceRuntime): DescriptionDeps {
       runtime.entityWrites.updateEntity({
         entity,
         options: {
+          carriesNoReadContent: true,
           eventContext: {
             actor: { kind: "service", serviceId: "document-description" },
             interfaceType: "job",

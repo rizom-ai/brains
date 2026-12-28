@@ -91,7 +91,7 @@ app.onDirectMessage(async (_thread, message, _channel, context) => {
 });
 await app.initialize();
 
-function receive(id: string, text = "quick"): Promise<void> {
+function receive(id: string, text = "quick", userId = "U1"): Promise<void> {
   return app.handleIncomingMessage(
     // eslint-disable-next-line no-restricted-syntax, @typescript-eslint/consistent-type-assertions -- as above
     slack as unknown as Adapter,
@@ -103,9 +103,9 @@ function receive(id: string, text = "quick"): Promise<void> {
       formatted: { type: "root", children: [] },
       raw: {},
       author: {
-        userId: "U1",
-        userName: "mira",
-        fullName: "Mira",
+        userId,
+        userName: userId,
+        fullName: userId,
         isBot: false,
         isMe: false,
       },
@@ -139,6 +139,18 @@ await second;
 await Bun.sleep(5);
 const expired = { turns: turns.splice(0), seen: seen.splice(0) };
 
+// Two people behind one turn, the first with a follow-up.
+running = Promise.withResolvers<void>();
+const shared = receive("turn-3", "slow");
+await Bun.sleep(5);
+await receive("ada-1", "quick", "U-ADA");
+await receive("ada-2", "quick", "U-ADA");
+await receive("gil", "quick", "U-GIL");
+running.resolve();
+await shared;
+await Bun.sleep(5);
+const people = { turns: turns.splice(0), seen: seen.splice(0) };
+
 // A message the other container of a deploy took on, and a stop with one
 // message still waiting.
 await runtimeState
@@ -149,11 +161,13 @@ await runtimeState
   .set("slack/elsewhere", { expiresAt: Date.now() + TTL });
 await receive("elsewhere");
 running = Promise.withResolvers<void>();
-const third = receive("turn-3", "slow");
+const third = receive("turn-4", "slow");
 await Bun.sleep(5);
 await receive("waiting");
 const left = waiting.leave();
 running.resolve();
 await Promise.all([third, left]);
-console.log(JSON.stringify({ full, expired, stopped: { turns, seen } }));
+console.log(
+  JSON.stringify({ full, expired, people, stopped: { turns, seen } }),
+);
 await app.shutdown();

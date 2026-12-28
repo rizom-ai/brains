@@ -6,6 +6,11 @@ const SCRIPT_PATH = "/usr/local/sbin/brains-nightly-backup";
 const SERVICE_PATH = "/etc/systemd/system/brains-nightly-backup.service";
 const TIMER_PATH = "/etc/systemd/system/brains-nightly-backup.timer";
 const CONFIG_DIR = "/etc/brains-nightly-backup";
+/**
+ * What the brain reads to notice that backups stopped (`nightly-backup-health`
+ * in shell/core). Among the predeploy copies, which no recovery point holds.
+ */
+const RECORD = "brain-state/backups/nightly-backup.json";
 
 /**
  * One encrypted recovery point a night, stored off the server.
@@ -16,6 +21,7 @@ const CONFIG_DIR = "/etc/brains-nightly-backup";
  *   unhealthy, and the watchdog would restart it.
  * - A retry uploads the point the failed run captured, not a new one.
  * - The server keeps the newest point, and up to three while uploads fail.
+ * - Each success tells the brain when the stored point was captured.
  */
 export const nightlyBackupScript: string = `#!/usr/bin/env bash
 set -euo pipefail
@@ -97,6 +103,12 @@ if [ "$(cat "$state/uploaded" 2>/dev/null || true)" != "$id" ]; then
   printf '%s\\n' "$id" >"$state/uploaded"
 fi
 drop_after 1
+record="$brain/${RECORD}"
+captured="$(date -u -r "$store/$id" +%Y-%m-%dT%H:%M:%SZ)"
+mkdir -p "\${record%/*}" \\
+  && printf '{"capturedAt":"%s"}\\n' "$captured" >"$record.new" \\
+  && mv "$record.new" "$record" \\
+  || fail "$id is stored off this server, but the brain cannot be told"
 echo "nightly backup: $id is stored off this server"
 `;
 
@@ -167,6 +179,10 @@ export function buildNightlyBackupInstallScript(
     env[region]?.trim() ? [...bucketSettings, region] : bucketSettings,
     env,
   );
+  if (env["MATRIX_ENABLED"]?.trim() === "true")
+    throw new Error(
+      "Nightly backup not installed: this brain has the matrix bundle, and a backup does not cover its Matrix homeserver yet",
+    );
   const domain = env["BRAIN_DOMAIN"]?.trim();
   if (!domain || !/^[A-Za-z0-9.-]+$/.test(domain))
     throw new Error("Nightly backup needs BRAIN_DOMAIN");
@@ -174,7 +190,8 @@ export function buildNightlyBackupInstallScript(
 set -euo pipefail
 umask 077
 [ "$(id -u)" -eq 0 ] || { echo "nightly backup: needs root" >&2; exit 1; }
-[ -d '${BRAIN_VOLUME_ROOT}/brain' ] || { echo "nightly backup: this server has no live backup volume; see prepare-brain-volume.ts" >&2; exit 1; }
+[ -d '${BRAIN_VOLUME_ROOT}/brain' ] || { echo "nightly backup: not installed; this server has no volume for live backups, see the deployment guide" >&2; exit 1; }
+[ -z "$(ls -A '${BRAIN_VOLUME_ROOT}/brain/brain-matrix')" ] || { echo "nightly backup: not installed; /opt/brain-matrix holds a Matrix homeserver, which a backup does not cover yet" >&2; exit 1; }
 mkdir -p '${CONFIG_DIR}'
 ${installFile(`${CONFIG_DIR}/keys.env`, keys, "0600")}
 ${installFile(`${CONFIG_DIR}/bucket.env`, bucket, "0600")}
@@ -184,6 +201,11 @@ ${installFile(SERVICE_PATH, nightlyBackupServiceUnit, "0644")}
 ${installFile(TIMER_PATH, nightlyBackupTimerUnit, "0644")}
 systemctl daemon-reload
 systemctl enable --now brains-nightly-backup.timer
+record='${BRAIN_VOLUME_ROOT}/brain/${RECORD}'
+if [ ! -e "$record" ]; then
+  mkdir -p "\${record%/*}"
+  printf '{"installedAt":"%s"}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$record"
+fi
 echo "nightly backup: installed"
 `;
 }

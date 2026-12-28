@@ -47,7 +47,9 @@ export const subscribersInputSchema: z.ZodObject<{
   type: z
     .enum(["unactivated", "regular", "unsubscribed"])
     .optional()
-    .describe("Subscriber status filter for list"),
+    .describe(
+      "Subscriber status filter for list. With Buttondown, regular is free subscribers only: leave this out to include paying ones, listed as premium and similar",
+    ),
   limit: z.number().optional().describe("Maximum list results"),
 });
 

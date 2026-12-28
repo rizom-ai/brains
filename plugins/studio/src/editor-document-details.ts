@@ -1,5 +1,6 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { bookPreview, documentFile } from "./document-file";
+import { otherBrainsDisclosure } from "./other-brains";
 import { sharingDisclosure, withSharingWrite } from "./record-sharing";
 import {
   DOCUMENT_FORMATS,
@@ -104,7 +105,12 @@ export async function handleListDocuments(
   request: Request,
   access: StudioRequestAccess,
 ): Promise<Response> {
-  const page = await listMedia(context, DOCUMENT, request, access);
+  const page = await listMedia(
+    context,
+    DOCUMENT,
+    request,
+    await ownView(context, access),
+  );
   if (!page) return jsonResponse({ error: "Invalid document page" }, 400);
   return jsonResponse({
     total: page.total,
@@ -224,6 +230,7 @@ export async function handleGetDocumentDetails(
     contentHash: document.contentHash,
     visibility: document.visibility,
     ...sharing,
+    ...otherBrainsDisclosure(access, document),
     usedIn,
     ...(source && { madeFrom: source }),
     ...(book && { contents: book.contents }),

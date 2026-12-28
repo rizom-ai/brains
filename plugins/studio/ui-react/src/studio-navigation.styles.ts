@@ -42,6 +42,7 @@ type NavigationStyle =
   | "leafLabel"
   | "list"
   | "leafLink"
+  | "leafLone"
   | "leafText"
   | "leafActive"
   | "count"
@@ -202,6 +203,9 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       fontWeight: 650,
     },
     rail: {
+      "@media (max-height: 520px)": {
+        ":is([data-chat-keyboard] *)": { display: "none" },
+      },
       minWidth: 0,
       minHeight: 0,
       overflow: "hidden",
@@ -377,6 +381,14 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
         outlineColor: "var(--studio-current-ink, var(--console-accent))",
         outlineOffset: "-2px",
       },
+    },
+    // Reads as the group headings it stands among.
+    leafLone: {
+      minHeight: "34px",
+      padding: "6px",
+      color: "var(--console-text)",
+      fontSize: "13px",
+      fontWeight: 600,
     },
     leafText: { minWidth: 0, overflowWrap: "anywhere" },
     leafActive: {

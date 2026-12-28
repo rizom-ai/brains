@@ -105,6 +105,10 @@ let bob: string;
 let carol: string;
 /** Signed in with a Public account. */
 let guest: string;
+/** The same, and in the group. */
+let advisor: { cookie: string; personId: string; userId: string };
+/** Ends the advisor's membership. */
+let dismissAdvisor: () => Promise<unknown>;
 let boardId: string;
 let gardenId: string;
 let groupNoteId: string;
@@ -208,9 +212,10 @@ beforeAll(async () => {
   const account = async (
     displayName: string,
     role: "trusted" | "public",
-  ): Promise<{ cookie: string; personId: string }> => {
+  ): Promise<{ cookie: string; personId: string; userId: string }> => {
     const user = await auth.createUser({ displayName, role, status: "active" });
     return {
+      userId: user.userId,
       cookie: (await auth.createAuthSession(user.userId)).cookie,
       personId: user.personId,
     };
@@ -225,6 +230,7 @@ beforeAll(async () => {
   bob = second.cookie;
   carol = outsider.cookie;
   guest = visitor.cookie;
+  advisor = await account("Advisor", "public");
   const group = async (name: string, members: string[]): Promise<string> => {
     const { id } = await auth.peopleGroups.apply(admin.subject, {
       action: "create",
@@ -238,7 +244,17 @@ beforeAll(async () => {
       });
     return id;
   };
-  boardId = await group("Board", [first.personId, second.personId]);
+  boardId = await group("Board", [
+    first.personId,
+    second.personId,
+    advisor.personId,
+  ]);
+  dismissAdvisor = (): Promise<unknown> =>
+    auth.peopleGroups.apply(admin.subject, {
+      action: "remove-member",
+      groupId: boardId,
+      personId: advisor.personId,
+    });
   gardenId = await group("Garden", [outsider.personId]);
   const peerKey = peerJwks.keys.find((key) => key.alg === "EdDSA");
   if (!peerKey) throw new Error("Expected the peer's A2A key");
@@ -655,6 +671,132 @@ describe("a group's record beside a public site", () => {
         "carol /studio/api/home",
       ]),
     );
+  });
+
+  // Last of those that ask as people: the advisor's membership ends in it.
+  describe("for a guest, a Public account in the group", () => {
+    const tool = async (
+      name: string,
+      input: Record<string, unknown>,
+      more: Partial<ToolContext> = {},
+    ): Promise<string> => {
+      // As the model of a Public caller's turn is offered it.
+      const registered = shell
+        .getMCPService()
+        .listToolsForPermissionLevel("public")
+        .find((one) => one.tool.name === name);
+      if (!registered) throw new Error(`No tool ${name}`);
+      return JSON.stringify(
+        await registered.tool.handler(input, {
+          interfaceType: "mcp",
+          actor: { kind: "user", userId: advisor.userId },
+          userPermissionLevel: "public",
+          onlyAskerReads: true,
+          noteGroupRecords: () => {},
+          ...more,
+        }),
+      );
+    };
+    const everything = async (
+      more: Partial<ToolContext> = {},
+    ): Promise<string> =>
+      (
+        await Promise.all([
+          tool("system_list", { entityType: "note" }, more),
+          tool("system_list", { entityType: "post" }, more),
+          tool(
+            "system_search",
+            { query: COMMON, scope: { kind: "all" }, minScore: 0 },
+            more,
+          ),
+          tool(
+            "system_get",
+            { entityType: "note", id: "lanternfish-rota" },
+            more,
+          ).then((answer) => {
+            expect(answer).toContain('"success":false');
+            return "";
+          }),
+        ])
+      ).join("\n");
+    const page = async (
+      path: string,
+      body?: unknown,
+    ): Promise<{ status: number; text: string }> => {
+      const response = await http(
+        body === undefined ? "GET" : "POST",
+        `/studio/api/${path}`,
+        advisor.cookie,
+        body,
+      );
+      return { status: response.status, text: await response.text() };
+    };
+    const search = { query: COMMON, mode: "keyword" };
+
+    it("is told in a conversation only they read, and nothing that is shared", async () => {
+      const answers = await everything();
+      for (const record of [
+        "groupNote",
+        "groupPost",
+        "publicNote",
+        "publicPost",
+      ] as const)
+        expectRecord(answers, record, "a guest's conversation");
+      expect(wordsIn(answers, WORDS.sharedNote)).toEqual([]);
+      expect(
+        await tool("system_get", { entityType: "note", id: groupNoteId }),
+      ).toContain("zephyranthes budget");
+      // Where others read along it is anyone's Public answer.
+      expectPublicOnly(
+        await everything({ actorPermissionLevel: "public" }),
+        "a guest among others",
+      );
+    });
+
+    it("is offered them no tool that writes", () => {
+      const offered = shell
+        .getMCPService()
+        .listToolsForPermissionLevel("public")
+        .map(({ tool: { name } }) => name);
+      expect(
+        ["system_create", "system_update", "system_delete"].filter((name) =>
+          offered.includes(name),
+        ),
+      ).toEqual([]);
+    });
+
+    it("is in Studio what is shared with them, whose other pages stay closed", async () => {
+      const received = (await page("shared-records")).text;
+      expectRecord(received, "groupNote", "shared-records");
+      expect(wordsIn(received, WORDS.sharedNote)).toEqual([]);
+      const found = (await page("shared-search", search)).text;
+      expectRecord(found, "groupNote", "shared-search");
+      expect(wordsIn(found, WORDS.sharedNote)).toEqual([]);
+      for (const path of [
+        "entities?type=note",
+        `entities?type=note&id=${groupNoteId}`,
+        "hierarchy?type=note",
+        "home",
+        `palette?q=${COMMON}`,
+      ])
+        expect((await page(path)).status, path).toBe(403);
+      for (const path of [
+        "types",
+        "published-records?type=note",
+        "published-records?type=post",
+      ])
+        expectPublicOnly((await page(path)).text, path);
+    });
+
+    it("ends with the next request once they leave", async () => {
+      await dismissAdvisor();
+      expectPublicOnly(await everything(), "after leaving");
+      expectPublicOnly((await page("shared-records")).text, "after leaving");
+      expectPublicOnly(
+        (await page("shared-search", search)).text,
+        "after leaving",
+      );
+    });
   });
 
   describe("on the built site", () => {

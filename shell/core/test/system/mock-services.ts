@@ -653,6 +653,20 @@ export function createMockSystemServices(
     }),
     getProfile: () => ({ name: "Test Owner" }),
     getCapacity: async () => ({ limits: [], unanswered: 0 }),
+    getReadiness: async () => ({
+      status: "ready",
+      operationalStatus: "operational",
+      checkedAt: "2026-07-30T12:00:00.000Z",
+      checks: [],
+      resources: {
+        memory: { rssBytes: 0, heapUsedBytes: 0, heapTotalBytes: 0 },
+        fileDescriptors: null,
+        processes: { total: null, zombies: null },
+        queue: null,
+        projection: { initialized: true, trackedRoots: 0, openCircuits: [] },
+        worker: { total: 0, active: 0, stale: 0, latestHeartbeatAgeMs: null },
+      },
+    }),
     getAppInfo: async () => ({
       model: "test",
       version: "1.0.0",

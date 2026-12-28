@@ -41,6 +41,7 @@ type RecordConflictRequestSchema = z.ZodObject<{
   base: z.ZodOptional<z.ZodString>;
   current: z.ZodString;
   text: z.ZodString;
+  fromBrains: z.ZodOptional<z.ZodArray<z.ZodString>>;
   targetVisibility: ConflictVisibilitySchema;
   declaredVisibility: z.ZodOptional<ConflictVisibilitySchema>;
 }>;
@@ -63,6 +64,8 @@ export const recordConflictRequestSchema: RecordConflictRequestSchema =
     current: z.string().min(1),
     /** The losing file exactly as it arrived. */
     text: z.string(),
+    /** The brains whose shared content the edit holds, beside those its header names. */
+    fromBrains: z.array(z.string()).optional(),
     /** The target's visibility now. */
     targetVisibility: visibilitySchema,
     /** The visibility the losing text names for itself, if it names one. */
@@ -124,6 +127,7 @@ type ResolveConflictRequestSchema = z.ZodObject<{
     trusted: "trusted";
     public: "public";
   }>;
+  keepHere: z.ZodOptional<z.ZodLiteral<true>>;
 }>;
 
 /**
@@ -137,18 +141,41 @@ export const resolveConflictRequestSchema: ResolveConflictRequestSchema =
     /** Who is resolving it, as the way in authenticated them. */
     userId: z.string().min(1),
     permissionLevel: z.enum(["admin", "trusted", "public"]),
+    /** The person was told that this public entry leaves the site for it. */
+    keepHere: z.literal(true).optional(),
   });
 
 export type ResolveConflictRequest = z.output<
   typeof resolveConflictRequestSchema
 >;
 
-type ResolveConflictResponseSchema = z.ZodObject<{
-  resolved: z.ZodLiteral<true>;
-}>;
+type ResolveConflictResponseSchema = z.ZodUnion<
+  [
+    z.ZodObject<{ resolved: z.ZodLiteral<true> }>,
+    z.ZodObject<{
+      resolved: z.ZodLiteral<false>;
+      fromBrains: z.ZodArray<z.ZodString>;
+    }>,
+  ]
+>;
 
+/**
+ * Not resolved where applying takes a public entry off the site: whoever asks
+ * is to be told first, of the brains it holds words of, and asks again with
+ * `keepHere`.
+ */
 export const resolveConflictResponseSchema: ResolveConflictResponseSchema =
-  z.object({ resolved: z.literal(true) });
+  z.union([
+    z.object({ resolved: z.literal(true) }),
+    z.object({
+      resolved: z.literal(false),
+      fromBrains: z.array(z.string()).min(1),
+    }),
+  ]);
+
+export type ResolveConflictResponse = z.output<
+  typeof resolveConflictResponseSchema
+>;
 
 export const resolveConflictContract: BusContract<
   ResolveConflictRequestSchema,

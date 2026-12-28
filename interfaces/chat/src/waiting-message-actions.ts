@@ -114,8 +114,8 @@ export function createWaitingMessageActions(
  * Right after a start the Matrix client knows no rooms yet, and would post
  * unencrypted into an encrypted one. Its members arrive with its settings.
  */
-async function matrixRoomSynced(
-  adapter: WaitingMessageAdapter,
+export async function matrixRoomSynced(
+  adapter: Pick<Adapter, "fetchChannelInfo" | "channelIdFromThreadId">,
   threadId: string,
   wait: (ms: number) => Promise<void>,
   [delay, ...later]: number[],

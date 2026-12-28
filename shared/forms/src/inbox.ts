@@ -149,7 +149,10 @@ export class FormInboxSource<
       // alert settling, fails the action instead of being overwritten.
       const result = await this.context.entityService.updateEntity({
         entity: { ...entity, ...this.inbox.withHandled(entity) },
-        options: { expectedContentHash: entity.contentHash },
+        options: {
+          expectedContentHash: entity.contentHash,
+          carriesNoReadContent: true,
+        },
       });
       if (result.skipped) throw this.unavailable();
     } catch {

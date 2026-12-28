@@ -59,6 +59,7 @@ type EntitiesTable = SQLiteTableWithColumns<{
     content: EntityTextColumn<"content", true>;
     contentHash: EntityTextColumn<"contentHash", true>;
     sharingKey: EntityTextColumn<"sharing_key", false>;
+    generationStub: EntityTextColumn<"generation_stub", false>;
     visibility: EntityTextColumn<
       "visibility",
       true,
@@ -69,6 +70,20 @@ type EntitiesTable = SQLiteTableWithColumns<{
     groups: SqliteJsonColumn<
       "entities",
       "groups",
+      string[],
+      false,
+      { $type: string[] }
+    >;
+    fromBrains: SqliteJsonColumn<
+      "entities",
+      "from_brains",
+      string[],
+      false,
+      { $type: string[] }
+    >;
+    quotedBrains: SqliteJsonColumn<
+      "entities",
+      "quoted_brains",
       string[],
       false,
       { $type: string[] }
@@ -106,6 +121,8 @@ export const entities: EntitiesTable = sqliteTable(
 
     // Private grant binding. NULL until sharing is prepared; not part of EntityData.
     sharingKey: text("sharing_key"),
+    // Private lifecycle evidence, never accepted from Markdown or returned in metadata.
+    generationStub: text("generation_stub"),
 
     // Visibility boundary for read/search/derivation policies
     visibility: text("visibility", {
@@ -116,6 +133,12 @@ export const entities: EntitiesTable = sqliteTable(
 
     // Names of the people groups a record is kept for. NULL when none.
     groups: text("groups", { mode: "json" }).$type<string[]>(),
+
+    // Brains whose shared content it was written from. NULL when none.
+    fromBrains: text("from_brains", { mode: "json" }).$type<string[]>(),
+    // Those of them it names only for the entry it quotes, and gives up when
+    // that entry does. Never leaves the store. NULL when none.
+    quotedBrains: text("quoted_brains", { mode: "json" }).$type<string[]>(),
 
     // Metadata from frontmatter (includes title, tags, and entity-specific fields)
     metadata: text("metadata", { mode: "json" })
@@ -139,6 +162,9 @@ export const entities: EntitiesTable = sqliteTable(
     return {
       // Composite primary key on id + entityType
       pk: primaryKey({ columns: [table.id, table.entityType] }),
+      generationStubIdx: index("entities_generation_stub_idx")
+        .on(table.generationStub)
+        .where(sql`${table.generationStub} IS NOT NULL`),
       visibilityCheck: check(
         "entities_visibility_check",
         sql`${table.visibility} IN ('public', 'shared', 'restricted')`,

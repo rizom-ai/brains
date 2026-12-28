@@ -2,6 +2,7 @@ import { contactEmailOf } from "@brains/contracts";
 import type { BrainCharacter, AnchorProfile } from "@brains/identity-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { BrainAgentConfig, BrainCallOptions } from "./agent-types";
+import { dateInstructions } from "./date-instructions";
 import { privateOffer, unseenAnswer, type SharedPlace } from "./shared-place";
 
 /** What an agent's instructions are built from, fixed when the agent is made. */
@@ -19,6 +20,7 @@ export function buildAgentInstructions(
     | "sharedPlace"
     | "isAnchor"
     | "agentContextInstructions"
+    | "userText"
   >,
 ): string {
   return buildInstructions(
@@ -31,22 +33,12 @@ export function buildAgentInstructions(
     call.isAnchor,
     undefined,
     call.sharedPlace,
+    call.userText,
   );
 }
 
 export function conversationMemorySection(context: string): string {
   return `### Retrieved Conversation Memory (CONTEXT)\n\n${context}`;
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** A UTC day as "Saturday 2026-10-31". */
-function datedWeekday(day: Date): string {
-  const weekday = day.toLocaleDateString("en-US", {
-    weekday: "long",
-    timeZone: "UTC",
-  });
-  return `${weekday} ${day.toISOString().slice(0, 10)}`;
 }
 
 /**
@@ -105,6 +97,7 @@ export function buildInstructions(
   isAnchor = false,
   now: Date = new Date(),
   sharedPlace?: SharedPlace,
+  userText?: string,
 ): string {
   const callerLevel = sharedPlace?.actorPermissionLevel ?? userPermissionLevel;
   const placeContext = placeInstructions(userPermissionLevel, sharedPlace);
@@ -120,13 +113,6 @@ export function buildInstructions(
   const anchorContext = isAnchor
     ? "The current caller is the brain's configured Anchor identity. This identity fact does not grant Admin permission; authorization comes only from the permission level above."
     : "The current caller is not the brain's configured Anchor identity. This is a definitive account-relationship fact for the current request, not an unknown or unverified state. Their permission level must not be treated as proof that they are the Anchor, owner, or profile person.";
-  // Without it the model dates "Friday" or "next week" from its training.
-  // Told only to look forward, it still read "by Friday" on a Saturday as the
-  // day before, so each weekday gets its date rather than the arithmetic.
-  const week = Array.from({ length: 7 }, (_, offset) =>
-    datedWeekday(new Date(now.getTime() + offset * DAY_MS)),
-  );
-  const today = `Today is ${week[0]} (UTC). Resolve relative dates ("Friday", "next week") from it. A bare weekday ("Friday", "by Friday") is its next date on or after today, never a past one: ${week.join(", ")}.`;
   // Visitors must answer from the site's public content, even for general questions.
   const memberLookup =
     userPermissionLevel === "public"
@@ -136,7 +122,7 @@ export function buildInstructions(
 ## Current User
 ${permissionContext}
 ${anchorContext}
-${[today, memberLookup, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
+${[dateInstructions(now, userText), memberLookup, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
 
   let profileSection = "";
   if (profile) {

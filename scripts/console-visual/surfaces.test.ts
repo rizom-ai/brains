@@ -25,11 +25,12 @@ describe("consoleSurfaces", () => {
       "dashboard-knowledge",
       "dashboard-network",
     ]);
-    expect(surfaces.slice(-4)).toEqual([
+    expect(surfaces.slice(-5)).toEqual([
       "studio-delete",
       "studio-conflict",
       "studio-invalid",
       "studio-upload",
+      "studio-other-brains",
     ]);
   });
 });
@@ -150,7 +151,7 @@ describe("planSurface", () => {
     ).toEqual(["studio-refine", "studio-refine-confirm"]);
   });
 
-  it("marks only the delete, conflict, invalid, and upload states as secondary", () => {
+  it("marks only the states of one open entry as secondary", () => {
     expect(
       consoleSurfaces().filter(
         (surface) => planSurface(surface, undefined).isStudioSecondary,
@@ -160,6 +161,7 @@ describe("planSurface", () => {
       "studio-conflict",
       "studio-invalid",
       "studio-upload",
+      "studio-other-brains",
     ]);
   });
 });
@@ -181,6 +183,7 @@ describe("isStudioAppShellSurface", () => {
       "studio-conflict",
       "studio-invalid",
       "studio-upload",
+      "studio-other-brains",
     ]);
   });
 });

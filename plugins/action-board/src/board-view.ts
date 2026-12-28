@@ -1,200 +1,48 @@
 import {
-  defineEntityCatalog,
   defineStudioWorkspace,
-  lifecycleStepsFrom,
+  workspaceAskOf,
   type OperatorRegionBlock,
   type StudioWorkspaceDefinition,
 } from "@brains/sdk/services";
-import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
-import { z } from "@brains/utils/zod";
+import type { z } from "@brains/utils/zod";
 import { truncateText } from "@brains/utils/string-utils";
-import {
-  ACTION_ITEM_ENTITY_TYPE,
-  actionItemCapturedAt,
-  actionItemParts,
-  actionItemSource,
-  actionItemStatusSchema,
-  actionItemTitle,
-  formatAge,
-  formatShortDate,
-  type ActionItemEntity,
-  type ActionItemStatus,
-} from "@brains/action-items";
+import { ACTION_ITEM_ENTITY_TYPE } from "@brains/action-items";
 import {
   ACTION_ITEM_LIFECYCLE,
   ACTION_ITEM_LIFECYCLE_INPUT,
-  LINKABLE_ID_LENGTH,
   STEP_ACTIONS,
-  blockAction,
-  cardSchema,
+  boardRead,
   createAction,
   dropAction,
-  finishAction,
-  memberSchema,
   noteAction,
+  rewordAction,
   projectAction,
+  planAction,
   takeAction,
-  openCardSchema,
-  reopenAction,
-  startAction,
-  statusLabel,
+  readInput,
   trackAction,
   type BoardAction,
-  type BoardCard,
-  type BoardMember,
-  type OpenCard,
 } from "./board-actions";
-
-import { cardProjects } from "./projects";
+import { COLUMNS, boardQuerySchema, dataSchema, listAsked } from "./board-data";
+import { boardSources, cardItem, listItem, stepItem } from "./card-rows";
+import { openCardBlocks } from "./open-card-view";
+import { assigneeField, projectField, unassignable } from "./task-form-fields";
 
 /** The board's actions, in the order the workspace declares them. */
 type BoardActions = readonly [
   ...typeof STEP_ACTIONS,
   typeof dropAction,
   typeof noteAction,
+  typeof rewordAction,
   typeof trackAction,
   typeof createAction,
   typeof projectAction,
   typeof takeAction,
+  typeof planAction,
 ];
-
-export const COLUMNS: readonly {
-  status: ActionItemStatus;
-  label: string;
-  empty: string;
-}[] = [
-  { status: "open", label: "To do", empty: "Nothing waiting to start." },
-  { status: "doing", label: "Doing", empty: "Nobody is on anything yet." },
-  { status: "blocked", label: "Blocked", empty: "Nothing is blocked." },
-  {
-    status: "done",
-    label: "Done",
-    empty: "Nothing finished in the last 14 days.",
-  },
-];
-
-/** An Inbox item a follow-up asked to track, carried in the URL. */
-const trackSchema: z.ZodObject<{
-  sourceId: z.ZodString;
-  entityType: z.ZodString;
-  entityId: z.ZodString;
-  title: z.ZodString;
-  summary: z.ZodString;
-  tracked: z.ZodBoolean;
-}> = z.object({
-  sourceId: z.string(),
-  entityType: z.string(),
-  entityId: z.string(),
-  title: z.string(),
-  summary: z.string(),
-  /** The item already has its card. */
-  tracked: z.boolean(),
-});
-
-/** The project the board is filtered to, rolled up. */
-const rollupSchema: z.ZodObject<{
-  hasBrief: z.ZodBoolean;
-  name: z.ZodString;
-  counts: z.ZodArray<
-    z.ZodObject<{
-      status: typeof actionItemStatusSchema;
-      label: z.ZodString;
-      count: z.ZodNumber;
-    }>
-  >;
-  blocked: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString }>>;
-}> = z.object({
-  name: z.string(),
-  hasBrief: z.boolean(),
-  counts: z.array(
-    z.object({
-      status: actionItemStatusSchema,
-      label: z.string(),
-      count: z.number(),
-    }),
-  ),
-  blocked: z.array(z.object({ id: z.string(), title: z.string() })),
-});
-
-const projectsSchema: z.ZodObject<{
-  multiple: z.ZodOptional<z.ZodBoolean>;
-  values: z.ZodOptional<z.ZodArray<z.ZodString>>;
-  options: z.ZodArray<
-    z.ZodObject<{ value: z.ZodString; label: z.ZodString; count: z.ZodNumber }>
-  >;
-  selected: z.ZodOptional<typeof rollupSchema>;
-}> = z.object({
-  options: z.array(
-    z.object({ value: z.string(), label: z.string(), count: z.number() }),
-  ),
-  selected: rollupSchema.optional(),
-  multiple: z.boolean().optional(),
-  values: z.array(z.string()).optional(),
-});
-
-const dataSchema: z.ZodObject<{
-  cards: z.ZodArray<typeof cardSchema>;
-  members: z.ZodArray<typeof memberSchema>;
-  you: z.ZodOptional<z.ZodString>;
-  mine: z.ZodBoolean;
-  cardVisibility: typeof contentVisibilitySchema;
-  open: z.ZodOptional<typeof openCardSchema>;
-  track: z.ZodOptional<typeof trackSchema>;
-  projects: z.ZodOptional<typeof projectsSchema>;
-}> = z.object({
-  cards: z.array(cardSchema),
-  /** Who a card can be assigned to: the brain's members. */
-  members: z.array(memberSchema),
-  /** The caller's own member id, when they are a member, for a card that is theirs. */
-  you: z.string().optional(),
-  mine: z.boolean(),
-  cardVisibility: contentVisibilitySchema,
-  open: openCardSchema.optional(),
-  track: trackSchema.optional(),
-  /** Present when the brain defines a project grouping over action items. */
-  projects: projectsSchema.optional(),
-});
-
-/** The open card lives in the URL, so a reload reopens it. */
-export const boardQuerySchema: z.ZodObject<{
-  assigned: z.ZodOptional<z.ZodString>;
-  card: z.ZodOptional<z.ZodString>;
-  project: z.ZodOptional<z.ZodString>;
-  trackSource: z.ZodOptional<z.ZodString>;
-  trackType: z.ZodOptional<z.ZodString>;
-  trackId: z.ZodOptional<z.ZodString>;
-  trackTitle: z.ZodOptional<z.ZodString>;
-  trackSummary: z.ZodOptional<z.ZodString>;
-}> = z.object({
-  assigned: z.string().optional(),
-  card: z.string().optional(),
-  project: z.string().optional(),
-  trackSource: z.string().optional(),
-  trackType: z.string().optional(),
-  trackId: z.string().optional(),
-  trackTitle: z.string().optional(),
-  trackSummary: z.string().optional(),
-});
-
-type Projects = z.output<typeof projectsSchema>;
-
-const boardSources = defineEntityCatalog({
-  id: "board-sources",
-  label: "Action items and their sources",
-});
-
-const moveResult = {
-  title: "Move",
-  fields: { status: { label: "Outcome" } },
-} as const;
-
-const noteResult = {
-  title: "Note",
-  fields: { status: { label: "Outcome" } },
-} as const;
 
 const createResult = {
-  title: "New card",
+  title: "New task",
   fields: { status: { label: "Outcome" } },
 } as const;
 
@@ -203,215 +51,93 @@ const trackResult = {
   fields: { status: { label: "Outcome" } },
 } as const;
 
-/** The project filter and, once a project is chosen, its roll-up. */
-function projectBlocks(projects: Projects): OperatorRegionBlock<BoardAction>[] {
-  const selected = projects.selected;
-  return [
-    {
-      type: "query",
-      id: "board-projects",
-      controls: [
-        {
-          key: "project",
-          label: "Project",
-          allLabel: "All projects",
-          ...(selected ? { value: selected.name } : {}),
-          options: projects.options,
-        },
-      ],
-    },
-    ...(selected
+/** What the page can be narrowed to, and the way to a chosen project's page. */
+function filterBlocks({
+  list,
+  projects,
+}: Pick<
+  z.output<typeof dataSchema>,
+  "list" | "projects"
+>): OperatorRegionBlock<BoardAction>[] {
+  const selected = projects?.selected;
+  const controls = [
+    ...(list
       ? [
           {
-            type: "card" as const,
-            id: "project-rollup",
-            label: selected.name,
-            presentation: "section" as const,
-            blocks: [
-              ...(selected.hasBrief
-                ? [
-                    {
-                      type: "links" as const,
-                      id: "project-page",
-                      items: [
-                        {
-                          label: "Open the project",
-                          target: {
-                            launch: {
-                              target: "project" as const,
-                              value: selected.name,
-                            },
-                          },
-                        },
-                      ],
-                    },
-                  ]
-                : []),
+            key: "status",
+            label: "Status",
+            allLabel: "Any status",
+            ...(list.status ? { value: list.status } : {}),
+            options: ACTION_ITEM_LIFECYCLE.states.map(({ id, label }) => ({
+              value: id,
+              label,
+            })),
+          },
+        ]
+      : []),
+    // A project's own tab is that project's: there is nothing to choose.
+    ...(projects && !selected?.inside
+      ? [
+          {
+            key: "project",
+            label: "Project",
+            allLabel: "All projects",
+            ...(selected ? { value: selected.name } : {}),
+            options: projects.options,
+          },
+        ]
+      : []),
+    ...(list
+      ? [
+          {
+            key: "sort",
+            label: "Order",
+            allLabel: "Last changed",
+            allFirst: true,
+            ...(list.sort ? { value: list.sort } : {}),
+            options: [{ value: "due", label: "Due first" }],
+          },
+        ]
+      : []),
+  ];
+  return [
+    ...(controls.length > 0
+      ? [
+          {
+            type: "query" as const,
+            id: "board-filters",
+            ...(list
+              ? {
+                  search: {
+                    key: "q",
+                    label: "Find a task",
+                    ...(list.q ? { value: list.q } : {}),
+                  },
+                }
+              : {}),
+            controls,
+          },
+        ]
+      : []),
+    ...(selected?.hasBrief && !selected.inside
+      ? [
+          {
+            type: "links" as const,
+            id: "project-page",
+            items: [
               {
-                type: "stats" as const,
-                id: "project-counts",
-                items: selected.counts.map(({ status, label, count }) => ({
-                  label,
-                  value: count,
-                  ...(status === "blocked" && count > 0
-                    ? { tone: "warn" as const }
-                    : {}),
-                })),
-              },
-              {
-                type: "list" as const,
-                id: "project-blocked",
-                presentation: "attention" as const,
-                empty: "Nothing in this project is blocked.",
-                items: selected.blocked.map((card) => ({
-                  id: card.id,
-                  title: card.title,
-                })),
+                label: "Open the project",
+                target: {
+                  launch: {
+                    target: "project" as const,
+                    value: selected.name,
+                  },
+                },
               },
             ],
           },
         ]
       : []),
-  ];
-}
-
-function projectField(values?: string[]):
-  | { label: string; control: "text" }
-  | {
-      label: string;
-      control: "select";
-      options: { label: string; value: string }[];
-    } {
-  // Above the form option bound use exact entry, still checked at write time.
-  return values &&
-    values.length <= 100 &&
-    values.every((value) => value.length <= 160 && value.trim() === value)
-    ? {
-        label: "Project",
-        control: "select" as const,
-        options: values.map((value) => ({ value, label: value })),
-      }
-    : { label: "Project", control: "text" as const };
-}
-
-function openCardBlocks(
-  card: OpenCard,
-  projects?: z.output<typeof projectsSchema>,
-): OperatorRegionBlock<BoardAction>[] {
-  return [
-    ...(card.text
-      ? [{ type: "text" as const, id: "card-text", text: card.text }]
-      : []),
-    {
-      type: "key-values",
-      id: "card-facts",
-      items: [
-        { label: "Status", value: statusLabel(card.status) },
-        ...(card.projects?.length
-          ? [
-              {
-                label: "Projects",
-                value: truncateText(card.projects.join(", "), 500),
-              },
-            ]
-          : []),
-        ...(card.assignees.length > 0
-          ? [{ label: "Assigned to", value: card.assignees.join(", ") }]
-          : []),
-        ...(card.requesters.length > 0
-          ? [{ label: "Requested by", value: card.requesters.join(", ") }]
-          : []),
-        ...(card.dueDate
-          ? [{ label: "Due", value: formatShortDate(card.dueDate) }]
-          : []),
-        { label: "From", value: card.channel },
-      ],
-    },
-    ...(card.notes
-      ? [
-          {
-            type: "text" as const,
-            id: "card-notes",
-            label: "Notes",
-            // Stored as a Markdown list; a text panel shows each note as a line.
-            text: card.notes.replace(/^[-*]\s+/gm, ""),
-          },
-        ]
-      : []),
-    ...(projects?.selected &&
-    card.status === "open" &&
-    !card.assignees.length &&
-    card.projects?.includes(projects.selected.name)
-      ? [
-          {
-            type: "action" as const,
-            id: "take-card",
-            action: takeAction,
-            label: "Take",
-            input: { id: card.id, project: projects.selected.name },
-            result: { ...noteResult, title: "Take" },
-          },
-        ]
-      : []),
-    {
-      type: "actions",
-      id: "card-moves",
-      // In the open card a move is a button; dropping belongs to the board.
-      items: cardMoves(card.id, card.status).map((move) => {
-        if (!("dropTarget" in move)) return move;
-        const { dropTarget: _drop, ...button } = move;
-        return button;
-      }),
-    },
-    ...(cardLinks(card.id, card.source).length > 0
-      ? [
-          {
-            type: "links" as const,
-            id: "card-links",
-            items: cardLinks(card.id, card.source),
-          },
-        ]
-      : []),
-    ...(projects
-      ? [
-          ...(card.projects ?? []).slice(0, 10),
-          ...(projects.multiple === false && card.projects?.length ? [] : [""]),
-        ].map((previousProject, index) => ({
-          type: "action" as const,
-          id: `card-project-${index}`,
-          action: projectAction,
-          label: previousProject
-            ? truncateText(`Change ${previousProject}`, 160)
-            : "Add project",
-          input: { id: card.id, revision: card.revision, previousProject },
-          form: {
-            presentation: "disclosure" as const,
-            submitLabel: "Save project",
-            fields: {
-              project: {
-                ...projectField(projects.values),
-                label: previousProject
-                  ? "Replace with (leave blank to remove)"
-                  : "Project",
-              },
-            },
-          },
-          result: { ...noteResult, title: "Project" },
-        }))
-      : []),
-    {
-      type: "action",
-      id: "card-note",
-      action: noteAction,
-      label: "Add a note",
-      input: { id: card.id },
-      form: {
-        presentation: "inline",
-        submitLabel: "Add note",
-        fields: { text: { label: "Note", control: "text" } },
-      },
-      result: noteResult,
-    },
   ];
 }
 
@@ -422,8 +148,10 @@ export const boardWorkspace: StudioWorkspaceDefinition<
   typeof boardQuerySchema
 > = defineStudioWorkspace({
   id: "board",
-  label: "Board",
-  description: "The team's action items, by where they stand.",
+  label: "Tasks",
+  // What the page was called, and what people call one like it.
+  keywords: ["Board", "Kanban", "Cards", "Action items", "To do"],
+  description: "What has to be done, and who does it.",
   priority: 15,
   permission: "trusted",
   section: "home",
@@ -434,371 +162,256 @@ export const boardWorkspace: StudioWorkspaceDefinition<
     ...STEP_ACTIONS,
     dropAction,
     noteAction,
+    rewordAction,
     trackAction,
     createAction,
     projectAction,
     takeAction,
+    planAction,
   ],
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
+  opens: {
+    entityType: ACTION_ITEM_ENTITY_TYPE,
+    queryKey: "card",
+    projectBoard: true,
+    // Every task is in the page's own list, so the Library keeps none.
+    list: { view: "list" },
+  },
+  ask: workspaceAskOf(
+    boardRead,
+    (query) => {
+      const asked = query.get(boardQuerySchema);
+      const { assigned, project } = asked;
+      const narrowed = listAsked(asked);
+      return {
+        ...(narrowed && { view: "list" as const, ...narrowed }),
+        ...(asked.projectKey && { projectKey: asked.projectKey }),
+        assigned: assigned === "me" ? assigned : undefined,
+        project: readInput.shape.project.catch(undefined).parse(project),
+      };
+    },
+    { presents: true },
+  ),
   // The agent reads and works the Board through action-board_list and _act.
   agent: false,
-  view: ({ data }) => ({
-    title: "Board",
-    description: "Action items from the team's conversations.",
-    ...(data.you
-      ? {
-          headQuery: {
-            key: "assigned",
-            label: "Assignment",
-            allLabel: "Everyone",
-            allFirst: true,
-            ...(data.mine ? { value: "me" } : {}),
-            options: [{ value: "me", label: "Assigned to me" }],
-          },
-        }
-      : {}),
-    // The board's one primary action, in the head as every page has it.
-    primaryAction: {
-      action: createAction,
-      label: data.projects?.selected
-        ? truncateText(`New card in ${data.projects.selected.name}`, 160)
-        : "New card",
-      input: {
-        ...(!data.projects || data.projects.selected
-          ? { project: data.projects?.selected?.name ?? "" }
-          : {}),
-        ...unassignable(data.members),
-        expectedVisibility: data.cardVisibility,
-        sourceNoteId: "",
-        sourceNoteHash: "",
-        sourceDecisionId: "",
-        sourceDecisionHash: "",
+  view: ({ data }) => {
+    const selected = data.projects?.selected?.name;
+    return {
+      title: "Tasks",
+      description: "What has to be done, and who does it.",
+      viewQuery: {
+        key: "view",
+        label: "View",
+        allLabel: "Board",
+        allFirst: true,
+        ...(data.list ? { value: "list" } : {}),
+        options: [{ value: "list", label: "List" }],
       },
-      form: {
-        presentation: "disclosure" as const,
-        submitLabel: "Add to To do",
-        fields: {
-          title: { label: "Title", control: "text" as const },
-          text: { label: "Details", control: "textarea" as const },
-          ...assigneeField(data.members),
-          ...(data.projects && !data.projects.selected
-            ? { project: projectField(data.projects.values) }
+      ...(data.you
+        ? {
+            headQuery: {
+              key: "assigned",
+              label: "Assignment",
+              allLabel: "Everyone",
+              allFirst: true,
+              ...(data.mine ? { value: "me" } : {}),
+              options: [{ value: "me", label: "Assigned to me" }],
+            },
+          }
+        : {}),
+      // The board's one primary action, in the head as every page has it.
+      primaryAction: {
+        action: createAction,
+        // Inside a project the page says already where the card goes.
+        label:
+          data.projects?.selected && !data.projects.selected.inside
+            ? truncateText(`New task in ${data.projects.selected.name}`, 160)
+            : "New task",
+        input: {
+          ...(!data.projects || data.projects.selected
+            ? { project: data.projects?.selected?.name ?? "" }
             : {}),
-          dueDate: { label: "Due", control: "date" as const },
+          ...unassignable(data.members),
+          expectedVisibility: data.cardVisibility,
+          sourceNoteId: "",
+          sourceNoteHash: "",
+          sourceDecisionId: "",
+          sourceDecisionHash: "",
         },
+        form: {
+          presentation: "disclosure" as const,
+          submitLabel: "Add to To do",
+          fields: {
+            title: { label: "Title", control: "text" as const },
+            text: { label: "Details", control: "textarea" as const },
+            ...assigneeField(data.members),
+            ...(data.projects && !data.projects.selected
+              ? { project: projectField(data.projects.values) }
+              : {}),
+            dueDate: { label: "Due", control: "date" as const },
+          },
+        },
+        result: createResult,
       },
-      result: createResult,
-    },
-    blocks: [
-      ...(data.projects ? projectBlocks(data.projects) : []),
-      ...(data.track
-        ? [
-            {
-              type: "card" as const,
-              id: "track",
-              label: "Track as action item",
-              presentation: "feature" as const,
-              blocks: data.track.tracked
-                ? [
-                    {
-                      type: "text" as const,
-                      id: "track-done",
-                      text: "This Inbox item is on the board.",
-                    },
-                  ]
-                : [
-                    {
-                      type: "text" as const,
-                      id: "track-source",
-                      text: `From the Inbox: ${data.track.title}`,
-                    },
-                    {
-                      type: "action" as const,
-                      id: "track-form",
-                      action: trackAction,
-                      label: "Track on the board",
-                      input: {
-                        ...unassignable(data.members),
-                        sourceId: data.track.sourceId,
-                        entityType: data.track.entityType,
-                        entityId: data.track.entityId,
-                        title: data.track.title,
-                        text: data.track.summary,
+      blocks: [
+        ...filterBlocks(data),
+        ...(data.track
+          ? [
+              {
+                type: "card" as const,
+                id: "track",
+                label: "Track as a task",
+                presentation: "feature" as const,
+                blocks: data.track.tracked
+                  ? [
+                      {
+                        type: "text" as const,
+                        id: "track-done",
+                        text: "This Inbox item is in Tasks.",
                       },
-                      form: {
-                        presentation: "inline" as const,
-                        submitLabel: "Track on the board",
-                        fields: {
-                          title: { label: "Title", control: "text" as const },
-                          text: {
-                            label: "Details",
-                            control: "textarea" as const,
-                          },
-                          ...assigneeField(data.members),
+                    ]
+                  : [
+                      {
+                        type: "text" as const,
+                        id: "track-source",
+                        text:
+                          data.cardVisibility === "restricted"
+                            ? "Only admins can read this task."
+                            : data.cardVisibility === "shared"
+                              ? "Trusted readers can see this task. Remove private details first."
+                              : "Everyone can read this task. Remove private details first.",
+                      },
+                      {
+                        type: "action" as const,
+                        id: "track-form",
+                        action: trackAction,
+                        label: "Add to Tasks",
+                        input: {
+                          ...unassignable(data.members),
+                          sourceId: data.track.sourceId,
+                          entityType: data.track.entityType,
+                          entityId: data.track.entityId,
+                          title: data.track.title,
+                          text: data.track.summary,
                         },
+                        form: {
+                          presentation: "inline" as const,
+                          submitLabel:
+                            data.cardVisibility === "restricted"
+                              ? "Add to Tasks"
+                              : data.cardVisibility === "shared"
+                                ? "Create shared task"
+                                : "Create public task",
+                          fields: {
+                            title: { label: "Title", control: "text" as const },
+                            text: {
+                              label: "Details",
+                              control: "textarea" as const,
+                            },
+                            ...assigneeField(data.members),
+                          },
+                        },
+                        result: trackResult,
                       },
-                      result: trackResult,
-                    },
-                  ],
-            },
-          ]
-        : []),
-      {
-        type: "detail",
-        id: "board-detail",
-        queryKey: "card",
-        empty: "Select a card to read it.",
-        master: {
-          type: "matrix",
-          id: "board",
-          columns: 4,
-          cells: COLUMNS.map((column) => ({
-            id: column.status,
-            label: column.label,
-            ...(column.status === "blocked" ? { tone: "warn" as const } : {}),
-            empty: column.empty,
-            items: data.cards
-              .filter((card) => card.status === column.status)
-              .map(cardItem),
-          })),
-        },
-        ...(data.open
-          ? {
-              open: {
-                forId: data.open.id,
-                title: data.open.title,
-                // The card is a record of its own: Studio offers Share on it.
-                record: { entityType: "action-item", id: data.open.id },
-                blocks: openCardBlocks(data.open, data.projects),
+                    ],
               },
-            }
-          : {}),
-      },
-    ],
-  }),
-});
-
-/** The Assign to choice, among the brain's members; none when it has none. */
-function assigneeField(members: readonly BoardMember[]): {
-  assigneeId?: {
-    label: string;
-    control: "select";
-    options: { value: string; label: string }[];
-  };
-} {
-  if (members.length === 0) return {};
-  return {
-    assigneeId: {
-      label: "Assign to",
-      control: "select",
-      options: members.map((member) => ({
-        value: member.id,
-        label: member.name,
-      })),
-    },
-  };
-}
-
-/**
- * With no members to choose from, the form offers no Assign to, so the action
- * input carries the empty choice instead: Studio needs every input field
- * either on the form or bound.
- */
-function unassignable(members: readonly BoardMember[]): {
-  assigneeId?: string;
-} {
-  return members.length === 0 ? { assigneeId: "" } : {};
-}
-
-interface CardLink {
-  label: string;
-  target: { catalog: typeof boardSources; entityType: string; id: string };
-}
-
-/** A move a card offers; dropping it on that column takes the same step. */
-interface CardMoveOf<TAction> {
-  action: TAction;
-  label: string;
-  input: { entityType: string; entityId: string; from: ActionItemStatus };
-  result: typeof moveResult;
-  dropTarget?: ActionItemStatus;
-}
-
-type CardMove =
-  | CardMoveOf<typeof startAction>
-  | CardMoveOf<typeof blockAction>
-  | CardMoveOf<typeof finishAction>
-  | CardMoveOf<typeof reopenAction>
-  | CardMoveOf<typeof dropAction>;
-
-/** Where a card leads: its editor, and the entity it came from. */
-function cardLinks(id: string, source: BoardCard["source"]): CardLink[] {
-  return [
-    ...(id.length <= LINKABLE_ID_LENGTH
-      ? [
-          {
-            label: "Open in editor",
-            target: {
-              catalog: boardSources,
-              entityType: ACTION_ITEM_ENTITY_TYPE,
-              id,
-            },
-          },
-        ]
-      : []),
-    ...(source && source.id.length <= LINKABLE_ID_LENGTH
-      ? [
-          {
-            label: source.label,
-            target: {
-              catalog: boardSources,
-              entityType: source.entityType,
-              id: source.id,
-            },
-          },
-        ]
-      : []),
-  ];
-}
-
-/** The steps open from the card's column, as the lifecycle declares them. */
-function cardMoves(id: string, status: ActionItemStatus): CardMove[] {
-  const input = {
-    entityType: ACTION_ITEM_ENTITY_TYPE,
-    entityId: id,
-    from: status,
-  };
-  return lifecycleStepsFrom(ACTION_ITEM_LIFECYCLE, status).flatMap(
-    (step): CardMove[] => {
-      const label = step.label;
-      const to = actionItemStatusSchema.safeParse(step.to);
-      if (!to.success) return [];
-      const move = { label, input, result: moveResult, dropTarget: to.data };
-      switch (step.action) {
-        case startAction.name:
-          return [{ ...move, action: startAction }];
-        case blockAction.name:
-          return [{ ...move, action: blockAction }];
-        case finishAction.name:
-          return [{ ...move, action: finishAction }];
-        case reopenAction.name:
-          return [{ ...move, action: reopenAction }];
-        // Dropping takes a card off the board, not onto a column.
-        case dropAction.name:
-          return [{ action: dropAction, label, input, result: moveResult }];
-        default:
-          return [];
-      }
-    },
-  );
-}
-
-function cardItem(card: BoardCard): {
-  id: string;
-  title: string;
-  metadata: string[];
-  link: { detail: { itemId: string } };
-  actionsLabel: string;
-  links: CardLink[];
-  actions: CardMove[];
-} {
-  return {
-    id: card.id,
-    title: card.title,
-    metadata: [
-      ...(card.projects && card.projects.length > 9
-        ? [`+${card.projects.length - 9} more projects`]
-        : []),
-      ...card.assignees,
-      card.dueDate ? `due ${formatShortDate(card.dueDate)}` : "",
-      card.age,
-      card.place,
-    ].filter((segment) => segment.length > 0),
-    ...(card.overdue || card.projects?.length
-      ? {
-          badges: [
-            ...(card.overdue ? [{ label: "Overdue", tone: "warn" }] : []),
-            ...(card.projects ?? []).slice(0, 9).map((label) => ({ label })),
-          ],
-        }
-      : {}),
-    link: { detail: { itemId: card.id } },
-    links: cardLinks(card.id, card.source),
-    actionsLabel: "Move",
-    actions: cardMoves(card.id, card.status),
-  };
-}
-
-/** Still to do or under way, and its due date has passed (UTC days). */
-function isOverdue(entity: ActionItemEntity, now: Date): boolean {
-  const due = entity.metadata.dueDate;
-  const finished =
-    entity.metadata.status === "done" || entity.metadata.status === "dropped";
-  return !!due && !finished && due < now.toISOString().slice(0, 10);
-}
-
-export function toCard(
-  entity: ActionItemEntity,
-  now: Date,
-  field?: string,
-): BoardCard {
-  const source = actionItemSource(entity);
-  return {
-    ...(field ? { projects: cardProjects(entity, field) } : {}),
-    id: entity.id,
-    title: actionItemTitle(entity),
-    status: entity.metadata.status,
-    assignees: (entity.metadata.assignedTo ?? []).map(
-      (assignee) => assignee.name,
-    ),
-    ...(entity.metadata.dueDate ? { dueDate: entity.metadata.dueDate } : {}),
-    overdue: isOverdue(entity, now),
-    age: formatAge(actionItemCapturedAt(entity), now),
-    place: source.place,
-    ...(source.link
-      ? {
-          source: {
-            label: source.link.label,
-            entityType: source.link.entityType,
-            id: source.link.entityId,
-          },
-        }
-      : {}),
-  };
-}
-
-export function toOpenCard(entity: ActionItemEntity, field?: string): OpenCard {
-  const { text, notes } = actionItemParts(entity.content);
-  return {
-    ...(field ? { projects: cardProjects(entity, field) } : {}),
-    id: entity.id,
-    revision: entity.contentHash,
-    title: actionItemTitle(entity),
-    ...(text.length > 0 && text !== actionItemTitle(entity) ? { text } : {}),
-    status: entity.metadata.status,
-    assignees: (entity.metadata.assignedTo ?? []).map(
-      (assignee) => assignee.name,
-    ),
-    requesters: (entity.metadata.requestedBy ?? []).flatMap((requester) =>
-      requester.name ? [requester.name] : [],
-    ),
-    ...(entity.metadata.dueDate ? { dueDate: entity.metadata.dueDate } : {}),
-    channel: actionItemSource(entity).place,
-    ...(notes ? { notes } : {}),
-    ...cardSource(entity),
-  };
-}
-
-/** The entity a card came from, for its open view's links. */
-function cardSource(entity: ActionItemEntity): Pick<OpenCard, "source"> {
-  const link = actionItemSource(entity).link;
-  return link
-    ? {
-        source: {
-          label: link.label,
-          entityType: link.entityType,
-          id: link.entityId,
+            ]
+          : []),
+        {
+          type: "detail",
+          id: "board-detail",
+          queryKey: "card",
+          empty: "Select a task to read it.",
+          master: data.list
+            ? {
+                type: "list",
+                id: "board-list",
+                empty:
+                  (data.list.q ?? data.list.status)
+                    ? "No task like that."
+                    : "No tasks yet.",
+                items: data.rows.map((row) => listItem(row, selected)),
+              }
+            : {
+                type: "matrix",
+                id: "board",
+                columns: 4,
+                cells: COLUMNS.map((column, index) => {
+                  const items = data.rows.filter(
+                    (row) => row.status === column.status,
+                  );
+                  const count = data.counts[index] ?? items.length;
+                  return {
+                    id: column.status,
+                    label: column.label,
+                    ...(column.status === "blocked"
+                      ? { tone: "warn" as const }
+                      : {}),
+                    count,
+                    empty: column.empty,
+                    items: items.map((row) =>
+                      "entry" in row
+                        ? stepItem(row, selected)
+                        : cardItem(row, selected),
+                    ),
+                    ...(count > items.length
+                      ? {
+                          more: {
+                            label: `All ${count} tasks`,
+                            target: {
+                              query: { view: "list", status: column.status },
+                            },
+                          },
+                        }
+                      : {}),
+                  };
+                }),
+              },
+          ...(data.open
+            ? {
+                open: {
+                  forId: data.open.id,
+                  title: data.open.title,
+                  // The card is a record of its own: Studio offers Share on it.
+                  record: { entityType: "action-item", id: data.open.id },
+                  blocks: openCardBlocks(
+                    data.open,
+                    data.canTake,
+                    data.projects,
+                  ),
+                },
+              }
+            : data.gone
+              ? {
+                  open: {
+                    forId: data.gone,
+                    title: "Not here",
+                    blocks: [
+                      {
+                        type: "text",
+                        id: "card-gone",
+                        text: "This task is not here, or it is not yours to read.",
+                      },
+                    ],
+                  },
+                }
+              : {}),
         },
-      }
-    : {};
-}
+        ...(data.list && data.list.total > data.list.limit
+          ? [
+              {
+                type: "query" as const,
+                id: "board-pages",
+                controls: [],
+                pagination: {
+                  offset: data.list.offset,
+                  limit: data.list.limit,
+                  total: data.list.total,
+                },
+              },
+            ]
+          : []),
+      ],
+    };
+  },
+});

@@ -49,7 +49,7 @@ describe("the generate-from-sources contract", () => {
     services.entityRegistry.getEntityTypeConfig = (
       type: string,
     ): EntityTypeConfig =>
-      type === "refined-note" ? { consumesSources: ["note"] } : {};
+      type === "refined-note" ? { supersedesSources: ["note"] } : {};
     unsubscribe = registerSystemCapabilities(
       services,
       createMockMCPService(),
@@ -89,11 +89,109 @@ describe("the generate-from-sources contract", () => {
     expect(answer).toMatchObject({
       status: "confirm",
       summary:
-        'Generate refined-note from "Loose thought" and "Second thought"? They will be removed.',
-      preview: expect.stringContaining("Removes: note/second-thought"),
+        'Generate refined-note from "Loose thought" and "Second thought"? They will be kept as history and hidden from normal search.',
+      preview: expect.stringContaining("Keeps as history: note/second-thought"),
     });
     expect(services.getLastEnqueuedJob()).toBeUndefined();
   });
+
+  it("refuses to refine a frozen source before allocating a stub", async () => {
+    services.addEntities([{ ...note("sent", "Sent"), frozen: true }]);
+    expect(
+      await ask({ source: { entityType: "note", entityIds: ["sent"] } }),
+    ).toMatchObject({
+      status: "refused",
+      error: expect.stringContaining("is frozen"),
+    });
+    expect(services.getLastEnqueuedJob()).toBeUndefined();
+  });
+
+  it("refuses a historical source before allocating a stub", async () => {
+    services.addEntities([
+      { ...note("old", "Old"), metadata: { title: "Old", superseded: true } },
+    ]);
+    expect(
+      await ask({ source: { entityType: "note", entityIds: ["old"] } }),
+    ).toMatchObject({
+      status: "refused",
+      error: expect.stringContaining("already superseded"),
+    });
+    expect(services.getLastEnqueuedJob()).toBeUndefined();
+  });
+
+  it("does not let a Studio retry replace a failed entry without the store's private proof", async () => {
+    const existing = {
+      ...note("loose-thought", "Old"),
+      entityType: "refined-note",
+      metadata: { status: "failed" },
+    };
+    const get = services.entityService.getEntity.bind(services.entityService);
+    const request = { prompt: "Shorter" };
+    const asked = await ask(request);
+    if (asked.status !== "confirm") throw new Error("No confirmation");
+    Object.assign(services.entityService, {
+      getEntity: async (query: { entityType: string; id: string }) =>
+        query.entityType === "refined-note" ? existing : get(query),
+    });
+    const result = await ask({ ...request, approval: asked.approval });
+    expect(result.status).toBe("refused");
+    expect(services.getLastEnqueuedJob()).toBeUndefined();
+  });
+
+  it.each(["current", "stale", "missing"] as const)(
+    "only queues a retry against the exact reviewed allocation (%s)",
+    async (state) => {
+      const id = "loose-thought";
+      const failed = {
+        ...note(id, "Attempt"),
+        entityType: "refined-note",
+        metadata: { status: "failed" },
+      };
+      const get = services.entityService.getEntity.bind(services.entityService);
+      const deletes: unknown[] = [];
+      Object.assign(services.entityService, {
+        getEntity: async (query: Parameters<typeof get>[0]) =>
+          query.entityType === "refined-note"
+            ? state === "missing"
+              ? null
+              : failed
+            : get(query),
+        reviewArtifact: async () => ({
+          kind: "failed",
+          entity: failed,
+          failedAt: 100,
+          proof: "current",
+          revision: "revision",
+        }),
+        deleteEntity: async (request: unknown) => {
+          deletes.push(request);
+          return true;
+        },
+      });
+      const request = {
+        prompt: "Shorter",
+        reviewedFailure: { id, proof: state },
+      };
+      const asked = await ask(request);
+      if (asked.status !== "confirm") throw new Error("No confirmation");
+      expect(deletes).toEqual([]);
+      const result = await ask({ ...request, approval: asked.approval });
+      if (state === "current") {
+        expect(result.status).toBe("queued");
+        expect(deletes).toMatchObject([
+          {
+            entityType: "refined-note",
+            id,
+            options: { reviewedStub: "current" },
+          },
+        ]);
+      } else {
+        expect(result.status).toBe("refused");
+        expect(deletes).toEqual([]);
+        expect(services.getLastEnqueuedJob()).toBeUndefined();
+      }
+    },
+  );
 
   it("queues the generation once the approval is sent back", async () => {
     const asked = await ask({ prompt: "Focus on the budget" });
@@ -185,13 +283,13 @@ describe("the generate-from-sources contract", () => {
   it("answers the tool's refusal as the caller named in the request", async () => {
     unsubscribe();
     start(
-      new PermissionService({ entityActions: { note: { delete: "admin" } } }),
+      new PermissionService({ entityActions: { note: { update: "admin" } } }),
     );
 
     expect(await ask({}, "trusted")).toEqual({
       status: "refused",
       error:
-        "Deleting `note` requires Admin permission; your current permission is Trusted.",
+        "Updating `note` requires Admin permission; your current permission is Trusted.",
     });
   });
 

@@ -111,6 +111,9 @@ type AppConfigSchemaOutput = Omit<
   "plugins" | "deployment" | "spaces"
 >;
 
+/** The entity types brain.yaml names, by the permission setting naming them. */
+export type PermissionEntityTypes = Record<string, string[]>;
+
 interface AppConfigExtensions {
   plugins?: Plugin[];
   // Advanced: Pass through any Shell config for testing/advanced use cases
@@ -119,6 +122,8 @@ interface AppConfigExtensions {
   cliConfig?: CLIConfig;
   // Permissions - centralized permission configuration
   permissions?: PermissionConfig;
+  // The entity types brain.yaml itself sets permissions for, checked at boot
+  permissionEntityTypes?: PermissionEntityTypes;
   // Shared conversation spaces for this brain/team
   spaces?: string[];
 }

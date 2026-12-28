@@ -3,7 +3,9 @@
 -- passage marked in the note. A thread is opened on a visual selection, and
 -- answered, resolved, attached to other words or removed from the list. The
 -- brain keeps a passage by its words, so it is found again after the note
--- changed, and listed as lost when its words are gone.
+-- changed, and listed as lost when its words are gone. What the brain
+-- suggests as a thread, from what people said in a conversation, is listed
+-- above the threads, to be added to the comments or dismissed.
 
 local brain = require("rizom-brain")
 
@@ -14,10 +16,14 @@ local list = {
   window = nil,
   -- The buffer of the note whose threads are listed.
   note = nil,
-  -- The thread on each line of the list.
+  -- The thread, or the suggestion, on each line of the list.
   rows = {},
   -- The mark on each thread's passage in the note, by the thread's id.
   marks = {},
+  -- What the brain suggests as threads, as last read.
+  proposals = {},
+  -- The suggestion last gone to: its passage shows in the note.
+  looked = nil,
   group = nil,
   asked = 0,
 }
@@ -27,7 +33,7 @@ local namespace = vim.api.nvim_create_namespace("rizom_brain_comments")
 -- How much of a passage a thread is headed with.
 local QUOTE_LENGTH = 140
 
-local KEYS = "<CR> go to the passage · r reply · x resolve or reopen · a attach to the last selection · D remove · q close"
+local KEYS = "<CR> go to the passage · r reply · x resolve or reopen · a attach to the last selection · D remove · + add a suggestion to the comments · - dismiss a suggestion · q close"
 
 --- The highlight of a passage with an open thread: a theme can set its own.
 local function set_highlight()
@@ -84,6 +90,16 @@ local function clear_marks()
   list.marks = {}
 end
 
+--- The highlight of a passage: an open thread's shows, and of what the
+--- brain suggests only the one last gone to.
+local function highlight_of(thread)
+  local shows = not thread.resolved
+  if thread.proposed then
+    shows = thread.id == list.looked
+  end
+  return shows and "RizomBrainComment" or nil
+end
+
 --- Mark each passage found in the note, the open threads' so it shows. A
 --- mark moves with what is typed around it.
 local function mark(threads)
@@ -94,8 +110,26 @@ local function mark(threads)
       list.marks[thread.id] = vim.api.nvim_buf_set_extmark(list.note, namespace, at.line - 1, at.col, {
         end_row = at.endLine - 1,
         end_col = at.endCol,
-        hl_group = not thread.resolved and "RizomBrainComment" or nil,
+        hl_group = highlight_of(thread),
         -- The note may have changed since it was told: never an error.
+        strict = false,
+      })
+    end
+  end
+end
+
+--- Show the passage of one suggestion in the note, and of no other.
+local function look(proposal)
+  list.looked = proposal.id
+  for _, other in ipairs(list.proposals) do
+    local id = list.marks[other.id]
+    local at = id and vim.api.nvim_buf_get_extmark_by_id(list.note, namespace, id, { details = true }) or {}
+    if at[1] then
+      vim.api.nvim_buf_set_extmark(list.note, namespace, at[1], at[2], {
+        id = id,
+        end_row = at[3].end_row,
+        end_col = at[3].end_col,
+        hl_group = highlight_of(other),
         strict = false,
       })
     end
@@ -117,15 +151,40 @@ local function heading()
   return { "# Comments on " .. vim.fs.basename(vim.api.nvim_buf_get_name(list.note)), KEYS, "" }
 end
 
---- The threads as the list shows them: the open ones as they come, the
---- resolved ones under a heading of their own.
-local function lines_of(threads)
+--- Where a suggested thread's remarks were said, as one line.
+local function source_of(proposal)
+  local place = proposal.proposed.place
+  return place and ("From the conversation in " .. place) or "From a conversation"
+end
+
+--- The threads as the list shows them: what the brain suggests first, under
+--- a heading of its own, then the open ones as they come, the resolved ones
+--- under a heading of their own.
+local function lines_of(threads, proposals)
   local lines, rows = heading(), {}
   local function add(text, thread)
     table.insert(lines, text)
     rows[#lines] = thread
   end
-  if #threads == 0 then
+  local function add_remarks(thread)
+    for _, remark in ipairs(thread.remarks) do
+      add(remark.name .. " · " .. time_of(remark.at), thread)
+      for _, said in ipairs(vim.split(remark.text, "\n", { plain = true })) do
+        add("  " .. said, thread)
+      end
+    end
+  end
+  if #proposals > 0 then
+    add("## Suggested from conversations")
+    add("")
+    for _, proposal in ipairs(proposals) do
+      add("_" .. source_of(proposal) .. "_", proposal)
+      add(quote_line(proposal.passage), proposal)
+      add_remarks(proposal)
+      add("")
+    end
+  end
+  if #threads == 0 and #proposals == 0 then
     add("No comments yet. Select words in the note and run :'<,'>Brain comment to say something about them.")
   end
   local resolved = #vim.tbl_filter(function(thread)
@@ -142,12 +201,7 @@ local function lines_of(threads)
     if not thread.at and not thread.resolved then
       add("_These words are no longer in the note. Select the words this is about now, then press a here._", thread)
     end
-    for _, remark in ipairs(thread.remarks) do
-      add(remark.name .. " · " .. time_of(remark.at), thread)
-      for _, said in ipairs(vim.split(remark.text, "\n", { plain = true })) do
-        add("  " .. said, thread)
-      end
-    end
+    add_remarks(thread)
     if thread.resolved then
       add("_Resolved by " .. thread.resolved.name .. " · " .. time_of(thread.resolved.at) .. "_", thread)
     end
@@ -164,17 +218,19 @@ local function refresh()
   -- Only the latest answer is shown.
   list.asked = list.asked + 1
   local this = list.asked
-  brain.comments(list.note, function(threads, why)
+  brain.comments(list.note, function(threads, why, proposals)
     if this ~= list.asked or not (list.note and vim.api.nvim_buf_is_valid(list.note)) then
       return
     end
     if not threads then
       clear_marks()
+      list.proposals = {}
       show(vim.list_extend(heading(), { "> " .. why }))
       return
     end
-    mark(threads)
-    show(lines_of(threads))
+    list.proposals = proposals
+    mark(vim.list_extend(vim.list_extend({}, threads), proposals))
+    show(lines_of(threads, proposals))
   end)
 end
 
@@ -215,9 +271,31 @@ local function selection_of(buffer, line1, line2)
   return { line = line1, col = from[2], endLine = line2, endCol = end_col }
 end
 
---- The thread on the cursor's line of the list.
-local function thread_here()
+--- The thread, or the suggestion, on the cursor's line of the list.
+local function row_here()
   return list.rows[vim.api.nvim_win_get_cursor(0)[1]]
+end
+
+--- The thread on the cursor's line of the list. A suggestion is none yet:
+--- it says so.
+local function thread_here()
+  local thread = row_here()
+  if thread and thread.proposed then
+    notify("This is a suggestion: add it to the comments with + first, or dismiss it with -.", vim.log.levels.WARN)
+    return nil
+  end
+  return thread
+end
+
+--- The suggestion on the cursor's line of the list. A thread is none: it
+--- says so.
+local function proposal_here()
+  local proposal = row_here()
+  if proposal and not proposal.proposed then
+    notify("Only a suggestion is added to the comments or dismissed.", vim.log.levels.WARN)
+    return nil
+  end
+  return proposal
 end
 
 --- A window on the note in this tab: one that shows it, else a new one.
@@ -233,10 +311,14 @@ local function note_window()
 end
 
 --- Go to the passage of the thread on the cursor's line, where it is now.
+--- A suggestion's passage shows in the note from then on.
 local function go_to_passage()
-  local thread = thread_here()
+  local thread = row_here()
   if not thread then
     return
+  end
+  if thread.proposed then
+    look(thread)
   end
   local id = list.marks[thread.id]
   local at = id and vim.api.nvim_buf_get_extmark_by_id(list.note, namespace, id, {}) or {}
@@ -293,6 +375,22 @@ local function remove()
   end
 end
 
+--- Add the suggestion on the cursor's line to the comments: a thread from
+--- then on, for everyone who can read the note.
+local function accept()
+  local proposal = proposal_here()
+  if proposal then
+    act({ act = "accept", threadId = proposal.id })
+  end
+end
+
+local function dismiss()
+  local proposal = proposal_here()
+  if proposal then
+    act({ act = "dismiss", threadId = proposal.id })
+  end
+end
+
 local function close()
   -- First, so closing its window here is not heard as the list being closed.
   if list.group then
@@ -306,6 +404,8 @@ local function close()
   clear_marks()
   list.note = nil
   list.rows = {}
+  list.proposals = {}
+  list.looked = nil
 end
 
 --- The list's buffer: a scratch buffer with its keys, made again when it
@@ -328,6 +428,8 @@ local function list_buffer()
     x = { resolve_or_reopen, "Resolve or reopen this thread" },
     a = { attach, "Attach this thread to the note's last selection" },
     D = { remove, "Remove this thread" },
+    ["+"] = { accept, "Add this suggestion to the comments" },
+    ["-"] = { dismiss, "Dismiss this suggestion" },
     q = { close, "Close the comments" },
   }
   for key, does in pairs(keys) do
@@ -374,6 +476,10 @@ local function open_for(note)
     })
   end
   clear_marks()
+  if note ~= list.note then
+    list.proposals = {}
+    list.looked = nil
+  end
   list.note = note
   show(vim.list_extend(heading(), { "_Asking…_" }))
   refresh()

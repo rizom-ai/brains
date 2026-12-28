@@ -4,9 +4,9 @@ import {
   type RoomFocus,
   type RoomPreference,
 } from "../../src/room-preference-contract";
-import type { StudioApi } from "./api";
+import type { StudioRoomsApi } from "./api-rooms";
 export type { RoomFocus } from "../../src/room-preference-contract";
-import { useSyncExternalStore } from "react";
+import { useEffect, useReducer, useSyncExternalStore } from "react";
 import { studioPrincipalId } from "./ui-utils";
 
 const change = "studio-room-alerts";
@@ -26,8 +26,8 @@ function keyOf(room: Room): string | undefined {
 }
 const synced = new Map<string, RoomPreference | null>();
 export async function readRooms(
-  api: Pick<StudioApi, "listRooms">,
-): ReturnType<StudioApi["listRooms"]> {
+  api: Pick<StudioRoomsApi, "listRooms">,
+): ReturnType<StudioRoomsApi["listRooms"]> {
   const owner = studioPrincipalId();
   const result = await api.listRooms();
   if (studioPrincipalId() !== owner || (result.owner && result.owner !== owner))
@@ -76,8 +76,13 @@ export function focusOf(room: Room): RoomFocus {
 export function useRoomFocus(room: Room): RoomFocus {
   return readFocus(useSyncExternalStore(subscribe, () => stored(room)));
 }
+/** Renders again when a room is muted or heard again, here or in another tab. */
+export function useRoomFocusChanges(): void {
+  const [, notice] = useReducer((times: number) => times + 1, 0);
+  useEffect(() => subscribe(notice), []);
+}
 export async function saveRoomFocus(
-  api: Pick<StudioApi, "savePreference">,
+  api: Pick<StudioRoomsApi, "savePreference">,
   room: Room,
   next: RoomFocus,
 ): Promise<"local" | "synced" | false> {

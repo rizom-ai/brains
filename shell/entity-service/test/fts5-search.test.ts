@@ -21,6 +21,65 @@ describe("FTS5 full-text search", () => {
     await ctx.cleanup();
   });
 
+  test.each([true, false])(
+    "history requires explicit opt-in, independently of failed stubs (embeddings: %s)",
+    async (embeddingsEnabled) => {
+      if (!embeddingsEnabled) {
+        await ctx.cleanup();
+        ctx = await setupEntityService(
+          [
+            {
+              name: "test",
+              schema: minimalTestSchema,
+              adapter: minimalTestAdapter,
+            },
+          ],
+          { embeddingsEnabled },
+        );
+      }
+      for (const [id, metadata] of [
+        ["current", {}],
+        ["old-memory", { status: "superseded" }],
+        [
+          "old-note",
+          { superseded: true, supersededBy: "refined-note/current" },
+        ],
+        ["stub", { status: "failed" }],
+      ] as const) {
+        const entity = createTestEntity("test", {
+          id,
+          content: `quokka ${id}`,
+          metadata,
+        });
+        await ctx.entityService.createEntity({ entity });
+        if (embeddingsEnabled)
+          await ctx.entityService.storeEmbedding({
+            entityId: id,
+            entityType: "test",
+            embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
+            contentHash: entity.contentHash,
+          });
+      }
+      const ids = async (options: {
+        includeHistory?: boolean;
+        includeUngenerated?: boolean;
+      }): Promise<string[]> =>
+        (await ctx.entityService.search({ query: "quokka", options }))
+          .map((hit) => hit.entity.id)
+          .sort();
+      expect(await ids({})).toEqual(["current"]);
+      expect(await ids({ includeUngenerated: true })).toEqual([
+        "current",
+        "stub",
+      ]);
+      expect(await ids({ includeHistory: true })).toEqual([
+        "current",
+        "old-memory",
+        "old-note",
+      ]);
+    },
+  );
+
   test("keyword search finds exact term in content", async () => {
     const entity = createTestEntity("test", {
       content: "A deep dive into TypeScript generics and type inference",

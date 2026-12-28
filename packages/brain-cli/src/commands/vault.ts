@@ -28,7 +28,11 @@ import {
 import { getErrorMessage } from "@brains/utils/error";
 import { generateIdFromText } from "@brains/utils/string-utils";
 import type { CommandResult } from "../lib/command-result";
-import { commentActionOf, placedThreads } from "../lib/vault-comments";
+import {
+  commentActionOf,
+  placedProposals,
+  placedThreads,
+} from "../lib/vault-comments";
 import { saveLogin, type VaultLogin } from "../lib/vault-credentials";
 import { follow, type Relay } from "./vault-follow";
 import type { ShapesFailure, VaultDeps, VaultOptions } from "./vault-io";
@@ -314,7 +318,11 @@ export async function runVault(
         .then((answer) =>
           deps.io.events?.comments(
             answer.status === "ok"
-              ? { status: "ok", threads: placedThreads(buffer, answer.threads) }
+              ? {
+                  status: "ok",
+                  threads: placedThreads(buffer, answer.threads),
+                  proposals: placedProposals(buffer, answer.proposals),
+                }
               : answer,
             id,
           ),

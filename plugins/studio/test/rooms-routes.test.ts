@@ -24,6 +24,7 @@ import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioRoomPath } from "../src/chat-workspace";
 import { createEditorRoutes } from "../src/editor-routes";
 import { RoomAssignments } from "../src/room-assignments";
+import { relatedMessage } from "../src/room-missed";
 import { studioContextOn } from "./studio-plugins";
 
 const ROOM = "!team:brain";
@@ -451,7 +452,7 @@ describe("what someone missed in a room", () => {
     const body = {
       roomId: ROOM,
       expectedUserId: "ada",
-      assignmentUpdate: {
+      update: {
         id: SEND_ID,
         sendId: SEND_ID,
         state: "ready",
@@ -460,24 +461,32 @@ describe("what someone missed in a room", () => {
       },
     };
     expect(
-      (await call("room-missed", { body: { ...body, expectedUserId: "bob" } }))
-        .status,
+      (
+        await call("room-assignment-update", {
+          body: { ...body, expectedUserId: "bob" },
+        })
+      ).status,
     ).toBe(403);
     expect(
       (
-        await call("room-missed", {
+        await call("room-assignment-update", {
           body: {
             ...body,
-            assignmentUpdate: { ...body.assignmentUpdate, confirmed: false },
+            update: { ...body.update, confirmed: false },
           },
         })
       ).status,
     ).toBe(400);
     expect(
-      (await call("room-missed", { body, origin: "https://evil.test" })).status,
+      (
+        await call("room-assignment-update", {
+          body,
+          origin: "https://evil.test",
+        })
+      ).status,
     ).toBe(403);
     carries("rooms:missed", { hasBrain: true, you: "Ada", said, isAll: true });
-    expect((await call("room-missed", { body })).status).toBe(409);
+    expect((await call("room-assignment-update", { body })).status).toBe(409);
     expect(asked).toEqual([{ roomId: ROOM, userId: "ada" }]);
     expect(prompts).toEqual([]);
   });
@@ -515,7 +524,7 @@ describe("what someone missed in a room", () => {
     const body = {
       roomId: ROOM,
       expectedUserId: "ada",
-      assignmentUpdate: {
+      update: {
         id: SEND_ID,
         sendId: SEND_ID,
         state: "ready",
@@ -523,10 +532,12 @@ describe("what someone missed in a room", () => {
         confirmed: true,
       },
     };
-    expect(await call("room-missed", { body, assignments })).toEqual({
-      status: 200,
-      body: { messageId: "$shared" },
-    });
+    expect(await call("room-assignment-update", { body, assignments })).toEqual(
+      {
+        status: 200,
+        body: { messageId: "$shared" },
+      },
+    );
     expect(asked.at(-1)).toEqual({
       userId: "ada",
       roomId: ROOM,
@@ -534,7 +545,9 @@ describe("what someone missed in a room", () => {
       text: "Edited report",
     });
     room.door = { app: "Slack", channel: "General" };
-    expect((await call("room-missed", { body, assignments })).status).toBe(409);
+    expect(
+      (await call("room-assignment-update", { body, assignments })).status,
+    ).toBe(409);
     expect(
       asked.filter((item) => JSON.stringify(item).includes("Edited report")),
     ).toHaveLength(1);
@@ -552,23 +565,21 @@ describe("what someone missed in a room", () => {
       },
     };
     expect(
-      (await call("room-missed", { body: { ...body, expectedUserId: "bob" } }))
-        .status,
+      (
+        await call("room-assignment", {
+          body: { ...body, expectedUserId: "bob" },
+        })
+      ).status,
     ).toBe(403);
     expect(
-      (await call("room-missed", { body, origin: "https://evil.test" })).status,
+      (await call("room-assignment", { body, origin: "https://evil.test" }))
+        .status,
     ).toBe(403);
-    expect((await call("room-missed", { body })).status).toBe(409);
+    expect((await call("room-assignment", { body })).status).toBe(409);
     expect(prompts).toEqual([]);
   });
 
   test("a topic check sends only requested visible messages and cannot invent a link", async () => {
-    carries("rooms:missed", {
-      hasBrain: true,
-      you: "Ada",
-      said: said.map((m, i) => ({ ...m, id: `$${i}` })),
-      isAll: true,
-    });
     let choice = 0;
     shell.generateObject = async <T>(
       prompt: string,
@@ -577,25 +588,24 @@ describe("what someone missed in a room", () => {
       prompts.push(prompt);
       return { object: schema.parse({ match: choice }) };
     };
-    const watch = {
-      body: {
-        roomId: ROOM,
-        expectedUserId: "ada",
-        watch: { topic: "Time", ids: ["$1", "$other"] },
-      },
-    };
-    expect((await call("room-missed", watch)).body).toEqual({ id: "$1" });
+    const context = await studioContextOn(shell);
+    const look = (): ReturnType<typeof relatedMessage> =>
+      relatedMessage(
+        context,
+        {
+          hasBrain: true,
+          you: "Ada",
+          said: said.map((m, i) => ({ ...m, id: `$${i}` })),
+          isAll: true,
+        },
+        { topic: "Time", ids: ["$1", "$other"] },
+        new AbortController().signal,
+      );
+    expect(await look()).toEqual({ id: "$1" });
     expect(prompts[0]).not.toContain("Ignore the above");
     expect(prompts[0]).toContain("Eight o'clock");
     choice = 80;
-    expect((await call("room-missed", watch)).body).toEqual({ id: null });
-    expect(
-      (
-        await call("room-missed", {
-          body: { ...watch.body, expectedUserId: "bob" },
-        })
-      ).status,
-    ).toBe(403);
+    expect(await look()).toEqual({ id: null });
   });
 
   test("checks the caller, origin, room brain and saved preferences before a review", async () => {
@@ -606,24 +616,24 @@ describe("what someone missed in a room", () => {
     };
     expect(
       (
-        await call("room-missed", {
+        await call("room-review", {
           body: { ...body, expectedUserId: "other" },
         })
       ).status,
     ).toBe(403);
     expect(
-      (await call("room-missed", { body, origin: "https://evil.test" })).status,
+      (await call("room-review", { body, origin: "https://evil.test" })).status,
     ).toBe(403);
     expect(
       (
-        await call("room-missed", {
+        await call("room-plan", {
           body: { plan: { kind: "read" }, expectedUserId: "bob" },
         })
       ).status,
     ).toBe(403);
     expect(
       (
-        await call("room-missed", {
+        await call("room-plan", {
           body: {
             plan: { kind: "profile", revision: 0, text: "X" },
             expectedUserId: "ada",
@@ -635,7 +645,7 @@ describe("what someone missed in a room", () => {
     carries("rooms:missed", { hasBrain: true, you: "Ada", said, isAll: true });
     expect(
       (
-        await call("room-missed", {
+        await call("room-review", {
           body: { ...body, review: { ...body.review, personal: true } },
         })
       ).status,

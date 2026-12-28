@@ -127,7 +127,12 @@ const inboxFollowUpDeclarationsSchema: z.ZodArray<InboxFollowUpDeclarationSchema
     });
 
 type InboxActionSchema = z.ZodObject<
-  { id: z.ZodString; label: z.ZodString; confirm: z.ZodOptional<z.ZodBoolean> },
+  {
+    id: z.ZodString;
+    label: z.ZodString;
+    confirm: z.ZodOptional<z.ZodBoolean>;
+    notice: z.ZodOptional<z.ZodString>;
+  },
   z.core.$strict
 >;
 
@@ -135,6 +140,8 @@ export const inboxActionSchema: InboxActionSchema = z.strictObject({
   id: inboxIdSchema,
   label: z.string().trim().min(1).max(100),
   confirm: z.boolean().optional(),
+  /** What else a person is told when asked to confirm it. */
+  notice: z.string().trim().min(1).max(600).optional(),
 });
 
 type InboxEntityRefSchema = z.ZodObject<

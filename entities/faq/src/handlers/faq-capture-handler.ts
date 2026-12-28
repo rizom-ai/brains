@@ -1,3 +1,4 @@
+import { staysHereRefusalIn } from "@brains/contracts";
 import { EntityWriteConflictError } from "@brains/sdk/internal/entity-runtime";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import {
@@ -272,12 +273,6 @@ async function capture(
   // Searched and checked as the document it would be stored as.
   const content = faqDocument(frontmatter, classification.answer, [], sources);
 
-  const match = await findSameFaq(deps, {
-    content,
-    visibility,
-    signal,
-  });
-  signal?.throwIfAborted();
   const mergeDeps: FaqStoreDeps = {
     ...deps,
     entityService: {
@@ -310,15 +305,14 @@ async function capture(
       },
     },
   };
-  const merged =
-    match &&
-    (await mergeIntoFaq(mergeDeps, match, {
-      asks: 1,
-      alternatives: [{ answer: classification.answer }],
-    }));
-  if (match && merged) {
-    return { captured: true, entityId: match.id, merged: true };
-  }
+  const merged = await mergeIntoSame(mergeDeps, {
+    content,
+    visibility,
+    signal,
+    answer: classification.answer,
+  });
+  if (merged !== undefined)
+    return { captured: true, entityId: merged, merged: true };
 
   const entityId = await freeId(deps, faqSlug(classification.question));
   await deps.entityService.applyEntityMutationOnce({
@@ -334,6 +328,33 @@ async function capture(
     },
   });
   return { captured: true, entityId, merged: false };
+}
+
+/**
+ * Merge an answer into a stored FAQ that asks the same, and say which. One
+ * the public reads takes no answer written from what another brain shared,
+ * which would take it off the site: another may, or it becomes a FAQ itself.
+ */
+async function mergeIntoSame(
+  deps: FaqStoreDeps,
+  asked: Parameters<typeof findSameFaq>[1] & { answer: string },
+): Promise<string | undefined> {
+  const match = await findSameFaq(deps, asked);
+  asked.signal?.throwIfAborted();
+  if (!match) return undefined;
+  try {
+    const merged = await mergeIntoFaq(deps, match, {
+      asks: 1,
+      alternatives: [{ answer: asked.answer }],
+    });
+    return merged ? match.id : undefined;
+  } catch (error) {
+    if (!staysHereRefusalIn(error)) throw error;
+    return mergeIntoSame(deps, {
+      ...asked,
+      excludeIds: [...(asked.excludeIds ?? []), match.id],
+    });
+  }
 }
 
 /** `slug`, or `slug-2`, `slug-3`, … when a FAQ of any visibility has it. */

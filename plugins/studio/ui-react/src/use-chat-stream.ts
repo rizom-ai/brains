@@ -1,3 +1,8 @@
+import {
+  presentedQuery,
+  type PagePresentation,
+  type PageResults,
+} from "./page-presentation";
 import { useCallback, useRef, useState } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
@@ -8,7 +13,9 @@ import {
   type ChatHistoryMessage,
   type ChatMessagesResponse,
   type ChatMessage,
+  type ChatEditing,
   type ChatUploadResponse,
+  type ChatViewing,
 } from "@brains/contracts/chat";
 import {
   approvalResponseMessage,
@@ -49,6 +56,10 @@ export interface ChatStreamInput {
   uploading: boolean;
   uploadAttemptCount: number;
   navigateToSession: (conversationId?: string, preserveWork?: boolean) => void;
+  /** The page the conversation is about, as it stands: every question is about that. */
+  viewing?: ChatViewing | undefined;
+  presentation?: PagePresentation | undefined;
+  onPageRead?: ((session: string, results: PageResults) => void) | undefined;
 }
 
 export interface ChatStream {
@@ -68,8 +79,10 @@ export interface ChatStream {
     messages: ChatMessage[],
     onAccepted?: () => void,
     retry?: InterruptedResponse["retry"],
+    editing?: ChatEditing,
   ) => Promise<boolean>;
-  submitPrompt: (prompt: string) => Promise<void>;
+  /** `editing` says the entry it is about takes what the answer changes. */
+  submitPrompt: (prompt: string, editing?: ChatEditing) => Promise<void>;
   respondToApproval: (
     approval: StudioChatApproval,
     approved: boolean,
@@ -109,7 +122,25 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     uploading,
     uploadAttemptCount,
     navigateToSession,
+    viewing,
   } = input;
+  // The parent re-renders during streaming. Compare the visit, not callback
+  // identity. Leaving and returning to the same filters is a new visit too.
+  const visitKey = input.presentation
+    ? JSON.stringify([
+        sessionId,
+        input.presentation.tool,
+        input.presentation.query,
+      ])
+    : null;
+  const visit = useRef({ key: visitKey });
+  if (visit.current.key !== visitKey) visit.current = { key: visitKey };
+  const pageReadRef = useRef(input.onPageRead);
+  pageReadRef.current = input.onPageRead;
+  const pageRef = useRef(input.presentation);
+  pageRef.current = input.presentation;
+  const viewingRef = useRef(viewing);
+  viewingRef.current = viewing;
   const [pendingMessages, setPendingMessages] = useState<ChatHistoryMessage[]>(
     [],
   );
@@ -159,11 +190,17 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       messages: ChatMessage[],
       onAccepted?: () => void,
       retry?: InterruptedResponse["retry"],
+      editing?: ChatEditing,
     ): Promise<boolean> => {
       activeStreamRef.current?.abort();
       const stored = queryClient.getQueryData<ChatMessagesResponse>(
         studioChatKeys.messages(conversationId),
       );
+      const startedAt = visit.current;
+      const page = pageRef.current;
+      const pageRead = pageReadRef.current;
+      const revision = page?.revision();
+      const results: Array<Parameters<typeof presentedQuery>[1][number]> = [];
       const controller = new AbortController();
       activeStreamRef.current = controller;
       setSending(true);
@@ -196,6 +233,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
             id: conversationId,
             messages,
             trigger: "submit-message",
+            ...(editing && { editing }),
+            ...(viewingRef.current && { viewing: viewingRef.current }),
           },
           { signal: controller.signal },
         );
@@ -204,6 +243,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         for await (const event of readChatProtocolEvents(response)) {
           if (activeStreamRef.current !== controller) return accepted;
           if (event.type === "abort") stoppedByServer = true;
+          if ((page || pageRead) && event.type === "data-tool-result")
+            results.push(event.data);
           // Capture every job before React coalesces consecutive stream events.
           if (
             event.type === "data-progress" &&
@@ -289,6 +330,17 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
             );
           }
           setStream(null);
+          // The page as it is now: a change the person made meanwhile wins, and
+          // the view the answer is about stays one click away.
+          const now = pageRef.current;
+          if (page && now?.tool === page.tool && mountedRef.current) {
+            const query = presentedQuery(page, results);
+            const unmoved =
+              visit.current === startedAt && revision === page.revision();
+            if (query) (unmoved ? now.show : now.offer)(query);
+          }
+          if (pageRead && mountedRef.current && results.length)
+            pageRead(conversationId, results);
         } catch {
           // The completed response remains visible from the optimistic state;
           // a later session visit can retry the authoritative history read.
@@ -313,7 +365,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
                 ),
               }
             : {}),
-          ...(retry ? { retry } : {}),
+          ...(accepted && retry ? { retry } : {}),
         });
       } finally {
         cancelFrame();
@@ -328,7 +380,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
   );
 
   const submitPrompt = useCallback(
-    async (prompt: string): Promise<void> => {
+    async (prompt: string, editing?: ChatEditing): Promise<void> => {
       const text = prompt.trim();
       if (
         (!text && uploads.length === 0) ||
@@ -396,6 +448,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           }
         },
         { text: prompt, uploads: [...uploads] },
+        editing,
       );
       if (
         !accepted &&
@@ -409,16 +462,10 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         // anything typed while the request was in flight.
         const key = currentDraftKey.current;
         const current = draftStore.read(key);
-        draftStore.update(key, {
-          ...(sentFromComposer && !current.text ? { text: prompt } : {}),
-          uploads: [
-            ...sentUploads.filter(
-              (upload) =>
-                !current.uploads.some((kept) => kept.id === upload.id),
-            ),
-            ...current.uploads,
-          ],
-        });
+        const refused = { text: prompt, uploads: sentUploads };
+        if (sentFromComposer && !current.text && !current.uploads.length)
+          draftStore.update(key, refused);
+        else draftStore.keepRetry(key, refused);
       }
     },
     [

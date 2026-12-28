@@ -175,7 +175,26 @@ and keeps refusing saves. The brain character is always `public`, as the brain's
 identity; the grouping definitions are always `shared`. Skills are not pinned:
 a skill takes the visibility of the content it was built from.
 
-## Generations that use up their sources
+## Failed generation retention
+
+A private database field records the revision of a newly allocated generation
+placeholder. Only a generation failure against that revision starts the 30-day
+clock. An ordinary edit or rename clears the evidence. Imported Markdown and
+rows predating this policy have none, even if their status is `failed`.
+
+Hourly serving maintenance checks up to 50 candidates. Active jobs and saved
+chat references are checked separately. The ordinary delete transaction
+rechecks the failure, revision, age, sharing, freeze policy and references
+across visibility levels. Automatic expiry never cascades to dependents.
+
+## Generations that change their sources
+
+`supersedesSources: [<type>, …]` retains originals under their update policy.
+Unchanged sources are marked `superseded: true` after the result is saved.
+Their optional `supersededBy` address names the result as `type/id` when its
+visibility allows. Search omits superseded entries by default; request
+`includeHistory` for superseded and frozen entries. Lists include history unless filtered with
+`currentOnly: true`.
 
 A type registered with `consumesSources: [<type>, …]` uses up the sources of
 those types that its generation is written from. Once the generated entity is

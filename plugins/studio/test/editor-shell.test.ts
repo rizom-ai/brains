@@ -5,6 +5,7 @@ import {
 } from "../src/editor-shell";
 
 const SHELL_OPTIONS: EditorShellOptions = {
+  nonce: "test-nonce",
   assetPath: "/studio/assets/app.js",
   stylesheetPath: "/studio/assets/app.css",
   basePath: "/studio",

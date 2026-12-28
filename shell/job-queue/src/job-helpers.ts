@@ -142,6 +142,7 @@ export function createEnqueueJobFn(
         }),
         conversationId: toolContext.conversationId,
         channelId: toolContext.channelId,
+        readers: toolContext.readers,
         requestedByActor: toolContext.actor,
         ...(requestedByUserId ? { requestedByUserId } : {}),
         requestedByInterface: toolContext.interfaceType,

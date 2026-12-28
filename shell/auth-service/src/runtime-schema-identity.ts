@@ -205,7 +205,13 @@ export const authIdentities: PersonIdentityClaimsTable = sqliteTable(
   (table) => ({
     activeKeyIdx: uniqueIndex("idx_person_identity_claims_active_key")
       .on(table.identityKeyHash)
-      .where(sql`revoked_at IS NULL`),
+      .where(sql`revoked_at IS NULL AND type <> 'oauth'`),
+    // An account on another brain is one brain's: its key alone is ambiguous.
+    activeIssuerKeyIdx: uniqueIndex(
+      "idx_person_identity_claims_active_issuer_key",
+    )
+      .on(table.issuer, table.identityKeyHash)
+      .where(sql`revoked_at IS NULL AND type = 'oauth'`),
     keyIdx: index("idx_person_identity_claims_key").on(table.identityKeyHash),
     personIdIdx: index("idx_person_identity_claims_person_id").on(
       table.personId,

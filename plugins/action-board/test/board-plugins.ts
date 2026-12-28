@@ -5,6 +5,7 @@ import {
 } from "@brains/plugins";
 import type { ServicePluginContext } from "@brains/plugins/test";
 import { actionBoardPackage, type BoardContext } from "../src";
+import { levelView } from "../src/board-context";
 import packageJson from "../package.json";
 
 /**
@@ -28,7 +29,19 @@ export function createActionBoardPlugins(
  */
 export function boardContextFor(context: ServicePluginContext): BoardContext {
   return {
+    // No accounts here: everyone reaches what their level reads.
+    cardReach: async (caller): ReturnType<BoardContext["cardReach"]> => {
+      const view = levelView(caller);
+      return { view, changes: view, canUpdate: true, viewOf: () => view };
+    },
     entityService: context.entityService,
+    entries: {
+      nextStepOf: (entityType) =>
+        context.entityService.getEntityTypeConfig(entityType).nextStep,
+      titleOf: ({ metadata }) =>
+        typeof metadata["title"] === "string" ? metadata["title"] : undefined,
+    },
+    inbox: context.inbox,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),
       getGroupings: () => context.entities.getGroupings(),

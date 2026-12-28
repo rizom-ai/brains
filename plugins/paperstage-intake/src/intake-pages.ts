@@ -123,13 +123,16 @@ export function pastePageRoute(
       if (access && segment === "signin/verify")
         return access.verify(request, "sign-in", transport);
       if (editing && segment === "mine")
-        return new Response(
-          minePage({
-            themeCSS: runtime.themeCSS,
-            mine: await editing.mine(request),
-            query: url.searchParams,
-          }),
-          { headers: PAGE_HEADERS },
+        return (
+          access?.refuseInsecure(request, transport) ??
+          new Response(
+            minePage({
+              themeCSS: runtime.themeCSS,
+              mine: await editing.mine(request),
+              query: url.searchParams,
+            }),
+            { headers: PAGE_HEADERS },
+          )
         );
       if (drawing && segment.startsWith("draw/"))
         return drawing.progress(request);

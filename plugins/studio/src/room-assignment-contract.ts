@@ -35,13 +35,40 @@ export const roomAssignmentView: z.ZodType<RoomAssignmentView> = z.object({
   count: z.number().optional(),
   partial: z.boolean().optional(),
 });
+export function canDelegate(
+  fields: Record<string, unknown>,
+  owner: string,
+): boolean {
+  const owners = fields["owner"];
+  if (!Array.isArray(owners) || owners.length !== 1) return false;
+  const member: unknown = owners[0];
+  return (
+    (typeof member === "object" && member && "id" in member
+      ? member.id
+      : member) === `user:${owner}` &&
+    ["proposed", "working"].includes(String(fields["status"]))
+  );
+}
+export interface AssignmentOrigin {
+  id: string;
+  hash: string;
+  confirmed: true;
+}
 export const assignmentRequest: z.ZodType<{
+  origin?: AssignmentOrigin | undefined;
   roomId: string;
   expectedUserId: string;
   assignment: RoomAssignmentAction;
 }> = z.strictObject({
   roomId: z.string().min(1).max(500),
   expectedUserId: z.string().min(1),
+  origin: z
+    .strictObject({
+      id: z.string().min(1).max(500),
+      hash: z.string().min(1).max(200),
+      confirmed: z.literal(true),
+    })
+    .optional(),
   assignment: z.discriminatedUnion("action", [
     z.strictObject({
       action: z.literal("start"),
@@ -51,4 +78,32 @@ export const assignmentRequest: z.ZodType<{
     z.strictObject({ action: z.literal("check") }),
     z.strictObject({ action: z.enum(["cancel", "clear"]), id: z.uuid() }),
   ]),
+});
+
+export const ASSIGNMENT_UPDATE_MAX_LENGTH = 12_000;
+/** What its owner posts about it, in words they read first. */
+export interface AssignmentUpdate {
+  id: string;
+  /** How it stood when they read it. */
+  state: "working" | "ready" | "failed" | "cancelled";
+  sendId: string;
+  text: string;
+  confirmed: true;
+  thread?: string | undefined;
+}
+export const assignmentUpdateRequest: z.ZodType<{
+  roomId: string;
+  expectedUserId: string;
+  update: AssignmentUpdate;
+}> = z.strictObject({
+  roomId: z.string().min(1).max(500),
+  expectedUserId: z.string().min(1),
+  update: z.strictObject({
+    id: z.uuid(),
+    state: z.enum(["working", "ready", "failed", "cancelled"]),
+    sendId: z.uuid(),
+    text: z.string().trim().min(1).max(ASSIGNMENT_UPDATE_MAX_LENGTH),
+    confirmed: z.literal(true),
+    thread: z.string().min(1).max(500).optional(),
+  }),
 });

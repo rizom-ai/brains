@@ -148,7 +148,12 @@ function inboxEdits(
         content: change.content ?? record.content,
         metadata: definition.metadata.parse(change.metadata ?? record.metadata),
       },
-      options: { expectedContentHash: record.contentHash },
+      // An action is asked for by its id alone: it settles the record from
+      // what the record holds, and no word of the turn that asked reaches it.
+      options: {
+        expectedContentHash: record.contentHash,
+        carriesNoReadContent: true,
+      },
     });
     if (!result.skipped) return;
     // Skipped is either an identical write or a stale one; only the

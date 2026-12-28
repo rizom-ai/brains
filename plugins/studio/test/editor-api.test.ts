@@ -593,8 +593,58 @@ describe("studio editor shell", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-frame-options")).toBe("DENY");
-    expect(response.headers.get("content-security-policy")).toBe(
+    expect(response.headers.get("content-security-policy")).toContain(
       "frame-ancestors 'none'",
+    );
+  });
+
+  it("runs only the scripts Studio ships, and posts forms only here or to this computer", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    const plugin = await registerPlugin(shell);
+    const open = (): Promise<Response> | Response =>
+      findRoute(plugin, "/studio").handler(apiRequest("/studio", { cookie }));
+
+    const response = await open();
+    const policy = response.headers.get("content-security-policy") ?? "";
+    const directives = new Map(
+      policy.split("; ").map((directive) => {
+        const [name = "", ...sources] = directive.split(" ");
+        return [name, sources];
+      }),
+    );
+    const nonce = /'nonce-([\w-]{36})'/.exec(policy)?.[1];
+    expect(directives.get("script-src")).toEqual([
+      "'self'",
+      `'nonce-${nonce}'`,
+    ]);
+    expect(directives.get("default-src")).toEqual(["'self'"]);
+    expect(directives.get("connect-src")).toEqual(["'self'"]);
+    expect(directives.get("object-src")).toEqual(["'none'"]);
+    expect(directives.get("base-uri")).toEqual(["'none'"]);
+    // `brain vault` waits on this computer for the app password Connect posts.
+    expect(directives.get("form-action")).toEqual([
+      "'self'",
+      "http://127.0.0.1:*",
+      "http://localhost:*",
+    ]);
+    // The Site page frames the preview, whatever its address; documents are blobs.
+    expect(directives.get("frame-src")).toEqual([
+      "'self'",
+      "blob:",
+      "http:",
+      "https:",
+    ]);
+
+    const html = await response.text();
+    const inline = html.match(/<script(?![^>]*\ssrc=)[^>]*>/g) ?? [];
+    expect(inline.length).toBeGreaterThan(0);
+    expect(inline.filter((tag) => !tag.includes(`nonce="${nonce}"`))).toEqual(
+      [],
+    );
+    // Every page has a nonce of its own.
+    expect((await open()).headers.get("content-security-policy")).not.toBe(
+      policy,
     );
   });
 

@@ -81,6 +81,7 @@ export abstract class SingletonEntityService<TBody> {
           content,
           metadata: {},
         },
+        options: { carriesNoReadContent: true },
       });
 
       await this.load();

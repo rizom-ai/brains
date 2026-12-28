@@ -1,7 +1,7 @@
 {
   "name": "@brains/ai-service",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1217",
+  "version": "0.2.0-alpha.1277",
   "description": "AI service for text/object generation and agent conversation orchestration",
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.99",
@@ -15,6 +15,7 @@
     "@brains/identity-service": "workspace:*",
     "@brains/mcp-service": "workspace:*",
     "@brains/messaging-service": "workspace:*",
+    "@brains/operation-context": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/utils": "workspace:*",
     "ai": "^7.0.165",

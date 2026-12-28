@@ -1,4 +1,5 @@
 import type { Logger } from "@brains/utils/logger";
+import { knownNameHint } from "@brains/utils/string-utils";
 import type {
   JobExecutionRegistration,
   JobHandler,
@@ -90,7 +91,10 @@ export class HandlerRegistry {
   }
 
   public finalizeRegistrations(): readonly JobExecutionRegistration[] {
-    this.finalizedRegistrations ??= Object.freeze(
+    if (this.finalizedRegistrations) return this.finalizedRegistrations;
+
+    this.warnUnknownSlots();
+    this.finalizedRegistrations = Object.freeze(
       [...this.declarations.entries()]
         .sort(([left], [right]) => left.localeCompare(right))
         .map(([type, registration]) =>
@@ -98,6 +102,21 @@ export class HandlerRegistry {
         ),
     );
     return this.finalizedRegistrations;
+  }
+
+  /**
+   * Slots under a name no job type has never run anything: say so where the
+   * jobs run, and only there, since every process declares the same types.
+   */
+  private warnUnknownSlots(): void {
+    if (this.mode === "validation-only") return;
+    const known = this.getDeclaredTypes();
+    for (const type of Object.keys(this.slots)) {
+      if (this.declarations.has(type)) continue;
+      this.logger.warn(
+        `brain.yaml jobQueue.slots names "${type}", which is not a job type of this brain; it is ignored. ${knownNameHint(type, known)}`,
+      );
+    }
   }
 
   /** Undefined until boot finalizes the declarations. */

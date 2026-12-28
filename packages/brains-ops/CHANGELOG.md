@@ -1,5 +1,253 @@
 # @brains/ops
 
+## 0.2.0-alpha.1277
+
+No changes in this release.
+
+## 0.2.0-alpha.1276
+
+No changes in this release.
+
+## 0.2.0-alpha.1275
+
+No changes in this release.
+
+## 0.2.0-alpha.1274
+
+No changes in this release.
+
+## 0.2.0-alpha.1273
+
+No changes in this release.
+
+## 0.2.0-alpha.1272
+
+No changes in this release.
+
+## 0.2.0-alpha.1271
+
+No changes in this release.
+
+## 0.2.0-alpha.1270
+
+No changes in this release.
+
+## 0.2.0-alpha.1269
+
+No changes in this release.
+
+## 0.2.0-alpha.1268
+
+No changes in this release.
+
+## 0.2.0-alpha.1267
+
+No changes in this release.
+
+## 0.2.0-alpha.1266
+
+No changes in this release.
+
+## 0.2.0-alpha.1265
+
+No changes in this release.
+
+## 0.2.0-alpha.1264
+
+No changes in this release.
+
+## 0.2.0-alpha.1263
+
+No changes in this release.
+
+## 0.2.0-alpha.1262
+
+No changes in this release.
+
+## 0.2.0-alpha.1261
+
+No changes in this release.
+
+## 0.2.0-alpha.1260
+
+No changes in this release.
+
+## 0.2.0-alpha.1259
+
+No changes in this release.
+
+## 0.2.0-alpha.1258
+
+No changes in this release.
+
+## 0.2.0-alpha.1257
+
+No changes in this release.
+
+## 0.2.0-alpha.1256
+
+No changes in this release.
+
+## 0.2.0-alpha.1255
+
+No changes in this release.
+
+## 0.2.0-alpha.1254
+
+No changes in this release.
+
+## 0.2.0-alpha.1253
+
+No changes in this release.
+
+## 0.2.0-alpha.1252
+
+No changes in this release.
+
+## 0.2.0-alpha.1251
+
+No changes in this release.
+
+## 0.2.0-alpha.1250
+
+No changes in this release.
+
+## 0.2.0-alpha.1249
+
+No changes in this release.
+
+## 0.2.0-alpha.1248
+
+No changes in this release.
+
+## 0.2.0-alpha.1247
+
+No changes in this release.
+
+## 0.2.0-alpha.1246
+
+No changes in this release.
+
+## 0.2.0-alpha.1245
+
+No changes in this release.
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- [#2032](https://github.com/rizom-ai/brains/pull/2032) [`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who opens `/health/ready` learns only whether the brain is ready. Queue, memory and process figures, and the uptime, are kept for an admin and for requests made on the brain's own machine. `/health/operate` still names each check and daemon with its status, and the version, which a deploy is verified by. The public dashboard shows the version and uptime to a signed-in admin only. `system_status` tells a public caller only whether the brain is ready and which pages it can open, and the public Agent Card's `version` no longer names the software build. The `brains-ops` stress run reads the queue inside the container.
+
+## 0.2.0-alpha.1243
+
+No changes in this release.
+
+## 0.2.0-alpha.1242
+
+No changes in this release.
+
+## 0.2.0-alpha.1241
+
+No changes in this release.
+
+## 0.2.0-alpha.1240
+
+No changes in this release.
+
+## 0.2.0-alpha.1239
+
+No changes in this release.
+
+## 0.2.0-alpha.1238
+
+No changes in this release.
+
+## 0.2.0-alpha.1237
+
+No changes in this release.
+
+## 0.2.0-alpha.1236
+
+No changes in this release.
+
+## 0.2.0-alpha.1235
+
+No changes in this release.
+
+## 0.2.0-alpha.1234
+
+No changes in this release.
+
+## 0.2.0-alpha.1233
+
+No changes in this release.
+
+## 0.2.0-alpha.1232
+
+### Minor Changes
+
+- [#2006](https://github.com/rizom-ai/brains/pull/2006) [`44fdb8c`](https://github.com/rizom-ai/brains/commit/44fdb8c9616c1566021d407d11414f7c0501d465) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The generated Deploy workflow now sets up live and nightly backups, which before needed scripts that nothing could run. With the repository variable `BRAIN_VOLUME_DEVICE` the first deploy puts a new server's data on a backup volume; `move_to_backup_volume` on a dispatched Deploy does it for a brain that already runs; `BRAIN_NIGHTLY_BACKUP` installs the nightly backup. New instances' `.env.schema` names the settings it needs. Run `brain init . --deploy` to update the workflow of an existing instance.
+
+  A brain with nightly backups warns when the newest stored backup is more than 50 hours old. Studio Home tells an admin from when it is, and so does the log. `/health/operate` lists the check as `warning`, a new status that leaves the brain operational and the answer 200, so a deploy still goes out; `brains-ops verify-user` prints it. The nightly backup is not installed for a brain with Matrix, which no backup covers yet.
+
+  A second deploy waits for the one that is running, instead of failing on its locks.
+
+## 0.2.0-alpha.1231
+
+No changes in this release.
+
+## 0.2.0-alpha.1230
+
+No changes in this release.
+
+## 0.2.0-alpha.1229
+
+No changes in this release.
+
+## 0.2.0-alpha.1228
+
+No changes in this release.
+
+## 0.2.0-alpha.1227
+
+No changes in this release.
+
+## 0.2.0-alpha.1226
+
+No changes in this release.
+
+## 0.2.0-alpha.1225
+
+No changes in this release.
+
+## 0.2.0-alpha.1224
+
+No changes in this release.
+
+## 0.2.0-alpha.1223
+
+No changes in this release.
+
+## 0.2.0-alpha.1222
+
+No changes in this release.
+
+## 0.2.0-alpha.1221
+
+No changes in this release.
+
+## 0.2.0-alpha.1220
+
+No changes in this release.
+
+## 0.2.0-alpha.1219
+
+No changes in this release.
+
+## 0.2.0-alpha.1218
+
+No changes in this release.
+
 ## 0.2.0-alpha.1217
 
 No changes in this release.

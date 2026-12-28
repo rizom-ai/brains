@@ -3,6 +3,12 @@ import type { ConfirmationGate, ToolResponse } from "@brains/mcp-service";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { slugify } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
+import {
+  consentMissing,
+  withConsentAsked,
+  writeAgreed,
+  type PeerContentConsent,
+} from "./peer-content-consent";
 import type { createInputSchema } from "./schemas";
 import type { Guarded } from "./tool-helpers";
 
@@ -137,6 +143,10 @@ async function saveAll(items: PreparedUploadItem[]): Promise<ToolResponse> {
 export async function createFromUploads(params: {
   input: UploadsCreateInput;
   gate: ConfirmationGate;
+  /** What the person is told of the words a file is saved from. */
+  consentTo(
+    item: Pick<PreparedUploadItem, "entityType" | "visibility">,
+  ): PeerContentConsent;
   prepare(item: UploadItemRequest): Promise<PreparedUploadResult>;
 }): Promise<ToolResponse> {
   const { input, gate } = params;
@@ -165,31 +175,43 @@ export async function createFromUploads(params: {
   if (input.confirmed) {
     const gateError = gate.validateConfirmed(input.confirmationToken, input);
     if (gateError) return gateError;
-    return saveAll(items);
   }
+  const consents = items.map((item) => params.consentTo(item));
+  const consent =
+    consents.find(({ refusal }) => refusal) ??
+    consents.find(({ notice }) => notice) ??
+    {};
+  const missing = consentMissing(consent, input);
+  if (missing) return missing;
+  if (input.confirmed) return writeAgreed(() => saveAll(items));
 
-  const confirmation = buildConfirmation(items);
   // The level the confirmation shows, when a default other than public.
   const levels = levelsOf(items);
   const visibility =
     input.visibility ??
     (levels.length === 1 && levels[0] !== "public" ? levels[0] : undefined);
-  const args = gate.buildArgs((confirmationToken) => ({
-    entityType: input.entityType,
-    ...(visibility !== undefined ? { visibility } : {}),
-    source: {
-      kind: "uploads" as const,
-      items: input.source.items.map((request, index) => ({
-        id: request.id,
-        transform: request.transform,
-        title: items[index]?.title ?? request.title,
-        ...((items[index]?.fields ?? request.fields) && {
-          fields: items[index]?.fields ?? request.fields,
-        }),
-      })),
+  const confirmation = withConsentAsked(consent, input, {
+    ...buildConfirmation(items),
+    args: {
+      entityType: input.entityType,
+      ...(visibility !== undefined ? { visibility } : {}),
+      source: {
+        kind: "uploads" as const,
+        items: input.source.items.map((request, index) => ({
+          id: request.id,
+          transform: request.transform,
+          title: items[index]?.title ?? request.title,
+          ...((items[index]?.fields ?? request.fields) && {
+            fields: items[index]?.fields ?? request.fields,
+          }),
+        })),
+      },
+      ...(input.fields && { fields: input.fields }),
+      ...(input.replace ? { replace: input.replace } : {}),
     },
-    ...(input.fields && { fields: input.fields }),
-    ...(input.replace ? { replace: input.replace } : {}),
+  });
+  const args = gate.buildArgs((confirmationToken) => ({
+    ...confirmation.args,
     confirmed: true as const,
     confirmationToken,
   }));

@@ -300,7 +300,8 @@ describe("tools offered to the agent", () => {
         full,
         full,
         loaded,
-        loaded,
+        // The last step a turn has is kept for its answer.
+        stepLimit === 4 ? undefined : loaded,
       ]);
       expect(response.text).toBe("Hello.");
       expect(JSON.stringify(calls[1]?.tools)).not.toContain("unavailable");
@@ -890,6 +891,37 @@ describe("tools offered to the agent", () => {
       "system_search",
       "network_ask",
     ]);
+  });
+
+  it("offers a tool as it stands in this conversation", async () => {
+    const asked: unknown[] = [];
+    const guide: Tool = {
+      ...tool("playbook_manage"),
+      turnView: async (turn) => {
+        asked.push(turn);
+        return {
+          description: "Start only",
+          inputSchema: { action: z.enum(["start"]) },
+        };
+      },
+    };
+    const failing: Tool = {
+      ...tool("system_search"),
+      turnView: async () => {
+        throw new Error("runs unavailable");
+      },
+    };
+
+    const { tools } = await modelCall([guide, failing], "openai:gpt-4o");
+
+    expect(asked).toEqual([
+      { conversationId: expect.any(String), callerLevel: "admin" },
+    ]);
+    expect(tools?.[0]).toMatchObject({
+      description: "Start only",
+      inputSchema: { properties: { action: { enum: ["start"] } } },
+    });
+    expect(tools?.[1]).toMatchObject({ name: "system_search" });
   });
 
   it("leaves out a tool whose check fails", async () => {

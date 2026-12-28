@@ -21,6 +21,7 @@ export function stripStudioPolicyMetadata(
     visibility: _visibility,
     forGroup: _forGroup,
     groups: _groups,
+    fromBrains: _fromBrains,
     ...rest
   } = metadata;
   return rest;
@@ -146,8 +147,13 @@ export function splitEntityContent(
       z.record(z.string(), z.unknown()),
     );
     // The groups an entry is kept for are shown as the editor's own field and
-    // in its Share panel, never among the fields of its type.
-    const { groups: _groups, ...frontmatter } = parsed.metadata;
+    // in its Share panel, never among the fields of its type; the brains it
+    // was written from, beside its title.
+    const {
+      groups: _groups,
+      fromBrains: _fromBrains,
+      ...frontmatter
+    } = parsed.metadata;
     return { frontmatter, body: parsed.content };
   } catch {
     // A header that does not parse stays in the body, whole, to be repaired.

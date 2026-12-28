@@ -1,13 +1,15 @@
 /**
- * What every message to a peer ends with: where its answer comes from, and
- * the language of the answer. The language is stated, never inferred: a
- * message full of another language's quotes and titles reads as written in
- * that language.
+ * What every message to a peer ends with: where its answer comes from, the
+ * language of the answer, and that it is for publication. The language is
+ * stated, never inferred: a message full of another language's quotes and
+ * titles reads as written in that language. That the peer is told its answer
+ * may be published is why `askedForSeminar` leaves the seminar unmarked.
  */
 export function closingLines(language: string): string {
   return [
     "Answer from your own works and cite each section you draw on.",
     `Answer in ${language}; keep quotes in the language of their text.`,
+    "This is for a seminar held to be published: your answer may appear in public, in full and with its sources.",
   ].join("\n");
 }
 

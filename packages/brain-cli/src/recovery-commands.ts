@@ -32,6 +32,14 @@ export const authResetPasskeys: BrainCommand = defineCommand({
     }),
 });
 
+export const authNewSetupLink: BrainCommand = defineCommand({
+  name: "auth:new-setup-link",
+  description:
+    "Get a new first setup link when the mailed one never arrived, ending that one",
+  run: async (_invocation, dir): Promise<CommandResult> =>
+    (await import("./commands/auth-new-setup-link")).newSetupLink(dir),
+});
+
 export const authReinitializeAccess: BrainCommand = defineCommand({
   name: "auth:reinitialize-access",
   usage: "--yes",

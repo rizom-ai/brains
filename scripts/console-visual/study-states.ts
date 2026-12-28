@@ -54,7 +54,7 @@ const emptyCopy: Record<string, string> = {
   "studio-overview": "Nothing is waiting on you.",
   "studio-chat":
     "No messages yet. Your draft stays in the composer until you send it.",
-  "studio-inbox": "Nothing needs attention for these filters.",
+  "studio-inbox": "Nothing needs you right now.",
   "studio-publishing": "Nothing is in flight",
   "studio-site": "Not published yet",
   "studio-content-sync": "No directory sync runs have completed yet.",
@@ -77,7 +77,7 @@ async function verifyStudyStateSource(
     if (surface === "studio-inbox")
       await waitForText(
         page,
-        "Change Source or Urgency to inspect other incoming work.",
+        "Incoming messages from your sources appear here as they arrive.",
       );
     if (surface === "studio-site")
       await evaluatePage(page, () => {

@@ -9,13 +9,18 @@ import {
   ANCHOR_EXTENSION_URI,
 } from "@brains/sdk/internal/interface-runtime";
 
+/**
+ * The agent's own version, which the protocol requires and leaves to the
+ * provider to define. It names the agent, not the software it runs on, so a
+ * new build does not change it and the card does not tell which build runs.
+ */
+const AGENT_VERSION = "1";
+
 export interface AgentCardOptions {
   /** Brain character identity */
   character: BrainCharacter;
   /** Anchor (owner) profile */
   profile: AnchorProfile;
-  /** Brain version */
-  version: string;
   /** Domain the brain is served at */
   domain?: string;
   /** Explicit public base URL override, used when mounted on a shared host */
@@ -55,7 +60,7 @@ export function agentCardBaseUrl(domain?: string): string {
 }
 
 export function buildAgentCard(options: AgentCardOptions): AgentCard {
-  const { character, profile, version, domain, organization, tools } = options;
+  const { character, profile, domain, organization, tools } = options;
 
   const baseUrl = options.baseUrl ?? agentCardBaseUrl(domain);
   const url = `${baseUrl}/a2a`;
@@ -101,7 +106,7 @@ export function buildAgentCard(options: AgentCardOptions): AgentCard {
     name: character.name,
     description: buildDescription(character, profile),
     url,
-    version,
+    version: AGENT_VERSION,
     protocolVersion: "0.2.2",
     capabilities: {
       streaming: true,

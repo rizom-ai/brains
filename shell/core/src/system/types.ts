@@ -14,13 +14,14 @@ import type {
   KeptForMember,
   ReceivedRecord,
   RuntimeAppInfo,
+  RuntimeReadiness,
 } from "@brains/plugins";
 import type {
   AgentCapabilityRegistry,
   IAnalyticsRegistry,
   StudioWorkspaceRegistry,
 } from "@brains/plugins";
-import type { PermissionService } from "@brains/templates";
+import type { PermissionService, UserPermissionLevel } from "@brains/templates";
 import type { SearchBudget } from "./search-excerpt";
 import type { CapacityReport } from "../capacity";
 
@@ -39,9 +40,13 @@ export interface SystemServices {
 
   /** What is shared with a people group, as its members read it. */
   groupRecords: (groupId: string) => Promise<ReceivedRecord[]>;
-  /** What is kept for the groups a Trusted person is in now; others, none. */
+  /**
+   * What is kept for the groups someone is in now, where they ask at their
+   * account's own level: Trusted, or a guest's Public. An Admin has none.
+   */
   keptRecords: (
     actor: ActorRef,
+    askedAt: UserPermissionLevel,
     entityType?: string,
   ) => Promise<KeptForMember[]>;
   /** The people groups someone is in now; every one for an Admin. */
@@ -62,6 +67,7 @@ export interface SystemServices {
   getIdentity: () => BrainCharacter;
   getProfile: () => AnchorProfile;
   getAppInfo: () => Promise<RuntimeAppInfo>;
+  getReadiness: () => Promise<RuntimeReadiness>;
   /** Every limit the brain runs under, the shell's and each plugin's */
   getCapacity: () => Promise<CapacityReport>;
 

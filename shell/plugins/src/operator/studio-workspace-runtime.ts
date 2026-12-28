@@ -1,4 +1,5 @@
 import type { JsonValue } from "@brains/contracts";
+import type { BaseEntity } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
 import type { BasePluginContext } from "../base/context";
 import {
@@ -7,7 +8,11 @@ import {
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "../types/studio-workspace";
-import { studioAttentionItemSchema } from "../contracts/studio-workspace-contracts";
+import {
+  studioAttentionItemSchema,
+  type StudioWorkspaceAskSurface,
+  type StudioWorkspaceReading,
+} from "../contracts/studio-workspace-contracts";
 import type {
   AnyAccountSettingsDefinition,
   ServiceAccountSettings,
@@ -33,12 +38,14 @@ import {
 } from "./entity-lifecycle";
 import type {
   OperatorBaseContext,
+  OperatorCaller,
   OperatorQueryReader,
 } from "./operator-context-contract";
 import {
   getStudioWorkspaceExecutor,
   type AnyStudioWorkspaceDefinition,
   type BoundStudioWorkspace,
+  type StudioWorkspaceAsk,
 } from "./operator-definition-contract";
 import {
   safeParseRuntimeStudioOperatorView,
@@ -93,10 +100,20 @@ const entityTypeCatalogSchema = z
   .max(200)
   .transform((types) => [...new Set(types)]);
 const preparedConfirmationSchema = z.object({
-  summary: z.string().trim().min(1).max(500),
+  summary: z.string().trim().min(1).max(1_000),
   revision: z.string().trim().min(1).max(500),
 });
 const launchOutputSchema = z.object({ url: z.string() });
+
+/**
+ * The entry a lifecycle step is asked for, as the workspace itself reads it
+ * for the caller: for one that shows more than the caller's level reads, such
+ * as what is kept for their groups. Without it the level decides.
+ */
+export type ReadStepEntry = (
+  caller: OperatorCaller,
+  address: Pick<BaseEntity, "entityType" | "id">,
+) => Promise<BaseEntity | null>;
 
 export function createDeclarativeStudioWorkspaceRegistration<
   TDefinition extends AnyStudioWorkspaceDefinition,
@@ -137,6 +154,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     ServiceAccountSettings<NonNullable<TAccountSettings>> | undefined;
   /** Runs each callback as its caller, in the declaring package's context. */
   readonly runAs?: OperatorRunAs | undefined;
+  readonly stepEntry?: ReadStepEntry | undefined;
 }): Omit<StudioWorkspaceRegistration, "pluginId"> {
   const definition = input.binding.definition;
   const executor = getStudioWorkspaceExecutor(input.binding);
@@ -190,16 +208,19 @@ export function createDeclarativeStudioWorkspaceRegistration<
     actor: StudioWorkspaceActor,
   ): Promise<void> {
     if (!lifecycle) return;
+    const caller = operatorCaller(actor);
     const refusal = await lifecycleStepRefusal(
       lifecycle,
       request.binding.definition.name,
       request.input,
       (entityType, id) =>
-        input.context.entityService.getEntity({
-          entityType,
-          id,
-          visibilityScope: callerVisibilityScope(operatorCaller(actor)),
-        }),
+        input.stepEntry
+          ? input.stepEntry(caller, { entityType, id })
+          : input.context.entityService.getEntity({
+              entityType,
+              id,
+              visibilityScope: callerVisibilityScope(caller),
+            }),
     );
     if (!refusal) return;
     throw runtimeError(identity, refusal.detail, undefined, {
@@ -584,6 +605,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     return { kind: "launch", url: new URL(destination.data.url).href };
   }
   const listEntityTypes = executor.listEntityTypes;
+  const loadLibrary = executor.loadLibrary;
 
   return {
     id: input.runtimeWorkspaceId,
@@ -595,6 +617,8 @@ export function createDeclarativeStudioWorkspaceRegistration<
     ...(definition.query ? { urlQuery: true } : {}),
     ...(input.aliases ? { aliases: input.aliases } : {}),
     ...(lifecycle ? { lifecycle } : {}),
+    ...(definition.opens ? { opens: definition.opens } : {}),
+    ...(definition.ask ? { ask: askSurface(definition.ask) } : {}),
     ...(definition.section ? { section: definition.section } : {}),
     ...paletteActionsOf(definition.actions),
     entityTypes: listEntityTypes
@@ -617,7 +641,26 @@ export function createDeclarativeStudioWorkspaceRegistration<
               return parsed.data;
             }),
           )
-      : (definition.entities ?? []).map((entity) => entity.type),
+      : [
+          ...new Set([
+            ...(definition.entities ?? []).map((entity) => entity.type),
+            // The page of a kind of entry shows it, so follows its changes.
+            ...(definition.opens ? [definition.opens.entityType] : []),
+          ]),
+        ],
+    ...(loadLibrary && {
+      libraryProvider: (actor, read, signal): Promise<void> =>
+        asOperator(actor, () =>
+          reported(signal, async () => {
+            if (!(await admitted(actor, signal)))
+              throw new Error("Library unavailable");
+            await loadLibrary({
+              ...(await contextFor(actor, signal, undefined)),
+              read,
+            });
+          }),
+        ),
+    }),
     accessHandler: (actor) =>
       asOperator(actor, () =>
         reported(undefined, () => admitted(actor, input.runtimeSignal)),
@@ -665,6 +708,36 @@ export function createDeclarativeStudioWorkspaceRegistration<
         }
       : {}),
   };
+
+  /** What the brain reads about the page, at the state it stands on. */
+  function askSurface(ask: StudioWorkspaceAsk): StudioWorkspaceAskSurface {
+    return {
+      permission: ask.read.permission,
+      ...(ask.presents && {
+        presentTool: `${input.publicServiceId}_${ask.read.name}`,
+      }),
+      reading: (rawQuery): StudioWorkspaceReading => {
+        const asked = ask.input(
+          createOperatorQueryReader(definition.query, rawQuery, identity),
+        );
+        const checked = ask.read.input.safeParse(asked);
+        if (!checked.success) {
+          throw runtimeError(
+            identity,
+            `asks "${ask.read.name}" with invalid input`,
+            validationDetail(checked.error.issues),
+            { code: "invalid_response", cause: checked.error },
+          );
+        }
+        return {
+          tool: `${input.publicServiceId}_${ask.read.name}`,
+          input: Object.fromEntries(
+            Object.entries(asked).filter(([, value]) => value !== undefined),
+          ),
+        };
+      },
+    };
+  }
 
   async function loadWorkspace(
     actor: StudioWorkspaceActor,

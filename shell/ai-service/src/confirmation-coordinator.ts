@@ -26,7 +26,11 @@ import {
   type AgentMachineContext,
   type RuntimePendingConfirmation,
 } from "./agent-machine";
-import type { AgentResponse, ChatContext } from "./agent-types";
+import type {
+  AgentResponse,
+  AgentTurnResponse,
+  ChatContext,
+} from "./agent-types";
 import { actingLevelOf, turnLevels, type SharedPlace } from "./shared-place";
 
 type ConversationActor = ReturnType<typeof createActor<typeof agentMachine>>;
@@ -233,7 +237,7 @@ export class ConfirmationCoordinator {
     approvalId: string,
     context: ChatContext | undefined,
     signal?: AbortSignal,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     signal?.throwIfAborted();
     const actor = this.actors.peek(conversationId);
     if (!actor) {
@@ -341,7 +345,7 @@ export class ConfirmationCoordinator {
     confirmed: boolean,
     confirmationContext: ConfirmationContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse> {
+  ): Promise<AgentTurnResponse> {
     signal?.throwIfAborted();
     try {
       const event = {

@@ -17,6 +17,7 @@ import type {
   AppPasswordPersistence,
   AppPasswordRecord,
 } from "./app-password-store";
+import type { AuthorizationCodePersistence } from "./auth-code-store";
 import type { AuthAuditStore } from "./audit-store";
 import type { AuthCredentialStore } from "./credential-store";
 import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
@@ -45,6 +46,9 @@ export interface AuthAccountServiceOptions {
   credentials: AuthCredentialStore;
   sessions: RuntimeAuthSessionStore;
   refreshTokens: RuntimeRefreshTokenStore;
+  authCodes: Pick<AuthorizationCodePersistence, "revokeCodesForSubject">;
+  /** Ends what they started with another brain and have not finished. */
+  endPendingBrainSignIns(userId: string): void;
   appPasswords: AppPasswordPersistence;
   passkeys: PasskeyService;
   audit: AuthAuditStore;
@@ -59,6 +63,11 @@ export class AuthAccountService {
   private readonly credentials: AuthCredentialStore;
   private readonly sessions: RuntimeAuthSessionStore;
   private readonly refreshTokens: RuntimeRefreshTokenStore;
+  private readonly authCodes: Pick<
+    AuthorizationCodePersistence,
+    "revokeCodesForSubject"
+  >;
+  private readonly endPendingBrainSignIns: (userId: string) => void;
   private readonly appPasswords: AppPasswordPersistence;
   private readonly passkeys: PasskeyService;
   private readonly audit: AuthAuditStore;
@@ -76,6 +85,8 @@ export class AuthAccountService {
     this.credentials = options.credentials;
     this.sessions = options.sessions;
     this.refreshTokens = options.refreshTokens;
+    this.authCodes = options.authCodes;
+    this.endPendingBrainSignIns = options.endPendingBrainSignIns;
     this.appPasswords = options.appPasswords;
     this.passkeys = options.passkeys;
     this.audit = options.audit;
@@ -347,10 +358,15 @@ export class AuthAccountService {
     context: AuthAccountContext,
   ): Promise<{ sessions: number; refreshTokens: number }> {
     await this.requireActiveUser(context.userId);
-    const [sessions, refreshTokens] = await Promise.all([
-      this.sessions.revokeActiveSessionsForSubject(context.userId),
-      this.refreshTokens.revokeTokensForSubject(context.userId),
-    ]);
+    this.endPendingBrainSignIns(context.userId);
+    const sessions = await this.sessions.revokeActiveSessionsForSubject(
+      context.userId,
+    );
+    // Codes before tokens: a code still there could give a token after.
+    await this.authCodes.revokeCodesForSubject(context.userId);
+    const refreshTokens = await this.refreshTokens.revokeTokensForSubject(
+      context.userId,
+    );
     await this.audit.append({
       actorUserId: context.userId,
       action: "auth.account.all_sessions_revoked",

@@ -39,7 +39,7 @@ const WRITING_POLL_MS = 3_000;
  * The refine the person last confirmed, followed to its end: kept beside
  * the cached lists so it survives the move to where the refined entry
  * lands, with that list read again until the brain has written it. Once it
- * is written, the picked entries are gone, so their list and the counts
+ * is written, the originals are now historical, so their list and the counts
  * are read again too.
  */
 export function useRefineOutcome(view: {
@@ -260,8 +260,8 @@ export function RefineNoticeLine(props: {
 
 /**
  * The one confirmation: it asks the brain what refining these entries will
- * do, names every one of them and says they will be removed. Nothing is
- * written or removed before Refine. A refusal closes it and is reported in
+ * do, names each original and explains how it is kept. Nothing is
+ * written before Refine. A refusal closes it and is reported in
  * the brain's own words, with nothing left to confirm.
  */
 export function RefineDialog(props: {
@@ -337,8 +337,6 @@ export function RefineDialog(props: {
       title={refineQuestion(count, props.entryLabel, props.collectionLabel)}
       titleId={titleId}
       cancelLabel="Cancel"
-      // Refining removes the entries it uses: a destructive confirmation.
-      confirmVariant="danger"
       confirmLabel={
         running ? "Refining…" : approval === null ? "Checking…" : "Refine"
       }
@@ -348,8 +346,8 @@ export function RefineDialog(props: {
     >
       <p>
         The brain writes one {sentenceLabel(props.targetLabel)} from{" "}
-        {count === 1 ? "it. It" : "them. They"} will be removed once it is
-        saved.
+        {count === 1 ? "it. The original stays" : "them. The originals stay"} as
+        history, hidden from normal search. Existing links still work.
       </p>
       {siteWarning && <p {...stylex.props(s.siteWarning)}>{siteWarning}</p>}
       <ol {...stylex.props(s.picked)}>

@@ -115,7 +115,7 @@ describe("the refined note generation", () => {
       .getEntity({ entityType, id, visibilityScope: "restricted" });
   }
 
-  it("writes one refined note from a note and removes the note", async () => {
+  it("keeps the original note as history and points to the saved result", async () => {
     const result = await refine({
       sourceEntityType: "note",
       sourceEntityIds: ["dashboard"],
@@ -131,7 +131,38 @@ describe("the refined note generation", () => {
       summary: "People use what comes to them.",
     });
     expect(refined?.content).toContain("The worked-out argument.");
-    expect(await stored("note", "dashboard")).toBeNull();
+    expect(await stored("note", "dashboard")).toMatchObject({
+      content: "Sam stopped using the dashboard after a week.",
+      metadata: {
+        title: "Dashboard",
+        superseded: true,
+        supersededBy: "refined-note/push-beats-pull",
+      },
+    });
+  });
+
+  it("leaves edits made during generation current", async () => {
+    harness.getMockShell().generateContent = async (): Promise<unknown> => {
+      const edited = entry("dashboard", "note", "Dashboard", "New text");
+      harness.getMockShell().addEntities([{ ...edited, contentHash: "new" }]);
+      return reply;
+    };
+    expect(
+      await refine({
+        sourceEntityType: "note",
+        sourceEntityIds: ["dashboard"],
+      }),
+    ).toMatchObject({
+      success: false,
+      error: expect.stringContaining("changed since it was read"),
+    });
+    expect(await stored("note", "dashboard")).toMatchObject({
+      content: "New text",
+    });
+    expect((await stored("note", "dashboard"))?.metadata).not.toHaveProperty(
+      "superseded",
+    );
+    expect(await stored("refined-note", "push-beats-pull")).not.toBeNull();
   });
 
   it("writes through its own template, from the note as written", async () => {
@@ -148,7 +179,7 @@ describe("the refined note generation", () => {
     ]);
   });
 
-  it("writes one refined note from several notes and removes them all", async () => {
+  it("keeps all originals without exposing a private result on a public note", async () => {
     const result = await refine({
       sourceEntityType: "note",
       sourceEntityIds: ["dashboard", "digest"],
@@ -159,12 +190,42 @@ describe("the refined note generation", () => {
       "Sam stopped using the dashboard after a week.",
     );
     expect(configs[0]?.prompt).toContain("Nobody opens the weekly digest.");
-    expect(await stored("note", "dashboard")).toBeNull();
-    expect(await stored("note", "digest")).toBeNull();
+    expect((await stored("note", "dashboard"))?.metadata).toEqual({
+      title: "Dashboard",
+      superseded: true,
+    });
+    expect((await stored("note", "digest"))?.metadata).toMatchObject({
+      superseded: true,
+      supersededBy: "refined-note/push-beats-pull",
+    });
     // No more visible than the most private note it was written from.
     expect((await stored("refined-note", "push-beats-pull"))?.visibility).toBe(
       "restricted",
     );
+  });
+
+  it("keeps the original group's access without disclosing a result not shared with it", async () => {
+    harness.getMockShell().addEntities([
+      {
+        ...entry(
+          "group-note",
+          "note",
+          "Group",
+          "A team observation.",
+          "restricted",
+        ),
+        groups: ["Board"],
+      },
+    ]);
+    expect(
+      await refine({
+        sourceEntityType: "note",
+        sourceEntityIds: ["group-note"],
+      }),
+    ).toMatchObject({ success: true });
+    const original = await stored("note", "group-note");
+    expect(original?.groups).toEqual(["Board"]);
+    expect(original?.metadata).toEqual({ title: "Group", superseded: true });
   });
 
   it("follows the direction its caller gives", async () => {
@@ -216,7 +277,9 @@ describe("the refined note generation", () => {
       title: "Push beats pull",
       summary: "People use what comes to them.",
     });
-    expect(await stored("note", "dashboard")).toBeNull();
+    expect((await stored("note", "dashboard"))?.metadata).toMatchObject({
+      supersededBy: "refined-note/worked-out",
+    });
   });
 
   it.each([

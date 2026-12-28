@@ -1,5 +1,5 @@
 import { createTempDir } from "@brains/test-utils";
-import { describe, expect, it } from "bun:test";
+import { beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { runProcess, runProcessOrThrow } from "@brains/utils/run-process";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -93,232 +93,164 @@ globalThis.fetch = async (input, init = {}) => {
   );
 }
 
+/** A new pilot repo with one user, alice, and what her config resolves to. */
+async function resolveAlice(files: {
+  user: string;
+  brain: string;
+}): Promise<Record<string, string>> {
+  const root = await createTempDir("brains-ops-resolve-user-");
+  const repo = join(root, "rover-pilot");
+  const outputPath = join(root, "github-output.txt");
+
+  await initPilotRepo(repo);
+  await linkPilotDependencies(repo);
+  await mkdir(join(repo, "users", "alice"), { recursive: true });
+  await writeFile(
+    join(repo, "users", "alice", ".env"),
+    "BRAIN_VERSION=0.1.1-alpha.14\nCONTENT_REPO=example/content\n",
+  );
+  await writeFile(join(repo, "users", "alice.yaml"), files.user);
+  await writeFile(join(repo, "users", "alice", "brain.yaml"), files.brain);
+  await writeFile(outputPath, "");
+
+  await runProcessOrThrow(
+    [process.execPath, "deploy/scripts/resolve-user-config.ts"],
+    {
+      cwd: repo,
+      env: {
+        ...process.env,
+        HANDLE: "alice",
+        GITHUB_REPOSITORY: "rizom-ai/rover-pilot",
+        GITHUB_OUTPUT: outputPath,
+        CF_ZONE_ID: "shared-zone",
+      },
+    },
+  );
+  return parseGitHubOutput(await readFile(outputPath, "utf8"));
+}
+
+const plainUser = "handle: alice\ndiscord:\n  enabled: false\n";
+
+// Each case starts the deploy script in a process of its own, so each is a
+// test of its own: one test for all of them takes as long as their sum.
 describe("rover-pilot custom-domain deploy scripts", () => {
-  it("resolves fleet and custom domain aliases without confusing matching handles", async () => {
-    const root = await createTempDir("brains-ops-domains-");
-    const repo = join(root, "rover-pilot");
-    const outputPath = join(root, "github-output.txt");
+  it.each([
+    {
+      label: "fleet domain",
+      domain: "alice.rizom.ai",
+      expectedPreview: "alice-preview.rizom.ai",
+      expectedWww: "",
+      expectedZoneId: "shared-zone",
+    },
+    {
+      label: "shared-zone subdomain different from the handle",
+      domain: "team.rizom.ai",
+      expectedPreview: "team-preview.rizom.ai",
+      expectedWww: "",
+      expectedZoneId: "shared-zone",
+    },
+    {
+      label: "pilot-zone apex",
+      domain: "rizom.ai",
+      expectedPreview: "preview.rizom.ai",
+      expectedWww: "www.rizom.ai",
+      expectedZoneId: "shared-zone",
+    },
+    {
+      label: "subdomain with its own delegated zone",
+      domain: "project.rizom.ai",
+      expectedPreview: "project-preview.rizom.ai",
+      expectedWww: "www.project.rizom.ai",
+      expectedZoneId: "alice-zone",
+    },
+    {
+      label: "foreign domain",
+      domain: "yeehaa.io",
+      expectedPreview: "preview.yeehaa.io",
+      expectedWww: "www.yeehaa.io",
+      expectedZoneId: "alice-zone",
+    },
+    {
+      label: "custom apex beginning with the user handle",
+      domain: "alice.io",
+      expectedPreview: "preview.alice.io",
+      expectedWww: "www.alice.io",
+      expectedZoneId: "alice-zone",
+    },
+  ])("resolves the aliases of a $label", async (testCase) => {
+    const output = await resolveAlice({
+      user: [
+        "handle: alice",
+        ...(testCase.domain === "alice.rizom.ai"
+          ? []
+          : [`domainOverride: ${testCase.domain}`]),
+        ...(testCase.expectedZoneId === "shared-zone"
+          ? []
+          : ["cloudflareZoneId: alice-zone"]),
+        "discord:",
+        "  enabled: false",
+        "",
+      ].join("\n"),
+      brain: `brain: brain\ndomain: ${testCase.domain}\nbundles:\n  - core\n`,
+    });
 
-    await initPilotRepo(repo);
-    await linkPilotDependencies(repo);
-    await mkdir(join(repo, "users", "alice"), { recursive: true });
-    await writeFile(
-      join(repo, "users", "alice", ".env"),
-      "BRAIN_VERSION=0.1.1-alpha.14\nCONTENT_REPO=example/content\n",
-    );
-
-    const cases = [
-      {
-        label: "fleet domain",
-        domain: "alice.rizom.ai",
-        expectedPreview: "alice-preview.rizom.ai",
-        expectedWww: "",
-        expectedZoneId: "shared-zone",
-      },
-      {
-        label: "shared-zone subdomain different from the handle",
-        domain: "team.rizom.ai",
-        expectedPreview: "team-preview.rizom.ai",
-        expectedWww: "",
-        expectedZoneId: "shared-zone",
-      },
-      {
-        label: "pilot-zone apex",
-        domain: "rizom.ai",
-        expectedPreview: "preview.rizom.ai",
-        expectedWww: "www.rizom.ai",
-        expectedZoneId: "shared-zone",
-      },
-      {
-        label: "subdomain with its own delegated zone",
-        domain: "project.rizom.ai",
-        expectedPreview: "project-preview.rizom.ai",
-        expectedWww: "www.project.rizom.ai",
-        expectedZoneId: "alice-zone",
-      },
-      {
-        label: "foreign domain",
-        domain: "yeehaa.io",
-        expectedPreview: "preview.yeehaa.io",
-        expectedWww: "www.yeehaa.io",
-        expectedZoneId: "alice-zone",
-      },
-      {
-        label: "custom apex beginning with the user handle",
-        domain: "alice.io",
-        expectedPreview: "preview.alice.io",
-        expectedWww: "www.alice.io",
-        expectedZoneId: "alice-zone",
-      },
-    ] as const;
-
-    for (const testCase of cases) {
-      await writeFile(
-        join(repo, "users", "alice.yaml"),
-        [
-          "handle: alice",
-          ...(testCase.domain === "alice.rizom.ai"
-            ? []
-            : [`domainOverride: ${testCase.domain}`]),
-          ...(testCase.expectedZoneId === "shared-zone"
-            ? []
-            : ["cloudflareZoneId: alice-zone"]),
-          "discord:",
-          "  enabled: false",
-          "",
-        ].join("\n"),
-      );
-      await writeFile(
-        join(repo, "users", "alice", "brain.yaml"),
-        `brain: brain\ndomain: ${testCase.domain}\nbundles:\n  - core\n`,
-      );
-      await writeFile(outputPath, "");
-
-      await runProcessOrThrow(
-        [process.execPath, "deploy/scripts/resolve-user-config.ts"],
-        {
-          cwd: repo,
-          env: {
-            ...process.env,
-            HANDLE: "alice",
-            GITHUB_REPOSITORY: "rizom-ai/rover-pilot",
-            GITHUB_OUTPUT: outputPath,
-            CF_ZONE_ID: "shared-zone",
-          },
-        },
-      );
-
-      const output = parseGitHubOutput(await readFile(outputPath, "utf8"));
-      expect(output["preview_domain"], testCase.label).toBe(
-        testCase.expectedPreview,
-      );
-      expect(output["www_domain"], testCase.label).toBe(testCase.expectedWww);
-      expect(output["cloudflare_zone_id"], testCase.label).toBe(
-        testCase.expectedZoneId,
-      );
-    }
+    expect(output["preview_domain"]).toBe(testCase.expectedPreview);
+    expect(output["www_domain"]).toBe(testCase.expectedWww);
+    expect(output["cloudflare_zone_id"]).toBe(testCase.expectedZoneId);
   });
 
-  it("turns the homeserver on when brain.yaml's bundles include matrix", async () => {
-    const root = await createTempDir("brains-ops-matrix-");
-    const repo = join(root, "rover-pilot");
-    const outputPath = join(root, "github-output.txt");
-
-    await initPilotRepo(repo);
-    await linkPilotDependencies(repo);
-    await mkdir(join(repo, "users", "alice"), { recursive: true });
-    await writeFile(
-      join(repo, "users", "alice", ".env"),
-      "BRAIN_VERSION=0.1.1-alpha.14\nCONTENT_REPO=example/content\n",
-    );
-    await writeFile(
-      join(repo, "users", "alice.yaml"),
-      "handle: alice\ndiscord:\n  enabled: false\n",
-    );
-
-    const matrixFor = async (brainYaml: string): Promise<string> => {
-      await writeFile(join(repo, "users", "alice", "brain.yaml"), brainYaml);
-      await writeFile(outputPath, "");
-      await runProcessOrThrow(
-        [process.execPath, "deploy/scripts/resolve-user-config.ts"],
-        {
-          cwd: repo,
-          env: {
-            ...process.env,
-            HANDLE: "alice",
-            GITHUB_REPOSITORY: "rizom-ai/rover-pilot",
-            GITHUB_OUTPUT: outputPath,
-            CF_ZONE_ID: "shared-zone",
-          },
-        },
-      );
-      return (
-        parseGitHubOutput(await readFile(outputPath, "utf8"))[
-          "matrix_enabled"
-        ] ?? "missing"
-      );
-    };
-
-    expect(
-      await matrixFor(
-        "brain: brain\ndomain: alice.rizom.ai\nbundles:\n  - core\n  - chat\n",
-      ),
-    ).toBe("false");
-    expect(
-      await matrixFor(
-        "brain: brain\ndomain: alice.rizom.ai\nbundles:\n  - core\n  - chat\n  - matrix\n",
-      ),
-    ).toBe("true");
-  });
-
-  it("names the local models brain.yaml opts into, and none otherwise", async () => {
-    const root = await createTempDir("brains-ops-local-models-");
-    const repo = join(root, "rover-pilot");
-    const outputPath = join(root, "github-output.txt");
-
-    await initPilotRepo(repo);
-    await linkPilotDependencies(repo);
-    await mkdir(join(repo, "users", "alice"), { recursive: true });
-    await writeFile(
-      join(repo, "users", "alice", ".env"),
-      "BRAIN_VERSION=0.1.1-alpha.14\nCONTENT_REPO=example/content\n",
-    );
-    await writeFile(
-      join(repo, "users", "alice.yaml"),
-      "handle: alice\ndiscord:\n  enabled: false\n",
-    );
-
-    const localModelsFor = async (brainYaml: string): Promise<string> => {
-      await writeFile(join(repo, "users", "alice", "brain.yaml"), brainYaml);
-      await writeFile(outputPath, "");
-      await runProcessOrThrow(
-        [process.execPath, "deploy/scripts/resolve-user-config.ts"],
-        {
-          cwd: repo,
-          env: {
-            ...process.env,
-            HANDLE: "alice",
-            GITHUB_REPOSITORY: "rizom-ai/rover-pilot",
-            GITHUB_OUTPUT: outputPath,
-            CF_ZONE_ID: "shared-zone",
-          },
-        },
-      );
-      return (
-        parseGitHubOutput(await readFile(outputPath, "utf8"))["local_models"] ??
-        "missing"
-      );
-    };
-
-    expect(await localModelsFor("brain: brain\ndomain: alice.rizom.ai\n")).toBe(
-      "",
-    );
-    expect(
-      await localModelsFor(
-        [
+  it.each([
+    { bundles: ["core", "chat"], enabled: "false" },
+    { bundles: ["core", "chat", "matrix"], enabled: "true" },
+  ])(
+    "answers $enabled to the homeserver for bundles $bundles",
+    async ({ bundles, enabled }) => {
+      const output = await resolveAlice({
+        user: plainUser,
+        brain: [
           "brain: brain",
           "domain: alice.rizom.ai",
-          "model: gpt-6-luna",
-          "embeddingModel: local:embeddinggemma-2:270m",
+          "bundles:",
+          ...bundles.map((bundle) => `  - ${bundle}`),
           "",
         ].join("\n"),
-      ),
-    ).toBe("embeddinggemma-2:270m");
-    expect(
-      await localModelsFor(
-        [
-          "brain: brain",
-          "domain: alice.rizom.ai",
-          "model: local:qwen3:30b-a3b",
-          "answerModel: local:qwen3:30b-a3b-instruct-2507-q4_K_M",
-          "embeddingModel: local:embeddinggemma-2:270m",
-          "",
-        ].join("\n"),
-      ),
-    ).toBe(
-      "qwen3:30b-a3b,qwen3:30b-a3b-instruct-2507-q4_K_M,embeddinggemma-2:270m",
-    );
-  });
+      });
+      expect(output["matrix_enabled"]).toBe(enabled);
+    },
+  );
+
+  it.each([
+    { label: "none without a local model", models: [], expected: "" },
+    {
+      label: "the only one",
+      models: [
+        "model: gpt-6-luna",
+        "embeddingModel: local:embeddinggemma-2:270m",
+      ],
+      expected: "embeddinggemma-2:270m",
+    },
+    {
+      label: "each of several",
+      models: [
+        "model: local:qwen3:30b-a3b",
+        "answerModel: local:qwen3:30b-a3b-instruct-2507-q4_K_M",
+        "embeddingModel: local:embeddinggemma-2:270m",
+      ],
+      expected:
+        "qwen3:30b-a3b,qwen3:30b-a3b-instruct-2507-q4_K_M,embeddinggemma-2:270m",
+    },
+  ])(
+    "names the local models brain.yaml opts into: $label",
+    async ({ models, expected }) => {
+      const output = await resolveAlice({
+        user: plainUser,
+        brain: ["brain: brain", "domain: alice.rizom.ai", ...models, ""].join(
+          "\n",
+        ),
+      });
+      expect(output["local_models"]).toBe(expected);
+    },
+  );
 
   it("loads the generated predeploy backup without private workspace dependencies", async () => {
     const root = await createTempDir("brains-ops-predeploy-import-");
@@ -374,14 +306,26 @@ describe("rover-pilot custom-domain deploy scripts", () => {
       "PUT https://api.cloudflare.com/client/v4/zones/cloudflare-zone/dns_records/existing-record",
     );
   });
+});
 
-  it("round-trips real PEM files and leaves shared TLS env untouched when absent", async () => {
-    const root = await createTempDir("brains-ops-tls-decrypt-");
-    const repo = join(root, "rover-pilot");
-    const envPath = join(root, "github-env.txt");
-    const outputPath = join(root, "github-output.txt");
+describe("rover-pilot custom-domain TLS", () => {
+  interface Pems {
+    certificatePem: string;
+    privateKeyPem: string;
+    wrongKey: string;
+  }
+  let pems: Pems;
+  let repo: string;
+  let envPath: string;
+  let outputPath: string;
+  let identity: string;
+  let recipient: string;
+
+  beforeAll(async () => {
+    const root = await createTempDir("brains-ops-tls-pems-");
     const certificatePath = join(root, "origin.pem");
     const privateKeyPath = join(root, "origin.key");
+    const otherKeyPath = join(root, "other.key");
     await runProcessOrThrow([
       "openssl",
       "req",
@@ -400,11 +344,28 @@ describe("rover-pilot custom-domain deploy scripts", () => {
       "-out",
       certificatePath,
     ]);
-    const certificatePem = await readFile(certificatePath, "utf8");
-    const privateKeyPem = await readFile(privateKeyPath, "utf8");
-    const identity = await generateIdentity();
-    const recipient = await identityToRecipient(identity);
+    await runProcessOrThrow([
+      "openssl",
+      "genpkey",
+      "-algorithm",
+      "RSA",
+      "-out",
+      otherKeyPath,
+    ]);
+    pems = {
+      certificatePem: await readFile(certificatePath, "utf8"),
+      privateKeyPem: await readFile(privateKeyPath, "utf8"),
+      wrongKey: await readFile(otherKeyPath, "utf8"),
+    };
+    identity = await generateIdentity();
+    recipient = await identityToRecipient(identity);
+  });
 
+  beforeEach(async () => {
+    const root = await createTempDir("brains-ops-tls-decrypt-");
+    repo = join(root, "rover-pilot");
+    envPath = join(root, "github-env.txt");
+    outputPath = join(root, "github-output.txt");
     await initPilotRepo(repo);
     await linkPilotDependencies(repo);
     await writeFile(
@@ -414,42 +375,47 @@ describe("rover-pilot custom-domain deploy scripts", () => {
         `agePublicKey: ${recipient}`,
       ),
     );
-    await writeFile(
-      join(repo, "users", "alice.yaml"),
-      "handle: alice\ndiscord:\n  enabled: false\n",
+    await writeFile(join(repo, "users", "alice.yaml"), plainUser);
+  });
+
+  const writeSecrets = async (plaintext: string): Promise<void> =>
+    writeFile(
+      join(repo, "users", "alice.secrets.yaml.age"),
+      await encryptForRecipient(plaintext, recipient),
     );
-    const runDecrypt = async (expectedError?: string): Promise<string> => {
-      await Promise.all([writeFile(envPath, ""), writeFile(outputPath, "")]);
 
-      const result = await runProcess(
-        [process.execPath, "deploy/scripts/decrypt-user-secrets.ts", "alice"],
-        {
-          cwd: repo,
-          env: {
-            ...process.env,
-            GITHUB_ACTIONS: "true",
-            AGE_SECRET_KEY: identity,
-            GITHUB_ENV: envPath,
-            GITHUB_OUTPUT: outputPath,
-            CERTIFICATE_PEM: "shared-certificate",
-            PRIVATE_KEY_PEM: "shared-private-key",
-          },
+  const runDecrypt = async (expectedError?: string): Promise<string> => {
+    await Promise.all([writeFile(envPath, ""), writeFile(outputPath, "")]);
+
+    const result = await runProcess(
+      [process.execPath, "deploy/scripts/decrypt-user-secrets.ts", "alice"],
+      {
+        cwd: repo,
+        env: {
+          ...process.env,
+          GITHUB_ACTIONS: "true",
+          AGE_SECRET_KEY: identity,
+          GITHUB_ENV: envPath,
+          GITHUB_OUTPUT: outputPath,
+          CERTIFICATE_PEM: "shared-certificate",
+          PRIVATE_KEY_PEM: "shared-private-key",
         },
-      );
-      expect(result.exitCode).toBe(expectedError ? 1 : 0);
-      if (expectedError) {
-        expect(result.stdout.length).toBe(0);
-        expect(result.stderr.includes(expectedError)).toBe(true);
-        expect(
-          /BEGIN (?:CERTIFICATE|PRIVATE KEY)|secret-sentinel/.test(
-            result.stderr,
-          ),
-        ).toBe(false);
-      }
+      },
+    );
+    expect(result.exitCode).toBe(expectedError ? 1 : 0);
+    if (expectedError) {
+      expect(result.stdout.length).toBe(0);
+      expect(result.stderr.includes(expectedError)).toBe(true);
+      expect(
+        /BEGIN (?:CERTIFICATE|PRIVATE KEY)|secret-sentinel/.test(result.stderr),
+      ).toBe(false);
+    }
 
-      return readFile(envPath, "utf8");
-    };
+    return readFile(envPath, "utf8");
+  };
 
+  it("round-trips real PEM files", async () => {
+    const { certificatePem, privateKeyPem } = pems;
     await writeFile(
       join(repo, "users", "alice.secrets.yaml"),
       JSON.stringify({ certificatePem, privateKeyPem }),
@@ -465,74 +431,91 @@ describe("rover-pilot custom-domain deploy scripts", () => {
       true,
     );
     expect(customTlsEnv.includes(privateKeyPem.trim())).toBe(true);
+  });
 
-    const chain = certificatePem + certificatePem;
-    await writeFile(
-      join(repo, "users", "alice.secrets.yaml.age"),
-      await encryptForRecipient(
-        JSON.stringify({
-          certificatePem: chain.replaceAll("\n", "\\n"),
-          privateKeyPem,
-        }),
-        recipient,
-      ),
+  it("accepts a certificate chain with escaped line breaks", async () => {
+    const chain = pems.certificatePem + pems.certificatePem;
+    await writeSecrets(
+      JSON.stringify({
+        certificatePem: chain.replaceAll("\n", "\\n"),
+        privateKeyPem: pems.privateKeyPem,
+      }),
     );
     expect((await runDecrypt()).includes(chain.trim())).toBe(true);
+  });
 
-    await writeFile(
-      join(repo, "users", "alice.secrets.yaml.age"),
-      await encryptForRecipient(
-        "atprotoAppPassword: app-password\n",
-        recipient,
-      ),
-    );
+  it("leaves shared TLS env untouched when absent", async () => {
+    await writeSecrets("atprotoAppPassword: app-password\n");
     const sharedTlsEnv = await runDecrypt();
 
     expect(sharedTlsEnv).toContain("ATPROTO_APP_PASSWORD=app-password");
     expect(sharedTlsEnv).not.toContain("CERTIFICATE_PEM");
     expect(sharedTlsEnv).not.toContain("PRIVATE_KEY_PEM");
+  });
 
-    const otherKey = join(root, "other.key");
-    await runProcessOrThrow([
-      "openssl",
-      "genpkey",
-      "-algorithm",
-      "RSA",
-      "-out",
-      otherKey,
-    ]);
-    const wrongKey = await readFile(otherKey, "utf8");
-    for (const pair of [
-      { certificatePem, privateKeyPem: "  " },
-      { certificatePem: "\\n", privateKeyPem },
-      { certificatePem: null, privateKeyPem: false },
-      { certificatePem: "", privateKeyPem: "" },
-      { certificatePem },
-      { privateKeyPem: "" },
-      { certificatePem, privateKeyPem: wrongKey },
-      { certificatePem, privateKeyPem: privateKeyPem + wrongKey },
-      { certificatePem: certificatePem + wrongKey, privateKeyPem },
-      {
-        certificatePem:
-          certificatePem +
-          "-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----",
+  const invalidBlock =
+    "-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----";
+
+  type Pair = Record<string, unknown>;
+  it.each<[label: string, pair: (pems: Pems) => Pair]>([
+    [
+      "a blank key",
+      ({ certificatePem }): Pair => ({ certificatePem, privateKeyPem: "  " }),
+    ],
+    [
+      "a certificate of only a line break",
+      ({ privateKeyPem }): Pair => ({ certificatePem: "\\n", privateKeyPem }),
+    ],
+    [
+      "values that are not text",
+      (): Pair => ({ certificatePem: null, privateKeyPem: false }),
+    ],
+    [
+      "two empty values",
+      (): Pair => ({ certificatePem: "", privateKeyPem: "" }),
+    ],
+    ["no key", ({ certificatePem }): Pair => ({ certificatePem })],
+    ["an empty key and no certificate", (): Pair => ({ privateKeyPem: "" })],
+    [
+      "another certificate's key",
+      ({ certificatePem, wrongKey }): Pair => ({
+        certificatePem,
+        privateKeyPem: wrongKey,
+      }),
+    ],
+    [
+      "two keys",
+      ({ certificatePem, privateKeyPem, wrongKey }): Pair => ({
+        certificatePem,
+        privateKeyPem: privateKeyPem + wrongKey,
+      }),
+    ],
+    [
+      "a key among the certificates",
+      ({ certificatePem, privateKeyPem, wrongKey }): Pair => ({
+        certificatePem: certificatePem + wrongKey,
         privateKeyPem,
-      },
-      {
-        certificatePem:
-          "-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----",
+      }),
+    ],
+    [
+      "an invalid certificate in the chain",
+      ({ certificatePem, privateKeyPem }): Pair => ({
+        certificatePem: certificatePem + invalidBlock,
         privateKeyPem,
-      },
-    ]) {
-      await writeFile(
-        join(repo, "users", "alice.secrets.yaml.age"),
-        await encryptForRecipient(
-          JSON.stringify({ atprotoAppPassword: "secret-sentinel", ...pair }),
-          recipient,
-        ),
-      );
-      expect((await runDecrypt("Custom-domain TLS")).length).toBe(0);
-      expect((await readFile(outputPath)).length).toBe(0);
-    }
+      }),
+    ],
+    [
+      "an invalid certificate",
+      ({ privateKeyPem }): Pair => ({
+        certificatePem: invalidBlock,
+        privateKeyPem,
+      }),
+    ],
+  ])("refuses %s", async (_label, pair) => {
+    await writeSecrets(
+      JSON.stringify({ atprotoAppPassword: "secret-sentinel", ...pair(pems) }),
+    );
+    expect((await runDecrypt("Custom-domain TLS")).length).toBe(0);
+    expect((await readFile(outputPath)).length).toBe(0);
   });
 });

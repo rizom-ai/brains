@@ -6,14 +6,21 @@
  */
 
 import type { AskedBefore, AssistantTurn } from "@brains/contracts";
+import { distinctBrains } from "@brains/contracts";
 import { getGuestDisplayCards } from "@brains/contracts/chat";
 import {
+  brainsReadFor,
   groupRecordsOf,
   type ConversationMessageActor,
   type ConversationMessageSource,
   type IConversationService,
   type Message,
 } from "@brains/conversation-service";
+import {
+  inheritPeerContent,
+  peerContentRead,
+  peerContentReadHere,
+} from "@brains/operation-context";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
   AgentConfig,
@@ -43,6 +50,9 @@ export type AgentConversationStore = Pick<
   "startConversation" | "addMessage" | "getMessages" | "getConversation"
 >;
 
+/** How many messages of a conversation the model is given again. */
+const HISTORY_LIMIT = 50;
+
 export interface TurnMessageRecorderDeps {
   conversationService: AgentConversationStore;
   identityService: IBrainCharacterService;
@@ -65,13 +75,21 @@ export interface MemberMessageMetadataParams {
   answerLevel?: UserPermissionLevel | undefined;
   /** The groups whose own records the answer was made from. */
   groupRecordsOf?: readonly string[] | undefined;
+  /** The brains whose shared content the answer may hold. */
+  fromSharedCopy?: readonly string[] | undefined;
+  readSharedCopy?: readonly string[] | undefined;
   actorAlreadyEnriched?: boolean;
 }
 
 /** An assistant reply to a member, before its actor and source are added. */
 export type AssistantMessage = Omit<
   MemberMessageMetadataParams,
-  "actor" | "source" | "attachments" | "actorAlreadyEnriched"
+  | "actor"
+  | "source"
+  | "attachments"
+  | "fromSharedCopy"
+  | "readSharedCopy"
+  | "actorAlreadyEnriched"
 > & {
   conversationId: string;
   content: string;
@@ -121,7 +139,7 @@ export class TurnMessageRecorder {
   ): Promise<Message[]> {
     const stored = await this.deps.conversationService.getMessages(
       conversationId,
-      { limit: 50 },
+      { limit: HISTORY_LIMIT },
     );
     // Membership is asked now, and only when an answer depends on it.
     const memberGroupIds =
@@ -130,7 +148,9 @@ export class TurnMessageRecorder {
       stored.some((message) => groupRecordsOf(message).length > 0)
         ? await this.deps.memberGroupIds?.(asker.identity)
         : undefined;
-    return historyForTurn(stored, turn, memberGroupIds);
+    const history = historyForTurn(stored, turn, memberGroupIds);
+    inheritPeerContent(history.flatMap(brainsReadFor));
+    return history;
   }
 
   /** A reply in the brain's own voice, attributed to its assistant actor. */
@@ -149,8 +169,34 @@ export class TurnMessageRecorder {
         actor: this.getAssistantActor(),
         source: this.buildAssistantSource(channelId, channelName),
         ...metadata,
+        readSharedCopy: peerContentReadHere(),
+        fromSharedCopy: await this.sharedContentBehind(
+          conversationId,
+          metadata.userPermissionLevel,
+        ),
       })),
     });
+  }
+
+  /**
+   * The brains whose shared content this turn read, or an earlier answer it
+   * builds on read itself: one that only came after such an answer passes
+   * nothing on. A public turn is given no answer from above its level,
+   * and nothing another brain shared is public.
+   */
+  public async sharedContentBehind(
+    conversationId: string,
+    level: UserPermissionLevel,
+  ): Promise<string[]> {
+    if (level === "public") return peerContentRead();
+    const earlier = await this.deps.conversationService.getMessages(
+      conversationId,
+      { limit: HISTORY_LIMIT },
+    );
+    return distinctBrains([
+      ...peerContentRead(),
+      ...earlier.flatMap(brainsReadFor),
+    ]);
   }
 
   /** A reply to a visitor: no actor, no source, public sources only. */

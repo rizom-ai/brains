@@ -1,5 +1,5 @@
 import { it, expect } from "bun:test";
-import { coordination } from "./project-coordination";
+import { coordination, linkableDecision } from "./project-coordination";
 import type { EntitySummary } from "./api";
 function card(
   id: string,
@@ -70,4 +70,35 @@ it("links only explicit decision sources and excludes superseded decisions and d
     ["d", ["a"]],
     ["x", []],
   ]);
+});
+it("counts a card owned by someone without an account as theirs, not as unclaimed", () => {
+  const named = {
+    ...card("a", "open", []),
+    frontmatter: { status: "open", assignedTo: [{ name: "Jan" }] },
+  };
+  const both = {
+    ...card("b", "doing", []),
+    frontmatter: {
+      status: "doing",
+      assignedTo: [{ name: "Ada", id: "user:a" }, { name: "Jan" }],
+    },
+  };
+  const report = coordination([named, both], "2026-12-25");
+  expect(report.unclaimed).toBe(0);
+  expect([...report.load]).toEqual([
+    ["Jan", 2],
+    ["user:a", 1],
+  ]);
+  expect(report.risks).toEqual([]);
+});
+it("offers a card only for an active decision the team shares", () => {
+  const decision = (visibility: string, status = "active"): EntitySummary => ({
+    ...card(`${visibility}-${status}`, status, []),
+    entityType: "decision",
+    frontmatter: { status, visibility },
+  });
+  expect(linkableDecision(decision("shared"))).toBe(true);
+  expect(linkableDecision(decision("restricted"))).toBe(false);
+  expect(linkableDecision(decision("public"))).toBe(false);
+  expect(linkableDecision(decision("shared", "superseded"))).toBe(false);
 });

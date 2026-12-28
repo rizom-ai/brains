@@ -1,4 +1,5 @@
 import { isEntityTypeName } from "@brains/utils/entry-address";
+import type { ReferenceFreeze } from "./entity-type-config";
 import { nestedHeaderKeys } from "./flat-header";
 import { hasTranslatableFields } from "@brains/utils/translatable";
 import {
@@ -6,7 +7,7 @@ import {
   type GroupingProjectionTarget,
 } from "./grouping-projection-state";
 import type { Logger } from "@brains/utils/logger";
-import { entityGroupsSchema } from "@brains/contracts";
+import { entityGroupsSchema, fromBrainsSchema } from "@brains/contracts";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { EntityValidationError } from "./errors";
 import { decodeEntityIdPath } from "./entity-id-path";
@@ -51,6 +52,7 @@ import type {
 
 /** Registry for entity types. */
 export class EntityRegistry implements IEntityRegistry {
+  private readonly referenceFreezes = new Map<string, ReferenceFreeze>();
   private entitySchemas = new Map<string, UnknownEntitySchema>();
   private entityAdapters = new Map<string, EntityAdapter<BaseEntity>>();
   private entityConfigs = new Map<string, EntityTypeConfig>();
@@ -143,6 +145,26 @@ export class EntityRegistry implements IEntityRegistry {
       );
     }
 
+    const undeclaredDate = config?.dates?.find(
+      ({ field }) => declared.size > 0 && !declared.has(field),
+    );
+    if (undeclaredDate !== undefined) {
+      throw new Error(
+        `Entity type registration failed: ${type} declares the date ${undeclaredDate.field}, which its metadata schema does not`,
+      );
+    }
+
+    const stepField = config?.nextStep?.field;
+    if (
+      stepField !== undefined &&
+      declared.size > 0 &&
+      !declared.has(stepField)
+    ) {
+      throw new Error(
+        `Entity type registration failed: ${type} declares the next step ${stepField}, which its metadata schema does not`,
+      );
+    }
+
     // A markdown file's header is flat; a YAML file's may nest.
     if (
       config?.storage !== "yaml" &&
@@ -156,6 +178,9 @@ export class EntityRegistry implements IEntityRegistry {
     this.entitySchemas.set(type, schema);
     this.entityAdapters.set(type, adapter);
     this.entityConfigs.set(type, { ...config, classification });
+    if (config?.freezesReferences)
+      this.referenceFreezes.set(type, config.freezesReferences);
+    else this.referenceFreezes.delete(type);
     this.translatableTypes.delete(type);
 
     this.logger.debug(`Registered entity type: ${type}`);
@@ -169,6 +194,7 @@ export class EntityRegistry implements IEntityRegistry {
     this.entitySchemas.delete(type);
     this.entityAdapters.delete(type);
     this.entityConfigs.delete(type);
+    this.referenceFreezes.delete(type);
     this.createInterceptors.delete(type);
     this.createChecks.delete(type);
     this.generationEnqueuers.delete(type);
@@ -180,6 +206,10 @@ export class EntityRegistry implements IEntityRegistry {
       (registration) => registration.entityType !== type,
     );
     this.logger.debug(`Unregistered entity type: ${type}`);
+  }
+
+  getReferenceFreezes(): ReadonlyMap<string, ReferenceFreeze> {
+    return this.referenceFreezes;
   }
 
   /** Each contained type with the type it is contained in. */
@@ -249,9 +279,13 @@ export class EntityRegistry implements IEntityRegistry {
         ? Object.fromEntries(Object.entries(parsed))
         : {};
     const groups = this.namedGroups(entity);
+    const fromBrains = isPlainRecord(entity)
+      ? fromBrainsSchema.optional().parse(entity["fromBrains"])
+      : undefined;
     return {
       ...parsedFields,
       ...(groups && { groups }),
+      ...(fromBrains && { fromBrains }),
       id: base.id,
       entityType: base.entityType,
       content: base.content,
@@ -309,8 +343,9 @@ export class EntityRegistry implements IEntityRegistry {
     normalized["visibility"] = contentVisibilitySchema.parse(
       normalized["visibility"],
     );
-    // Read apart from the type's own schema, which need not know the field.
+    // Read apart from the type's own schema, which need not know the fields.
     delete normalized["groups"];
+    delete normalized["fromBrains"];
     const metadata = normalized["metadata"];
     const ownerMetadata = getObjectShape(
       unwrapField(getObjectShape(this.getSchema(type))?.["metadata"]).inner,

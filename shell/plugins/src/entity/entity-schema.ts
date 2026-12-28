@@ -45,7 +45,11 @@ export function entitySchema(
   return schema;
 }
 
-const entityEnvelopeSchema = baseEntitySchema.extend({ metadata: z.unknown() });
+const entityEnvelopeSchema = baseEntitySchema.extend({
+  metadata: z.unknown(),
+  /** Kept, so a type can say why a record of its own stays in this brain. */
+  fromBrains: z.array(z.string()).optional(),
+});
 
 export function parseDefinitionEntity<TDefinition extends AnyEntityDefinition>(
   definition: TDefinition,

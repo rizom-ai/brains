@@ -22,7 +22,8 @@ import type {
   JobValidator,
 } from "./types";
 import { JOB_STATUS } from "./schemas";
-import { applySqlitePragmas } from "@brains/db";
+import { peerContentRead } from "@brains/operation-context";
+import { applySqlitePragmas, reserveSqliteCondition } from "@brains/db";
 import { createJobQueueDatabase } from "./db";
 import type { Client } from "@libsql/client";
 import { HandlerRegistry } from "./handler-registry";
@@ -73,7 +74,8 @@ export class JobQueueService implements IJobQueueService {
   public readonly batchStore: BatchStore;
   private walInitialization: Promise<void> | null = null;
   private walInitializationSettled = false;
-  private closeRequested = false;
+  private readonly closing = new AbortController();
+  private inFlightRenewals = 0;
   private clientClosed = false;
   private inFlightEnqueues = 0;
   private readonly databaseUrl: string;
@@ -85,11 +87,15 @@ export class JobQueueService implements IJobQueueService {
   private directSessionStart: Promise<void> | null = null;
   private readonly brainVersion: BrainVersion | undefined;
 
+  public get closeSignal(): AbortSignal {
+    return this.closing.signal;
+  }
+
   /**
    * Close the underlying database connection.
    */
   public close(): void {
-    this.closeRequested = true;
+    this.closing.abort();
     this.closeClientWhenReady();
   }
 
@@ -137,7 +143,7 @@ export class JobQueueService implements IJobQueueService {
 
   /** Settle non-fatal database readiness work before the shell becomes ready. */
   public initialize(): Promise<void> {
-    if (this.closeRequested) return Promise.resolve();
+    if (this.closeSignal.aborted) return Promise.resolve();
     this.walInitialization ??= this.initializeWALMode();
     return this.walInitialization;
   }
@@ -155,7 +161,8 @@ export class JobQueueService implements IJobQueueService {
 
   private closeClientWhenReady(): void {
     if (
-      !this.closeRequested ||
+      !this.closeSignal.aborted ||
+      this.inFlightRenewals > 0 ||
       this.inFlightEnqueues > 0 ||
       (this.walInitialization !== null && !this.walInitializationSettled)
     ) {
@@ -230,7 +237,7 @@ export class JobQueueService implements IJobQueueService {
    * Enqueue a job for processing
    */
   public async enqueue(request: JobQueueEnqueueRequest): Promise<string> {
-    if (this.closeRequested) {
+    if (this.closeSignal.aborted) {
       throw new Error("Cannot enqueue a job after the queue service is closed");
     }
 
@@ -271,6 +278,7 @@ export class JobQueueService implements IJobQueueService {
     };
     const { provenance: _providedProvenance, ...providedMetadata } =
       metadataInput;
+    const fromBrains = peerContentRead();
 
     const jobData: AtomicJobData = {
       id,
@@ -288,6 +296,7 @@ export class JobQueueService implements IJobQueueService {
         }),
         rootJobId,
         provenance,
+        ...(fromBrains.length > 0 && { fromBrains }),
       },
       createdAt: now,
       scheduledFor: options?.delayMs ? now + options.delayMs : now,
@@ -506,17 +515,24 @@ export class JobQueueService implements IJobQueueService {
     return `${this.versionedSlotId(workerSlotId)}#${workerSessionId}`;
   }
 
-  public renewAttemptLease(
+  public async renewAttemptLease(
     jobId: string,
     attemptId: string,
     leaseDurationMs: number,
   ): Promise<boolean> {
-    return this.repository.renewAttemptLease(
-      jobId,
-      attemptId,
-      Date.now(),
-      leaseDurationMs,
-    );
+    if (this.closeSignal.aborted) return false;
+    this.inFlightRenewals++;
+    try {
+      return await this.repository.renewAttemptLease(
+        jobId,
+        attemptId,
+        Date.now(),
+        leaseDurationMs,
+      );
+    } finally {
+      this.inFlightRenewals--;
+      this.closeClientWhenReady();
+    }
   }
 
   public recordAttemptProgress(
@@ -680,6 +696,14 @@ export class JobQueueService implements IJobQueueService {
    */
   public async getActiveJobs(types?: string[]): Promise<JobInfo[]> {
     return this.repository.getActiveJobs(types);
+  }
+
+  public reserveUnusedArtifact(id: string): Promise<(() => void) | null> {
+    return reserveSqliteCondition(
+      this.client,
+      this.databaseUrl,
+      async () => !(await this.repository.activeJobMentions(id)),
+    );
   }
 
   /**

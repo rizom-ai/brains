@@ -35,6 +35,7 @@ describe("console climate behavior", () => {
       manifest: "/app.webmanifest",
       icon: "/icon.svg",
       touchIcon: "/touch.png",
+      nonce: "test-nonce",
       backgrounds: { paper: "#ffffff", instrument: "#111111" },
     });
     window.localStorage.setItem("console.climate", "paper");

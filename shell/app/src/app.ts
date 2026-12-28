@@ -2,6 +2,7 @@ import { Shell } from "@brains/core";
 import type { AppConfig, AppConfigInput } from "./types";
 import { ConsoleLogger, LogLevel } from "@brains/utils/logger";
 import { MigrationManager } from "./migration-manager";
+import { warnUnknownEntityTypes } from "./brain-yaml-report";
 import { createCliInterface } from "./cli-interface";
 import {
   buildShellConfig,
@@ -162,7 +163,7 @@ export class App {
     const prepared = Promise.resolve().then(() =>
       this.stopPromise ? undefined : this.prepareShell(boot, runtime),
     );
-    const result = this.bootShell(prepared, boot);
+    const result = this.bootShell(prepared, boot, runtime.processRole);
     this.initialization = { options: boot, runtime, prepared, result };
     return result;
   }
@@ -182,10 +183,14 @@ export class App {
   private async bootShell(
     prepared: Promise<void>,
     options: InitializeOptions,
+    processRole: RuntimeProcessRole | undefined,
   ): Promise<void> {
     try {
       await prepared;
-      if (!this.stopPromise) await this.getShell().initialize(options);
+      if (!this.stopPromise) {
+        await this.getShell().initialize(options);
+        this.reportUnknownEntityTypes(options, processRole);
+      }
     } catch (error) {
       // Registration can fail after construction, before Shell owns boot rollback.
       await this.stop().catch((cleanupError: unknown) => {
@@ -197,6 +202,24 @@ export class App {
       throw error;
     }
     if (this.stopPromise) await this.stopPromise;
+  }
+
+  /**
+   * Once per start: the web process registers the same types as the worker,
+   * and a one-off command starts nothing.
+   */
+  private reportUnknownEntityTypes(
+    options: InitializeOptions,
+    processRole: RuntimeProcessRole | undefined,
+  ): void {
+    const named = this.config.permissionEntityTypes;
+    if (!named || processRole === "web" || options?.mode === "register-only")
+      return;
+    warnUnknownEntityTypes(
+      named,
+      this.getShell().getEntityService().getEntityTypes(),
+      ConsoleLogger.getInstance(),
+    );
   }
 
   public async start(): Promise<void> {

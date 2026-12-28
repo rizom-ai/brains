@@ -13,6 +13,7 @@ import {
   useStudioComments,
   type StudioCommentsState,
 } from "./use-entry-comments";
+import { watchRequests } from "../../test/fixtures/settled";
 
 const ENTRY = { entityType: "note", entityId: "lantern-night" };
 const TEXT =
@@ -53,7 +54,9 @@ let version: number;
 let wake: () => void;
 let state: StudioCommentsState | undefined;
 
-const fetch: FetchLike = async (input, init) => {
+const { watch, held, settle } = watchRequests();
+
+const fetch: FetchLike = watch(async (input, init) => {
   const { pathname, searchParams } = new URL(
     String(input),
     "http://brain.test",
@@ -61,10 +64,12 @@ const fetch: FetchLike = async (input, init) => {
   if (pathname.endsWith("/comment-news")) {
     if (searchParams.get("seen") !== String(version))
       return Response.json({ seen: String(version) });
-    return new Promise((resolve, reject) => {
-      wake = (): void => resolve(Response.json({ seen: String(version) }));
-      init?.signal?.addEventListener("abort", () => reject(new Error("off")));
-    });
+    return held(
+      new Promise((resolve, reject) => {
+        wake = (): void => resolve(Response.json({ seen: String(version) }));
+        init?.signal?.addEventListener("abort", () => reject(new Error("off")));
+      }),
+    );
   }
   if (pathname.endsWith("/comments") && init?.method === "POST") {
     const action = JSON.parse(String(init.body));
@@ -116,7 +121,7 @@ const fetch: FetchLike = async (input, init) => {
       admin,
     });
   return Response.json({});
-};
+});
 
 function Harness(props: { api: StudioApi; text: string }): ReactElement {
   state = useStudioComments(props.api, ENTRY, 10);
@@ -157,9 +162,6 @@ afterEach(async () => {
   await windowInstance.happyDOM.close();
 });
 
-const settle = async (): Promise<void> => {
-  for (const _ of [1, 2, 3]) await act(async () => Bun.sleep(5));
-};
 async function show(text = TEXT): Promise<void> {
   const api = new StudioApi({ basePath: "/studio", fetch });
   await act(async () => root.render(<Harness api={api} text={text} />));

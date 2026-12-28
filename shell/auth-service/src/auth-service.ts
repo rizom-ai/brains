@@ -39,16 +39,18 @@ import type {
 import type { Logger } from "@brains/utils/logger";
 import { handleAuthAccountRequest } from "./account-endpoints";
 import type {
+  AuthAdministrationService,
   CreatedInvitationAccess,
   InvitedExternalPeerAccess,
 } from "./administration-service";
 import { handleAuthAdminRequest } from "./admin-endpoints";
+import { adminOperations } from "./admin-operations";
 import type {
   AuthAdminUserSummary,
   AuthIdentityProposalInput,
   AuthIdentityReconciliationResponse,
   AuthBrainAnchorSummary,
-  AuthIdentitySummary,
+  AuthIdentityDetail,
   AuthInvitationChannelSummary,
   AuthInvitationSummary,
   AuthPasskeySummary,
@@ -58,7 +60,6 @@ import { AuthRequestRouter } from "./auth-request-router";
 import { AuthRuntime } from "./auth-runtime";
 import { AuthOperationScope } from "./auth-operation-scope";
 import type { AuthIdentityRecord } from "./identity-store";
-import { identitySummary } from "./identity-summary";
 
 import type {
   ConfiguredInterfacePrincipals,
@@ -83,7 +84,10 @@ import {
   type PreviewAccess,
 } from "./preview-login";
 import { unauthorizedHtmlResponse } from "./pages";
+import type { PasskeySetupCoordinator } from "./passkey-setup-coordinator";
+import type { AuthPrincipalService } from "./principal-service";
 import type { PasskeySetupRequired } from "./setup-flow";
+import type { HandedOutSetupLink } from "./setup-state-store";
 import type {
   AuthorizationServerMetadata,
   JwksResponse,
@@ -100,6 +104,7 @@ import {
   protectedResourceMetadata,
 } from "./oauth-metadata";
 import { invitationChannelSummaries } from "./invitation-channel-summaries";
+import { SharingOperations } from "./sharing-operations";
 
 export type { PasskeySetupRequired } from "./setup-flow";
 
@@ -117,7 +122,8 @@ export class AuthService implements AuthBackend {
     (() => ChannelDescriptor[]) | undefined;
   private readonly accountSettingsRegistry: AccountSettingsRegistry | undefined;
   private readonly logger: Logger | undefined;
-  private readonly onPeopleGroupCreated: AuthServiceOptions["onPeopleGroupCreated"];
+  readonly entityReadGrants: EntityReadGrantAccess;
+  readonly peopleGroups: PeopleGroupAccess;
 
   constructor(options: AuthServiceOptions) {
     this.issuer = normalizeIssuer(options.issuer);
@@ -126,12 +132,18 @@ export class AuthService implements AuthBackend {
     this.listChannelDescriptors = options.listChannelDescriptors;
     this.accountSettingsRegistry = options.accountSettingsRegistry;
     this.logger = options.logger;
-    this.onPeopleGroupCreated = options.onPeopleGroupCreated;
     this.runtime = new AuthRuntime(
       authRuntimeOptions(options, this.issuer, (operation): Promise<void> =>
         this.operations.runBackground(operation),
       ),
     );
+    const sharing = new SharingOperations({
+      operations: this.operations,
+      runtime: this.runtime,
+      onPeopleGroupCreated: options.onPeopleGroupCreated,
+    });
+    this.entityReadGrants = sharing.entityReadGrants;
+    this.peopleGroups = sharing.peopleGroups;
     this.previewLogin = new PreviewLogin({
       issuer: this.issuer,
       previewUrl: options.previewUrl,
@@ -177,6 +189,34 @@ export class AuthService implements AuthBackend {
       ): ProtectedResourceMetadata =>
         this.getProtectedResourceMetadata(resource, issuer),
       getJwks: (): Promise<JwksResponse> => this.getJwks(),
+    });
+  }
+
+  // An admitted operation on one of the services the runtime starts.
+  private withAdministration<T>(
+    run: (administration: AuthAdministrationService) => Promise<T>,
+  ): Promise<T> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return run(this.runtime.getAdministrationService());
+    });
+  }
+
+  private withPrincipals<T>(
+    run: (principals: AuthPrincipalService) => Promise<T>,
+  ): Promise<T> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return run(this.runtime.getPrincipalService());
+    });
+  }
+
+  private withPasskeySetup<T>(
+    run: (passkeySetup: PasskeySetupCoordinator) => Promise<T>,
+  ): Promise<T> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return run(this.runtime.getPasskeySetupCoordinator());
     });
   }
 
@@ -235,12 +275,9 @@ export class AuthService implements AuthBackend {
     credentialId: string,
     context: AuthMutationContext = {},
   ): Promise<void> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      await this.runtime
-        .getAdministrationService()
-        .revokePasskey(credentialId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.revokePasskey(credentialId, context),
+    );
   }
 
   getJwks(): Promise<JwksResponse> {
@@ -370,22 +407,18 @@ export class AuthService implements AuthBackend {
     input: CreateAuthUserInput,
     context: AuthMutationContext = {},
   ): Promise<AuthPrincipal> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().createUser(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.createUser(input, context),
+    );
   }
 
   async cancelInvitation(
     invitationId: string,
     context: AuthMutationContext,
   ): Promise<AuthInvitationSummary> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .cancelInvitation(invitationId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.cancelInvitation(invitationId, context),
+    );
   }
 
   async confirmManualInvitationDelivery(
@@ -393,157 +426,76 @@ export class AuthService implements AuthBackend {
     deliveryAttemptId: string,
     context: AuthMutationContext,
   ): Promise<AuthInvitationSummary> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .confirmManualInvitationDelivery(
-          invitationId,
-          deliveryAttemptId,
-          context,
-        );
-    });
+    return this.withAdministration((administration) =>
+      administration.confirmManualInvitationDelivery(
+        invitationId,
+        deliveryAttemptId,
+        context,
+      ),
+    );
   }
 
   async createInvitation(
     input: CreateInvitationRequest,
     context: AuthMutationContext,
   ): Promise<CreatedInvitationAccess> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .createInvitation(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.createInvitation(input, context),
+    );
   }
 
   async resendInvitation(
     invitationId: string,
     context: AuthMutationContext,
   ): Promise<CreatedInvitationAccess> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .resendInvitation(invitationId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.resendInvitation(invitationId, context),
+    );
   }
 
   async inviteExternalPeerPerson(
     input: InviteExternalPeerPersonRequest,
     context: AuthMutationContext,
   ): Promise<InvitedExternalPeerAccess> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .inviteExternalPeerPerson(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.inviteExternalPeerPerson(input, context),
+    );
   }
 
   async linkExternalPeer(
     input: LinkExternalPeerRequest,
     context: AuthMutationContext,
   ): Promise<PersonExternalPeer> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .linkExternalPeer(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.linkExternalPeer(input, context),
+    );
   }
 
   async unlinkExternalPeer(
     input: UnlinkExternalPeerRequest,
     context: AuthMutationContext,
   ): Promise<PersonExternalPeer> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .unlinkExternalPeer(input, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.unlinkExternalPeer(input, context),
+    );
   }
 
   async getBrainAnchor(): Promise<AuthBrainAnchorSummary> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().getBrainAnchor();
-    });
+    return this.withAdministration((administration) =>
+      administration.getBrainAnchor(),
+    );
   }
-
-  private withReadGrants<T>(
-    run: (store: EntityReadGrantAccess) => Promise<T>,
-  ): Promise<T> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return run(this.runtime.getEntityReadGrants());
-    });
-  }
-
-  readonly entityReadGrants: EntityReadGrantAccess = {
-    forPerson: (id) => this.withReadGrants((store) => store.forPerson(id)),
-    forGroup: (id) => this.withReadGrants((store) => store.forGroup(id)),
-    settleGroups: (serviceId, record, groupNames) =>
-      this.withReadGrants((store) =>
-        store.settleGroups(serviceId, record, groupNames),
-      ),
-    keepForGroup: (actor, groupId, target) =>
-      this.withReadGrants((store) =>
-        store.keepForGroup(actor, groupId, target),
-      ),
-    readers: (actor, target) =>
-      this.withReadGrants((store) => store.readers(actor, target)),
-    audience: (target, visibility) =>
-      this.withReadGrants((store) => store.audience(target, visibility)),
-    apply: (actor, input, stillCurrent) =>
-      this.withReadGrants(async (store) => {
-        const outcome = await store.apply(actor, input);
-        if (input.action === "revoke" || !outcome.changed || outcome.replayed)
-          return outcome;
-        // Delivery is best effort, outside the grant transaction. Without an
-        // instance check we cannot safely notify about a delayed grant.
-        const notified = stillCurrent
-          ? await this.runtime
-              .notifyReader(outcome.grantId, stillCurrent)
-              .catch(() => false)
-          : false;
-        return { ...outcome, notified };
-      }),
-  };
-
-  private withPeopleGroups<T>(
-    run: (store: PeopleGroupAccess) => Promise<T>,
-  ): Promise<T> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return run(this.runtime.getPeopleGroups());
-    });
-  }
-
-  readonly peopleGroups: PeopleGroupAccess = {
-    list: () => this.withPeopleGroups((store) => store.list()),
-    apply: (actor, operation) =>
-      this.withPeopleGroups(async (store) => {
-        const group = await store.apply(actor, operation);
-        if (operation.action === "create")
-          this.onPeopleGroupCreated?.({ name: group.name });
-        return group;
-      }),
-  };
 
   async listUsers(): Promise<AuthPrincipal[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listUsers();
-    });
+    return this.withAdministration((administration) =>
+      administration.listUsers(),
+    );
   }
 
   async listAdminUsers(): Promise<AuthAdminUserSummary[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listAdminUsers();
-    });
+    return this.withAdministration((administration) =>
+      administration.listAdminUsers(),
+    );
   }
 
   async listInvitationChannels(): Promise<AuthInvitationChannelSummary[]> {
@@ -569,26 +521,21 @@ export class AuthService implements AuthBackend {
   async listPersonExternalPeers(
     personId: string,
   ): Promise<PersonExternalPeer[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .listPersonExternalPeers(personId);
-    });
+    return this.withAdministration((administration) =>
+      administration.listPersonExternalPeers(personId),
+    );
   }
 
-  async listUserIdentities(userId: string): Promise<AuthIdentitySummary[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listUserIdentities(userId);
-    });
+  async listUserIdentities(userId: string): Promise<AuthIdentityDetail[]> {
+    return this.withAdministration((administration) =>
+      administration.listUserIdentities(userId),
+    );
   }
 
   async listUserPasskeys(userId: string): Promise<AuthPasskeySummary[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listUserPasskeys(userId);
-    });
+    return this.withAdministration((administration) =>
+      administration.listUserPasskeys(userId),
+    );
   }
 
   async updateUserRole(
@@ -596,12 +543,9 @@ export class AuthService implements AuthBackend {
     role: AuthUserRole,
     context: AuthMutationContext = {},
   ): Promise<AuthPrincipal> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .updateUserRole(userId, role, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.updateUserRole(userId, role, context),
+    );
   }
 
   async updateUserStatus(
@@ -609,12 +553,9 @@ export class AuthService implements AuthBackend {
     status: AuthUserStatus,
     context: AuthMutationContext = {},
   ): Promise<AuthPrincipal> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .updateUserStatus(userId, status, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.updateUserStatus(userId, status, context),
+    );
   }
 
   suspendUser(
@@ -628,24 +569,18 @@ export class AuthService implements AuthBackend {
     userId: string,
     context: AuthMutationContext = {},
   ): Promise<void> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      await this.runtime
-        .getAdministrationService()
-        .deleteSuspendedUser(userId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.deleteSuspendedUser(userId, context),
+    );
   }
 
   async revokeUserSessionsAndRefreshTokens(
     userId: string,
     context: AuthMutationContext = {},
   ): Promise<{ sessions: number; refreshTokens: number }> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .revokeUserGrants(userId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.revokeUserGrants(userId, context),
+    );
   }
 
   async attachIdentity(
@@ -682,12 +617,9 @@ export class AuthService implements AuthBackend {
     identityId: string,
     context: AuthMutationContext = {},
   ): Promise<AuthIdentityRecord> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getAdministrationService()
-        .detachIdentity(identityId, context);
-    });
+    return this.withAdministration((administration) =>
+      administration.detachIdentity(identityId, context),
+    );
   }
 
   async recordAuditEvent(
@@ -700,10 +632,9 @@ export class AuthService implements AuthBackend {
   }
 
   async listAuditEvents(): Promise<AuthAuditEvent[]> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getAdministrationService().listAuditEvents();
-    });
+    return this.withAdministration((administration) =>
+      administration.listAuditEvents(),
+    );
   }
 
   async queryAuditEvents(query: AuthAuditQuery): Promise<AuthAuditQueryResult> {
@@ -716,38 +647,30 @@ export class AuthService implements AuthBackend {
   async resolveActorPrincipal(
     actor: ActorRef,
   ): Promise<AuthPrincipal | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().resolveActor(actor);
-    });
+    return this.withPrincipals((principals) => principals.resolveActor(actor));
   }
 
   async resolveIdentityAccess(
     input: ResolveAuthIdentityInput,
   ): Promise<AuthIdentityAccessResolution> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().resolveIdentityAccess(input);
-    });
+    return this.withPrincipals((principals) =>
+      principals.resolveIdentityAccess(input),
+    );
   }
 
   async createAuthSession(
     subject?: string,
     options: CreateAuthSessionOptions = {},
   ): Promise<CreateAuthSessionResult> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().createSession(subject, options);
-    });
+    return this.withPrincipals((principals) =>
+      principals.createSession(subject, options),
+    );
   }
 
   async getAuthSession(
     request: Request,
   ): Promise<AuthSessionRecord | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().getSession(request);
-    });
+    return this.withPrincipals((principals) => principals.getSession(request));
   }
 
   async notificationDevice(
@@ -785,10 +708,9 @@ export class AuthService implements AuthBackend {
   }
 
   async resolveSession(request: Request): Promise<AuthPrincipal | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().resolveSession(request);
-    });
+    return this.withPrincipals((principals) =>
+      principals.resolveSession(request),
+    );
   }
 
   authorizePreview(request: Request): Promise<Response | null> {
@@ -806,45 +728,35 @@ export class AuthService implements AuthBackend {
     request: Request,
     options: { issuer?: string; audience?: string } = {},
   ): Promise<VerifiedAccessToken | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPrincipalService()
-        .verifyBearerToken(request, options);
-    });
+    return this.withPrincipals((principals) =>
+      principals.verifyBearerToken(request, options),
+    );
   }
 
   async resolveBearerGrant(
     request: Request,
     options: { issuer?: string; audience?: string } = {},
   ): Promise<AuthBearerGrant | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPrincipalService()
-        .resolveBearerGrant(request, options);
-    });
+    return this.withPrincipals((principals) =>
+      principals.resolveBearerGrant(request, options),
+    );
   }
 
   async resolveAppPassword(
     request: Request,
   ): Promise<AuthAppPasswordGrant | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime.getPrincipalService().resolveAppPassword(request);
-    });
+    return this.withPrincipals((principals) =>
+      principals.resolveAppPassword(request),
+    );
   }
 
   async resolveBearerToken(
     request: Request,
     options: { issuer?: string; audience?: string } = {},
   ): Promise<AuthPrincipal | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPrincipalService()
-        .resolveBearerToken(request, options);
-    });
+    return this.withPrincipals((principals) =>
+      principals.resolveBearerToken(request, options),
+    );
   }
 
   getSetupUrl(issuer: string = this.issuer): string | undefined {
@@ -870,24 +782,36 @@ export class AuthService implements AuthBackend {
   async getPasskeySetupRequired(
     issuer: string = this.issuer,
   ): Promise<PasskeySetupRequired | undefined> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPasskeySetupCoordinator()
-        .getPasskeySetupRequired(issuer);
-    });
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.getPasskeySetupRequired(issuer),
+    );
+  }
+
+  /**
+   * A new first-passkey link that ends the one before it, even one that was
+   * mailed; undefined once someone can sign in. Only for the operator at the
+   * machine: no route or tool offers it.
+   */
+  async replaceSetupLink(): Promise<PasskeySetupRequired | undefined> {
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.replaceSetupLink(),
+    );
+  }
+
+  /** While nobody can sign in: whether the link was mailed or the operator's. */
+  async handedOutSetupLink(): Promise<HandedOutSetupLink | undefined> {
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.handedOutSetupLink(),
+    );
   }
 
   async hasSetupEmailDelivery(
     setupTokenIdValue: string,
     recipient: string,
   ): Promise<boolean> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      return this.runtime
-        .getPasskeySetupCoordinator()
-        .hasSetupEmailDelivery(setupTokenIdValue, recipient);
-    });
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.hasSetupEmailDelivery(setupTokenIdValue, recipient),
+    );
   }
 
   async recordSetupEmailDelivery(
@@ -895,12 +819,13 @@ export class AuthService implements AuthBackend {
     recipient: string,
     options: { deliveryId?: string } = {},
   ): Promise<void> {
-    return this.operations.run(async () => {
-      await this.runtime.ensureStarted();
-      await this.runtime
-        .getPasskeySetupCoordinator()
-        .recordSetupEmailDelivery(setupTokenIdValue, recipient, options);
-    });
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.recordSetupEmailDelivery(
+        setupTokenIdValue,
+        recipient,
+        options,
+      ),
+    );
   }
 
   /** `visitorAddress` is the host-resolved visitor (transport context),
@@ -946,74 +871,13 @@ export class AuthService implements AuthBackend {
   }
 
   private handleAdminRequest(request: Request): Promise<Response> {
-    return handleAuthAdminRequest(request, {
-      resolveSession: (adminRequest) => this.resolveSession(adminRequest),
-      listUsers: () => this.listUsers(),
-      getBrainAnchor: () => this.getBrainAnchor(),
-      listAuditEvents: () => this.listAuditEvents(),
-      listInvitationChannels: () => this.listInvitationChannels(),
-      listAdminUsers: () => this.listAdminUsers(),
-      reconcileIdentityProposals: (claims) =>
-        this.reconcileIdentityProposals(claims),
-      listPersonExternalPeers: (personId) =>
-        this.listPersonExternalPeers(personId),
-      listUserIdentities: (userId) => this.listUserIdentities(userId),
-      listUserPasskeys: (userId) => this.listUserPasskeys(userId),
-      cancelInvitation: (invitationId, actorUserId) =>
-        this.cancelInvitation(invitationId, { actorUserId }),
-      confirmManualInvitationDelivery: (
-        invitationId,
-        deliveryAttemptId,
-        actorUserId,
-      ) =>
-        this.confirmManualInvitationDelivery(invitationId, deliveryAttemptId, {
-          actorUserId,
-        }),
-      createInvitation: (input, actorUserId) =>
-        this.createInvitation(input, { actorUserId }),
-      createUser: (input, actorUserId) =>
-        this.createUser(input, { actorUserId }),
-      inviteExternalPeerPerson: (input, actorUserId) =>
-        this.inviteExternalPeerPerson(input, { actorUserId }),
-      resendInvitation: (invitationId, actorUserId) =>
-        this.resendInvitation(invitationId, { actorUserId }),
-      linkExternalPeer: (input, actorUserId) =>
-        this.linkExternalPeer(input, { actorUserId }),
-      unlinkExternalPeer: (input, actorUserId) =>
-        this.unlinkExternalPeer(input, { actorUserId }),
-      updateUserRole: (userId, role, actorUserId) =>
-        this.updateUserRole(userId, role, { actorUserId }),
-      updateUserStatus: (userId, status, actorUserId) =>
-        this.updateUserStatus(userId, status, { actorUserId }),
-      deleteUser: (userId, actorUserId) =>
-        this.deleteSuspendedUser(userId, { actorUserId }),
-      attachIdentity: async (input, actorUserId) =>
-        identitySummary(
-          await this.attachIdentity(input, { actorUserId }),
-          input.userId,
-          {
-            genericChannelLabel: "omit",
-            getChannelDescriptor: this.getChannelDescriptor,
-          },
-        ),
-      detachIdentity: async (identityId, actorUserId) => {
-        const identity = await this.detachIdentity(identityId, { actorUserId });
-        const user = await this.runtime
-          .getUserStore()
-          .getUserByPersonId(identity.personId);
-        if (!user) throw new Error("Identity person has no auth user");
-        return identitySummary(identity, user.id, {
-          genericChannelLabel: "omit",
-          getChannelDescriptor: this.getChannelDescriptor,
-        });
-      },
-      revokePasskey: (credentialId, actorUserId) =>
-        this.revokePasskey(credentialId, { actorUserId }),
-      startPasskeyRegistration: (userId, actorUserId, delivery) =>
-        this.startPasskeyRegistrationForUser(userId, { actorUserId }, delivery),
-      revokeUserSessionsAndRefreshTokens: (userId, actorUserId) =>
-        this.revokeUserSessionsAndRefreshTokens(userId, { actorUserId }),
-    });
+    return handleAuthAdminRequest(
+      request,
+      adminOperations(this, {
+        getUserStore: () => this.runtime.getUserStore(),
+        getChannelDescriptor: this.getChannelDescriptor,
+      }),
+    );
   }
 
   private validateChannelSubject(

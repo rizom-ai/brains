@@ -2,7 +2,7 @@
 
 Worked-out notes written from plain notes, which they replace.
 
-Notes come in two levels. A plain `note` is a loose capture in the root of the content directory. A `refined-note` is one worked-out note written from one or more plain notes. Once it is saved, the notes it was written from are removed, so the root empties over time and `refined-note/` holds the organized set.
+Notes come in two levels. A plain `note` is a loose capture in the root of the content directory. A `refined-note` is one worked-out note written from one or more plain notes. Once it is saved, the original notes remain at their existing paths as history. Search and agent listings skip them unless `includeHistory` is set.
 
 ## Usage
 
@@ -29,15 +29,15 @@ There is no tool of its own. Refining is `system_generate` with the `prompt-from
 
 `prompt` is optional and gives the writing a direction. The flow:
 
-1. A caller who may not delete notes gets the delete permission error. A source of another type, or no source at all, is refused.
+1. The caller must be allowed to update the originals and create a refined note. A source of another type, or no source at all, is refused.
 2. A note the caller cannot see is not found, and nothing changes.
-3. The tool asks one confirmation that names every note and says they will be removed. Nothing is written or removed before the caller confirms.
+3. The tool asks one confirmation that names every note and says they will be kept as history. Nothing is written before the caller confirms.
 4. `refined-note:generation` writes a title, a one-sentence summary and a body from the notes' text through the `refined-note:refinement` template. A failed generation writes nothing and keeps the notes.
 5. Where a grouping applies to refined notes, the brain places what it wrote: it chooses one grouping and one value, from the values a closed grouping allows or the values an open one already holds, and follows the direction when it says where the note belongs. A choice the groupings refuse fails the generation, which writes nothing and keeps the notes.
 6. The refined note is saved, no more visibly than the notes it was written from.
-7. The notes are deleted. One that could not be deleted is an error: the refined note stays and the job result names the note that remains.
+7. Each unchanged source gets `superseded: true` and, unless the result is more private, `supersededBy: refined-note/<id>`. Existing links are not redirected. A note edited during generation stays current and the job reports it without discarding the refined note.
 
-The type declares `consumesSources: ["note"]` and `requiresGroupingMembership: true`; the brain's runtime and `system_generate` do the removal, the confirmation and the placing for any type that declares them.
+The type declares `supersedesSources: ["note"]` and `requiresGroupingMembership: true`; the brain's runtime and `system_generate` handle supersession, the confirmation and the placing for any type that declares them.
 
 ## Schema
 

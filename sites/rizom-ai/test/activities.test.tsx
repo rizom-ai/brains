@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 import { beforeEach, describe, expect, test } from "bun:test";
-import { Window, type HTMLElement } from "happy-dom";
+import type { Window, HTMLElement } from "happy-dom";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z, type SiteSectionGroup } from "@rizom/site";
@@ -15,6 +15,7 @@ import {
   activitiesWritingSchema,
 } from "../src/activities/writing";
 import { supportSections } from "../src/foundation/support";
+import { pageWindow } from "./page-window";
 
 const component = z.custom<ComponentType<Record<string, unknown>>>(
   (value) => typeof value === "function",
@@ -118,7 +119,7 @@ const all = (selector: string): string[] =>
     (node) => node.textContent,
   );
 const open = (path: string): void => {
-  window = new Window({ url: `https://rizom.test${path}` });
+  window = pageWindow(path);
   window.document.body.innerHTML = render(path);
 };
 

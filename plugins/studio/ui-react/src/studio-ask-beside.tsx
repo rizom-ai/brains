@@ -3,7 +3,7 @@ import { ROOM_NAME_MAX_LENGTH, type Room } from "@brains/contracts";
 import { Button } from "@brains/app-ui-react";
 import * as stylex from "@stylexjs/stylex";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { PeoplePicker } from "./people-picker";
 import type { RoomNote } from "./room-note";
 import { othersIn, whoReads } from "./room-words";
@@ -12,7 +12,7 @@ import { askStyles as s } from "./studio-ask-panel.styles";
 import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
 import { readRooms } from "./room-focus";
-import { RoomTalk } from "./studio-room";
+import { RoomTalk } from "./room-talk";
 
 type View =
   { kind: "own" } | { kind: "people" } | { kind: "room"; roomId: string };
@@ -24,7 +24,9 @@ const ROOMS_REFRESH_MS = 15_000;
  * brain, and those with others, which are rooms that Chat shows too.
  */
 export function StudioAskBeside(
-  props: Omit<StudioAskPanelProps, "hidden" | "action" | "tabs"> & {
+  props: Omit<StudioAskPanelProps, "hidden" | "action" | "tabs" | "subject"> & {
+    entityType: string;
+    entityId: string;
     /** The room to begin in, when a link from it led here. */
     roomId?: string | undefined;
     onOpenInChat: (roomId: string) => void;
@@ -34,10 +36,14 @@ export function StudioAskBeside(
 ): ReactElement {
   const { roomId, onOpenInChat, onMakeNote, ...panel } = props;
   const { entityType, entityId, typeLabel } = panel;
+  const subject = useMemo(
+    () => ({ kind: "entry" as const, entityType, entityId }),
+    [entityType, entityId],
+  );
   const api = useStudioApi();
   const roomsQuery = useQuery({
     queryKey: ["studio", "rooms", studioPrincipalId()],
-    queryFn: () => readRooms(api),
+    queryFn: () => readRooms(api.rooms),
     gcTime: 0,
     refetchInterval: ROOMS_REFRESH_MS,
   });
@@ -93,6 +99,7 @@ export function StudioAskBeside(
       {hasOwn && (
         <StudioAskPanel
           {...panel}
+          subject={subject}
           hidden={!isOwn}
           tabs={tabs}
           action={
@@ -237,10 +244,9 @@ function Head(props: {
 
 /** Choose who to talk with, among those who can read the entry. */
 function BringIn(
-  props: Pick<
-    StudioAskPanelProps,
-    "entityType" | "entityId" | "title" | "typeLabel"
-  > & {
+  props: Pick<StudioAskPanelProps, "title" | "typeLabel"> & {
+    entityType: string;
+    entityId: string;
     onOpened: (roomId: string) => Promise<void>;
     onBack: () => void;
   },
@@ -251,7 +257,7 @@ function BringIn(
   const name = (props.title.trim() || typeLabel).slice(0, ROOM_NAME_MAX_LENGTH);
   const readers = useQuery({
     queryKey: ["studio", "room-readers", entityType, entityId],
-    queryFn: () => api.roomReaders(about),
+    queryFn: () => api.rooms.roomReaders(about),
   });
   const [chosen, setChosen] = useState<string[]>([]);
   const [pickup, setPickup] = useState(false);
@@ -262,7 +268,7 @@ function BringIn(
   const start = async (): Promise<void> => {
     setState("opening");
     try {
-      const { roomId } = await api.openRoom({
+      const { roomId } = await api.rooms.openRoom({
         kind: "room",
         name: name.trim(),
         people: chosen,

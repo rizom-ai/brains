@@ -7,6 +7,7 @@ import {
   createConfirmationGate,
   fetchVerifiedAgentCard,
   isEndpointRefusal,
+  notePeerContent,
   permissionToVisibilityScope,
 } from "@brains/sdk/internal/interface-runtime";
 import { runWithInterruptibleTimeout } from "./client-lifecycle";
@@ -660,10 +661,12 @@ const answerSourcesSchema = z.looseObject({
 
 /**
  * A peer's answer with each source it cited addressed at the peer, by the
- * type and id the peer reported, so it opens as a link to that entry.
+ * type and id the peer reported, so it opens as a link to that entry. It was
+ * given to this brain, so what is written from it is too.
  */
 function addressedAnswer(result: ToolResponse, agentId: string): ToolResponse {
   if (!("success" in result) || !result.success) return result;
+  notePeerContent([agentId]);
   const answer = answerSourcesSchema.safeParse(result.data);
   if (!answer.success) return result;
   return {

@@ -51,7 +51,8 @@ function PublicImages({
   const [offset, setOffset] = useState(0);
   const { data, isError } = useQuery({
     queryKey: ["studio", "image-library", "public", offset, limit],
-    queryFn: () => api.fetchImageLibrary({ offset, limit, publicOnly: true }),
+    queryFn: () =>
+      api.media.fetchImageLibrary({ offset, limit, publicOnly: true }),
   });
   if (isError) return <p role="alert">Could not load public images.</p>;
   if (!data) return <p role="status">Loading public images…</p>;
@@ -395,7 +396,7 @@ export default function StudioAppearance(): ReactElement {
       <StudioPageHead
         model={{
           access: studioAccessRequirement("admin"),
-          title: "Appearance",
+          title: "Dashboard appearance",
           totals: [],
         }}
         intro="Choose what visitors see on your Dashboard. Colors and fonts follow your site theme, or Rizom’s if you don’t have one."
@@ -403,7 +404,9 @@ export default function StudioAppearance(): ReactElement {
       {view ? (
         <AppearanceEditor initial={view} />
       ) : failed ? (
-        <p role="alert">Could not open Appearance. Reload to try again.</p>
+        <p role="alert">
+          Could not open Dashboard appearance. Reload to try again.
+        </p>
       ) : (
         <p role="status">Loading appearance…</p>
       )}

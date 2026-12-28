@@ -44,7 +44,7 @@ function fieldsOn(
 }
 
 /** A field's own value schema, without the optional or default around it. */
-function valueOf(field: z.core.$ZodType): z.ZodType | undefined {
+export function valueOf(field: z.core.$ZodType): z.ZodType | undefined {
   if (
     field instanceof z.ZodOptional ||
     field instanceof z.ZodNullable ||

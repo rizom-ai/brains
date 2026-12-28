@@ -5,6 +5,7 @@ import type {
   OverviewActivity,
 } from "./overview-workspace";
 import type { StudioWorkspaceAttention } from "@brains/sdk/internal/service-runtime";
+import { waitingContributions } from "./waiting-contributions";
 
 /*
  * Home answers three questions in order: what needs me, what was I in the
@@ -49,8 +50,7 @@ function plural(count: number, one: string, many: string): string {
 function contributionItem(
   loaded: LoadedContribution,
   paths: StudioHomePaths,
-): StudioHomeAttention | undefined {
-  if (loaded.attention === 0 && !loaded.failed) return undefined;
+): StudioHomeAttention {
   const { contribution } = loaded;
   const warnings = loaded.digest
     .filter((line) => line.tone === "warn")
@@ -84,11 +84,21 @@ function contributionItem(
 function statusLine(facts: BrainFacts, history: string): StudioHome["status"] {
   const link = { label: "History", href: history };
   if (facts.degraded)
-    return { tone: "error", text: "Brain degraded.", history: link };
+    return {
+      tone: "error",
+      text: [
+        "Brain degraded.",
+        facts.backupProblem && `${facts.backupProblem}.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+      history: link,
+    };
   if (facts.runtime !== "operational")
     return { tone: "warn", text: "Brain unavailable.", history: link };
   const parts = [
     "Brain running.",
+    ...(facts.backupProblem ? [`${facts.backupProblem}.`] : []),
     ...(facts.failedJobs > 0
       ? [`${plural(facts.failedJobs, "job", "jobs")} failed.`]
       : []),
@@ -97,7 +107,7 @@ function statusLine(facts: BrainFacts, history: string): StudioHome["status"] {
       : []),
   ];
   return {
-    tone: facts.failedJobs > 0 ? "warn" : "good",
+    tone: facts.failedJobs > 0 || facts.backupProblem ? "warn" : "good",
     text: parts.join(" "),
     history: link,
   };
@@ -139,11 +149,9 @@ export function composeStudioHome(input: StudioHomeInput): StudioHome {
       },
     })),
   );
-  const fromWidgets = input.contributions
-    .filter(
-      (loaded) => !input.pluginsWithAttention.has(loaded.contribution.pluginId),
-    )
-    .flatMap((loaded) => contributionItem(loaded, input.paths) ?? []);
+  const fromWidgets = waitingContributions(input).map((loaded) =>
+    contributionItem(loaded, input.paths),
+  );
   const fromJobs = input.failedJobs.map((job): StudioHomeAttention => ({
     id: `job:${job.id}`,
     title: job.title,

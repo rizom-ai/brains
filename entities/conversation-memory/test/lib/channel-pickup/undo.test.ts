@@ -94,7 +94,7 @@ describe("undoing a card from its notice", () => {
     const answer = await undoNoticeCard(deps, click);
 
     expect(answer).toEqual({
-      title: "Added to the board",
+      title: "Added to Tasks",
       lines: ["~~Send INC the proposal~~ · removed by Mira", "Book the venue"],
       actions: [{ label: "Undo: Book the venue", value: "card-2" }],
     });
@@ -112,7 +112,7 @@ describe("undoing a card from its notice", () => {
     const answer = await undoNoticeCard(deps, click);
 
     expect(answer?.lines[0]).toBe(
-      "Send INC the proposal · Jo · kept: changed on the board",
+      "Send INC the proposal · Jo · kept: changed in Tasks",
     );
     expect(answer?.actions.map((action) => action.value)).toEqual(["card-2"]);
     expect(await card(context, "card-1")).not.toBeNull();

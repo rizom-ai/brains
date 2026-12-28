@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import type { EntityService } from "@brains/entity-service";
+import type { BaseEntity, EntityService } from "@brains/entity-service";
 import { createTestDirectory } from "@brains/test-utils";
 import { faqDocument, faqMetadata, readFaq } from "../src/lib/faq-body";
 import {
@@ -106,6 +106,38 @@ describe("FAQ reconciliation with atomic SQLite folding", () => {
     });
     expect(await readFold(service, "source")).toBeNull();
     expect((await readFold(service, "target"))?.metadata.asked).toBe(5);
+  });
+
+  it("folds nothing kept here into a FAQ the public reads, whoever runs it", async () => {
+    const change = async (
+      id: "source" | "target",
+      fields: Partial<BaseEntity>,
+    ): Promise<void> => {
+      const faq = await readFold(service, id);
+      if (!faq) throw new Error(`No ${id}`);
+      await service.updateEntity({ entity: { ...faq, ...fields } });
+    };
+    await change("source", { fromBrains: ["third.example"] });
+    await change("source", { visibility: "public" });
+    await change("target", { visibility: "public" });
+
+    expect(await reconcileFold(service, "source")).toEqual({
+      outcome: "kept-apart",
+      from: "target",
+    });
+    // The public one does not find it: it reads as the public does.
+    expect(await reconcileFold(service, "target")).toEqual({
+      outcome: "unique",
+    });
+
+    const target = await service.getEntity({
+      entityType: "faq",
+      id: "target",
+      visibilityScope: "public",
+    });
+    expect(target?.content).toContain("Answer target");
+    expect(target?.metadata["asked"]).toBe(3);
+    expect(await readFold(service, "source")).not.toBeNull();
   });
 
   it("rechecks the matched question when obtaining the target write snapshot", async () => {

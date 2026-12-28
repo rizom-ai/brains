@@ -29,7 +29,7 @@ export function StudioImagesView(props: {
   const api = useStudioApi();
   const library = useQuery({
     queryKey: ["studio", "image-library", PAGE.offset, PAGE.limit],
-    queryFn: () => api.fetchImageLibrary(PAGE),
+    queryFn: () => api.media.fetchImageLibrary(PAGE),
   });
   const [picked, setPicked] = useState<string | null>(null);
   const queryClient = useQueryClient();

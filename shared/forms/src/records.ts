@@ -60,7 +60,11 @@ export class FormRecords<
         ...entity,
         ...this.target.withNotification(entity, notification),
       },
-      options: { expectedContentHash: entity.contentHash, signal },
+      options: {
+        expectedContentHash: entity.contentHash,
+        signal,
+        carriesNoReadContent: true,
+      },
     });
     if (result.skipped)
       await this.recordNotification(id, notification, signal, attempts - 1);

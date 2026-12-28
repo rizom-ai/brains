@@ -129,9 +129,8 @@ for (const density of ["compact", "comfortable"] as const) {
         expect(computed.fontSize).toBe(size);
         expect(computed.fontFamily).toBe(family);
         expect(computed.fontWeight).toBe(weight);
-        // Happy DOM preserves the CSS-wide keyword instead of resolving inheritance.
-        expect(window.getComputedStyle(link).fontSize).toBe("inherit");
-        expect(window.getComputedStyle(link).fontFamily).toBe("inherit");
+        expect(window.getComputedStyle(link).fontSize).toBe(size);
+        expect(window.getComputedStyle(link).fontFamily).toBe(family);
         const second = doc.querySelectorAll("strong")[1];
         if (presentation === "attention" && second)
           expect(window.getComputedStyle(second).fontWeight).toBe("500");

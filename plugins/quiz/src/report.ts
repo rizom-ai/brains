@@ -303,7 +303,12 @@ export function quizReports(
           ...(next.report && { report: next.report }),
         }),
       },
-      options: { expectedContentHash: result.contentHash, signal },
+      options: {
+        expectedContentHash: result.contentHash,
+        signal,
+        // Where the report stands; its text is written by a model.
+        ...(patch.reportText === undefined && { carriesNoReadContent: true }),
+      },
     });
     if (updated.skipped) await amend(id, patch, signal, attempts - 1);
   }

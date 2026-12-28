@@ -138,18 +138,14 @@ it("does not merge a delayed page after cancellation", async () => {
   expect(applied).toBe(false);
 });
 it("expires sealed work and refuses stale updates after clearing", async () => {
-  const { vault, values, secrets } = fixture();
-  const tasks = new RoomAssignments(vault);
+  const { vault, values } = fixture();
+  let now = Date.now();
+  const tasks = new RoomAssignments(vault, () => now);
   const generate = async (): Promise<string> => "Done";
   await tasks.request("ada", start, source, generate);
   await Bun.sleep(5);
   const key = vault.key("assignment", "ada");
-  const index = `${key}:${values.get(key)}`;
-  const stored = secrets.get(index) ?? "";
-  secrets.set(
-    index,
-    stored.replace(/"started":\d+/, `"started":${Date.now() - 3600001}`),
-  );
+  now += 3600001;
   expect(await tasks.request("ada", check, source, generate)).toEqual({
     state: "idle",
   });

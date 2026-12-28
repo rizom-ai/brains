@@ -190,6 +190,24 @@ describe("importing a PDF file of an asset-backed document type", () => {
     expect(upserts[0]?.entity.metadata).not.toHaveProperty("groups");
   });
 
+  it("carries the brains a document was written from in its sidecar, whoever may read it", async () => {
+    await dirSync.writeEntityFile({
+      entityType: "document",
+      id: "carousel",
+      content: TINY_PDF_DATA_URL,
+      visibility: "public",
+      fromBrains: ["third.example"],
+      contentHash: "stored",
+      created: "2026-01-01T00:00:00.000Z",
+      updated: "2026-01-01T00:00:00.000Z",
+      metadata: { filename: "carousel.pdf", mimeType: "application/pdf" },
+    });
+    const upserts = captureUpserts();
+    expect((await dirSync.importEntities()).imported).toBe(1);
+    expect(upserts[0]?.entity.fromBrains).toEqual(["third.example"]);
+    expect(upserts[0]?.entity.metadata).not.toHaveProperty("fromBrains");
+  });
+
   it("does not import a document that names a group on a public record", async () => {
     const upserts = captureUpserts();
     const stage = spyOn(mockEntityService, "stageAsset");

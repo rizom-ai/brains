@@ -37,6 +37,31 @@ const fieldNamesSchema: FieldNamesSchema = z
   .array(z.string().min(1))
   .optional();
 
+type EntityDateSchema = z.ZodObject<
+  {
+    field: z.ZodString;
+    label: z.ZodString;
+    statuses: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  },
+  z.core.$strict
+>;
+
+const entityDateSchema: EntityDateSchema = z.strictObject({
+  field: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
+  label: z.string().trim().min(1).max(24),
+  statuses: z.array(z.string().min(1)).min(1).optional(),
+});
+
+type EntityNextStepSchema = z.ZodObject<
+  { field: z.ZodString; statuses: z.ZodOptional<z.ZodArray<z.ZodString>> },
+  z.core.$strict
+>;
+
+const entityNextStepSchema: EntityNextStepSchema = entityDateSchema.pick({
+  field: true,
+  statuses: true,
+});
+
 /**
  * The entity-type settings a declaration may set: main's `EntityTypeConfig`
  * minus `classification`. Every key is optional, and an omitted key keeps
@@ -61,6 +86,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     >;
     retiredFields: FieldNamesSchema;
     translatedFields: FieldNamesSchema;
+    guardedFields: FieldNamesSchema;
     actionPolicy: z.ZodOptional<typeof entityActionPolicyRuleSchema>;
     projectionSource: z.ZodOptional<z.ZodBoolean>;
     projectionSourceRole: z.ZodOptional<
@@ -81,8 +107,28 @@ export const entityDefinitionConfigSchema: z.ZodObject<
       >
     >;
     consumesSources: FieldNamesSchema;
+    supersedesSources: FieldNamesSchema;
+    dates: z.ZodOptional<z.ZodArray<EntityDateSchema>>;
+    nextStep: z.ZodOptional<EntityNextStepSchema>;
+    freezesReferences: z.ZodOptional<
+      z.ZodObject<
+        {
+          field: z.ZodString;
+          statuses: z.ZodArray<z.ZodString>;
+          types: z.ZodArray<z.ZodString>;
+        },
+        z.core.$strict
+      >
+    >;
     requiresGroupingMembership: z.ZodOptional<z.ZodBoolean>;
     fixedVisibility: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
+    ownWordsOnly: z.ZodOptional<z.ZodBoolean>;
+    quotesEntry: z.ZodOptional<
+      z.ZodObject<
+        { typeField: z.ZodString; idField: z.ZodString },
+        z.core.$strict
+      >
+    >;
     publish: z.ZodOptional<
       z.ZodObject<
         {
@@ -108,6 +154,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
   deletedHistory: z.enum(["kept", "purged"]).optional(),
   retiredFields: fieldNamesSchema,
   translatedFields: fieldNamesSchema,
+  guardedFields: fieldNamesSchema,
   actionPolicy: entityActionPolicyRuleSchema.optional(),
   projectionSource: z.boolean().optional(),
   projectionSourceRole: z
@@ -125,8 +172,37 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     .strictObject({ label: z.string().min(1), multiple: z.boolean() })
     .optional(),
   consumesSources: fieldNamesSchema,
+  supersedesSources: fieldNamesSchema,
+  /** The dates people plan by, which a calendar shows on their day. */
+  dates: z
+    .array(entityDateSchema)
+    .min(1)
+    .max(6)
+    .refine(
+      (dates) => new Set(dates.map(({ field }) => field)).size === dates.length,
+      "Declare each date once.",
+    )
+    .optional(),
+  /** What is to be done next about a record, which Tasks shows. */
+  nextStep: entityNextStepSchema.optional(),
+  freezesReferences: z
+    .strictObject({
+      field: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/),
+      statuses: z.array(z.string().min(1)).min(1),
+      types: z.array(z.string().min(1)).min(1),
+    })
+    .optional(),
   requiresGroupingMembership: z.boolean().optional(),
   fixedVisibility: canonicalContentVisibilitySchema.optional(),
+  /** What the brain says of itself, never written from another brain's words. */
+  ownWordsOnly: z.boolean().optional(),
+  /** The metadata fields naming the entry whose text this type quotes. */
+  quotesEntry: z
+    .strictObject({
+      typeField: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/),
+      idField: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/),
+    })
+    .optional(),
   publish: z
     .strictObject({
       publishStatuses: z.array(z.string().min(1)),

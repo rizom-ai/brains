@@ -245,8 +245,12 @@ lost when they are gone.
                         their own. Each has its passage, quoted, and what was
                         said, with who said it and when. The passage of each
                         open thread is highlighted in the note while the list
-                        is open. The list is read again after each of its
-                        keys, and when the brain says comments changed.
+                        is open. What the brain suggests as a comment, from
+                        what people said in a conversation, is listed above
+                        the threads under "Suggested from conversations",
+                        with where it was said. The list is read again after
+                        each of its keys, and when the brain says comments
+                        changed.
 
 In the list, on a thread:
 
@@ -258,6 +262,13 @@ a                       Attach a lost thread to the words last selected in
 D                       Remove it for everyone, after a yes. For whoever
                         opened it, or an admin; the brain says so otherwise.
 q                       Close the list. The highlights go with it.
+
+On a suggestion:
+
+<CR>                    Go to its passage in the note, and highlight it.
++                       Add it to the comments: a thread from then on, for
+                        everyone who can read the note.
+-                       Dismiss it.
 
                                                         *hl-RizomBrainComment*
 The passages are highlighted with RizomBrainComment, linked to |hl-DiffText|

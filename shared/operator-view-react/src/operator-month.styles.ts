@@ -15,10 +15,13 @@ export const monthStyles: Record<
   | "named"
   | "activeEvent"
   | "mark"
+  | "dayMark"
+  | "dateMark"
   | "time"
   | "title"
   | "more"
   | "pickedDay"
+  | "pickedOutsideDay"
   | "dots"
   | "dot"
   | "pick"
@@ -31,11 +34,22 @@ export const monthStyles: Record<
   | "wholeTitle",
   stylex.StyleXStyles
 > = stylex.create({
-  root: { display: "grid", gap: 10, minWidth: 0 },
+  // Narrow is the room the month has: a phone, or beside an open event.
+  root: {
+    display: "grid",
+    gap: 10,
+    minWidth: 0,
+    containerType: "inline-size",
+    containerName: "month",
+  },
   // Hairlines between days are the grid's own background showing through.
   grid: {
     display: "grid",
     gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+    // Seven 44px targets plus eight hairlines. Borrow only as much of the
+    // host's gutter as needed, never widening the agenda or other panels.
+    marginInline:
+      "clamp(var(--operator-month-bleed, 0px), (100% - 316px) / 2, 0px)",
     gap: 1,
     overflow: "hidden",
     borderRadius: 8,
@@ -51,7 +65,10 @@ export const monthStyles: Record<
     letterSpacing: "0.04em",
     textTransform: "uppercase",
     color: "var(--console-text-muted)",
-    "@media (max-width: 640px)": { padding: "6px 4px", textAlign: "center" },
+    "@container month (max-width: 640px)": {
+      padding: "6px 4px",
+      textAlign: "center",
+    },
   },
   day: {
     display: "grid",
@@ -63,7 +80,7 @@ export const monthStyles: Record<
     padding: 6,
     backgroundColor: "var(--console-bg)",
     // A narrow day is a control: its number over its dots.
-    "@media (max-width: 640px)": {
+    "@container month (max-width: 640px)": {
       position: "relative",
       justifyItems: "center",
       minHeight: 56,
@@ -73,15 +90,24 @@ export const monthStyles: Record<
   // The day whose events are listed under the grid.
   pickedDay: {
     backgroundColor: {
-      default: null,
-      "@media (max-width: 640px)": "var(--console-accent-soft)",
+      default: "var(--console-bg)",
+      "@container month (max-width: 640px)": "var(--console-accent-soft)",
+    },
+  },
+  pickedOutsideDay: {
+    backgroundColor: {
+      default: "var(--console-bg-deep)",
+      "@container month (max-width: 640px)": "var(--console-accent-soft)",
     },
   },
   outsideDay: { backgroundColor: "var(--console-bg-deep)" },
   number: {
     display: "inline-grid",
     placeItems: "center",
-    justifySelf: { default: "start", "@media (max-width: 640px)": "center" },
+    justifySelf: {
+      default: "start",
+      "@container month (max-width: 640px)": "center",
+    },
     minWidth: 24,
     height: 24,
     borderRadius: 12,
@@ -107,10 +133,10 @@ export const monthStyles: Record<
     padding: 0,
     listStyle: "none",
     // No room for words in a narrow day: its dots stand in for them.
-    "@media (max-width: 640px)": { display: "none" },
+    "@container month (max-width: 640px)": { display: "none" },
   },
   dots: {
-    display: { default: "none", "@media (max-width: 640px)": "flex" },
+    display: { default: "none", "@container month (max-width: 640px)": "flex" },
     justifyContent: "center",
     gap: 3,
   },
@@ -123,7 +149,10 @@ export const monthStyles: Record<
   },
   // Covers its day on a narrow screen, and is not there on a wide one.
   pick: {
-    display: { default: "none", "@media (max-width: 640px)": "block" },
+    display: {
+      default: "none",
+      "@container month (max-width: 640px)": "block",
+    },
     position: "absolute",
     inset: 0,
     width: "100%",
@@ -136,7 +165,7 @@ export const monthStyles: Record<
   },
   // The chosen day's events, whole, under a narrow grid.
   agenda: {
-    display: { default: "none", "@media (max-width: 640px)": "grid" },
+    display: { default: "none", "@container month (max-width: 640px)": "grid" },
     gap: 8,
     minWidth: 0,
   },
@@ -168,18 +197,14 @@ export const monthStyles: Record<
     padding: "8px 10px",
     borderRadius: 6,
     fontSize: 14,
-    "@media (max-width: 640px)": { gap: 8, padding: "8px 10px", fontSize: 14 },
+    "@container month (max-width: 640px)": {
+      gap: 8,
+      padding: "8px 10px",
+      fontSize: 14,
+    },
   },
-  wholeTime: {
-    fontSize: 12,
-    "@media (max-width: 640px)": { display: "inline" },
-  },
-  wholeTitle: {
-    overflow: "visible",
-    textOverflow: "clip",
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-  },
+  wholeTime: { marginInlineEnd: 4, fontSize: 12 },
+  wholeTitle: { display: "block", overflow: "visible" },
   event: {
     display: "flex",
     alignItems: "baseline",
@@ -196,7 +221,11 @@ export const monthStyles: Record<
     fontFamily: "var(--console-ui)",
     fontSize: 12,
     textAlign: "left",
-    "@media (max-width: 640px)": { gap: 3, padding: "2px 3px", fontSize: 11 },
+    "@container month (max-width: 640px)": {
+      gap: 3,
+      padding: "2px 3px",
+      fontSize: 11,
+    },
   },
   // An event that points at a row can be chosen.
   chosen: {
@@ -242,24 +271,44 @@ export const monthStyles: Record<
     borderRadius: "50%",
     backgroundColor: "currentColor",
   },
+  // In a day's cell it stands before the first of two lines.
+  dayMark: { alignSelf: "start", marginTop: 6 },
+  // A date is a hollow square where an event is a full dot.
+  dateMark: {
+    borderRadius: 1,
+    backgroundColor: "transparent",
+    boxShadow: "inset 0 0 0 1.5px currentColor",
+  },
   time: {
-    flexShrink: 0,
+    marginInlineEnd: 2,
     fontFamily: "var(--console-mono)",
     fontSize: 11,
     color: "var(--console-text-muted)",
-    "@media (max-width: 640px)": { display: "none" },
   },
+  // Two lines at most in a day's cell.
   title: {
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 2,
     minWidth: 0,
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    overflowWrap: "anywhere",
+    lineHeight: 1.45,
     color: "var(--console-text)",
   },
   more: {
+    minHeight: 24,
     padding: "0 5px",
+    borderWidth: 0,
+    borderRadius: 4,
+    backgroundColor: "transparent",
     fontFamily: "var(--console-ui)",
     fontSize: 11,
-    color: "var(--console-text-muted)",
+    color: {
+      default: "var(--console-text-muted)",
+      ":hover": "var(--console-text)",
+    },
+    cursor: "pointer",
+    outlineOffset: 2,
   },
 });

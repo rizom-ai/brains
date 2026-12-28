@@ -19,6 +19,7 @@ export {
 export {
   baseEntityParserSchema,
   baseEntitySchema,
+  supersessionFields,
   type BaseEntity,
 } from "./base-entity";
 export {
@@ -41,6 +42,24 @@ export {
   peopleGroupNameSchema,
   sameGroups,
 } from "./entity-groups";
+export {
+  ALLOW_SHARING_REMEDY,
+  StaysHereRefusal,
+  UNNAMED_BRAIN,
+  WRITE_APART_REMEDY,
+  brainNameSchema,
+  distinctBrains,
+  fromBrainsSchema,
+  keptHereNotice,
+  keptHereQuestion,
+  keptHereReason,
+  leavesTheSite,
+  namedBrains,
+  onlyAdminKeepsHere,
+  readFromBrains,
+  sameBrains,
+  staysHereRefusalIn,
+} from "./entity-brains";
 export {
   askContentSchema,
   askContentFrontmatterSchema,
@@ -183,6 +202,8 @@ export {
   type AttachmentCardSource,
   type AttachmentCardData,
   type AttachmentCard,
+  agentTurnFailedMessage,
+  approvedActionFailedMessage,
   askedBeforeSchema,
   type AskedBefore,
   type SourceCitation,
@@ -222,6 +243,7 @@ export {
   commentPassageSchema,
   commentPersonSchema,
   commentProposalSchema,
+  commentOpenThreadsContract,
   commentProposeContract,
   commentRoomsContract,
   commentRemarkSchema,
@@ -248,6 +270,7 @@ export {
   resolveConflictContract,
   resolveConflictRequestSchema,
   resolveConflictResponseSchema,
+  type ResolveConflictResponse,
   type ResolveConflictRequest,
   conflictOriginSchema,
   recordConflictContract,
@@ -259,16 +282,24 @@ export {
 } from "./conflict";
 export {
   agentContextContract,
+  agentContextPermissionLevelSchema,
+  type AgentContextPermissionLevel,
   agentContextRequestSchema,
   type AgentContextRequest,
   type AgentContextItem,
   type AgentContextResponse,
 } from "./agent-context";
+export { replyDraftContract, type ReplyDraftRequest } from "./reply-draft";
+export {
+  PRECEDING_MESSAGE_INSTRUCTION,
+  precedingAssistantMessage,
+} from "./preceding-message";
 export {
   ASSISTANT_TURN_METADATA_KEY,
   assistantTurnSchema,
   type AssistantTurn,
 } from "./assistant-turn";
+export { answerReadersSchema, type AnswerReaders } from "./answer-readers";
 export {
   actorRefKey,
   actorRefSchema,
@@ -346,6 +377,7 @@ export {
   type AuthExternalPeerSummary,
   type AuthIdentityProposalInput,
   type AuthIdentityReconciliationResponse,
+  type AuthIdentityDetail,
   type AuthIdentitySummary,
   type AuthInvitationChannelSummary,
   type AuthInvitationSummary,
@@ -704,10 +736,24 @@ export {
   projectEntryItem,
   parseStudioEntryContextItemId,
   studioEntryContextContract,
+  entryCommentText,
+  ENTRY_COMMENT_REMARKS,
+  ENTRY_CHANGED_BY_ACTIONS,
+  ENTRY_COMMENT_THREADS,
+  type StudioEntryComment,
   studioEntryContextItemId,
   studioEntryAttachment,
   type StudioEntryContext,
 } from "./studio-entry-context";
+export {
+  STUDIO_LIBRARY_SOURCE,
+  studioLibraryContextContract,
+} from "./studio-library-context";
+export {
+  STUDIO_PAGE_CONTEXT_SOURCE,
+  studioPageContextContract,
+  type StudioPageContext,
+} from "./studio-page-context";
 export {
   topicSourceTypesContract,
   type TopicSourceTypesResponse,
@@ -871,6 +917,7 @@ export {
   roomOpenContract,
   roomOpenInputSchema,
   ROOM_NAME_MAX_LENGTH,
+  ROOM_WINDOW,
   roomsListContract,
   roomWaitContract,
   type Room,
@@ -880,6 +927,7 @@ export {
   type RoomFileSendRequest,
   type RoomMessageView,
   type RoomPageView,
+  type RoomEditView,
   type RoomMark,
   type RoomMarkEvent,
   type RoomMarkInput,
@@ -909,6 +957,8 @@ export {
   type MatrixEncryptAnswer,
   type MatrixEncryptRequest,
   isBrainBotUserId,
+  MATRIX_USER_ID_PATTERN,
+  matrixUserIdSchema,
   matrixBotCredentialsContract,
   matrixBotCredentialsSchema,
   type MatrixBotCredentials,

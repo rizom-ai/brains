@@ -60,6 +60,85 @@ describe("atomic conditional entity writes (real SQLite)", () => {
     expect((await snapshot()).revision).toBe(first.revision);
   });
 
+  test("a review can pin the destination even across an identical recreate", async () => {
+    const service = ctx.entityService;
+    await service.createEntity({
+      entity: { ...input, created: "2026-01-01T00:00:00Z" },
+    });
+    const target = await snapshot();
+    await service.deleteEntity({ entityType: input.entityType, id: input.id });
+    await service.createEntity({
+      entity: { ...input, created: "2026-01-02T00:00:00Z" },
+    });
+    const recreated = await snapshot();
+    expect(recreated.revision).toBe(target.revision);
+    await expect(
+      service.updateEntity({
+        entity: { ...target.entity, content: "Changed attachment" },
+        options: {
+          conditionalWrite: {
+            expectedRevision: target.revision,
+            expectedCreated: Date.parse(target.entity.created),
+          },
+        },
+      }),
+    ).rejects.toBeInstanceOf(EntityWriteConflictError);
+    expect(await snapshot()).toEqual(recreated);
+  });
+
+  test.each(["edit", "delete", "recreate"] as const)(
+    "rejects the update if a reviewed reference changes (%s)",
+    async (change) => {
+      const service = ctx.entityService;
+      await service.createEntity({ entity: input });
+      const target = await snapshot();
+      const file = {
+        ...input,
+        id: "attachment",
+        created: "2026-01-01T00:00:00Z",
+      };
+      await service.createEntity({ entity: file });
+      const reference = await service.getEntityWriteSnapshot({
+        entityType: file.entityType,
+        id: file.id,
+      });
+      if (!reference) throw new Error("Missing attachment");
+      if (change === "edit") {
+        await service.updateEntity({
+          entity: { ...reference.entity, metadata: { clientId: "updated" } },
+        });
+      } else {
+        await service.deleteEntity({
+          entityType: file.entityType,
+          id: file.id,
+        });
+        if (change === "recreate")
+          await service.createEntity({
+            entity: { ...file, created: "2026-01-02T00:00:00Z" },
+          });
+      }
+      await expect(
+        service.updateEntity({
+          entity: { ...target.entity, content: "Changed attachment" },
+          options: {
+            conditionalWrite: {
+              expectedRevision: target.revision,
+              references: [
+                {
+                  entityType: file.entityType,
+                  id: file.id,
+                  revision: reference.revision,
+                  created: Date.parse(reference.entity.created),
+                },
+              ],
+            },
+          },
+        }),
+      ).rejects.toBeInstanceOf(EntityWriteConflictError);
+      expect(await snapshot()).toEqual(target);
+    },
+  );
+
   test("conditional upsert never turns a raced create into an update", async () => {
     await ctx.entityService.createEntity({ entity: input });
     const observed = await snapshot();

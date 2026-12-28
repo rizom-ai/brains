@@ -372,6 +372,8 @@ export async function handleSaveVersion(
           content,
           metadata: parsed.metadata ?? {},
           visibility: original.visibility,
+          // It says what the entry says: later changes the store follows.
+          ...(original.fromBrains && { fromBrains: original.fromBrains }),
         },
         options: {
           ...studioMutationOptions(access),

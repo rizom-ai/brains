@@ -223,7 +223,7 @@ function alertsBlocks(data: AlertRecipientStatus): AlertsBlock[] {
   return blocks;
 }
 
-/** Notifications, under Brain: where the brain's alerts go. */
+/** Alerts, under Brain: where the brain's alerts go. */
 export const notificationsWorkspace: ReturnType<
   typeof defineStudioWorkspace<
     "notifications",
@@ -236,8 +236,8 @@ export const notificationsWorkspace: ReturnType<
   >
 > = defineStudioWorkspace({
   id: "notifications",
-  label: "Notifications",
-  keywords: ["Alert email", "Notification address"],
+  label: "Alerts",
+  keywords: ["Notifications", "Alert email", "Notification address"],
   priority: 55,
   permission: "admin",
   section: "brain",
@@ -245,7 +245,7 @@ export const notificationsWorkspace: ReturnType<
   actions: [setRecipientAction, clearRecipientAction, sendTestAction],
   view: ({ data }) => ({
     kicker: "Where the brain sends its alerts",
-    title: "Notifications",
+    title: "Alerts",
     description:
       "Alerts, such as a new contact request, go to one address. Set it here, or leave it to the brain's configuration.",
     status: {

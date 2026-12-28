@@ -12,8 +12,8 @@ it("never registers over a site's root worker", () => {
   expect(
     studioAppRoutes("", identity).some((route) => route.path === "/sw.js"),
   ).toBe(false);
-  expect(studioAppHead("")).not.toContain("serviceWorker");
-  expect(studioAppHead(base)).toContain("serviceWorker.register");
+  expect(studioAppHead("", "n")).not.toContain("serviceWorker");
+  expect(studioAppHead(base, "n")).toContain("serviceWorker.register");
 });
 
 it("never renders push text or navigates to an untrusted destination", async () => {

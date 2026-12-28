@@ -1,3 +1,4 @@
+import { supersessionFields } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 
 /** Set by the generation that writes the refined note. */
@@ -13,13 +14,16 @@ export type RefinedNoteStatus = z.output<typeof refinedNoteStatusSchema>;
  * it must state its title and say in one sentence what it is. Only the
  * placeholder of a generation, queued or failed, goes without a summary.
  */
-export const refinedNoteMetadataSchema: z.ZodObject<{
-  title: z.ZodString;
-  summary: z.ZodString;
-  status: z.ZodOptional<typeof refinedNoteStatusSchema>;
-  error: z.ZodOptional<z.ZodString>;
-}> = z
+export const refinedNoteMetadataSchema: z.ZodObject<
+  typeof supersessionFields & {
+    title: z.ZodString;
+    summary: z.ZodString;
+    status: z.ZodOptional<typeof refinedNoteStatusSchema>;
+    error: z.ZodOptional<z.ZodString>;
+  }
+> = z
   .object({
+    ...supersessionFields,
     title: z
       .string()
       .trim()

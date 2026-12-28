@@ -6,12 +6,14 @@ import {
 import {
   framedDocument,
   preserveSourceFrontmatter,
+  withheldFields,
+  withStoredFields,
   writtenDocument,
   type BaseEntity,
-  type EntityContentForm,
   type EntityAdapter,
   type EntityExportIntent,
   type EntityMutationReceipt,
+  type EntityJobOptions,
   type IEntityRegistry,
 } from "@brains/entity-service";
 
@@ -40,14 +42,15 @@ export interface MockEntityStore {
   typeConfig(type: string): EntityTypeConfig;
   /**
    * Serialize the way the real EntityService does: the content is framed
-   * as the document the write hands in (`form`, as the write options state
-   * it: a body is never read for a header), then the adapter rebuilds
-   * markdown from the entity's fields and extracts its canonical metadata.
+   * as the document the write hands in (as the write options state it: a
+   * body is never read for a header), a field its type guards stays as
+   * stored unless the options name it, then the adapter rebuilds markdown
+   * from the entity's fields and extracts its canonical metadata.
    */
   serialize(
     entity: BaseEntity,
     stored?: string,
-    form?: EntityContentForm,
+    options?: Pick<EntityJobOptions, "contentForm" | "guardedFields">,
   ): {
     content: string;
     metadata: Record<string, unknown>;
@@ -101,7 +104,7 @@ export function createMockEntityStore(): MockEntityStore {
     serialize: (
       written,
       stored,
-      form,
+      options,
     ): { content: string; metadata: Record<string, unknown> } => {
       const adapter = adapters.get(written.entityType);
       // Fall back to verbatim when no real adapter is registered. Some tests
@@ -111,10 +114,18 @@ export function createMockEntityStore(): MockEntityStore {
         return { content: written.content, metadata: written.metadata };
       }
       // Framed first, as the real write planner frames every write.
-      const entity = {
-        ...written,
-        content: writtenDocument(adapter, written.content, form),
-      };
+      const entity = withStoredFields(
+        {
+          ...written,
+          content: writtenDocument(
+            adapter,
+            written.content,
+            options?.contentForm,
+          ),
+        },
+        withheldFields(typeConfigs.get(written.entityType) ?? {}, options),
+        entities.get(exportKey(written.entityType, written.id)),
+      );
       // A declared type's text is framed as the real serializer frames every
       // write; bytes are stored as handed.
       const frame = (content: string): string =>

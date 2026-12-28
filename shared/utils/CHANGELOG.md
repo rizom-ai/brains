@@ -1,5 +1,273 @@
 # @brains/utils
 
+## 0.2.0-alpha.1277
+
+No changes in this release.
+
+## 0.2.0-alpha.1276
+
+No changes in this release.
+
+## 0.2.0-alpha.1275
+
+No changes in this release.
+
+## 0.2.0-alpha.1274
+
+No changes in this release.
+
+## 0.2.0-alpha.1273
+
+No changes in this release.
+
+## 0.2.0-alpha.1272
+
+No changes in this release.
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2064](https://github.com/rizom-ai/brains/pull/2064) [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you name a weekday, the brain now uses the right date. In the last week of December it often took "Thursday" for January 1, a Friday, and could save that as a task's deadline.
+
+  When you approve a new deadline for a task, the weekday is shown with the date, so a wrong day is easy to spot.
+
+## 0.2.0-alpha.1270
+
+No changes in this release.
+
+## 0.2.0-alpha.1269
+
+No changes in this release.
+
+## 0.2.0-alpha.1268
+
+No changes in this release.
+
+## 0.2.0-alpha.1267
+
+No changes in this release.
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- [#2068](https://github.com/rizom-ai/brains/pull/2068) [`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Board is now called Tasks, and what stands on it are tasks everywhere: in the menu, on projects, in search, in the Inbox and in the notices the brain posts in a channel. Searching for "board", "kanban" or "cards" still finds the page, and every link to it keeps working. The "Library tools" group is gone from the menu: Tasks, Calendar, Opportunities and Comments are under Home, Memory is with the Library's Insights, and a page a plugin adds is listed with your content under its own name. Chat's Task center is now Background work.
+
+## 0.2.0-alpha.1265
+
+No changes in this release.
+
+## 0.2.0-alpha.1264
+
+No changes in this release.
+
+## 0.2.0-alpha.1263
+
+No changes in this release.
+
+## 0.2.0-alpha.1262
+
+No changes in this release.
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- [#2060](https://github.com/rizom-ai/brains/pull/2060) [`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities have one page. **Agenda**, **Board** and **List** are three ways to see it, and you can move an opportunity in all of them. The list holds every opportunity, won, lost and passed ones included. It finds one by its words, shows one status, and can put the first due on top. The Library no longer has a second, read-only list of the same opportunities, and links to it lead to this page.
+
+  The lens for investments, grants and calls, or partners and clients narrows all three, and its counts follow what you see.
+
+  Ask reads what the list is narrowed to, and the brain can now find won, lost and passed opportunities by their words or status.
+
+  The Library's map and deadline calendar of opportunities are gone. An opportunity's place shows among its facts.
+
+## 0.2.0-alpha.1260
+
+No changes in this release.
+
+## 0.2.0-alpha.1259
+
+No changes in this release.
+
+## 0.2.0-alpha.1258
+
+No changes in this release.
+
+## 0.2.0-alpha.1257
+
+No changes in this release.
+
+## 0.2.0-alpha.1256
+
+No changes in this release.
+
+## 0.2.0-alpha.1255
+
+No changes in this release.
+
+## 0.2.0-alpha.1254
+
+No changes in this release.
+
+## 0.2.0-alpha.1253
+
+No changes in this release.
+
+## 0.2.0-alpha.1252
+
+No changes in this release.
+
+## 0.2.0-alpha.1251
+
+No changes in this release.
+
+## 0.2.0-alpha.1250
+
+No changes in this release.
+
+## 0.2.0-alpha.1249
+
+No changes in this release.
+
+## 0.2.0-alpha.1248
+
+No changes in this release.
+
+## 0.2.0-alpha.1247
+
+No changes in this release.
+
+## 0.2.0-alpha.1246
+
+No changes in this release.
+
+## 0.2.0-alpha.1245
+
+No changes in this release.
+
+## 0.2.0-alpha.1244
+
+### Patch Changes
+
+- [#2032](https://github.com/rizom-ai/brains/pull/2032) [`a305067`](https://github.com/rizom-ai/brains/commit/a3050675012185e7a9f93b1a8400903337c80a33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor who opens `/health/ready` learns only whether the brain is ready. Queue, memory and process figures, and the uptime, are kept for an admin and for requests made on the brain's own machine. `/health/operate` still names each check and daemon with its status, and the version, which a deploy is verified by. The public dashboard shows the version and uptime to a signed-in admin only. `system_status` tells a public caller only whether the brain is ready and which pages it can open, and the public Agent Card's `version` no longer names the software build. The `brains-ops` stress run reads the queue inside the container.
+
+## 0.2.0-alpha.1243
+
+No changes in this release.
+
+## 0.2.0-alpha.1242
+
+No changes in this release.
+
+## 0.2.0-alpha.1241
+
+No changes in this release.
+
+## 0.2.0-alpha.1240
+
+No changes in this release.
+
+## 0.2.0-alpha.1239
+
+### Patch Changes
+
+- [#2022](https://github.com/rizom-ai/brains/pull/2022) [`cbd4d5a`](https://github.com/rizom-ai/brains/commit/cbd4d5a0952fe53e34b12e1fac46843106495f4f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A key under `plugins` in `brain.yaml` that names no capability or interface of the brain, such as a misspelled one or one a release removed, is now named in the log at start, with the near name if there is one. The brain still starts and ignores the settings, as before. `jobQueue.slots` does the same for a job type the brain does not have, and the existing warning for `add` and `remove` now also reaches the log of a brain started with the published `brain start`.
+
+  The log also names an entity type under `permissions.entityActions` or `permissions.groupActions` that the brain does not have, and a field that `site` or `permissions` does not have; until now such a typo left the permission or setting unset without a word. Settings for a plugin that exists but that no selected bundle brings are named as such, so they are not mistaken for a typo. Only what `brain.yaml` itself says is named.
+
+## 0.2.0-alpha.1238
+
+### Patch Changes
+
+- [#2025](https://github.com/rizom-ai/brains/pull/2025) [`3d25131`](https://github.com/rizom-ai/brains/commit/3d25131b83074cf4707c304b8d4b7e68870234a3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio, Chat in Studio, the public dashboard and the brain's own Ask page now send a full Content-Security-Policy: a script that is not the brain's own does not run, and the page cannot be framed, given another base address or made to post a form elsewhere. Studio still shows the site preview, documents and linked images, and still hands an app password to `brain vault` on your computer. The dashboard and the Ask page still count in Cloudflare Web Analytics. Pages of your site are left as they were, including an Ask page your site brings itself, because they may hold embeds and scripts you chose.
+
+## 0.2.0-alpha.1237
+
+No changes in this release.
+
+## 0.2.0-alpha.1236
+
+No changes in this release.
+
+## 0.2.0-alpha.1235
+
+No changes in this release.
+
+## 0.2.0-alpha.1234
+
+No changes in this release.
+
+## 0.2.0-alpha.1233
+
+No changes in this release.
+
+## 0.2.0-alpha.1232
+
+No changes in this release.
+
+## 0.2.0-alpha.1231
+
+No changes in this release.
+
+## 0.2.0-alpha.1230
+
+No changes in this release.
+
+## 0.2.0-alpha.1229
+
+No changes in this release.
+
+## 0.2.0-alpha.1228
+
+No changes in this release.
+
+## 0.2.0-alpha.1227
+
+No changes in this release.
+
+## 0.2.0-alpha.1226
+
+No changes in this release.
+
+## 0.2.0-alpha.1225
+
+No changes in this release.
+
+## 0.2.0-alpha.1224
+
+No changes in this release.
+
+## 0.2.0-alpha.1223
+
+No changes in this release.
+
+## 0.2.0-alpha.1222
+
+No changes in this release.
+
+## 0.2.0-alpha.1221
+
+No changes in this release.
+
+## 0.2.0-alpha.1220
+
+### Patch Changes
+
+- [#1966](https://github.com/rizom-ai/brains/pull/1966) [`de78a6e`](https://github.com/rizom-ai/brains/commit/de78a6e2a79621aef3c6955e745d0c5fe2f130b3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Comments page under Home, so you hear of a comment without opening the entry. It lists every open thread on an entry you can read, last said first, and what the brain suggests to you from conversations. The number beside it counts what others said since you last opened the page and every suggestion still waiting. Home's "Needs you" names a suggestion, and an answer in a thread you take part in.
+
+## 0.2.0-alpha.1219
+
+No changes in this release.
+
+## 0.2.0-alpha.1218
+
+### Patch Changes
+
+- [#1987](https://github.com/rizom-ai/brains/pull/1987) [`9373eb9`](https://github.com/rizom-ai/brains/commit/9373eb975b00a69391cc91720cccd8d26a4b194c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain refuses a request whose body is over 1 MB with 413, where it used to hold up to 128 MB of anyone's. A body that names no length is cut off at the limit. Routes that need more say how much: a chat conversation 32 MB, a message from another agent 8 MB, MCP calls and Slack events 4 MB, an open entry synced with a chat 2 MB, A2A requests 2 MB, chat uploads 50 MB, Studio saves 32 MB, uploads 25 MB and room files 24 MB. Studio says so when a file for a chat is too large. The drive and the Matrix homeserver still apply limits of their own.
+
+  What another brain answers is read up to a limit too, during sign-in and when asking it for entries or skills, and Paperstage's record of who asked in the last hour holds at most 2,000 networks.
+
 ## 0.2.0-alpha.1217
 
 No changes in this release.

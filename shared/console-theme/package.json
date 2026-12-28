@@ -1,7 +1,7 @@
 {
   "name": "@brains/console-theme",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1217",
+  "version": "0.2.0-alpha.1277",
   "description": "Shared operator token sheet, climate, and command palette",
   "dependencies": {
     "@brains/theme-base": "workspace:*"
@@ -10,7 +10,7 @@
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "bun-types": "^1.5.0",
-    "happy-dom": "^20.10.6",
+    "happy-dom": "^20.14.6",
     "typescript": "^7.1.2"
   },
   "exports": {

@@ -1,4 +1,4 @@
-import type { ActorRef, JsonValue } from "@brains/contracts";
+import type { ActorRef, AnswerReaders, JsonValue } from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { z } from "@brains/utils/zod";
 
@@ -36,6 +36,8 @@ export interface OperationCall {
   readonly conversationId?: string;
   readonly channelId?: string;
   readonly channelName?: string;
+  /** Who reads the answer there, for a job's later report. */
+  readonly readers?: AnswerReaders;
   readonly signal?: AbortSignal;
 }
 

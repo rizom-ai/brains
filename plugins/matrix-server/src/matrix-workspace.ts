@@ -106,7 +106,7 @@ export const matrixAskRemoval: ActionDefinition<
 > = defineAction({
   name: "ask-removal",
   description:
-    "Pass on that the caller wants what they wrote in a channel connected to this room, such as one on Discord, removed from the room and from the brain's memory. An admin sees the request in Studio under Who is here, and removes the messages there; nothing is removed yet. What they wrote also stays in that other app, where they can delete it themselves. False when the caller wrote nothing from such a channel.",
+    "Pass on that the caller wants what they wrote in a channel connected to this room, such as one on Discord, removed from the room and from the conversation the brain stored. An admin sees the request in Studio under Who is here, and removes the messages there; nothing is removed yet. Notes, decisions, insights and action items made from it stay until an admin deletes them. What they wrote also stays in that other app, where they can delete it themselves. False when the caller wrote nothing from such a channel.",
   permission: "public",
   input: z.object({}),
   output: z.object({ asked: z.boolean() }),

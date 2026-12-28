@@ -53,6 +53,7 @@ export async function requestDirectorySync(
           runId,
           interfaceType: options.interfaceType,
           channelId: options.channelId,
+          readers: options.toolContext?.readers,
           ...(options.full ? { full: true } : {}),
         },
         ...(options.toolContext ? { toolContext: options.toolContext } : {}),
@@ -73,6 +74,7 @@ export async function requestDirectorySync(
       {
         interfaceType: options.interfaceType,
         channelId: options.channelId,
+        readers: options.toolContext?.readers,
       },
     );
 

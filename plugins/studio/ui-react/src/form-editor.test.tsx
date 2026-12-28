@@ -10,6 +10,7 @@ import { StudioApi } from "./api";
 import { FormEditor } from "./form-editor";
 import { StudioApiProvider } from "./studio-api-context";
 import { TranslatableFields } from "./translation-mode";
+import { untilShown } from "../../test/fixtures/settled";
 
 let windowInstance: Window;
 let restoreGlobals: RestoreGlobals;
@@ -578,7 +579,10 @@ test("tries the test against the form as it is, and shows what a visitor gets", 
     answer.value = "a";
     answer.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
+  await untilShown(
+    () => document.querySelector("[data-form-trial-outcome]") !== null,
+    "the outcome of the trial",
+  );
   expect(sent).toEqual([{ form: draft, answers: { q1: "a" } }]);
   const outcome =
     document.querySelector("[data-form-trial-outcome]")?.textContent ?? "";
@@ -684,8 +688,13 @@ async function bringIn(text: string, sheet = "points"): Promise<void> {
   Object.defineProperty(input, "files", { value: [file], configurable: true });
   await act(async () => {
     input.dispatchEvent(new Event("change", { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
   });
+  await untilShown(
+    () =>
+      document.querySelector("[data-form-review]") !== null ||
+      document.body.textContent.includes("does not fit the form"),
+    "the sheet to be read",
+  );
 }
 
 test("brings in a filled-in points sheet, shows each change, and applies them", async () => {
@@ -816,8 +825,11 @@ test("reads an owner's own file into the result texts, shows what it could not p
   Object.defineProperty(input, "files", { value: [file], configurable: true });
   await act(async () => {
     input.dispatchEvent(new Event("change", { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
   });
+  await untilShown(
+    () => document.querySelector("[data-form-review]") !== null,
+    "the brain to read the file",
+  );
   expect(sent[0]?.url).toBe("/studio/api/form-file");
   expect(sent[0]?.body).toMatchObject({
     file: { name: "Results Map.csv", text: "Type,Text\nSeeker,Maps first." },

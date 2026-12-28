@@ -31,53 +31,54 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 
 ## Bundle availability
 
-| Entity type                                     | Member (package)                                 | Selection     | Notes                                                                              |
-| ----------------------------------------------- | ------------------------------------------------ | ------------- | ---------------------------------------------------------------------------------- |
-| `brain-character`                               | identity service                                 | always        | Singleton persona and instructions source.                                         |
-| `anchor-profile`                                | identity service + `profile` (`@brains/profile`) | `core`        | Singleton person, team, or organization profile.                                   |
-| `prompt`                                        | `prompt` (`@brains/prompt`)                      | `core`        | Prompt and template overrides.                                                     |
-| `conflict`                                      | `conflict` (`@brains/conflict`)                  | `core`        | An edit that lost to a newer version, kept for the Inbox.                          |
-| `comment`                                       | `comment` (`@brains/comments`)                   | `web`         | A thread of comments on a passage of an entry.                                     |
-| `style-guide`                                   | `style-guide` (`@brains/style-guide`)            | `core`        | Messaging, voice, and visual generation guidance.                                  |
-| `note`                                          | `note` (`@brains/note`)                          | `core`        | Top-level notes and general markdown knowledge.                                    |
-| `refined-note`                                  | `refined-note` (`@brains/refined-note`)          | `core`        | Worked-out notes written from notes, which they replace.                           |
-| `link`                                          | `link` (`@brains/link`)                          | `core`        | Captured links and extracted summaries.                                            |
-| `topic`                                         | `topics` (`@brains/topics`)                      | `core`        | Derived topic clusters.                                                            |
-| `agent`, `skill`, `shared-copy`                 | `agents` (`@brains/agent-discovery`)             | `core`        | Peer contacts, advertised skills, and copies peers share.                          |
-| `image`                                         | `image` (`@brains/image-plugin`)                 | `media`       | Uploaded or generated images.                                                      |
-| `document`                                      | `document` (`@brains/document-plugin`)           | `media`       | Uploaded or rendered PDFs.                                                         |
-| `playbook`                                      | `playbooks` (`@brains/playbooks`)                | `automation`  | Guided workflows the agent runs with the operator.                                 |
-| `grouping-definitions`                          | `studio` (`@brains/studio`)                      | `web`         | Singleton set of admin-authored groupings.                                         |
-| `project`                                       | `studio` (`@brains/studio`)                      | `web`         | Work brief for an exact grouping value, separate from published case studies.      |
-| `ask-content`                                   | `ask-content` (`@brains/ask-content`)            | `chat`        | Singleton copy for public Ask surfaces.                                            |
-| `decision`, `insight`, `action-item`, `summary` | `conversation-memory`                            | `chat`        | Decisions, insights, and action items picked up from chat spaces; older summaries. |
-| `faq`                                           | `faq` (`@brains/faq`)                            | `chat`        | Draft FAQs captured from chats at the turn's visibility.                           |
-| `site-info`                                     | `site-info` (`@brains/site-info`)                | `site`        | Singleton site metadata and CTA settings.                                          |
-| `site-content`                                  | `site-content` (`@brains/site-content`)          | `site`        | Route and section content blocks.                                                  |
-| `form`                                          | `form` (`@brains/form`)                          | `site`        | Public form definitions.                                                           |
-| `traffic-snapshot`                              | `analytics` (`@brains/analytics`)                | `site`        | A week of site traffic, restricted.                                                |
-| `post`                                          | `blog` (`@brains/blog`)                          | `publishing`  | Blog posts.                                                                        |
-| `series`                                        | `series` (`@brains/series`)                      | `publishing`  | Series pages derived from their members.                                           |
-| `case-study`                                    | `portfolio` (`@brains/portfolio`)                | `publishing`  | Portfolio and case-study projects.                                                 |
-| `deck`                                          | `decks` (`@brains/decks`)                        | `publishing`  | Presentation decks.                                                                |
-| `pamphlet`                                      | `pamphlet` (`@brains/pamphlet`)                  | `publishing`  | Arguments printed on A4 pages in the brain's theme, fitted to them.                |
-| `social-post`                                   | `social-media` (`@brains/social-media`)          | `publishing`  | Social publishing drafts and history.                                              |
-| `newsletter`                                    | `newsletter` (`@brains/newsletter`)              | `publishing`  | Newsletter drafts, schedules, and send records.                                    |
-| `reference`                                     | `references` (`@brains/reference`)               | `federation`  | Pointers to entities other brains publish.                                         |
-| `wish`                                          | `wishlist` (`@brains/wishlist`)                  | add-only      | Requests for capabilities no installed tool can fulfill.                           |
-| `swot`                                          | `assessment` (`@brains/assessment`)              | add-only      | Assessment output from capability evidence.                                        |
-| `doc`                                           | `docs` (`@brains/doc`)                           | add-only      | Documentation pages. The `team` recipe adds it.                                    |
-| `guide`                                         | `guides` (`@brains/guide`)                       | add-only      | Moving-in guides for one kind of user.                                             |
-| `method`                                        | `method` (`@brains/method`)                      | add-only      | Reusable instructions with a version and ordered steps.                            |
-| `book`, `book-section`                          | `book` (`@brains/book`)                          | add-only      | Imported books and their sections, read-only.                                      |
-| `seminar`                                       | `seminar` (`@brains/seminar`)                    | add-only      | One question put to approved peers, with their answers.                            |
-| `event`                                         | `calendar` (`@brains/calendar`)                  | add-only      | A calendar event; a site lists public ones.                                        |
-| `contact-request`                               | `contact` (`@brains/contact`)                    | add-only      | Contact form submissions, restricted.                                              |
-| `quiz-result`                                   | `quiz` (`@brains/quiz`)                          | add-only      | A quiz taken, and the report written from it, restricted.                          |
-| `mail-item`                                     | `email-workflows` (`@brains/email-workflows`)    | add-only      | Restricted routing summaries of inbound email.                                     |
-| `email-reply-draft`                             | `@brains/email-workflows`                        | not installed | Declared for the reply-drafting flow; no brain installs it yet.                    |
-| `discussion`                                    | `discussions` (`@brains/discussions`)            | add-only      | Threads elsewhere that link to the brain's domains, restricted.                    |
-| `opportunity`                                   | `opportunity` (`@brains/opportunity`)            | add-only      | One grant, fellowship, programme, call, client or partnership, restricted.         |
+| Entity type                                     | Member (package)                                 | Selection     | Notes                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------ | ------------- | ------------------------------------------------------------------------------------------- |
+| `brain-character`                               | identity service                                 | always        | Singleton persona and instructions source.                                                  |
+| `anchor-profile`                                | identity service + `profile` (`@brains/profile`) | `core`        | Singleton person, team, or organization profile.                                            |
+| `prompt`                                        | `prompt` (`@brains/prompt`)                      | `core`        | Prompt and template overrides.                                                              |
+| `conflict`                                      | `conflict` (`@brains/conflict`)                  | `core`        | An edit that lost to a newer version, kept for the Inbox.                                   |
+| `comment`                                       | `comment` (`@brains/comments`)                   | `web`         | A thread of comments on a passage of an entry.                                              |
+| `style-guide`                                   | `style-guide` (`@brains/style-guide`)            | `core`        | Messaging, voice, and visual generation guidance.                                           |
+| `note`                                          | `note` (`@brains/note`)                          | `core`        | Top-level notes and general markdown knowledge.                                             |
+| `refined-note`                                  | `refined-note` (`@brains/refined-note`)          | `core`        | Worked-out notes written from notes, which they replace.                                    |
+| `link`                                          | `link` (`@brains/link`)                          | `core`        | Captured links and extracted summaries.                                                     |
+| `topic`                                         | `topics` (`@brains/topics`)                      | `core`        | Derived topic clusters.                                                                     |
+| `agent`, `skill`, `shared-copy`                 | `agents` (`@brains/agent-discovery`)             | `core`        | Peer contacts, advertised skills, and copies peers share.                                   |
+| `image`                                         | `image` (`@brains/image-plugin`)                 | `media`       | Uploaded or generated images.                                                               |
+| `document`                                      | `document` (`@brains/document-plugin`)           | `media`       | Uploaded or rendered PDFs.                                                                  |
+| `playbook`                                      | `playbooks` (`@brains/playbooks`)                | `automation`  | Guided workflows the agent runs with the operator.                                          |
+| `grouping-definitions`                          | `studio` (`@brains/studio`)                      | `web`         | Singleton set of admin-authored groupings.                                                  |
+| `review`, `assignment`, `milestone`             | `studio` (`@brains/studio`)                      | `web`         | Reviewed work, delegated work records and dated outcomes.                                   |
+| `project`                                       | `studio` (`@brains/studio`)                      | `web`         | Work brief for an exact grouping value, separate from published case studies.               |
+| `ask-content`                                   | `ask-content` (`@brains/ask-content`)            | `chat`        | Singleton copy for public Ask surfaces.                                                     |
+| `decision`, `insight`, `action-item`, `summary` | `conversation-memory`                            | `chat`        | Decisions, insights, and tasks (`action-item`) picked up from chat spaces; older summaries. |
+| `faq`                                           | `faq` (`@brains/faq`)                            | `chat`        | Draft FAQs captured from chats at the turn's visibility.                                    |
+| `site-info`                                     | `site-info` (`@brains/site-info`)                | `site`        | Singleton site metadata and CTA settings.                                                   |
+| `site-content`                                  | `site-content` (`@brains/site-content`)          | `site`        | Route and section content blocks.                                                           |
+| `form`                                          | `form` (`@brains/form`)                          | `site`        | Public form definitions.                                                                    |
+| `traffic-snapshot`                              | `analytics` (`@brains/analytics`)                | `site`        | A week of site traffic, restricted.                                                         |
+| `post`                                          | `blog` (`@brains/blog`)                          | `publishing`  | Blog posts.                                                                                 |
+| `series`                                        | `series` (`@brains/series`)                      | `publishing`  | Series pages derived from their members.                                                    |
+| `case-study`                                    | `portfolio` (`@brains/portfolio`)                | `publishing`  | Portfolio and case-study projects.                                                          |
+| `deck`                                          | `decks` (`@brains/decks`)                        | `publishing`  | Presentation decks.                                                                         |
+| `pamphlet`                                      | `pamphlet` (`@brains/pamphlet`)                  | `publishing`  | Arguments printed on A4 pages in the brain's theme, fitted to them.                         |
+| `social-post`                                   | `social-media` (`@brains/social-media`)          | `publishing`  | Social publishing drafts and history.                                                       |
+| `newsletter`                                    | `newsletter` (`@brains/newsletter`)              | `publishing`  | Newsletter drafts, schedules, and send records.                                             |
+| `reference`                                     | `references` (`@brains/reference`)               | `federation`  | Pointers to entities other brains publish.                                                  |
+| `wish`                                          | `wishlist` (`@brains/wishlist`)                  | add-only      | Requests for capabilities no installed tool can fulfill.                                    |
+| `swot`                                          | `assessment` (`@brains/assessment`)              | add-only      | Assessment output from capability evidence.                                                 |
+| `doc`                                           | `docs` (`@brains/doc`)                           | add-only      | Documentation pages. The `team` recipe adds it.                                             |
+| `guide`                                         | `guides` (`@brains/guide`)                       | add-only      | Moving-in guides for one kind of user.                                                      |
+| `method`                                        | `method` (`@brains/method`)                      | add-only      | Reusable instructions with a version and ordered steps.                                     |
+| `book`, `book-section`                          | `book` (`@brains/book`)                          | add-only      | Imported books and their sections, read-only.                                               |
+| `seminar`                                       | `seminar` (`@brains/seminar`)                    | add-only      | One question put to approved peers, with their answers.                                     |
+| `event`                                         | `calendar` (`@brains/calendar`)                  | add-only      | A calendar event; a site lists public ones.                                                 |
+| `contact-request`                               | `contact` (`@brains/contact`)                    | add-only      | Contact form submissions, restricted.                                                       |
+| `quiz-result`                                   | `quiz` (`@brains/quiz`)                          | add-only      | A quiz taken, and the report written from it, restricted.                                   |
+| `mail-item`                                     | `email-workflows` (`@brains/email-workflows`)    | add-only      | Restricted routing summaries of inbound email.                                              |
+| `email-reply-draft`                             | `@brains/email-workflows`                        | not installed | Declared for the reply-drafting flow; no brain installs it yet.                             |
+| `discussion`                                    | `discussions` (`@brains/discussions`)            | add-only      | Threads elsewhere that link to the brain's domains, restricted.                             |
+| `opportunity`                                   | `opportunity` (`@brains/opportunity`)            | add-only      | One grant, fellowship, programme, call, client or partnership, restricted.                  |
 
 The table describes built-in defaults. Selection names the bundle whose members include the capability. An add-only capability is in no bundle: list its member under `add` in `brain.yaml` to install it. `add` and `remove` adjust individual members; removing a member also removes its attached config and policy contributions. The `team` bundle has no members of its own: it adjusts permissions for members the other bundles bring, and the `team` recipe adds `docs` and `action-board`.
 
@@ -231,7 +232,7 @@ A method is not a playbook. Reading one does not start a run or publish anything
 
 ### `refined-note` — refined notes
 
-A refined note is one worked-out note written from one or more notes. Saving it removes the notes it was written from, so the root empties over time and `brain-data/refined-note/` holds the organized set.
+A refined note is one worked-out note written from one or more notes. Saving it keeps the original notes as history. Existing links still open the originals. Notes, refined notes and documents can carry `superseded: true` independently of their processing status. `supersededBy` names a replacement as `type/id` (for example `refined-note/push-beats-pull`); Refine omits that address if the new note is more private. `system_search` and `system_list` exclude superseded entries by default. For history, pass `includeHistory: true`.
 
 Example path:
 
@@ -245,7 +246,7 @@ Key frontmatter:
 - `summary` required; one sentence saying what the note is
 - a value in at least one grouping, such as `projects: [Lighthouse]`, where a grouping applies to refined notes; the brain chooses it when it refines
 
-Refine a note with `system_generate`: operation `prompt-from-source`, `entityType: "refined-note"` and the note as `source`; name further notes in `additionalSourceIds` to refine several into one. `prompt` is optional and gives the writing a direction. The confirmation names every note and says they will be removed; a caller who may not delete notes is refused. A refined note keeps no reference to the notes it came from and cannot be refined again.
+Refine a note with `system_generate`: operation `prompt-from-source`, `entityType: "refined-note"` and the note as `source`; name further notes in `additionalSourceIds` to refine several into one. `prompt` is optional and gives the writing a direction. The confirmation names every note that will be kept as history. The caller must be allowed to update those notes and create the refined note. A refined note keeps no reference to the notes it came from and cannot be refined again.
 
 ### `prompt`
 
@@ -296,7 +297,7 @@ Creating a link with `system_create` and `source: { kind: "url", url }` uses the
 
 ### `wish`
 
-Wish entities record a capability or outcome the brain was asked for and no installed tool could fulfill. The assistant creates one unless the user declines; a repeated request raises `requested`.
+Wish entities record a capability or outcome the brain was asked for and no installed tool could fulfill. The assistant creates one unless the user declines; a repeated request raises `requested`. [Wishes](./studio.md#wishes) says who can make one, who sees it and how to decline it.
 
 Key frontmatter:
 
@@ -379,9 +380,9 @@ Each SWOT item has a `title` and optional `detail`. The file states `derivedAt` 
 
 `decision`, `insight`, `action-item`, and `summary` belong to `@brains/conversation-memory`. Their files state a time range as `startedAt` and `endedAt`, and list each person in full in a People section that closes the body.
 
-The brain picks up memory in the chat spaces listed under `spaces` in `brain.yaml`. As messages arrive there, it records action items and decisions, and insights when the plugin's `captureInsights` option is on (it is off by default). With `captureComments` on (also off by default), what people say there about a passage of an entry they linked to is proposed as a [comment](#comment) on it, for a person to accept or dismiss. The same is proposed from a room about an entry, which is read for that and nothing else. It announces each batch in the channel, on Discord and Slack each line with an Undo, in Matrix rooms as plain text (a project's room shows its Undo in Studio); a notice it could not post becomes an Inbox item. What it records takes the plugin's `memoryVisibility`: `restricted` unless set, `shared` with the `team` bundle.
+The brain picks up memory in the chat spaces listed under `spaces` in `brain.yaml`. As messages arrive there, it records tasks and decisions, and insights when the plugin's `captureInsights` option is on (it is off by default). With `captureComments` on (also off by default), what people say there about a passage of an entry they linked to is proposed as a [comment](#comment) on it, for a person to accept or dismiss. The same is proposed from a room about an entry, which is read for that and nothing else. It announces each batch in the channel, on Discord and Slack each line with an Undo, in Matrix rooms as plain text (a project's room shows its Undo in Studio); a notice it could not post becomes an Inbox item. What it records takes the plugin's `memoryVisibility`: `restricted` unless set, `shared` with the `team` bundle. Where guests can read along, it uses only [what team members say](interface-setup.md#what-the-brain-shows-in-a-shared-place), never what a guest says.
 
-People see it in Studio, under Home: action items on the **Board** (with the `action-board` add-on), blocked ones also in the **Inbox**; decisions and insights on the **Memory** page, open to trusted members, with who decided or stated each, where it came from, whether it still holds, and what it replaced or was replaced by.
+People see it in Studio: tasks on the **Tasks** page under Home (with the `action-board` add-on), blocked ones also in the **Inbox**; decisions and insights on the **Memory** page under Library, open to trusted members, with who decided or stated each, where it came from, whether it still holds, and what it replaced or was replaced by.
 
 ### `decision`
 
@@ -412,7 +413,9 @@ A later finding supersedes an insight as a later decision supersedes a decision.
 
 ### `action-item`
 
-Action item entities store follow-up work captured from a conversation, tracked from an Inbox item, or added on the action board. `system_create` cannot create one. The body heading is the item's text.
+Project planning uses three optional fields: `commitment` (a boolean on the existing task), `dependsOn` (up to 50 distinct action-item IDs), and `milestone` (a milestone ID). A commitment follows the task's existing status and due date; it is not a second entity or a permission grant.
+
+Action item entities, which Studio calls tasks, store follow-up work captured from a conversation, tracked from an Inbox item, or added on the Tasks page. `system_create` cannot create one. The body heading is the item's text.
 
 Key metadata:
 
@@ -668,6 +671,16 @@ Key frontmatter:
 
 When creating a deck from text without `---` separators, `slides: headings` or `slides: paragraphs` says where the slides break. The deck stores its slides, not this field.
 
+### `review`, `assignment` and `milestone`
+
+Studio provides three non-public Markdown records. Each has a `title`, a `status`, a free-text body and the same optional grouping fields as other contributors. Project membership does not grant access. These records are not published, embedded or used as projection sources.
+
+- `review`: `kind` is `meeting`, `retrospective`, `pulse`, `planning`, `decision` or `progress`. Status is `draft`, `reviewed` or `archived`. Optional `periodEnd` is a date. A decision review does not replace a standing Memory decision.
+- `assignment`: `proposed`, `working`, `in-review`, `completed` or `cancelled`, with optional `dueDate`. This is the human-maintained record, not a job or an instruction to the runtime.
+- `milestone`: `planned`, `active`, `reached` or `cancelled`, with a required `target` date. The linked tasks hold the relationship.
+
+Assignments and milestones can name one coordinator in `owner` as a list of member references. Dates use quoted `YYYY-MM-DD` strings.
+
 ### `project`
 
 Create work briefs in **Chat → Projects**. Each file in `project/` has `title`, `goal`, `grouping`, `value` and `phase` (`planned`, `active`, `completed`, `archived`). The body contains working instructions. Its stable `work-` ID comes from the exact grouping key and value, not the display title. Briefs can be shared or restricted, never public. Cards and documents carry membership; private conversation links are not stored in this file. Before upgrading a legacy portfolio, [move its files to `case-study/`](./guides/self-hosting.md#portfolio-to-case-study) and migrate typed references.
@@ -866,6 +879,8 @@ Key fields:
 - `suggestedCall`, `suggestedReason`, `suggestedFit`, `suggestionBasis`, `suggestionPreparedAt`: the brain's prepared go or pass for a `watch` record, hidden in Studio and written only by the brain
 - `nextStep`: one line
 - `applications` and `sources`: entry addresses, such as `note/x` or `@brain/note/x`
+
+While an opportunity is `submitted`, `won` or `lost`, each local `note` or `refined-note` in `applications` is frozen, including when the address points to a heading. It cannot be updated, renamed, folded into another note or deleted. Make a new copy for edits. This policy depends on the live links: it ends when no such opportunity references the entry. It does not affect `sources` or addresses on other brains. Use `includeHistory: true` with `system_search` or `system_list` to find frozen entries.
 
 The Dashboard shows admins two lists: open records due within 30 days, and submitted records by expected decision.
 

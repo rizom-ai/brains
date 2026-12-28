@@ -40,6 +40,7 @@ const createEntityRequestSchema = z
             channelId: z.string().optional(),
             runId: z.string().optional(),
             toolCallId: z.string().optional(),
+            userPermissionLevel: z.string().optional(),
           })
           .optional(),
       })
@@ -1046,6 +1047,7 @@ status: draft
         channelId: "channel-1",
         runId: "run-1",
         toolCallId: "call-1",
+        userPermissionLevel: "admin",
       },
     );
 
@@ -1058,6 +1060,7 @@ status: draft
       channelId: "channel-1",
       runId: "run-1",
       toolCallId: "call-1",
+      userPermissionLevel: "admin",
     });
   });
 

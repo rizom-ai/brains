@@ -13,6 +13,7 @@ import {
   defineWorkspaceAction,
   protocol,
   workspaceActionOf,
+  workspaceAskOf,
   z,
   type DashboardOperatorViewBlock,
   type OperatorViewBlock,
@@ -51,6 +52,56 @@ export const queuedReading = defineEntity({
   }),
 });
 
+// An optional external provider: no built-in field names or Studio renderer.
+export const exhibition = defineEntity({
+  type: "exhibition",
+  purpose: "A visiting exhibition on the reading programme",
+  metadata: z.object({
+    title: z.string(),
+    status: z.enum(["planned", "open"]),
+    opening: z.iso.date().optional(),
+    venue: z.string().optional(),
+    lat: z.number().optional(),
+    lng: z.number().optional(),
+  }),
+});
+export const exhibitions = defineStudioWorkspace({
+  id: "exhibitions",
+  label: "Exhibitions",
+  permission: "trusted",
+  section: "library",
+  entities: [exhibition],
+  query: z.object({}),
+  data: z.object({}),
+  actions: [],
+  lifecycle: {
+    entityType: "exhibition",
+    initial: "planned",
+    states: [
+      { id: "planned", label: "Planned" },
+      { id: "open", label: "Open" },
+    ],
+    steps: [],
+    libraryViews: {
+      version: 1,
+      board: true,
+      calendar: { field: "opening", label: "Opening" },
+      timeline: true,
+      map: { place: "venue", latitude: "lat", longitude: "lng" },
+    },
+  },
+  view: () => ({
+    title: "Exhibitions",
+    blocks: [
+      {
+        type: "text",
+        id: "programme",
+        label: "Programme",
+        text: "See the exhibition records in Library.",
+      },
+    ],
+  }),
+});
 const READING_PROVIDER = "https://reading.example";
 
 // Connecting the provider sends the reader's browser to its consent page. The
@@ -139,6 +190,30 @@ const readingWorkspaceData = z.object({
 type ReadingWorkspaceAction =
   typeof refreshDigest | typeof addReadingItem | typeof connectProvider;
 
+// The agent's own way into the package's work: the runtime offers it as the
+// tool `reading-operator_list` at the read's permission, parses its input and
+// output once, and runs it as the caller, ending it with the caller's request.
+const savedReadings = defineRead({
+  name: "list",
+  description:
+    "List the reader's saved bookmarks with their ids and tags, optionally by tag.",
+  permission: "trusted",
+  input: z.object({
+    tag: z.string().min(1).optional(),
+    limit: z.number().int().min(1).max(50).default(20),
+  }),
+  output: z.object({
+    bookmarks: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        tags: z.array(z.string()),
+      }),
+    ),
+    total: z.number().int().min(0),
+  }),
+});
+
 const readingWorkspace = defineStudioWorkspace({
   id: "reading-library",
   label: "Reading library",
@@ -149,6 +224,10 @@ const readingWorkspace = defineStudioWorkspace({
   query: readingWorkspaceQuery,
   data: readingWorkspaceData,
   actions: [refreshDigest, addReadingItem, connectProvider],
+  // Asked about the page, the brain runs that read at the tag chosen on it.
+  ask: workspaceAskOf(savedReadings, (query) => ({
+    tag: query.get(readingWorkspaceQuery).tag,
+  })),
 
   view({ data }) {
     const tagQuery = {
@@ -343,30 +422,6 @@ const readingWidget = defineDashboardWidget({
   },
 });
 
-// The agent's own way into the package's work: the runtime offers it as the
-// tool `reading-operator_list` at the read's permission, parses its input and
-// output once, and runs it as the caller, ending it with the caller's request.
-const savedReadings = defineRead({
-  name: "list",
-  description:
-    "List the reader's saved bookmarks with their ids and tags, optionally by tag.",
-  permission: "trusted",
-  input: z.object({
-    tag: z.string().min(1).optional(),
-    limit: z.number().int().min(1).max(50).default(20),
-  }),
-  output: z.object({
-    bookmarks: z.array(
-      z.object({
-        id: z.string(),
-        title: z.string(),
-        tags: z.array(z.string()),
-      }),
-    ),
-    total: z.number().int().min(0),
-  }),
-});
-
 // One aggregate, available to the agent only through system_analytics.
 const readingCount = defineRead({
   name: "count",
@@ -381,7 +436,7 @@ export default defineServicePlugin(
     id: "reading-operator",
     config: z.object({}),
     accountSettings: readingAccountSettings,
-    entities: [queuedReading],
+    entities: [queuedReading, exhibition],
   },
   {
     // The provider sends the reader's browser back here with the state the
@@ -526,6 +581,18 @@ export default defineServicePlugin(
       );
 
       return [
+        exhibitions.bind(context, {
+          actions: [],
+          load: async () => ({}),
+          loadLibrary: async ({ caller, read }) => {
+            if (!caller || caller.permission === "public")
+              throw new Error("Exhibitions require a signed-in reader");
+            await read("exhibition", {
+              visibilityScope:
+                caller.permission === "admin" ? "restricted" : "shared",
+            });
+          },
+        }),
         readingWorkspace.bind(context, {
           actions: [
             refreshDigestHandler,

@@ -78,6 +78,7 @@ import {
 import {
   captureEditorProperties,
   exerciseStudioEditor,
+  pullUpPhoneDetails,
 } from "./console-visual/studio-editor-flows";
 import {
   exerciseStudioAsk,
@@ -94,6 +95,9 @@ import {
   exerciseStudioAccount,
   exerciseStudioLibrary,
   exerciseStudioNavigation,
+  verifyBoardLeave,
+  verifyInboxHistory,
+  verifyLibraryReturn,
   exerciseStudioPublishing,
   exerciseStudioRefine,
   exerciseStudioSite,
@@ -190,6 +194,10 @@ async function exerciseSurface(
   if (surface === "studio-conflict") await exerciseStudioConflict(page);
   if (surface === "studio-invalid") await exerciseStudioInvalid(visualCase);
   if (surface === "studio-upload") await exerciseStudioUpload(visualCase);
+  if (surface === "studio-other-brains") {
+    if (viewport.width <= 640) await pullUpPhoneDetails(page);
+    await waitForText(page, "atlas.example shared with this brain");
+  }
   if (
     ["studio-chat", "studio-administration", "studio-account"].includes(surface)
   )
@@ -266,6 +274,15 @@ async function captureSurface(
   if (surface === "studio-chat" || surface === "studio-account")
     await verifyStudioProfileNavigation(page, surface);
   if (surface === "studio-chat") await verifyChatAttachments(visualCase);
+  if (surface === "studio-library" && viewport.width === 1440)
+    await verifyLibraryReturn(page);
+  if (
+    surface === "studio-board" &&
+    (viewport.width === 390 || viewport.width === 1440)
+  )
+    await verifyBoardLeave(page);
+  if (surface === "studio-inbox" && viewport.width === 390)
+    await verifyInboxHistory(page);
 }
 
 await mkdir(BASELINE_DIR, { recursive: true });
@@ -301,6 +318,7 @@ try {
             fixtureServer.state.reviewingSystem = plan.reviewingSystem;
             fixtureServer.state.refining = plan.refining;
             fixtureServer.state.remembering = plan.remembering;
+            fixtureServer.state.fromOtherBrains = plan.fromOtherBrains;
             fixtureServer.state.showProjects =
               surface.startsWith("studio-projects");
             const page = await openCapturePage(
@@ -358,6 +376,13 @@ try {
   await fixtureServer.stop();
 }
 
+failures.push(
+  ...new Set(
+    fixtureServer.state.policyViolations.map(
+      (report) => `Content-Security-Policy: ${report}`,
+    ),
+  ),
+);
 if (failures.length > 0) {
   throw new Error(
     `Console visual regression failed:\n${failures.join("\n")}\nReview artifacts in ${ARTIFACT_DIR}.`,

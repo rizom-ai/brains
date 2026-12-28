@@ -38,6 +38,7 @@ import {
   type EditorActionsInput,
 } from "./use-editor-actions";
 import { deferred, type Deferred } from "@brains/utils/deferred";
+import { watchRequests } from "../../test/fixtures/settled";
 
 const capabilities: StudioTypeCapabilities = {
   canRead: true,
@@ -95,6 +96,8 @@ afterEach(async () => {
   restoreGlobals();
 });
 
+const { watch, settle } = watchRequests();
+
 interface Harness {
   history: RouterHistory;
   dispatches: EditorWorkflowAction[];
@@ -139,7 +142,7 @@ async function renderActions(
   harness.saveGate.resolve();
   const api = new StudioApi({
     basePath: "/studio",
-    fetch: async (input): Promise<Response> => {
+    fetch: watch(async (input): Promise<Response> => {
       const url = new URL(String(input), "http://brain.test");
       if (url.pathname.endsWith("/assist")) {
         harness.assistRequests += 1;
@@ -150,7 +153,7 @@ async function renderActions(
         });
       }
       return Response.json({}, { status: 404 });
-    },
+    }),
   });
   const client = createStudioQueryClient();
   let latest: EditorActions | undefined;
@@ -224,12 +227,6 @@ async function renderActions(
     return latest;
   };
   return harness;
-}
-
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
 }
 
 describe("useEditorActions", () => {

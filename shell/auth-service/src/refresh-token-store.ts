@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
-import { and, eq, gt, isNull } from "drizzle-orm";
-import { InvalidGrantError } from "./auth-code-store";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { InvalidGrantError, isApprovalStanding } from "./auth-code-store";
 import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
 import { oauthAuthCodes, oauthRefreshTokens } from "./runtime-schema";
 
@@ -25,8 +25,9 @@ export interface IssueRefreshTokenInput {
   subject: string;
   scope?: string;
   /**
-   * The code the client redeemed for it. What ends a person's access deletes
-   * their codes, so one redeemed just before gives no token after.
+   * The code the client redeemed for it. Its approval is read again as the
+   * token is written, so one redeemed just before a revocation gives no token
+   * after.
    */
   redeemedCode?: string;
 }
@@ -45,6 +46,12 @@ export interface RefreshTokenPersistence {
   issueToken(input: IssueRefreshTokenInput): Promise<IssuedRefreshToken>;
   rotateToken(token: string, clientId: string): Promise<ConsumedRefreshToken>;
   revokeToken(token: string, clientId?: string): Promise<boolean>;
+  /**
+   * Whether the connection a refresh token belongs to still stands, by the
+   * token's hash: the token itself, or the last one it was rotated into, is
+   * not revoked, and its client and person are still here.
+   */
+  isConnectionLive(tokenHash: string): Promise<boolean>;
   /** Pass a transaction to end them with the change they depend on. */
   revokeTokensForSubject(
     subject: string,
@@ -71,7 +78,12 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
         const [code] = await tx
           .select({ codeHash: oauthAuthCodes.codeHash })
           .from(oauthAuthCodes)
-          .where(eq(oauthAuthCodes.codeHash, hashToken(redeemedCode)));
+          .where(
+            and(
+              eq(oauthAuthCodes.codeHash, hashToken(redeemedCode)),
+              isApprovalStanding(this.database.db),
+            ),
+          );
         if (!code) {
           throw new InvalidGrantError("Authorization code no longer valid");
         }
@@ -158,6 +170,24 @@ export class RuntimeRefreshTokenStore implements RefreshTokenPersistence {
       .where(and(...conditions))
       .returning({ tokenHash: oauthRefreshTokens.tokenHash });
     return revoked.length > 0;
+  }
+
+  async isConnectionLive(tokenHash: string): Promise<boolean> {
+    // Each step is a primary-key lookup, and an access token lives too short
+    // a time to be many rotations behind.
+    const live = await this.database.db.all(sql`
+      WITH RECURSIVE rotation(token_hash, revoked_at, replaced_by_hash) AS (
+        SELECT token_hash, revoked_at, replaced_by_hash
+        FROM oauth_refresh_tokens
+        WHERE token_hash = ${tokenHash}
+        UNION
+        SELECT next.token_hash, next.revoked_at, next.replaced_by_hash
+        FROM oauth_refresh_tokens AS next
+        JOIN rotation ON next.token_hash = rotation.replaced_by_hash
+      )
+      SELECT 1 FROM rotation WHERE revoked_at IS NULL LIMIT 1
+    `);
+    return live.length > 0;
   }
 
   async revokeTokensForSubject(

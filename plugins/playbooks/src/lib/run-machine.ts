@@ -25,6 +25,25 @@ export function sameGoal(left: string[], right: string[]): boolean {
   );
 }
 
+/** One saved record, as a write proof (`created:note:*`) names it. */
+export interface PlaybookWrite {
+  operation: "created" | "updated";
+  entityType: string;
+  entityId: string;
+}
+
+export function proofMatchesWrite(
+  proof: string,
+  write: PlaybookWrite,
+): boolean {
+  const [operation, entityType, entityId] = proof.split(":");
+  return (
+    entityType === write.entityType &&
+    (entityId === "*" || entityId === write.entityId) &&
+    (operation === "saved" || operation === write.operation)
+  );
+}
+
 /** A NEXT out of a state with Done When conditions needs a gate verdict. */
 export function transitionRequiresGateVerdict(
   state: PlaybookState,

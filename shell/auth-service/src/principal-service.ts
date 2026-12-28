@@ -24,7 +24,8 @@ import type {
   CreateAuthSessionOptions,
   CreateAuthSessionResult,
 } from "./session-store";
-import { getBearerToken, verifyAccessToken } from "./token-verifier";
+import type { RefreshTokenPersistence } from "./refresh-token-store";
+import { getBearerToken, verifyLiveAccessToken } from "./token-verifier";
 import type { JwksResponse } from "./types";
 import type { AuthUserStore } from "./user-store";
 
@@ -37,6 +38,7 @@ export interface AuthPrincipalServiceOptions {
   users: AuthUserStore;
   identities: AuthIdentityStore;
   sessions: AuthSessionPersistence;
+  refreshTokens: Pick<RefreshTokenPersistence, "isConnectionLive">;
   ensureFirstAdminUser: () => Promise<AuthUser>;
   getJwks: () => Promise<JwksResponse>;
 }
@@ -50,6 +52,7 @@ export class AuthPrincipalService {
   private readonly users: AuthUserStore;
   private readonly identities: AuthIdentityStore;
   private readonly sessions: AuthSessionPersistence;
+  private readonly refreshTokens: AuthPrincipalServiceOptions["refreshTokens"];
   private readonly ensureFirstAdminUser: () => Promise<AuthUser>;
   private readonly getJwks: () => Promise<JwksResponse>;
 
@@ -62,6 +65,7 @@ export class AuthPrincipalService {
     this.users = options.users;
     this.identities = options.identities;
     this.sessions = options.sessions;
+    this.refreshTokens = options.refreshTokens;
     this.ensureFirstAdminUser = options.ensureFirstAdminUser;
     this.getJwks = options.getJwks;
   }
@@ -134,6 +138,7 @@ export class AuthPrincipalService {
     return resolved ? this.principalFromUser(resolved.user) : undefined;
   }
 
+  /** The request's access token, while the connection it belongs to stands. */
   async verifyBearerToken(
     request: Request,
     options: { issuer?: string; audience?: string } = {},
@@ -145,10 +150,15 @@ export class AuthPrincipalService {
       ? normalizeIssuer(options.issuer)
       : this.resolveRequestIssuer(request);
 
-    return verifyAccessToken(token, await this.getJwks(), {
-      issuer,
-      ...(options.audience ? { audience: options.audience } : {}),
-    });
+    return verifyLiveAccessToken(
+      token,
+      await this.getJwks(),
+      this.refreshTokens,
+      {
+        issuer,
+        ...(options.audience ? { audience: options.audience } : {}),
+      },
+    );
   }
 
   async resolveBearerGrant(

@@ -45,6 +45,8 @@ export interface QueuedCreate {
     | {
         readonly content: string;
         readonly metadata: Readonly<Record<string, unknown>>;
+        /** An empty generated asset, not an upload or enrichment job. */
+        readonly generationStub?: true;
         /** Unset, the store's default; set, a record that exists at another is refused. */
         readonly visibility?: EntityVisibility | undefined;
         /**

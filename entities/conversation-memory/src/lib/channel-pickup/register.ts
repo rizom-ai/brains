@@ -10,6 +10,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import {
   commentProposeContract,
+  roomForgetContract,
   projectNoticesContract,
   inboxChangedChannel,
   spaceNoticeActionContract,
@@ -51,6 +52,7 @@ import {
 } from "./trigger";
 import { claimEntityType } from "./own-claims";
 import { undoNoticeCard } from "./undo";
+import { forgetRead } from "./forget";
 
 /** What the channel pickup reaches through the package's runtime. */
 type ChannelRuntime = Pick<
@@ -77,6 +79,8 @@ const evalChannelMessagesSchema = z.array(
     content: z.string(),
     /** Part of a conversation with the brain, e.g. an @mention. */
     withBrain: z.boolean().default(false),
+    /** Said by a guest: the model is not shown what it says. */
+    guest: z.boolean().default(false),
   }),
 );
 
@@ -138,6 +142,7 @@ function evalChannelMessages(
   return messages.map((entry, index) => ({
     position: index + 1,
     withBrain: entry.withBrain,
+    guestWords: entry.guest,
     message: {
       id: `eval-channel-${index + 1}`,
       conversationId: "eval-channel",
@@ -184,12 +189,13 @@ export function channelPickupJobHandler(
       context.logger.child("ChannelCommentExtractor"),
     ),
     about: entryLinkedIn,
-    // A conversation is no permission to show the model a restricted entry.
-    entry: async ({ entityType, id }) => {
+    // A link in a conversation is no permission to show the model a
+    // restricted entry. The entry's own room is about it already.
+    entry: async ({ entityType, id }, inItsRoom) => {
       const entry = await context.entityService.getEntity({
         entityType,
         id,
-        visibilityScope: "shared",
+        visibilityScope: inItsRoom ? ENTRY_ROOM_SCOPE : "shared",
         source: true,
       });
       const title = entry?.metadata["title"];
@@ -263,6 +269,10 @@ export function channelPickupJobHandler(
         : { status: "paused" },
   });
 }
+
+const ENTRY_ROOM_SCOPE = internalFullScope(
+  "a room about an entry proposes comments on it; who sees one is decided by the entry",
+);
 
 /**
  * Action items picked up from configured chat spaces: the pickup job,
@@ -373,7 +383,17 @@ export function registerChannelActionItems(
   );
   runtime.listen(jobProgressChannel, async ({ payload }) => {
     const conversationId = finishedPickupOf(payload);
-    if (conversationId) await postPendingNotices(notices, conversationId);
+    if (!conversationId) return;
+    await postPendingNotices(notices, conversationId);
+    await forgetRead(
+      {
+        bookmarks,
+        forget: async (messageIds) =>
+          (await runtime.messaging.request(roomForgetContract, { messageIds }))
+            .status === "answered",
+      },
+      conversationId,
+    );
   });
   runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
     await postAllPendingNotices(notices);

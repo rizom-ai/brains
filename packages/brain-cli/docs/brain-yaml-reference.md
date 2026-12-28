@@ -348,6 +348,8 @@ plugins:
     initialSync: true
 ```
 
+A key that names no member of this brain, such as a misspelled one or a member a release removed, does not stop the start: its settings are ignored and the log names it, with the near name if there is one. `add`, `remove` and `jobQueue.slots` do the same. Settings for a member that exists but that no selected bundle brings are ignored too, and the log says so.
+
 `brain.yaml` cannot load an external plugin package. A plugin entry with a `package` field uses the removed alpha contract and fails validation. An external plugin is a declarative package that a brain-definition package composes with `use()` in `defineBrain()`:
 
 ```ts
@@ -475,6 +477,8 @@ permissions:
 
 Principal seeds are unioned. Effective policy follows plugin, definition, bundle, then instance precedence, subject to validation that publishing cannot be looser than updating.
 
+An entity type this brain does not have, under `entityActions` or `groupActions`, sets nothing: the log names it at start, with the near name if there is one. So does a field `permissions` or `site` does not have.
+
 ### `groupActions`
 
 `groupActions` lets the members of a people group take actions their role alone does not allow:
@@ -489,7 +493,7 @@ permissions:
       "*": [create, update]
 ```
 
-The grants apply to a signed-in member with a Trusted or Admin account in Studio, when they ask the brain to change something, and on the drive. Membership is read at each request, so leaving a group ends them at once. Entries the brain generates in the background, the Publishing page and the Inbox go by role alone.
+The grants apply to a signed-in member in Studio, when they ask the brain to change something, and on the drive. A member with a Public account holds them too, but Studio's editor, the drive and the brain's writing tools are open only to Trusted and Admin accounts. Membership is read at each request, so leaving a group ends them at once. Entries the brain generates in the background, the Publishing page and the Inbox go by role alone.
 
 Each group lists the actions it is granted per entity type: `create`, `update`, `delete`, `extract` or `publish`. `"*"` covers every type the group has no entry for; a type's own entry replaces it. Group names ignore case and surrounding spaces, and a name no group in the brain has does nothing.
 

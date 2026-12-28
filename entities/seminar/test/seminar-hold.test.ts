@@ -173,14 +173,18 @@ describe("holding a seminar of openings", () => {
     ]);
   });
 
-  it("ends every message to a peer with the two closing lines, in the reader's language", async () => {
+  it("ends every message to a peer with the closing lines, in the reader's language", async () => {
     const room = seminarRoom();
 
     await holdSeminar(room.deps, { question: QUESTION, language: "Dutch" });
 
     const closing = closingLines("Dutch");
     expect(closing).toBe(
-      "Answer from your own works and cite each section you draw on.\nAnswer in Dutch; keep quotes in the language of their text.",
+      [
+        "Answer from your own works and cite each section you draw on.",
+        "Answer in Dutch; keep quotes in the language of their text.",
+        "This is for a seminar held to be published: your answer may appear in public, in full and with its sources.",
+      ].join("\n"),
     );
     for (const { message } of room.asked) {
       expect(message).toBe(`${QUESTION}\n\n${closing}`);

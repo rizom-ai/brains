@@ -15,12 +15,7 @@ describe("review activity", () => {
       "Inbox items",
       "Reading the Inbox",
     ],
-    [
-      "action-board_list",
-      "action board list",
-      "Board cards",
-      "Checking Board cards",
-    ],
+    ["action-board_list", "action board list", "Tasks", "Checking tasks"],
     [
       "opportunity-agenda_list",
       "opportunity agenda list",

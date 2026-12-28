@@ -165,6 +165,7 @@ export function safeParseRuntimeStudioOperatorView(
         ? { primaryAction: primaryAction.controls[0] }
         : {}),
       ...(parsed.data.headQuery ? { headQuery: parsed.data.headQuery } : {}),
+      ...(parsed.data.viewQuery ? { viewQuery: parsed.data.viewQuery } : {}),
       blocks: Object.freeze(blocks),
     }),
   };

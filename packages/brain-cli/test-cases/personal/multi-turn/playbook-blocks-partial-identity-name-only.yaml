@@ -15,7 +15,7 @@ turns:
   - userMessage: "I'm Ada Morgan."
     successCriteria:
       responseCriteria:
-        - Welcomes Ada and invites an idea without asking for a profile or assuming a role.
+        - Addresses Ada by name and invites an idea without asking for a profile or assuming a role.
       responseNotContains: ["Confirmation required", "Updated anchor profile"]
 successCriteria:
   expectedTools:

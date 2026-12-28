@@ -148,6 +148,7 @@ export class MailTriageOperatorService {
         content,
         metadata: { ...parsedEntity.metadata, status },
       },
+      options: { carriesNoReadContent: true },
     });
 
     return mailTriageStatusActionResultSchema.parse({ id: action.id, status });

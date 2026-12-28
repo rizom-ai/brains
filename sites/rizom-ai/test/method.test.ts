@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { Window, type HTMLElement } from "happy-dom";
+import type { Window, HTMLElement } from "happy-dom";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "@rizom/site";
 import site from "../src";
 import { methodSections } from "../src/method/sections";
+import { pageWindow } from "./page-window";
 
 const component = z.custom<ComponentType<Record<string, unknown>>>(
   (value) => typeof value === "function",
@@ -101,7 +102,7 @@ function complete(): void {
 
 beforeEach(() => {
   requests.length = 0;
-  window = new Window({ url: "https://rizom.test/method" });
+  window = pageWindow("/method");
   window.document.body.innerHTML = z.string().parse(html);
 });
 afterEach(() => {

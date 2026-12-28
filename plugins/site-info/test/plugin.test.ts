@@ -117,6 +117,23 @@ describe("site-info", () => {
     });
   });
 
+  it("tells anyone nothing of one written from what another brain shared", async () => {
+    await install(harness);
+    await harness.getEntityService().createEntity({
+      entity: {
+        id: "site-info",
+        entityType: "site-info",
+        content: "---\ntitle: Zinnia\n---\n",
+        metadata: { title: "Zinnia" },
+        fromBrains: ["third.example"],
+      },
+    });
+
+    const data = await harness.sendMessage(siteMetadataContract.name, {});
+
+    expect(data).toMatchObject({ title: "Test Owner" });
+  });
+
   it("defaults missing representation and metadata to the anchor", async () => {
     await install(harness);
     await harness.getEntityService().createEntity({

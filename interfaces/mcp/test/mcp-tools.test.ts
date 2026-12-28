@@ -128,6 +128,35 @@ describe("MCP tools", () => {
     );
   });
 
+  it("asks as a guest, alone, for a signed-in Public account", async () => {
+    const agentService = createAgentService();
+    const shell = createMockShell({
+      logger: createSilentLogger("mcp-tools-test"),
+      agentService,
+    });
+    const [chatTool] = createMCPTools(
+      createInterfacePluginContext(shell, "mcp"),
+    );
+    if (!chatTool) throw new Error("Expected chat tool");
+    expect(chatTool.visibility).toBe("public");
+    await chatTool.handler(
+      { message: "What did the board decide?" },
+      {
+        interfaceType: "mcp",
+        actor: { kind: "user", userId: "guest-1" },
+        userPermissionLevel: "public",
+      },
+    );
+    expect(agentService.chat).toHaveBeenCalledWith(
+      "What did the board decide?",
+      expect.any(String),
+      expect.objectContaining({
+        userPermissionLevel: "public",
+        onlyAskerReads: true,
+      }),
+    );
+  });
+
   it("returns a turn that ended in an error as a failed call", async () => {
     const agentService = createAgentService();
     const declined =

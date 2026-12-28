@@ -6,6 +6,8 @@
  * call, persistence) and the execution of a confirmed approval-gated
  * action with its follow-up, which it hands to ConfirmedActionRunner.
  * The messages both leave are written through TurnMessageRecorder.
+ * A message turn is admitted by TurnAdmission; a member's reply is checked
+ * by ReplyReviser and recorded by MemberReplies, a visitor's by GuestReplies.
  * AgentService wires these into the machine and stays a thin
  * orchestration façade.
  */
@@ -17,38 +19,20 @@ import {
 } from "./openai-guest-pricing";
 import {
   consultationInterfaceType,
-  type AgentContextItem,
+  precedingAssistantMessage,
 } from "@brains/contracts";
-import {
-  getGuestDisplayCards,
-  RELATED_READING_ID,
-  guestInterfaceType,
-  isPeerMessageTool,
-  type GuestExecutionPolicy,
-  type GuestTurnSettlement,
-} from "@brains/contracts/chat";
-import {
-  assertGuestPermission,
-  isGuestToolAllowed,
-  requireGuestExecutionPolicy,
-} from "./guest-execution";
-import { getErrorMessage } from "@brains/utils/error";
-import { isRecord } from "@brains/utils/is-record";
+import type { GuestTurnSettlement } from "@brains/contracts/chat";
+import { isGuestToolAllowed } from "./guest-execution";
 import { type Logger } from "@brains/utils/logger";
-import { runToolAtPlaceLevel, type IMCPService } from "@brains/mcp-service";
-import {
-  groupRecordsOf,
-  type ConversationMessageActor,
-  type Message,
-} from "@brains/conversation-service";
+import type { IMCPService } from "@brains/mcp-service";
+import { trackPeerContent } from "@brains/operation-context";
 import type { IBrainCharacterService } from "@brains/identity-service";
 import type {
   AgentConfig,
   AgentResponse,
+  AgentTurnResponse,
   BrainAgent,
-  ChatAttachment,
   ChatContext,
-  StructuredChatCard,
   AskedBeforeAnswer,
 } from "./agent-types";
 import {
@@ -68,42 +52,21 @@ import {
   buildModelMessages,
   resolveConversationUploadContinuity,
 } from "./conversation-messages";
-import {
-  buildSourcesCardFromContextItems,
-  linksTo,
-  withAnswerSources,
-} from "./answer-sources";
-import {
-  extractToolResults,
-  confirmationFrom,
-  buildTurnToolCalls,
-  buildToolErrorFallback,
-  buildToolResultPromptFallback,
-} from "./agent-results";
-import {
-  buildAgentContactCandidates,
-  buildEntityMemoryRefs,
-  buildRetrievedEntityRefs,
-} from "./entity-memory-refs";
+import { extractToolResults } from "./agent-results";
 import { buildBrainCallOptions } from "./call-options";
-import { isPeerReviewer } from "./peer-reviewer";
-import {
-  MISSING_APPROVAL_REMINDER,
-  asksForConfirmation,
-  composeConfirmationReply,
-  withoutConfirmationRequest,
-} from "./confirmation-reply";
-import { toTokenUsage } from "./generation-options";
-import { aiProviderDeclinedMessage } from "./errors";
+import { MISSING_APPROVAL_REMINDER } from "./confirmation-reply";
 import { fetchAgentContext } from "./agent-context-fetch";
-import { answerLevelOf } from "./answer-level";
-import { groupRecordsRead } from "./shared-place";
 import { ConfirmedActionRunner } from "./confirmed-action-runner";
+import { proposeConsultation } from "./consultation-proposal";
+import { GuestReplies } from "./guest-replies";
+import { MemberReplies } from "./member-replies";
+import { ReplyReviser } from "./reply-reviser";
+import { TurnAdmission } from "./turn-admission";
 import {
   TurnMessageRecorder,
-  guestMessageMetadata,
   type AgentConversationStore,
 } from "./turn-message-recorder";
+import type { AdmittedTurn, GenerateResult, PreparedTurn } from "./turn-stages";
 
 export interface TurnProcessorDeps {
   logger: Logger;
@@ -116,6 +79,7 @@ export interface TurnProcessorDeps {
   canonicalIdentityResolver: AgentConfig["canonicalIdentityResolver"];
   memberGroupIds: AgentConfig["memberGroupIds"];
   agentContextProvider: AgentConfig["agentContextProvider"];
+  replyDraftCheck: AgentConfig["replyDraftCheck"];
   uploadAttachmentResolver: AgentConfig["uploadAttachmentResolver"];
   guestAnswerSources: AgentConfig["guestAnswerSources"];
   entityLinks: AgentConfig["entityLinks"];
@@ -125,88 +89,23 @@ export interface TurnProcessorDeps {
   generationUsage: AgentConfig["generationUsage"];
 }
 
-/** A turn that passed admission: who is asking, and under which limits. */
-interface AdmittedTurn {
-  input: ProcessMessageInput;
-  guest: boolean;
-  guestExecution: GuestExecutionPolicy | undefined;
-  /** The caller, canonically attributed; always null for a guest. */
-  attributedActor: ConversationMessageActor | null;
-  /** When the turn was admitted, before any of its tools ran. */
-  startedAt: string;
-}
-
-/** What the model is given for a turn, and what the response needs back. */
-interface PreparedTurn {
-  effectiveMessage: string;
-  effectiveAttachments: ChatAttachment[];
-  uploadRefs: Awaited<ReturnType<typeof filterLiveUploadRefs>>;
-  hasPriorResponseCandidate: boolean;
-  contextItems: AgentContextItem[] | undefined;
-  messages: ReturnType<typeof buildModelMessages>;
-  agentContextInstructions: ReturnType<typeof buildAgentContextInstructions>;
-  /** The earlier messages the model is given. */
-  history: Message[];
-}
-
-type GenerateResult = Awaited<ReturnType<BrainAgent["generate"]>>;
-type ExtractedToolResults = ReturnType<typeof extractToolResults>;
-
-/** Bind the choice to the server's pending action, not the model's input or a later client response. */
-function offerPlaybookSave(
-  pending: ExtractedToolResults["pendingConfirmations"],
-  cards: StructuredChatCard[],
-  items: AgentContextItem[] | undefined,
-): void {
-  const offer = items?.find(
-    (item) => item.source === "active-playbook",
-  )?.writeApproval;
-  if (!offer) return;
-  for (const action of pending) {
-    const args = action.args;
-    if (
-      !isRecord(args) ||
-      !offer.targets.some(
-        (target) =>
-          target.toolName === action.toolName &&
-          target.entityType === args["entityType"] &&
-          (!target.id || target.id === args["id"]),
-      )
-    )
-      continue;
-    const card = cards.find(
-      (item) => item.kind === "tool-approval" && item.id === action.id,
-    );
-    if (card?.kind !== "tool-approval" || card.state !== "approval-requested")
-      continue;
-    action.playbookStep = offer.step;
-    action.playbookLabel = card.playbookLabel = offer.label;
-  }
-}
-
-/** A visitor's reply also reports what the turn cost and how it was screened. */
-function withGuestOutcome(
-  response: AgentResponse,
-  result: GenerateResult,
-): AgentResponse {
-  return {
-    ...response,
-    ...(result.guestSettlement
-      ? { guestSettlement: result.guestSettlement }
-      : {}),
-    ...(result.guestScreening ? { guestScreening: result.guestScreening } : {}),
-  };
-}
-
 export class TurnProcessor {
   private readonly deps: TurnProcessorDeps;
   private readonly messages: TurnMessageRecorder;
   private readonly confirmedActions: ConfirmedActionRunner;
+  private readonly admission: TurnAdmission;
+  private readonly reviser: ReplyReviser;
+  private readonly guestReplies: GuestReplies;
+  private readonly memberReplies: MemberReplies;
 
   constructor(deps: TurnProcessorDeps) {
     this.deps = deps;
     this.messages = new TurnMessageRecorder(deps);
     this.confirmedActions = new ConfirmedActionRunner(deps, this.messages);
+    this.admission = new TurnAdmission(deps, this.messages);
+    this.reviser = new ReplyReviser(deps);
+    this.guestReplies = new GuestReplies(deps, this.messages, this.admission);
+    this.memberReplies = new MemberReplies(deps, this.messages);
   }
 
   public async processMessage(
@@ -215,13 +114,17 @@ export class TurnProcessor {
   ): Promise<AgentResponse> {
     signal?.throwIfAborted();
     if (input.interfaceType === consultationInterfaceType)
-      return this.proposeConsultation(input, signal);
-    const turn = await this.admitTurn(input);
+      return proposeConsultation(this.deps, this.messages, input, signal);
+    const turn = await this.admission.admitTurn(input);
     if (input.message.trim().length === 0 && input.attachments.length > 0)
       return this.answerAttachmentsOnly(turn);
 
     const run = (): Promise<AgentResponse> =>
-      this.processAdmittedTurn(turn, signal);
+      trackPeerContent(
+        () => this.processAdmittedTurn(turn, signal),
+        [],
+        "approval",
+      );
     const meter = this.deps.embeddingUsage;
     if (!turn.guest || !meter) return run();
     // One scope includes preflight misses/failures, preparation and answer sources.
@@ -234,92 +137,6 @@ export class TurnProcessor {
       : response;
   }
 
-  /** An explicit account request, never a guest tool or a general member
-   * turn. No model, private context, history, attachments or extra tools.
-   * Leave dispatch to the ordinary requester-bound confirmation machine. */
-  private async proposeConsultation(
-    input: ProcessMessageInput,
-    signal?: AbortSignal,
-  ): Promise<AgentResponse> {
-    const {
-      actor,
-      interfaceType,
-      conversationId,
-      channelId,
-      channelName,
-      interfaceId,
-    } = input;
-    if (
-      !actor ||
-      !isPeerReviewer(actor) ||
-      actor.identity.kind !== "user" ||
-      actor.interfaceType !== interfaceType ||
-      input.userPermissionLevel !== "public" ||
-      input.isAnchor ||
-      input.sharedPlace ||
-      input.source ||
-      input.attachments.length ||
-      input.guestExecution ||
-      !interfaceId ||
-      channelId !== conversationId
-    )
-      throw new Error("Account review required");
-    const tool = this.deps.mcpService
-      .listAgentToolsForPermissionLevel("public")
-      .find(({ tool }) => tool.name === "network_ask")?.tool;
-    if (!tool || (tool.isAvailable && !(await tool.isAvailable("public"))))
-      return { text: "Network unavailable.", usage: emptyUsage };
-    signal?.throwIfAborted();
-    const args = { question: input.message };
-    const output = await runToolAtPlaceLevel(tool, args, {
-      interfaceType,
-      interfaceId,
-      conversationId,
-      channelId,
-      channelName,
-      actor: actor.identity,
-      isAnchor: false,
-      userPermissionLevel: "public",
-      peerMessageReview: true,
-      ...(signal && { signal }),
-    });
-    const requested = confirmationFrom({
-      args,
-      toolResult: {
-        toolCallId: crypto.randomUUID(),
-        toolName: tool.name,
-        output,
-      },
-    });
-    if (requested?.confirmation.toolName !== "network_ask")
-      return { text: "Network unavailable.", usage: emptyUsage };
-    await this.deps.conversationService.addMessage({
-      conversationId,
-      role: "user",
-      content: input.message,
-      ...(await this.messages.memberMessageMetadata({
-        actor,
-        source: null,
-        userPermissionLevel: "public",
-      })),
-    });
-    const text = "Review the message and recipients before sending.";
-    await this.messages.saveAssistantMessage({
-      conversationId,
-      channelId,
-      channelName,
-      content: text,
-      userPermissionLevel: "public",
-      cards: [requested.card],
-    });
-    return {
-      text,
-      usage: emptyUsage,
-      pendingConfirmations: [requested.confirmation],
-      cards: [requested.card],
-    };
-  }
-
   private async processAdmittedTurn(
     turn: AdmittedTurn,
     signal?: AbortSignal,
@@ -329,7 +146,7 @@ export class TurnProcessor {
     let preflight: GuestTurnSettlement | undefined;
     if (turn.guest && this.deps.guestAskedBefore) {
       const check = (): Promise<AskedBeforeAnswer | undefined> =>
-        this.findAskedBefore(turn, input.message);
+        this.guestReplies.findAskedBefore(turn, input.message);
       const meter = this.deps.generationUsage;
       const found = meter
         ? await meter.measure(check, signal)
@@ -340,7 +157,7 @@ export class TurnProcessor {
       preflight = found.settlement;
       signal?.throwIfAborted();
       if (found.value)
-        return this.recordAskedBefore(
+        return this.guestReplies.recordAskedBefore(
           turn,
           input.message,
           found.value,
@@ -351,7 +168,7 @@ export class TurnProcessor {
 
     const prepared = await this.prepareModelTurn(turn, signal);
     this.logAvailableTools(turn);
-    await this.recordQuestion(
+    await this.admission.recordQuestion(
       turn,
       prepared.effectiveMessage,
       prepared.effectiveAttachments,
@@ -359,10 +176,11 @@ export class TurnProcessor {
 
     const generate = async (
       messages: PreparedTurn["messages"],
+      extra: { disableTools?: true } = {},
     ): Promise<GenerateResult> => {
       const result = await this.deps.getAgent(input.interfaceType).generate({
         messages,
-        options: this.callOptions(turn, prepared),
+        options: { ...this.callOptions(turn, prepared), ...extra },
         ...(signal ? { abortSignal: signal } : {}),
       });
       signal?.throwIfAborted();
@@ -370,18 +188,35 @@ export class TurnProcessor {
     };
     const answer = async (): Promise<AgentResponse> => {
       const result = await generate(prepared.messages);
+      if (turn.guest) return this.recordResponse(turn, prepared, result);
+      const again = (
+        draft: GenerateResult,
+        reminder: string,
+        extra?: { disableTools: true },
+      ): Promise<GenerateResult> =>
+        generate(
+          [
+            ...prepared.messages,
+            { role: "assistant", content: draft.text },
+            { role: "user", content: reminder },
+          ],
+          extra,
+        );
+      const backed = await this.reviser.withBackedConfirmation(
+        turn,
+        result,
+        () => again(result, MISSING_APPROVAL_REMINDER),
+      );
       return this.recordResponse(
         turn,
         prepared,
-        turn.guest
-          ? result
-          : await this.withBackedConfirmation(turn, result, () =>
-              generate([
-                ...prepared.messages,
-                { role: "assistant", content: result.text },
-                { role: "user", content: MISSING_APPROVAL_REMINDER },
-              ]),
-            ),
+        await this.reviser.withDeliveredRequest(
+          turn,
+          prepared,
+          backed,
+          (reminder) => again(backed, reminder, { disableTools: true }),
+          signal,
+        ),
       );
     };
     const response = await answer();
@@ -396,137 +231,6 @@ export class TurnProcessor {
       : response;
   }
 
-  /**
-   * A reply asks for confirmation only over an approval the user can give.
-   * Earlier replies in the history end in that request, so the model can
-   * write it without calling the tool: it is asked once more, unless the turn
-   * already changed something, and the request is dropped if none follows.
-   */
-  private async withBackedConfirmation(
-    turn: AdmittedTurn,
-    first: GenerateResult,
-    askAgain: () => Promise<GenerateResult>,
-  ): Promise<GenerateResult> {
-    const unbacked = (result: GenerateResult): boolean =>
-      asksForConfirmation(result.text) &&
-      extractToolResults(
-        result.steps,
-        result.text,
-        this.deps.entityLinks,
-        this.deps.entityReadForm,
-      ).pendingConfirmations.length === 0;
-    if (!unbacked(first)) return first;
-    this.deps.logger.warn("Reply asked for confirmation without an approval", {
-      conversationId: turn.input.conversationId,
-    });
-    const withdrawn = (result: GenerateResult): GenerateResult => ({
-      ...result,
-      text: withoutConfirmationRequest(result.text),
-    });
-    if (this.mayHaveWritten(turn, first)) return withdrawn(first);
-    const second = await askAgain();
-    const both: GenerateResult = {
-      ...second,
-      steps: [...first.steps, ...second.steps],
-      usage: {
-        inputTokens:
-          (first.usage.inputTokens ?? 0) + (second.usage.inputTokens ?? 0),
-        outputTokens:
-          (first.usage.outputTokens ?? 0) + (second.usage.outputTokens ?? 0),
-        totalTokens:
-          (first.usage.totalTokens ?? 0) + (second.usage.totalTokens ?? 0),
-      },
-    };
-    return unbacked(second) ? withdrawn(both) : both;
-  }
-
-  /** Whether a call of the turn may have changed something. */
-  private mayHaveWritten(turn: AdmittedTurn, result: GenerateResult): boolean {
-    const effects = new Map(
-      this.deps.mcpService
-        .listAgentToolsForPermissionLevel(
-          turn.input.userPermissionLevel,
-          turn.input.sharedPlace?.actorPermissionLevel,
-        )
-        .map(({ tool }) => [tool.name, tool.sideEffects]),
-    );
-    return result.steps.some((step) =>
-      step.toolCalls.some((call) => {
-        // Input the SDK refused never reached the tool.
-        if (call.invalid === true) return false;
-        const effect = effects.get(call.toolName);
-        if (effect === "none") return false;
-        const output = step.toolResults.find(
-          (outcome) => outcome.toolCallId === call.toolCallId,
-        )?.output;
-        return !(
-          effect === "writes" &&
-          isRecord(output) &&
-          output["success"] === false
-        );
-      }),
-    );
-  }
-
-  /**
-   * Every check a turn passes before anything is written. A guest turn is
-   * held to its execution limits, arrives in a conversation its admission
-   * created, and carries no actor, source or attachments; other turns get
-   * their conversation opened and their actor attributed.
-   */
-  private async admitTurn(input: ProcessMessageInput): Promise<AdmittedTurn> {
-    const {
-      conversationId,
-      message,
-      interfaceType,
-      channelId,
-      channelName,
-      actor,
-      source,
-      attachments,
-    } = input;
-    const startedAt = new Date().toISOString();
-    const guest = interfaceType === guestInterfaceType;
-    assertGuestPermission(input);
-    const guestExecution = requireGuestExecutionPolicy(input);
-    if (
-      guestExecution &&
-      (!message.trim() ||
-        message.length > guestExecution.limits.messageCharacters)
-    )
-      throw new Error("Guest input limit exceeded");
-    if (guest) {
-      if (actor || source || attachments.length)
-        throw new Error("Guest execution denied");
-      const stored =
-        await this.deps.conversationService.getConversation(conversationId);
-      if (stored?.interfaceType !== guestInterfaceType || stored.personId) {
-        throw new Error("Guest conversation unavailable");
-      }
-    }
-    const attributedActor = guest
-      ? null
-      : await this.messages.enrichActor(actor);
-
-    // Ensure conversation exists. Conversation-service currently requires a
-    // channelId for storage compatibility; do not reuse this fallback for tool
-    // provenance, where absent channelId must remain absent.
-    const storageChannelId = channelId ?? conversationId;
-    // Guest admission must pre-create ownership. Never recreate a deleted guest.
-    if (!guest)
-      await this.deps.conversationService.startConversation({
-        sessionId: conversationId,
-        interfaceType,
-        channelId: storageChannelId,
-        metadata: {
-          channelName,
-          interfaceType,
-          channelId: storageChannelId,
-        },
-      });
-    return { input, guest, guestExecution, attributedActor, startedAt };
-  }
-
   private async answerAttachmentsOnly(
     turn: AdmittedTurn,
   ): Promise<AgentResponse> {
@@ -539,7 +243,7 @@ export class TurnProcessor {
       attachments,
     } = turn.input;
     // Admission refuses a guest turn with attachments, so this is a member's.
-    await this.recordQuestion(turn, message, attachments);
+    await this.admission.recordQuestion(turn, message, attachments);
 
     const responseText = buildAttachmentOnlyResponse(attachments);
     const actionsCard = buildAttachmentOnlyActionsCard(attachments);
@@ -648,30 +352,6 @@ export class TurnProcessor {
     });
   }
 
-  private async recordQuestion(
-    turn: AdmittedTurn,
-    message: string,
-    attachments: ChatAttachment[],
-  ): Promise<void> {
-    const { conversationId, source, userPermissionLevel, sharedPlace } =
-      turn.input;
-    await this.deps.conversationService.addMessage({
-      conversationId,
-      role: "user",
-      content: message,
-      ...(turn.guest
-        ? guestMessageMetadata({})
-        : await this.messages.memberMessageMetadata({
-            actor: turn.attributedActor,
-            source,
-            userPermissionLevel,
-            sharedPlace,
-            attachments,
-            actorAlreadyEnriched: true,
-          })),
-    });
-  }
-
   private callOptions(
     turn: AdmittedTurn,
     prepared: PreparedTurn,
@@ -691,7 +371,10 @@ export class TurnProcessor {
       (attachment) => attachment.source !== undefined,
     );
     return buildBrainCallOptions({
-      ...(!turn.guest && { userText: turn.input.message }),
+      ...(!turn.guest && {
+        userText: turn.input.message,
+        precedingMessage: precedingAssistantMessage(prepared.history.at(-1)),
+      }),
       hasAccessibleUploads:
         hasCurrentUploadAttachments || prepared.uploadRefs.length > 0,
       guestExecution: turn.guestExecution,
@@ -715,85 +398,6 @@ export class TurnProcessor {
     });
   }
 
-  /** A visitor's question a published FAQ already answers, when one does. */
-  private async findAskedBefore(
-    turn: AdmittedTurn,
-    question: string,
-  ): Promise<AskedBeforeAnswer | undefined> {
-    const find = this.deps.guestAskedBefore;
-    if (!turn.guest || !find || question.trim().length === 0) return undefined;
-    try {
-      return await find({ question });
-    } catch (error) {
-      // The model answers as it would have.
-      this.deps.logger.warn("Asked-before check unavailable", {
-        error: getErrorMessage(error),
-      });
-      return undefined;
-    }
-  }
-
-  /** The FAQ's answer stands as the turn's reply, with the sources it kept. */
-  private async recordAskedBefore(
-    turn: AdmittedTurn,
-    question: string,
-    hit: AskedBeforeAnswer,
-    settlement: GuestTurnSettlement,
-    signal?: AbortSignal,
-  ): Promise<AgentResponse> {
-    signal?.throwIfAborted();
-    await this.recordQuestion(turn, question, []);
-    signal?.throwIfAborted();
-    const cards = withAnswerSources([], hit.sources);
-    await this.messages.saveGuestReply(turn.input.conversationId, hit.answer, {
-      cards,
-      askedBefore: { faqId: hit.faqId },
-      faqCapture: { faqId: hit.faqId, question: hit.faqQuestion },
-    });
-    return {
-      text: hit.answer,
-      toolResults: [],
-      ...(cards.length > 0 ? { cards } : {}),
-      usage: {
-        promptTokens: settlement.usage.inputTokens,
-        completionTokens: settlement.usage.outputTokens,
-        totalTokens:
-          settlement.usage.inputTokens + settlement.usage.outputTokens,
-      },
-      // No main answer generation, but the confirmation still consumes usage.
-      guestSettlement: settlement,
-      askedBefore: { faqId: hit.faqId },
-    };
-  }
-
-  /** A search made after generation can suggest reading, never evidence. */
-  private async withRelatedReading(
-    cards: StructuredChatCard[],
-    answer: string,
-  ): Promise<StructuredChatCard[]> {
-    const find = this.deps.guestAnswerSources;
-    if (!find || answer.trim().length === 0) return cards;
-    try {
-      // An inline link isn't further reading. Nor does a post-hoc match
-      // prove the model retrieved that page before answering.
-      const pages = (await find({ answer })).filter(
-        (page) => !linksTo(answer, page.url),
-      );
-      if (!pages.length) return cards;
-      const reading = getGuestDisplayCards([
-        ...cards,
-        { kind: "sources", id: RELATED_READING_ID, sources: pages },
-      ]).find((card) => card.id === RELATED_READING_ID);
-      return reading ? [...cards, reading] : cards;
-    } catch (error) {
-      // The answer stands without them; its lookups' sources remain.
-      this.deps.logger.warn("Guest answer sources unavailable", {
-        error: getErrorMessage(error),
-      });
-      return cards;
-    }
-  }
-
   private async recordResponse(
     turn: AdmittedTurn,
     prepared: PreparedTurn,
@@ -807,183 +411,13 @@ export class TurnProcessor {
       turn.guest ? turn.input.message : undefined,
     );
     return turn.guest
-      ? this.recordGuestResponse(turn, result, extracted)
-      : this.recordMemberResponse(turn, prepared, result, extracted);
-  }
-
-  /**
-   * A visitor's reply carries only its public sources. A guest turn never
-   * has agent context (fetchAgentContext declines the guest interface), so
-   * there is no context sources card to add.
-   */
-  private async recordGuestResponse(
-    turn: AdmittedTurn,
-    result: GenerateResult,
-    {
-      toolResults,
-      pendingConfirmations,
-      cards,
-      guestAnswer,
-    }: ExtractedToolResults,
-  ): Promise<AgentResponse> {
-    if (pendingConfirmations.length > 0)
-      throw new Error("Guest execution denied");
-    // The same resolved text goes to related reading, history and transport.
-    const refused = result.guestScreening?.outcome === "refused";
-    const answer = refused ? result.text : (guestAnswer ?? result.text);
-    const responseCards = refused
-      ? cards
-      : await this.withRelatedReading(cards, answer);
-    const responseText =
-      answer.trim().length > 0
-        ? answer
-        : (buildToolResultPromptFallback(toolResults) ?? answer);
-
-    if (responseText.trim())
-      await this.messages.saveGuestReply(
-        turn.input.conversationId,
-        responseText,
-        {
-          cards: responseCards,
-        },
-      );
-
-    return withGuestOutcome(
-      {
-        text: responseText,
-        toolResults,
-        ...(responseCards.length > 0 ? { cards: responseCards } : {}),
-        usage: toTokenUsage(result.usage),
-      },
-      result,
-    );
-  }
-
-  private async recordMemberResponse(
-    turn: AdmittedTurn,
-    prepared: PreparedTurn,
-    result: GenerateResult,
-    {
-      toolResults,
-      pendingConfirmations,
-      totalToolCalls,
-      cards,
-    }: ExtractedToolResults,
-  ): Promise<AgentResponse> {
-    const { conversationId, channelId, channelName, userPermissionLevel } =
-      turn.input;
-    // The SDK sees an identity, not the transport's role and bot flag. Never
-    // persist or queue a review that its original speaker cannot resolve.
-    const blockedPeer =
-      pendingConfirmations.some(({ toolName }) =>
-        isPeerMessageTool(toolName),
-      ) &&
-      (!isPeerReviewer(turn.input.actor) ||
-        turn.input.actor?.interfaceType !== turn.input.interfaceType);
-    if (blockedPeer) {
-      pendingConfirmations = pendingConfirmations.filter(
-        ({ toolName }) => !isPeerMessageTool(toolName),
-      );
-      cards = cards.filter(
-        (card) =>
-          card.kind !== "tool-approval" || !isPeerMessageTool(card.toolName),
-      );
-    }
-    const awaitingConfirmation = pendingConfirmations.length > 0;
-    if (awaitingConfirmation && userPermissionLevel === "admin") {
-      // A guide may have started or advanced in this very turn.
-      const items = toolResults.some(
-        (result) => result.toolName === "playbook_manage",
-      )
-        ? await fetchAgentContext(this.deps, {
-            conversationId,
-            channelId,
-            channelName,
-            userPermissionLevel,
-            interfaceType: turn.input.interfaceType,
-            message: turn.input.message,
-          })
-        : prepared.contextItems;
-      offerPlaybookSave(pendingConfirmations, cards, items);
-    }
-    const sourcesCard = buildSourcesCardFromContextItems(prepared.contextItems);
-    const responseCards = sourcesCard ? [...cards, sourcesCard] : cards;
-
-    const answer = blockedPeer
-      ? "Nothing sent. A personal account is required to review peer messages."
-      : result.text;
-    const responseText = awaitingConfirmation
-      ? composeConfirmationReply(answer, pendingConfirmations)
-      : answer.trim().length > 0
-        ? answer
-        : (buildToolResultPromptFallback(toolResults) ??
-          buildToolErrorFallback(toolResults) ??
-          result.text);
-    // Only a completed reply carries turn facts; a reply awaiting
-    // confirmation has not done what it proposes.
-    const turnFacts = awaitingConfirmation
-      ? {}
-      : {
-          entityMemoryRefs: buildEntityMemoryRefs(toolResults),
-          agentContactCandidates: buildAgentContactCandidates(toolResults),
-          assistantTurn: {
-            startedAt: turn.startedAt,
-            retrieved: buildRetrievedEntityRefs(toolResults),
-            toolCalls: buildTurnToolCalls(toolResults),
-          },
-        };
-
-    // An answer that builds on an earlier one stays with that one's groups.
-    const groupRecords = groupRecordsRead(
-      turn.input.groupReads,
-      prepared.history.flatMap(groupRecordsOf),
-    );
-
-    // Save assistant response. When a tool requires confirmation, do not save
-    // potentially misleading model completion text (e.g. "Deleted.") before
-    // the action has actually been confirmed and executed.
-    //
-    // Store structured refs for entities this turn created/updated so their IDs
-    // stay addressable next turn. These refs are injected into model history
-    // from metadata only; visible assistant content stays clean.
-    if (responseText.trim())
-      await this.messages.saveAssistantMessage({
-        conversationId,
-        content: responseText,
-        channelId,
-        channelName,
-        userPermissionLevel,
-        sharedPlace: turn.input.sharedPlace,
-        cards: responseCards,
-        groupRecordsOf: groupRecords,
-        // Only an admin's private answer can hold more than the team may see.
-        ...(userPermissionLevel === "admin" && {
-          answerLevel: answerLevelOf({
-            steps: result.steps,
-            contextItems: prepared.contextItems,
-            history: prepared.history,
-            attachments: prepared.effectiveAttachments,
-          }),
-        }),
-        ...turnFacts,
-      });
-
-    this.deps.logger.debug("Chat completed", {
-      conversationId,
-      responseLength: responseText.length,
-      toolCalls: totalToolCalls,
-      stepCount: result.steps.length,
-      usage: result.usage,
-    });
-
-    return {
-      text: responseText,
-      ...(result.declined && { error: aiProviderDeclinedMessage }),
-      toolResults,
-      ...(responseCards.length > 0 ? { cards: responseCards } : {}),
-      usage: toTokenUsage(result.usage),
-      ...(awaitingConfirmation ? { pendingConfirmations } : {}),
-    };
+      ? this.guestReplies.recordGuestResponse(turn, result, extracted)
+      : this.memberReplies.recordMemberResponse(
+          turn,
+          prepared,
+          result,
+          extracted,
+        );
   }
 
   public async persistCancelledAction(
@@ -1007,7 +441,11 @@ export class TurnProcessor {
   public async executeConfirmedAction(
     input: ExecuteActionInput,
     signal?: AbortSignal,
-  ): Promise<AgentResponse> {
-    return this.confirmedActions.executeConfirmedAction(input, signal);
+  ): Promise<AgentTurnResponse> {
+    return trackPeerContent(
+      () => this.confirmedActions.executeConfirmedAction(input, signal),
+      [],
+      "approval",
+    );
   }
 }

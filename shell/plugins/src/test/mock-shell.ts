@@ -261,6 +261,7 @@ function createDefaultMockConversationService(): IConversationService {
     getConversation: async () => null,
     listConversations: async () => [],
     searchConversations: async () => [],
+    mentionsArtifact: async () => false,
     updateConversationMetadata: async () => false,
     deleteConversation: async () => false,
     forgetMessages: async () => 0,
@@ -652,8 +653,6 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     registerInstructions: (_pluginId: string, _instructions: string) => {},
 
     // Plugin info
-    getPluginPackageName: (pluginId: string) =>
-      plugins.get(pluginId)?.packageName,
     hasPlugin: (pluginId: string) => plugins.has(pluginId),
 
     // Jobs namespace

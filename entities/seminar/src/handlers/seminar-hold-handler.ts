@@ -23,6 +23,7 @@ import {
   rejoinderMessage,
 } from "../lib/messages";
 import { seminarRecord } from "../lib/seminar-body";
+import { askedForSeminar } from "../lib/unmarked-turns";
 import {
   CHAIR,
   type SeminarClosing,
@@ -112,7 +113,7 @@ async function peerTurn(
     ...(to && to.length > 0 ? { to } : {}),
   };
   try {
-    const answer = await deps.askTurn(peer.id, message);
+    const answer = await askedForSeminar(() => deps.askTurn(peer.id, message));
     const sources = answer.sources.map(turnSource);
     return {
       ...turn,

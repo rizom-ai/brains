@@ -8,6 +8,7 @@ export const home: Record<
   | "beside"
   | "heading"
   | "headline"
+  | "views"
   | "eyebrow"
   | "small"
   | "intro"
@@ -122,6 +123,14 @@ export const home: Record<
     textUnderlineOffset: 3,
   },
   stack: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 7 },
+  views: {
+    marginBlock: 16,
+    paddingBlock: 6,
+    borderBlockEndWidth: 1,
+    borderBlockEndStyle: "solid",
+    borderBlockEndColor: "var(--console-rule)",
+    gap: "2px 6px",
+  },
   line: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" },
   proposal: {
     display: "grid",

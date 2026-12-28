@@ -7,14 +7,13 @@ import {
   setSystemTime,
   spyOn,
 } from "bun:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { guestInterfaceType } from "@brains/contracts/chat";
 import { ConversationService } from "../src/conversation-service";
 import {
   CONVERSATION_GUEST_MESSAGE_ADDED_CHANNEL,
   CONVERSATION_MESSAGE_ADDED_CHANNEL,
 } from "../src/types";
-import { createSilentLogger } from "@brains/test-utils";
+import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import type { Logger } from "@brains/utils/logger";
 import type { ConversationDB } from "../src/database";
 import type {
@@ -104,12 +103,15 @@ describe("ConversationService", () => {
             () => ({ completed: true }),
             (error: unknown) => ({ error }),
           );
-        await sleep(25);
+        // The write has met the lock once it reconnects to try again.
+        await waitUntil(
+          () => reconnect.mock.calls.length > 0,
+          "the write to meet the lock",
+        );
         await held.commit();
         const outcome = await pending;
         if ("error" in outcome) throw outcome.error;
         expect(outcome.completed).toBe(true);
-        expect(reconnect.mock.calls.length).toBeGreaterThan(0);
         expect(await service.countMessages(guestRequest.sessionId)).toBe(1);
         expect(await service.getMessages(guestRequest.sessionId)).toHaveLength(
           1,
@@ -185,6 +187,21 @@ describe("ConversationService", () => {
         "position",
         "role",
       ]);
+    });
+
+    it("protects attachments in saved cards and links even outside searchable conversations", async () => {
+      await service.startConversation(guestRequest);
+      await service.addMessage({
+        conversationId: guestRequest.sessionId,
+        role: "assistant",
+        content: `/api/chat/attachments/document?id=${encodeURIComponent("old-文書")}`,
+        metadata: {
+          cards: [{ attachment: { source: { entityId: "card-file" } } }],
+        },
+      });
+      expect(await service.mentionsArtifact("old-文書")).toBe(true);
+      expect(await service.mentionsArtifact("card-file")).toBe(true);
+      expect(await service.mentionsArtifact("other-file")).toBe(false);
     });
 
     it("excludes guests from general search and enumeration even when explicitly filtered", async () => {

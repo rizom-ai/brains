@@ -29,6 +29,7 @@ import {
   type WebRouteDefinition,
 } from "@brains/plugins";
 import { createMockShell, registerAll } from "@brains/plugins/test";
+import { PermissionService, type PermissionConfig } from "@brains/templates";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import webdavPackage from "../src";
@@ -57,6 +58,7 @@ describe("a group's records on its members' drives", () => {
   let dir: string;
   let service: EntityService;
   let shell: ReturnType<typeof createMockShell>;
+  let permissions: PermissionService;
   let backend: ReturnType<typeof authServicePlugin>;
   let auth: ReturnType<typeof authServiceOf>;
   let routes: WebRouteDefinition[];
@@ -146,6 +148,9 @@ describe("a group's records on its members' drives", () => {
     await service.initialize();
     shell = createMockShell({ domain: "brain.test", entityService: service });
     spyOn(shell, "getEntityRegistry").mockReturnValue(registry);
+    // One for the whole test, which may put other rules in its place.
+    permissions = new PermissionService({});
+    shell.getPermissionService = (): PermissionService => permissions;
     backend = authServicePlugin({ storageDir: join(dir, "auth") });
     await backend.register(shell);
     auth = authServiceOf(shell.getAuthRegistry());
@@ -381,6 +386,89 @@ describe("a group's records on its members' drives", () => {
       await status(carol, "PUT", "/dav/minutes.md", { body: doc("Mine") }),
     ).toBe(412);
     expect((await stored("minutes"))?.content).toContain("Body of minutes");
+  });
+
+  // Auth resolves no app password of a Public account. Past that, the drive
+  // of a guest, who is one in the group, holds the group's records.
+  it("would be on a guest's drive beside what is public, and nothing shared", async () => {
+    const guest = await person("Guest");
+    await addMember(guest.personId);
+    const { resolveAppPassword } = auth;
+    spyOn(auth, "resolveAppPassword").mockImplementation(async (request) => {
+      const grant = await resolveAppPassword.call(auth, request);
+      return (
+        grant && {
+          ...grant,
+          principal: {
+            ...grant.principal,
+            role: "public",
+            permissionLevel: "public",
+          },
+        }
+      );
+    });
+    await keep("minutes");
+    await keep("plan", "post");
+    await add("note", "unkept", "restricted");
+    for (const id of ["minutes", "handbook", "unkept"]) await embed("note", id);
+
+    expect(await list(guest.login)).toEqual([
+      "/dav/",
+      "/dav/post/",
+      "/dav/minutes.md",
+      "/dav/welcome.md",
+    ]);
+    expect(await status(guest.login, "GET", "/dav/minutes.md")).toBe(200);
+    for (const path of ["/dav/handbook.md", "/dav/unkept.md"])
+      expect(await status(guest.login, "GET", path)).toBe(404);
+    const found = await paths(guest.login, "search?q=body", "results");
+    expect(found).toEqual(["minutes.md"]);
+
+    // No rule here says who may edit: the record keeps its readers anyway.
+    const before = await stored("minutes");
+    expect(await status(guest.login, "DELETE", "/dav/minutes.md")).toBe(403);
+    for (const visibility of ["shared", "public"])
+      expect(
+        await status(guest.login, "PUT", "/dav/minutes.md", {
+          body: doc("Opened", `visibility: ${visibility}\n`),
+        }),
+      ).toBe(403);
+    const save = (): Promise<number> =>
+      status(guest.login, "PUT", "/dav/minutes.md", {
+        body: doc("By a guest", RESTRICTED),
+      });
+    const updates = { "*": { update: "admin" } } as const;
+    const govern = (config: PermissionConfig): void => {
+      const rules = new PermissionService(config);
+      spyOn(permissions, "hasGroupActions").mockImplementation(() =>
+        rules.hasGroupActions(),
+      );
+      spyOn(permissions, "assertEntityActionAllowed").mockImplementation(
+        (...asked) => rules.assertEntityActionAllowed(...asked),
+      );
+    };
+    govern({ entityActions: updates });
+    expect(await save()).toBe(403);
+    expect(await stored("minutes")).toEqual(before);
+    // The group may edit, so its guest does.
+    govern({
+      entityActions: updates,
+      groupActions: { Board: { note: ["update"] } },
+    });
+    expect(await save()).toBe(204);
+    expect(await stored("minutes")).toMatchObject({
+      content: expect.stringContaining("Body of By a guest"),
+      visibility: "restricted",
+      groups: ["Board"],
+    });
+
+    await auth.peopleGroups.apply(adminId, {
+      action: "remove-member",
+      groupId: boardId,
+      personId: guest.personId,
+    });
+    expect(await list(guest.login)).toEqual(["/dav/", "/dav/welcome.md"]);
+    expect(await status(guest.login, "GET", "/dav/minutes.md")).toBe(404);
   });
 
   it("are to an Admin what they were before they were the group's", async () => {

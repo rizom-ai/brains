@@ -165,7 +165,10 @@ async function upsertConnectedAgent(params: {
     };
     await context.entityService.updateEntity({
       entity: updated,
-      options: { expectedContentHash: existing.contentHash },
+      options: {
+        expectedContentHash: existing.contentHash,
+        carriesNoReadContent: true,
+      },
     });
     return { entity: updated, created: false };
   }
@@ -180,7 +183,11 @@ async function upsertConnectedAgent(params: {
     created: now,
     updated: now,
   };
-  await context.entityService.createEntity({ entity });
+  // The entry is what the card says to anyone.
+  await context.entityService.createEntity({
+    entity,
+    options: { carriesNoReadContent: true },
+  });
   return { entity, created: true };
 }
 

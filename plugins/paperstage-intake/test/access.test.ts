@@ -64,6 +64,7 @@ function setup(budgetUsd = 5): Setup {
       mails.push({ to, link, purpose, code });
       return "sent";
     },
+    insecurePage: (asked) => new Response(asked, { status: 403 }),
     changeList: async (change) => {
       if (list.answers === "done") changes.push(change);
       return list.answers;

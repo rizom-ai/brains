@@ -210,6 +210,14 @@ describe("Create draft from note", () => {
       "entity.sourceNoteId",
     );
   });
+  test("keeps a draft from other brains where its note is", async () => {
+    const { request, replace } = await fixture();
+    replace({ ...note, fromBrains: ["third.example"] });
+    expect((await request("entities", create)).status).toBe(201);
+    expect(await (await request(postPath)).json()).toMatchObject({
+      entity: { fromBrains: ["third.example"], canClearFromBrains: true },
+    });
+  });
   test("hides a linked note and refuses a fresh copy after losing access", async () => {
     const { request, replace } = await fixture("trusted");
     expect((await request("entities", create)).status).toBe(201);

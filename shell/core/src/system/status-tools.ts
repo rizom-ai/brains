@@ -1,9 +1,8 @@
 import type { Tool } from "@brains/mcp-service";
 import { createTool } from "@brains/mcp-service";
-import type {
-  PublicStatusInfo,
-  RuntimeAppInfo,
-  UserPermissionLevel,
+import {
+  toPublicRuntimeReadiness,
+  type UserPermissionLevel,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import type { SystemServices } from "./types";
@@ -11,31 +10,29 @@ import type { SystemServices } from "./types";
 /**
  * Status without the volatile or bulky runtime detail, plus the web surfaces
  * the caller may open, so the model reports paths such as /dashboard from the
- * runtime instead of guessing them. A public caller gets health fields only;
- * model, entity and embedding totals are for trusted and admin callers.
+ * runtime instead of guessing them. A public caller learns only whether the
+ * brain is ready, as `/health/ready` tells a visitor.
  */
-function compactAppInfo(
-  info: RuntimeAppInfo,
+async function statusFor(
+  services: SystemServices,
   canSee: (visibility: UserPermissionLevel) => boolean,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const {
     entityCounts: _entityCounts,
     daemons: _daemons,
     endpoints,
     interactions: _interactions,
     ...compact
-  } = info;
+  } = await services.getAppInfo();
   const visibleEndpoints = endpoints
     .filter((endpoint) => canSee(endpoint.visibility))
     .sort((a, b) => a.priority - b.priority)
     .map(({ label, url }) => ({ label, url }));
   if (!canSee("trusted")) {
-    const health: PublicStatusInfo = {
-      version: info.version,
-      uptime: info.uptime,
-      backgroundWork: info.backgroundWork,
+    return {
+      ...toPublicRuntimeReadiness(await services.getReadiness()),
+      endpoints: visibleEndpoints,
     };
-    return { ...health, endpoints: visibleEndpoints };
   }
   return { ...compact, endpoints: visibleEndpoints };
 }
@@ -45,11 +42,11 @@ export function createStatusTools(services: SystemServices): Tool[] {
     createTool(
       "system",
       "status",
-      "Get system status including version, background work, and the web surfaces the caller can open, with their paths; trusted callers also get the model and entity totals. Report only the paths it lists; when a surface the user asks about is not listed, say its path was not reported.",
+      "Get system status and the web surfaces the caller can open, with their paths; trusted callers also get the version, background work, the model and entity totals. Report only the paths it lists; when a surface the user asks about is not listed, say its path was not reported.",
       z.object({}),
       async (_input, context) => ({
         success: true,
-        data: compactAppInfo(await services.getAppInfo(), (visibility) =>
+        data: await statusFor(services, (visibility) =>
           services.permissionService.hasPermission(
             context.userPermissionLevel ?? "public",
             visibility,
@@ -60,8 +57,9 @@ export function createStatusTools(services: SystemServices): Tool[] {
         visibility: "public",
         sideEffects: "none",
         outputSchema: z.looseObject({
-          version: z.string(),
-          uptime: z.number(),
+          status: z.enum(["ready", "not_ready"]).optional(),
+          version: z.string().optional(),
+          uptime: z.number().optional(),
           endpoints: z.array(z.object({ label: z.string(), url: z.string() })),
         }),
         cli: {

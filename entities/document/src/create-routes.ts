@@ -123,11 +123,20 @@ async function routeAttachment(
   return entityRuntime(context).queued({
     entityId: documentId,
     ...(!existing && {
-      placeholder: { content: pending.content, metadata: pending.metadata },
+      placeholder: {
+        content: pending.content,
+        metadata: pending.metadata,
+        generationStub: true as const,
+      },
     }),
     job: {
       contract: documentGenerationJobContract,
-      data: { ...generationData, dedupKey, documentId },
+      data: {
+        ...generationData,
+        dedupKey,
+        documentId,
+        versionedRender: !existing,
+      },
       attributed: true,
     },
     attachment: {

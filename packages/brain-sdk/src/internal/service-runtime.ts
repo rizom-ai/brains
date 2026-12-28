@@ -227,8 +227,13 @@ export {
 export {
   conversationMessageMetadataSchema,
   groupHeldMessageIds,
+  isFromSharedCopy,
   jobProgressChannel,
   matchSpaceSelector,
+  brainsBehind,
+  notePeerContent,
+  outsidePeerContent,
+  trackPeerContent,
   permissionToVisibilityScope,
   type Conversation,
   type ConversationMessageActor,

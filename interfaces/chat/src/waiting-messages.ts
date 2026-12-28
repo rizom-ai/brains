@@ -160,6 +160,8 @@ export interface WaitingMessagesDeps {
 }
 
 interface Mark {
+  /** Whether the brain will answer it, once that has been told. */
+  expected?: boolean;
   /** The kept record, or undefined for a message that expects no turn. */
   record: Promise<WaitingMessage | undefined>;
   /** The record with its reaction, or undefined when it carries none. */
@@ -176,6 +178,10 @@ interface Mark {
  * is decided once, and the sender sees it. A waiting message carries a
  * reaction until it is picked up; one that is left out gets a reply.
  *
+ * A turn runs with the rights of one person, so each turn is handed the
+ * messages of one: up to the next message that someone else wants answered.
+ * That one keeps waiting for a turn of its own.
+ *
  * Each message belongs to the instance that queued it. That instance tells
  * the senders itself when it stops; another does so only once the owner has
  * stopped saying it is alive.
@@ -184,6 +190,8 @@ export class WaitingMessages implements ChatQueue {
   private readonly deps: WaitingMessagesDeps;
   private readonly queues = new Map<string, QueueEntry[]>();
   private readonly marks = new Map<string, Mark>();
+  /** Whom the turn being handed over answers, by queue. */
+  private readonly askers = new Map<string, string>();
   /** What is under way for the senders. */
   private readonly work = new Set<Promise<unknown>>();
   private stopBeating: (() => void) | undefined;
@@ -266,17 +274,27 @@ export class WaitingMessages implements ChatQueue {
     return kept.length;
   }
 
+  /**
+   * The next message of the coming turn, or null when it has all of them. The
+   * SDK runs a turn with what it got before a null, and then asks again.
+   */
   async dequeue(lockKey: string): Promise<QueueEntry | null> {
     const queue = this.queues.get(lockKey) ?? [];
     if (this.stopped) {
       // The running turn has ended, and there is no next one.
       this.queues.delete(lockKey);
       queue.forEach(({ message }) => this.leaveOut(message));
+      this.askers.delete(lockKey);
       if (this.queues.size === 0) this.emptied?.();
       return null;
     }
     const [entry, ...rest] = queue;
-    if (!entry) return null;
+    const asker = this.askers.get(lockKey);
+    const author = entry && this.askerOf(entry.message);
+    if (!entry || (asker && author && author !== asker)) {
+      this.askers.delete(lockKey);
+      return null;
+    }
     if (rest.length > 0) this.queues.set(lockKey, rest);
     else this.queues.delete(lockKey);
     // The SDK skips an entry past its time when it takes it, not before.
@@ -284,9 +302,21 @@ export class WaitingMessages implements ChatQueue {
       this.leaveOut(entry.message);
       return entry;
     }
+    if (author) this.askers.set(lockKey, author);
     this.pickUp(entry.message);
     // The SDK looks at the clock again: what was picked up here stays so.
     return { ...entry, expiresAt: Number.POSITIVE_INFINITY };
+  }
+
+  /**
+   * Who wants an answer to this message, if anyone. One that nobody could
+   * tell about yet counts: a turn neither waits for that nor risks answering
+   * one person as another.
+   */
+  private askerOf(message: QueuedMessage): string | undefined {
+    const key = this.keyOf(message);
+    const expected = key ? this.marks.get(key)?.expected : undefined;
+    return expected === false ? undefined : message.author.userId;
   }
 
   async queueDepth(lockKey: string): Promise<number> {
@@ -457,6 +487,7 @@ export class WaitingMessages implements ChatQueue {
       waiting,
       () => this.deps.expectsTurn(message),
     );
+    if (expected !== undefined) mark.expected = expected;
     if (!expected) return undefined;
     mark.kept = await this.done("keep a waiting message", waiting, () =>
       this.deps.stores.waiting.set(key, waiting),

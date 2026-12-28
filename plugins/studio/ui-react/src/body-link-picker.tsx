@@ -97,7 +97,10 @@ export function BodyLinkPicker(props: {
   const range = view.state.selection.main;
   const selected = view.state.sliceDoc(range.from, range.to).trim();
   const [query, setQuery] = useState(selected);
-  const [results, setResults] = useState<LinkableEntry[]>([]);
+  const [result, setResult] = useState<{
+    query: string;
+    entries: LinkableEntry[] | null;
+  }>();
   const [active, setActive] = useState(0);
   const [place, setPlace] = useState(() =>
     pickerPlace(view, range.from, host.current),
@@ -136,19 +139,16 @@ export function BodyLinkPicker(props: {
   useEffect(() => {
     let current = true;
     const words = query.trim();
-    if (!words || WEB_ADDRESS.test(words)) {
-      setResults([]);
-      return;
-    }
+    if (!words || WEB_ADDRESS.test(words)) return;
     const wait = window.setTimeout(() => {
       findEntries(words).then(
         (entries) => {
           if (!current) return;
-          setResults(entries.slice(0, 8));
+          setResult({ query, entries: entries.slice(0, 8) });
           setActive(0);
         },
         () => {
-          if (current) setResults([]);
+          if (current) setResult({ query, entries: null });
         },
       );
     }, 120);
@@ -161,9 +161,11 @@ export function BodyLinkPicker(props: {
   const address = WEB_ADDRESS.test(query.trim())
     ? query.trim().replace(/^www\./i, "https://www.")
     : null;
+  // A new query must retire the old choices before the debounce, including Enter.
+  const results = result?.query === query ? result.entries : undefined;
   const choices: LinkChoice[] = address
     ? [{ kind: "web", url: address }]
-    : results.map((entry) => ({
+    : (results ?? []).map((entry) => ({
         kind: "entry",
         type: entry.type,
         id: entry.id,
@@ -175,6 +177,7 @@ export function BodyLinkPicker(props: {
     view.focus();
   };
   const keys = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
       event.preventDefault();
       onClose();
@@ -210,7 +213,11 @@ export function BodyLinkPicker(props: {
         aria-activedescendant={
           choices.length ? `${listId}-${active}` : undefined
         }
-        onChange={(event) => setQuery(event.currentTarget.value)}
+        onChange={(event) => {
+          setQuery(event.currentTarget.value);
+          setResult(undefined);
+          setActive(0);
+        }}
         onKeyDown={keys}
         onBlur={(event) => {
           // Leaving the picker for the writing closes it.
@@ -218,6 +225,15 @@ export function BodyLinkPicker(props: {
             onClose();
         }}
       />
+      {query.trim() && !address && !choices.length && (
+        <span role="status" {...stylex.props(s.kind)}>
+          {results === undefined
+            ? "Searching…"
+            : results === null
+              ? "Search unavailable. Edit your search to try again."
+              : "No matching entries."}
+        </span>
+      )}
       <ul
         id={listId}
         role="listbox"
@@ -238,7 +254,7 @@ export function BodyLinkPicker(props: {
             <span {...stylex.props(s.title)}>Link to {address}</span>
           </li>
         ) : (
-          results.map((entry, index) => (
+          results?.map((entry, index) => (
             <li
               key={`${entry.type}/${entry.id}`}
               id={`${listId}-${index}`}

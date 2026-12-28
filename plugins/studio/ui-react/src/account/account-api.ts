@@ -7,7 +7,7 @@ import type {
 import { z } from "@brains/utils/zod";
 import { isRecord } from "@brains/utils/is-record";
 import type { FetchLike } from "@brains/utils/fetch-like";
-import { jsonWrite } from "../api";
+import { jsonWrite } from "../api-request";
 
 export interface AccountMutationResponse {
   account?: AuthAccountSnapshot;

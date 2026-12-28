@@ -23,18 +23,18 @@ export interface KeptForMember {
 
 type GroupStore = Pick<AuthBackend, "peopleGroups">;
 
-/** The groups a person is a member of, an Admin's as anyone's; none for Public. */
+/** The groups a person is a member of, whatever the level of their account. */
 export async function membershipsOf(
   auth: GroupStore | undefined,
-  { personId, permissionLevel }: GroupMember,
+  { personId }: Pick<GroupMember, "personId">,
 ): Promise<PeopleGroup[]> {
-  if (!auth || !personId || permissionLevel === "public") return [];
+  if (!auth || !personId) return [];
   return (await auth.peopleGroups.list()).filter(({ memberPersonIds }) =>
     memberPersonIds.includes(personId),
   );
 }
 
-/** A person's own groups; every group for an Admin; none for Public. */
+/** A person's own groups; every group for an Admin. */
 export async function groupsOfMember(
   auth: GroupStore | undefined,
   member: GroupMember,
@@ -45,8 +45,9 @@ export async function groupsOfMember(
 }
 
 /**
- * What an active Trusted member's groups are given now, one per record, of
- * types that may reach a reader. None for an Admin, who reads by role.
+ * What the groups of an active member are given now, one per record, of
+ * types that may reach a reader. A guest, whose account is Public, is a member
+ * like a Trusted person. None for an Admin, who reads by role.
  */
 export async function keptForMember(
   auth: (GroupStore & Pick<AuthBackend, "entityReadGrants">) | undefined,
@@ -54,7 +55,7 @@ export async function keptForMember(
   member: GroupMember,
   entityType?: string,
 ): Promise<KeptForMember[]> {
-  if (!auth || member.permissionLevel !== "trusted") return [];
+  if (!auth || member.permissionLevel === "admin") return [];
   const holding: { group: HoldingGroup; targets: EntitySharingTarget[] }[] = [];
   for (const { id, name } of await groupsOfMember(auth, member))
     holding.push({

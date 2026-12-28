@@ -495,6 +495,10 @@ class DeclarativeEntityPlugin extends PluginCore<
             this.writes,
             this.id,
             (localName) => this.templateName(localName),
+            async (id) =>
+              (await this.scopedShell
+                ?.getConversationService()
+                .mentionsArtifact?.(id)) ?? true,
           ),
         );
         return;

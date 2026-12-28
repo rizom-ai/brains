@@ -14,6 +14,16 @@ import {
   type ProjectionExecutionContext,
   type ProjectionInputContext,
 } from "@brains/plugins";
+import { migrateConversations } from "@brains/conversation-service/migrate";
+import { baseEntitySchema } from "@brains/entity-service";
+import { migrateEntities } from "@brains/entity-service/migrate";
+import {
+  createTestEntity,
+  createTestEntityAdapter,
+} from "@brains/entity-service/test";
+import { migrateJobQueue } from "@brains/job-queue/migrate";
+import { migrateRuntimeState } from "@brains/runtime-state/migrate";
+import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import { CallbackProgressReporter } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import {
@@ -22,6 +32,8 @@ import {
   type ProjectionRuleExecutionStore,
   type ProjectionWaveCoordinator,
 } from "../src/projection-rule-job-handler";
+import { Shell } from "../src/shell";
+import { createTestShellConfig } from "./helpers/test-config";
 
 const inputContext: ProjectionInputContext = {
   entities: {
@@ -298,6 +310,85 @@ describe("ProjectionRuleJobHandler", () => {
         highestPendingGeneration: null,
       }),
     );
+  });
+
+  it("gives a rule nothing written from what another brain shared", async () => {
+    const directory = await createTestDirectory("projection-input");
+    const url = (name: string): { url: string } => ({
+      url: `file:${directory.dir}/${name}.db`,
+    });
+    await Promise.all([
+      migrateEntities(url("test")),
+      migrateJobQueue(url("test-jobs")),
+      migrateConversations(url("test-conv")),
+      migrateRuntimeState(url("test-runtime-state")),
+    ]);
+    const shell = Shell.createFresh(
+      createTestShellConfig(directory.dir),
+      { logger: createSilentLogger("projection-input") },
+      { processRole: "worker" },
+    );
+    shell
+      .getEntityRegistry()
+      .registerEntityType(
+        "document",
+        baseEntitySchema,
+        createTestEntityAdapter("document", { hasBody: true }),
+      );
+    const service = shell.getEntityService();
+    await service.createEntity({
+      entity: createTestEntity("document", { id: "own", content: "Own" }),
+    });
+    await service.createEntity({
+      entity: {
+        ...createTestEntity("document", { id: "told", content: "Told" }),
+        fromBrains: ["third.example"],
+      },
+    });
+    const list = async (): Promise<string[]> =>
+      (
+        await service.listEntities({
+          entityType: "document",
+          options: { filter: { visibilityScope: "restricted" } },
+        })
+      )
+        .map(({ id }) => id)
+        .sort();
+    const selected: string[][] = [];
+    const store = new MemoryExecutionStore(1);
+    const handler = new ProjectionRuleJobHandler({
+      rules: [
+        defineProjectionRule({
+          id: "topics",
+          version: "1",
+          sources: [{ kind: "entity", types: ["document"] }],
+          targetType: "topic",
+          inputSchema: z.object({}),
+          selectInput: async () => {
+            selected.push(await list());
+            return {};
+          },
+          derive: async () => [],
+        }),
+      ],
+      store,
+      coordinator: new MemoryCoordinator(),
+      inputContext,
+      executionContext,
+      reconcileTargets: async (): Promise<void> => {},
+      graphFingerprint: "graph",
+      now: (): number => 20,
+    });
+    await handler.process(
+      { waveId: "wave-1", ruleId: "topics" },
+      "job-1",
+      progressReporter,
+      new AbortController().signal,
+    );
+    expect(selected).toEqual([["own"]]);
+    expect(await list()).toEqual(["own", "told"]);
+    await shell.shutdown();
+    await directory.cleanup();
   });
 
   for (const stage of [

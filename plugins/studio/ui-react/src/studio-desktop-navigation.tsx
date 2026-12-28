@@ -69,6 +69,8 @@ function LeafLink(props: {
   count?: number | undefined;
   /** The count asks for attention rather than totalling entries. */
   attention?: boolean;
+  /** A group's only page, standing where the group would. */
+  lone?: boolean;
 }): ReactElement {
   return (
     <li>
@@ -77,8 +79,10 @@ function LeafLink(props: {
         className={navClass(
           props.active ? "studio-leaf-link active" : "studio-leaf-link",
           nav.leafLink,
+          props.lone && nav.leafLone,
           props.active && nav.leafActive,
         )}
+        data-lone-page={props.lone ? "" : undefined}
         aria-current={props.active ? "page" : undefined}
         onClick={(event) => {
           if (!isPlainLinkClick(event)) return;
@@ -106,10 +110,13 @@ function LeafLink(props: {
 function LeafGroup(props: {
   /** None where the section holds only this list. */
   label?: string | undefined;
+  lone?: boolean;
   children: ReactElement[];
 }): ReactElement {
   return (
-    <section className={navClass("studio-leaf-group", nav.leafGroup)}>
+    <section
+      className={navClass("studio-leaf-group", !props.lone && nav.leafGroup)}
+    >
       {props.label ? (
         <div
           className={navClass(
@@ -170,9 +177,15 @@ export function DesktopNavigation(props: {
     includeGroupings = false,
   ): ReactElement | null => {
     const groupings = includeGroupings ? (props.groupings?.items ?? []) : [];
-    const workspaces = group.workspaces ?? [];
+    const leading = group.workspaces ?? [];
+    const trailing = group.trailing ?? [];
+    const workspaces = [...leading, ...trailing];
+    const lone =
+      activeArea === "brain" &&
+      model.brainTypeGroups.length > 1 &&
+      workspaces.length + group.types.length === 1;
     const links = [
-      ...workspaces.map(workspaceLink),
+      ...leading.map((page) => workspaceLink(page, lone)),
       ...group.types.map((info: EntityTypeInfo) => (
         <LeafLink
           key={info.entityType}
@@ -181,8 +194,10 @@ export function DesktopNavigation(props: {
           href={studioCollectionPath(basePath, info.entityType)}
           onSelect={() => props.onSelect(info.entityType)}
           count={info.isSingleton ? undefined : info.count}
+          lone={lone}
         />
       )),
+      ...trailing.map((page) => workspaceLink(page, lone)),
       ...groupings.map((grouping) => (
         <LeafLink
           key={`group:${grouping.key}`}
@@ -204,6 +219,7 @@ export function DesktopNavigation(props: {
         <LeafGroup
           key={group.label}
           label={activeArea === "library" ? group.label : undefined}
+          lone={lone}
         >
           {links}
         </LeafGroup>
@@ -227,7 +243,10 @@ export function DesktopNavigation(props: {
       </DestinationGroup>
     );
   };
-  const workspaceLink = (workspace: StudioWorkspaceInfo): ReactElement => {
+  const workspaceLink = (
+    workspace: StudioWorkspaceInfo,
+    lone = false,
+  ): ReactElement => {
     const badge = props.workspaceBadges?.[workspace.id] ?? 0;
     return (
       <LeafLink
@@ -238,6 +257,7 @@ export function DesktopNavigation(props: {
         onSelect={() => props.onSelectWorkspace?.(workspace.id)}
         count={badge > 0 ? badge : undefined}
         attention
+        lone={lone}
       />
     );
   };
@@ -247,7 +267,7 @@ export function DesktopNavigation(props: {
   ): ReactElement | null =>
     workspaces.length > 0 ? (
       <LeafGroup key={label ?? "pages"} label={label}>
-        {workspaces.map(workspaceLink)}
+        {workspaces.map((workspace) => workspaceLink(workspace))}
       </LeafGroup>
     ) : null;
 
@@ -259,7 +279,12 @@ export function DesktopNavigation(props: {
       case "library":
         return (
           <>
-            {typeGroup({ label: "Your content", types: shelves.content })}
+            {typeGroup({
+              label: "Your content",
+              types: shelves.content,
+              workspaces: shelves.sharedPages,
+              trailing: shelves.contentPages,
+            })}
             {model.mediaPages.length > 0 ? (
               <LeafGroup label="Media">
                 {model.mediaPages.map((page) => (
@@ -274,16 +299,15 @@ export function DesktopNavigation(props: {
                 ))}
               </LeafGroup>
             ) : null}
-            {typeGroup({ label: "Insights", types: shelves.insights })}
+            {typeGroup({
+              label: "Insights",
+              types: shelves.insights,
+              trailing: shelves.insightPages,
+            })}
             {typeGroup(
               { label: "Collections", types: shelves.collections },
               true,
             )}
-            {typeGroup({
-              label: "Library tools",
-              types: [],
-              workspaces: model.libraryWorkspaces,
-            })}
             {typeGroup({ label: "More types", types: shelves.more })}
           </>
         );

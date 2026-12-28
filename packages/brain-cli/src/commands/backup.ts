@@ -237,6 +237,11 @@ async function restore(
       flag: "wx",
       mode: 0o600,
     });
+    // Stays after approval: placing the brain on a server records it.
+    await writeFile(join(stage, "recovery-point.json"), JSON.stringify(hold), {
+      flag: "wx",
+      mode: 0o600,
+    });
     await rename(stage, target);
     return `Restored ${id} (${manifest.capturedAt}) offline on recovery hold. See brain recovery approve --help. After review, sign in again, reconnect OAuth clients and create new Drive passwords. Keep workers, traffic and Git disabled until access and pending actions are reconciled. ${manifest.rebuild}.`;
   });

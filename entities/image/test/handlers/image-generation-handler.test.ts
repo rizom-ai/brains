@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect } from "bun:test";
+import { afterEach, describe, it, expect, setSystemTime } from "bun:test";
 import type { ImageGenerateJobInput } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import {
@@ -256,6 +256,47 @@ describe("ImageGenerationJobHandler", () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toContain("not available");
+    });
+
+    it("expires an empty generated image after failure, never its uploaded counterpart", async () => {
+      const jobs = await open({ canGenerateImages: false });
+      for (const uploaded of [false, true]) {
+        const title = uploaded ? "Uploaded" : "Generated";
+        const id = title.toLowerCase();
+        await jobs.service.createEntity({
+          entity: {
+            entityType: "image",
+            id,
+            content: "",
+            metadata: {
+              title,
+              alt: title,
+              status: "pending",
+              ...(uploaded && {
+                sourceUploadId: "upload-id",
+                attachmentType: "uploaded",
+              }),
+            },
+          },
+          options: uploaded ? {} : { generationStub: true },
+        });
+        expect(
+          (await generate(jobs, createValidJobData({ title }))).success,
+        ).toBe(false);
+        expect((await jobs.stored("image", id))?.metadata["status"]).toBe(
+          "failed",
+        );
+      }
+      try {
+        setSystemTime(Date.now() + 31 * 86_400_000);
+        expect(
+          await jobs.service.expireGenerationStubs(async () => false),
+        ).toBe(1);
+      } finally {
+        setSystemTime();
+      }
+      expect(await jobs.stored("image", "generated")).toBeNull();
+      expect(await jobs.stored("image", "uploaded")).not.toBeNull();
     });
 
     it("should handle AI generation failure gracefully", async () => {

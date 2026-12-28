@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { waitUntil } from "@brains/test-utils";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { QueryObserver, type QueryObserverResult } from "@tanstack/react-query";
 import type { FetchLike } from "@brains/utils/fetch-like";
@@ -327,11 +328,9 @@ describe("Studio workspace refresh", () => {
       workspaceQueryOptions(studioApi, "matrix"),
     );
     const stop = observer.subscribe(() => undefined);
-    await Bun.sleep(150);
+    await waitUntil(() => requests() > 3, "the workspace to be asked again");
     stop();
     client.clear();
-
-    expect(requests()).toBeGreaterThan(3);
   });
 
   it("asks once for a workspace that declares no refresh", async () => {
@@ -351,6 +350,37 @@ describe("Studio workspace refresh", () => {
 });
 
 describe("Studio workspace invalidation", () => {
+  it("refreshes declared Library types after workspace actions without touching unrelated lists", async () => {
+    const client = createStudioQueryClient();
+    client.setQueryData(studioKeys.navigation(), {
+      workspaces: [
+        {
+          id: "fixture:work",
+          lifecycle: {
+            entityType: "story",
+            libraryViews: { version: 1, board: true },
+          },
+        },
+        { id: "fixture:board", lifecycle: { entityType: "task" } },
+      ],
+    });
+    const keys = [
+      studioKeys.entities("story"),
+      [...studioKeys.entities("story"), "library-view", "user", "fixture:work"],
+      studioKeys.entities("note"),
+    ];
+    for (const key of keys) client.setQueryData(key, {});
+    await invalidateAfterWorkspaceAction(client, "fixture:work");
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual(
+      [true, true, false],
+    );
+    // A kind whose list is its own page is still listed elsewhere, as in a project.
+    client.setQueryData(studioKeys.entities("task"), {});
+    await invalidateAfterWorkspaceAction(client, "fixture:board");
+    expect(
+      client.getQueryState(studioKeys.entities("task"))?.isInvalidated,
+    ).toBe(true);
+  });
   it("refreshes the project, Board, agenda and Memory together after a room pickup or Undo", async () => {
     const client = createStudioQueryClient();
     const affected = [
@@ -377,6 +407,15 @@ describe("Studio workspace invalidation", () => {
     await invalidateAfterWorkspaceAction(client, "action-board:board");
     expect(client.getQueryState(agenda)?.isInvalidated).toBe(true);
     expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  });
+  it("reads the projects again after a Board action, and after no other", async () => {
+    const client = createStudioQueryClient();
+    const projects = ["studio", "project-home", "usr_ada", "projects"];
+    client.setQueryData(projects, []);
+    await invalidateAfterWorkspaceAction(client, "publishing");
+    expect(client.getQueryState(projects)?.isInvalidated).toBe(false);
+    await invalidateAfterWorkspaceAction(client, "action-board:board");
+    expect(client.getQueryState(projects)?.isInvalidated).toBe(true);
   });
   it("invalidates the acted-on workspace scope and the badge-carrying navigation", async () => {
     const client = createStudioQueryClient();
@@ -547,7 +586,16 @@ describe("Studio entity-schema query", () => {
       staleTime: 0,
     });
 
-    expect(studioKeys.schema("post")).toEqual(["studio", "schema", "post"]);
+    expect(studioKeys.schema("post")).toEqual([
+      "studio",
+      "schema",
+      "post",
+      null,
+      null,
+    ]);
+    expect(studioKeys.schema("note", null, "alice")).not.toEqual(
+      studioKeys.schema("note", null, "bob"),
+    );
     expect(observer.getCurrentResult().data?.entityType).toBe("post");
     expect(requestedUrls).toEqual([
       "/studio/api/schema?type=post",

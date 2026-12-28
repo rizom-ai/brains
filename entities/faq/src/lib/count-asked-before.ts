@@ -65,6 +65,7 @@ export async function countAskedBefore(
           entity: prepareFaqMerge(faq, "body", { asks: 1 }),
           options: {
             conditionalWrite: { expectedRevision: snapshot.revision },
+            carriesNoReadContent: true,
           },
         },
       });

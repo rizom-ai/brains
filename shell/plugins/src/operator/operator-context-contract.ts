@@ -1,4 +1,4 @@
-import type { ActorRef, SdkErrorCode } from "@brains/contracts";
+import type { ActorRef, AnswerReaders, SdkErrorCode } from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { z } from "@brains/utils/zod";
 import type {
@@ -38,6 +38,8 @@ export interface OperatorConversation {
   readonly interfaceType: string;
   readonly channelId: string;
   readonly channelName?: string | undefined;
+  /** Who reads the answer there, for a job's later report. */
+  readonly readers?: AnswerReaders | undefined;
 }
 
 export interface OperatorCaller {

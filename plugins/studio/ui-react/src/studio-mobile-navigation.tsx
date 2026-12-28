@@ -57,12 +57,19 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
     chatWorkspace,
     homeWorkspaces,
     chatWorkspaces,
-    libraryWorkspaces,
     mediaPages,
     publishWorkspaces,
     brainTypeGroups,
   } = props.model;
-  const { content, insights, collections, more } = libraryShelves(props.model);
+  const {
+    content,
+    insights,
+    collections,
+    more,
+    sharedPages,
+    contentPages,
+    insightPages,
+  } = libraryShelves(props.model);
   const basePath = getStudioRouterBasePath();
   const mobileTypeOption = (
     info: EntityTypeInfo,
@@ -86,11 +93,20 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
       ...(attention > 0 ? { attention } : {}),
     };
   };
+  const mobilePagesIn = (
+    pages: StudioWorkspaceInfo[],
+    group: string,
+  ): PhoneTabOption[] =>
+    pages.map((page) => ({ ...mobileWorkspaceOption(page), group }));
   // The five sections, each with what it holds; an empty one is left out.
   const mobileGroups: PhoneTabGroup[] = [
     {
       area: "home" as const,
       label: "Home",
+      // As on desktop, Inbox is already one summary under Needs you.
+      attention: overviewWorkspace
+        ? workspaceBadge(overviewWorkspace, props.workspaceBadges)
+        : undefined,
       options: [
         ...(overviewWorkspace
           ? [mobileWorkspaceOption(overviewWorkspace)]
@@ -102,7 +118,9 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
       area: "library" as const,
       label: "Library",
       options: [
+        ...mobilePagesIn(sharedPages, "Your content"),
         ...content.map((info) => mobileTypeOption(info, "Your content")),
+        ...mobilePagesIn(contentPages, "Your content"),
         ...mediaPages.map((page) => ({
           value: `${MOBILE_MEDIA_PREFIX}${page.key}`,
           href: page.path(basePath),
@@ -111,16 +129,13 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
           tally: props.media?.counts[page.key],
         })),
         ...insights.map((info) => mobileTypeOption(info, "Insights")),
+        ...mobilePagesIn(insightPages, "Insights"),
         ...collections.map((info) => mobileTypeOption(info, "Collections")),
         ...(props.groupings?.items ?? []).map((grouping) => ({
           value: `${MOBILE_GROUPING_PREFIX}${grouping.key}`,
           href: studioGroupingPath(basePath, grouping.key),
           label: grouping.label,
           group: "Collections",
-        })),
-        ...libraryWorkspaces.map((workspace) => ({
-          ...mobileWorkspaceOption(workspace),
-          group: "Library tools",
         })),
         ...more.map((info) => mobileTypeOption(info, "More types")),
       ],

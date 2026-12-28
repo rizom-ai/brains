@@ -4,6 +4,7 @@ import {
   BOOTSTRAP_SECTION_HEADER,
   backendBootstrapEnvSchema,
   deployProvisionEnvSchema,
+  nightlyBackupEnvSchema,
   tlsCertEnvSchema,
 } from "@brains/deploy-support";
 import { canonicalEnvSchema } from "./generated/canonical-env-schema";
@@ -119,6 +120,7 @@ export function buildInstanceEnvSchema(
     requireEnvVars(resolveDefinitionEnvSchema(definition), required),
     deployProvisionEnvSchema.trimEnd(),
     tlsCertEnvSchema.trimEnd(),
+    nightlyBackupEnvSchema.trimEnd(),
     backendBootstrapEnvSchema(selectedBackend).trimEnd(),
   ].filter((section) => section.length > 0);
 

@@ -7,12 +7,18 @@ import {
 } from "@brains/app-ui-react";
 import type { ChatHistoryMessage } from "@brains/contracts/chat";
 import { useRef, useState, type ReactElement } from "react";
+import { WritingDialog } from "./note-post-draft";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
 export function MessageActions(props: {
   message: ChatHistoryMessage;
   previous: ChatHistoryMessage | undefined;
   disabled: boolean;
+  writing?: {
+    note: string[] | undefined;
+    post: string[] | undefined;
+    open: (type: "note" | "post", id: string) => void;
+  };
   onDraft: (text: string) => void;
   bookmarked: boolean;
   toggleBookmark: () => void;
@@ -29,6 +35,12 @@ export function MessageActions(props: {
   const trigger = useRef<HTMLButtonElement>(null);
   const draft = useRef<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [copyTo, setCopyTo] = useState<"note" | "post">();
+  const writing =
+    message.role === "assistant" && message.content.trim()
+      ? props.writing
+      : undefined;
+  const audiences = copyTo && writing?.[copyTo];
   const [status, setStatus] = useState("");
   const [branching, setBranching] = useState(false);
   const [repeat, setRepeat] = useState(false);
@@ -74,6 +86,18 @@ export function MessageActions(props: {
       >
         {props.bookmarked ? "★" : "•••"}
       </button>
+      {copyTo && writing && audiences && (
+        <WritingDialog
+          title=""
+          reply={{ entityType: copyTo, body: message.content }}
+          audiences={audiences}
+          cancel={() => setCopyTo(undefined)}
+          open={(id) => {
+            setCopyTo(undefined);
+            writing.open(copyTo, id);
+          }}
+        />
+      )}
       <Dialog
         open={open}
         onOpenChange={(value) => {
@@ -97,6 +121,22 @@ export function MessageActions(props: {
             <Button type="button" variant="outline" onClick={() => void copy()}>
               Copy text
             </Button>
+            {(["note", "post"] as const).map((type) =>
+              writing?.[type]?.length ? (
+                <Button
+                  key={type}
+                  type="button"
+                  variant="outline"
+                  disabled={branching}
+                  onClick={() => {
+                    setOpen(false);
+                    setCopyTo(type);
+                  }}
+                >
+                  {type === "note" ? "Save as note" : "Create draft"}
+                </Button>
+              ) : null,
+            )}
             <Button
               type="button"
               variant="outline"

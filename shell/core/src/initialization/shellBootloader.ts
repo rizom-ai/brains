@@ -592,7 +592,11 @@ export class ShellBootloader {
   }
 
   private async startRuntimeServices(): Promise<void> {
-    for (const name of ["shell:recurring-checks", "shell:guest-retention"]) {
+    for (const name of [
+      "shell:recurring-checks",
+      "shell:guest-retention",
+      "shell:generation-retention",
+    ]) {
       if (this.services.daemonRegistry.has(name)) {
         await this.services.daemonRegistry.start(name);
       }

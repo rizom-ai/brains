@@ -34,6 +34,7 @@ function signIns(): {
       mails.push({ link, code });
       return "sent";
     },
+    insecurePage: (asked) => new Response(asked, { status: 403 }),
     changeList: async () => "unavailable",
     signedIn: async (how) => {
       signedIn.push(how);

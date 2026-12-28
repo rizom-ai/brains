@@ -47,6 +47,7 @@ export const conflict: EntityDefinition<
       includeInBroadSearch: false,
       projectionSource: false,
       projectionSourceRole: "excluded",
+      quotesEntry: { typeField: "targetType", idField: "targetId" },
     },
     validatePersist: ({ visibility }) => {
       if (visibility === "public") {

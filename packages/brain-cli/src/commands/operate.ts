@@ -55,7 +55,7 @@ export async function operate(
  * A register-only boot always returns the App, so a missing brain means the
  * entrypoint's boot function did not honour the mode it was given.
  */
-async function bootRegisterOnly(
+export async function bootRegisterOnly(
   cwd: string,
 ): Promise<{ brain: BootedBrain } | { failure: CommandResult }> {
   const config = parseBrainYaml(cwd);

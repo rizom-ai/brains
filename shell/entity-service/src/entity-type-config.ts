@@ -3,6 +3,33 @@ import type { EntityTypeClassification } from "./entity-type-classification";
 import type { SortField } from "./entity-read-types";
 import type { StorageFormat } from "./yaml-storage";
 
+export type ReferenceFreeze = NonNullable<
+  EntityTypeConfig["freezesReferences"]
+>;
+
+/** Only the active reference policies, keyed by the type declaring them. */
+export interface FreezeRegistry {
+  getReferenceFreezes(): ReadonlyMap<string, ReferenceFreeze>;
+}
+
+/** One date a type's records hold that people plan by. */
+export interface EntityDate {
+  /** The metadata field holding the day: `2027-03-15`. */
+  readonly field: string;
+  /** What the date is to people, such as Due or Deadline. */
+  readonly label: string;
+  /** The statuses in which it still counts; every one when left out. */
+  readonly statuses?: readonly string[] | undefined;
+}
+
+/** Where a type's records say what is to be done next about them. */
+export interface EntityNextStep {
+  /** The metadata field holding it, in words: `Send the budget`. */
+  readonly field: string;
+  /** The statuses in which it is work to do; every one when left out. */
+  readonly statuses?: readonly string[] | undefined;
+}
+
 export type ProjectionSourceRole =
   "canonical" | "primary" | "secondary" | "supporting" | "ambient" | "excluded";
 
@@ -70,6 +97,13 @@ export interface EntityTypeConfig {
    */
   translatedFields?: readonly string[];
   /**
+   * Top-level fields an ordinary save does not set, such as who carries a
+   * project: whoever writes, a value the write carries for one is dropped
+   * and the stored one stays. Only a write that names the field in its
+   * `guardedFields` option sets it, from the action that decided who may.
+   */
+  guardedFields?: readonly string[];
+  /**
    * The type's own minimum action policy, from whoever registers it. It
    * tightens wildcard defaults without relaxing stricter rules, including
    * `never`, so an admin-only type stays protected without its bundle's rule.
@@ -87,6 +121,18 @@ export interface EntityTypeConfig {
   /** Default source authority role for derived projections. Entity types own
    *  their durable/source character; consumers may map roles to local policy. */
   projectionSourceRole?: ProjectionSourceRole;
+  /**
+   * What the brain says of itself, which anyone is told: its words come from
+   * no other brain. A write from another brain's words is refused, where any
+   * other entry is kept from the public.
+   */
+  ownWordsOnly?: boolean;
+  /**
+   * The metadata fields that name the entry whose text this type quotes, as a
+   * comment quotes the passage it is on. An entity of the type is written
+   * from the brains that entry was, and follows it when they change.
+   */
+  quotesEntry?: { typeField: string; idField: string };
   /**
    * The type this one is contained in, as a book's sections are in their
    * book: a contained entity's id starts with its container's id, it is
@@ -108,14 +154,31 @@ export interface EntityTypeConfig {
    */
   memberGroup?: { label: string; multiple: boolean };
   /**
-   * The source types this type's generation uses up, as a refined note uses
-   * up the notes it is written from: once what it wrote is saved, the
-   * sources of these types are deleted, as the requester and under their
+   * The source types this type's generation uses up. Once the result is saved,
+   * sources of these types are deleted as the requester and under their
    * delete policy. `system_generate` says so in its confirmation, and
    * refuses a source of any other type. Sources of an unlisted type are
    * kept. Absent, a generation keeps every source.
    */
   consumesSources?: readonly string[];
+  /** Keep these sources as history after generation, under their update policy. */
+  supersedesSources?: readonly string[];
+  /**
+   * The dates people plan by, such as when a card is due. A calendar shows
+   * each on its day, to whoever may read the record, without knowing the type.
+   */
+  dates?: readonly EntityDate[];
+  /**
+   * What is to be done next about a record. Tasks shows it among the tasks,
+   * to whoever may read the record, and leads to the record, where it is done.
+   */
+  nextStep?: EntityNextStep;
+  /** While in one of these statuses, hold the local entries addressed by this array field read-only. */
+  freezesReferences?: {
+    field: string;
+    statuses: readonly string[];
+    types: readonly string[];
+  };
   /**
    * Whether a record of this type must belong somewhere: where at least one
    * grouping applies to the type, every create and update is refused unless

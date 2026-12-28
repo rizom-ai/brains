@@ -340,6 +340,12 @@ export function fakeBrain(
             // What a YAML parser throws: no validation error class at all.
             throw new Error("unexpected end of the stream (3:1)");
           }
+          if (entityType === "titled" && fields["title"] === undefined) {
+            throw new EntityValidationError(
+              entityType,
+              new Error("title: is required"),
+            );
+          }
           if (fields["title"] === "INVALID") {
             throw new EntityValidationError(
               entityType,

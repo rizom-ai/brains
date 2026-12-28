@@ -103,6 +103,19 @@ export function findSkills(
   );
 }
 
+/** The wishlist's Top Wishes, as its widget ranked them. */
+export function findTopWishes(
+  widgets: Record<string, RenderableWidgetData>,
+): ListBlock["items"] {
+  const widget = findRenderableWidget(widgets, "wishlist", "top-wishes");
+  if (!widget) return [];
+  return (
+    widgetPanelBlocks(widget).find(
+      (block): block is ListBlock => block.type === "list",
+    )?.items ?? []
+  );
+}
+
 /** What the brain's readiness says, in one of four plain states. */
 export type ReadinessState = "ready" | "degraded" | "not ready" | "unknown";
 

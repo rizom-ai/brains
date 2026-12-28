@@ -1,6 +1,7 @@
 import {
   siteBuildStagingContract,
   siteEdgePurgeContract,
+  keptHereReason,
 } from "@brains/contracts";
 import { EntityUrlGenerator } from "@brains/site-composition";
 import type { PreparedSiteBuild } from "@brains/site-engine";
@@ -110,6 +111,12 @@ export async function runSiteBuild(
     );
     warnings.push(...buildRoutes.warnings);
     const { routes } = buildRoutes;
+    warnings.push(
+      ...(await options.pipelineContext.services.listKeptHereContent()).map(
+        ({ id, fromBrains }) =>
+          `The site leaves out the text of ${id}. ${keptHereReason(fromBrains)}`,
+      ),
+    );
 
     // One resolution for every consumer of the public URL. Staged SEO files
     // used to fall back to `siteConfig.url` while the staging payload passed

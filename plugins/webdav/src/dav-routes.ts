@@ -2,12 +2,8 @@ import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime"
 import { permissionToVisibilityScope } from "@brains/sdk/internal/service-runtime";
 import { computeContentHash } from "@brains/utils/hash";
 import { memoryMountBases } from "./dav-mounts";
-import {
-  deleteEntityFile,
-  renameNoteFile,
-  saveEntityFile,
-  type WriteOutcome,
-} from "./dav-saves";
+import { deleteEntityFile, renameNoteFile, saveEntityFile } from "./dav-saves";
+import type { WriteOutcome } from "./dav-write-outcomes";
 import { ScratchStore } from "./dav-scratch";
 import { CleanupGuard } from "./dav-cleanups";
 import { SaveHolds } from "./dav-holds";
@@ -40,6 +36,7 @@ import {
   settledConflict,
 } from "./dav-brain-calls";
 import {
+  awaitedFile,
   destinationPath,
   folderExists,
   isHiddenPath,
@@ -331,7 +328,16 @@ async function propfind(server: DavServer, dav: DavRequest): Promise<Response> {
     return multistatus([await propsFor(server, dav, node)]);
   }
   const userId = dav.grant.principal.userId;
-  const children = await dav.tree.children(node.segments);
+  const stored = await dav.tree.children(node.segments);
+  const names = new Set(stored.map(({ segments }) => segments.join("/")));
+  // The new files this client sent empty and has not written yet.
+  const awaited = dav.sync
+    ? []
+    : server.holds
+        .newFiles(dav.grant.appPasswordId, node.segments)
+        .filter((segments) => !names.has(segments.join("/")))
+        .flatMap((segments) => awaitedFile(server, dav, segments) ?? []);
+  const children = [...stored, ...awaited];
   const realFolders = new Set(
     children
       .filter((child) => child.kind === "folder")
@@ -454,8 +460,8 @@ async function storedAsSent(file: DavFile, sent: Uint8Array): Promise<boolean> {
 
 /**
  * A save answered as saved that the brain did not store as sent, kept as a
- * conflict, stored in another form or empty over an entry, is shown back as sent to the app
- * password that sent it. rclone reads a file's size back after it uploads
+ * conflict, stored in another form, empty over an entry or empty for a new
+ * file, is shown back as sent to the app password that sent it. rclone reads a file's size back after it uploads
  * it, and takes any other size as a corrupted upload it deletes and sends
  * again for as long as it is mounted. A save stored as sent ends the hold.
  */
@@ -470,6 +476,10 @@ async function holdSave(
   const mount = dav.grant.appPasswordId;
   if (outcome.etag !== undefined) {
     server.holds.release(mount, segments);
+    return;
+  }
+  if (outcome.awaitsContent) {
+    server.holds.hold(mount, segments, { bytes });
     return;
   }
   const stored = await dav.tree.entityAt(segments);
@@ -500,6 +510,16 @@ async function remove(server: DavServer, dav: DavRequest): Promise<Response> {
     return forbidden("The drive does not delete folders");
   }
   if (path.asFolder) return notFound();
+  if (
+    awaitedFile(server, dav, path.segments) &&
+    !(await dav.tree.resolve(path.segments))
+  ) {
+    // A new file it sent empty: there is only the hold to drop.
+    server.holds.release(dav.grant.appPasswordId, path.segments);
+    server.cleanups.forget(userId, path.segments);
+    await mountView(server, dav).forget();
+    return noContent();
+  }
   if (
     dav.request.headers.get("if-match") === null &&
     server.cleanups.take(userId, path.segments)
@@ -648,6 +668,8 @@ async function move(server: DavServer, dav: DavRequest): Promise<Response> {
     server.scratch.delete(userId, path.segments);
     // A newer save of the file: an earlier one is no longer shown back.
     server.holds.release(dav.grant.appPasswordId, destination.segments);
+    if ("awaitsContent" in outcome)
+      await holdSave(server, dav, destination.segments, source.bytes, outcome);
   }
   return written(server, dav, destination.segments, outcome);
 }

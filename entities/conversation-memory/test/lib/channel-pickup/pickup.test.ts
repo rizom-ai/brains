@@ -79,7 +79,7 @@ function message(position: number, speaker: Speaker, content: string): Message {
         role: "user",
         displayName: nameOf(speaker),
       },
-      source: { messageId: `discord-${position}` },
+      source: { messageId: `discord-${position}`, fromTeam: true },
       spaceId: "discord:1466",
     },
   };
@@ -212,6 +212,30 @@ describe("picking up a channel's action items", () => {
     expect(read).toContain("The INC meeting went well.");
     expect(read).toContain("Thanks all.");
     expect(read).not.toContain("board");
+  });
+
+  it("skips an answer made from another brain's copy, and nothing people said", async () => {
+    const answered: Message[] = [
+      ...channel.slice(0, 3),
+      message(4, jo, "What does their pricing note say?"),
+      message(5, niels, "I will call them on Friday."),
+      {
+        ...message(6, jo, "Their budget is 40."),
+        role: "assistant",
+        metadata: { fromSharedCopy: true },
+      },
+      message(7, niels, "Thanks all."),
+    ];
+    const { deps, extract } = brain(answered);
+    expect(await pickUpChannel(deps, CONVERSATION, "job-1")).toMatchObject({
+      status: "processed",
+      through: 7,
+    });
+    const read = JSON.stringify(extract.mock.calls);
+    expect(read).toContain("What does their pricing note say?");
+    expect(read).toContain("I will call them on Friday.");
+    expect(read).toContain("Thanks all.");
+    expect(read).not.toContain("budget");
   });
 
   it("adds a shared card per item, named by its message, and moves the bookmark", async () => {
@@ -358,7 +382,10 @@ describe("picking up a channel's action items", () => {
     // An @mention the brain answered is stored by its own turn: no space id.
     const request: Message = {
       ...message(4, jo, "@brain add an action item: book the venue"),
-      metadata: { actor: message(4, jo, "").metadata["actor"] },
+      metadata: {
+        actor: message(4, jo, "").metadata["actor"],
+        source: { fromTeam: true },
+      },
     };
     const answer: Message = {
       ...message(5, jo, "Added the card."),

@@ -1,7 +1,11 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { type ProgressNotification } from "@brains/utils/progress";
 import { z, type ZodRawShape } from "@brains/utils/zod";
-import { actorRefSchema, type ActorRef } from "@brains/contracts";
+import {
+  actorRefSchema,
+  type ActorRef,
+  type AnswerReaders,
+} from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/templates";
 // Re-exported beside ToolVisibility so consumers can validate an untrusted
 // permission level without reaching past mcp-service for the schema.
@@ -43,6 +47,8 @@ export interface ToolContext {
   /** In-process only: agent proposals and their replays must use the peer
    * message approval gate. Never supplied by a model or direct tool client. */
   peerMessageReview?: true;
+  /** In-process only: a confirmed retry may replace only this exact failure. */
+  reviewedFailure?: { entityType: string; id: string; proof: string };
   /** What the call may read and show: the caller's permission level, or a
    *  shared place's when that is lower. Tools that read/write entities use this
    *  to derive the content-visibility scope they are allowed to see. */
@@ -58,6 +64,9 @@ export interface ToolContext {
    *  means it may be read by others: only the brain's own read and update
    *  tools go by it, to reach what is kept for the asker's groups. */
   onlyAskerReads?: true;
+  /** Who reads what the turn says, as far as the interface said. Kept with
+   *  the jobs a tool starts, so a late result reaches nobody else. */
+  readers?: AnswerReaders;
   /** In-process only, beside onlyAskerReads: told the groups whose own
    *  records a tool read, so that what the turn says stays with them. */
   noteGroupRecords?: (groupIds: readonly string[]) => void;
@@ -329,6 +338,16 @@ export interface Tool<TOutput = ToolResponse> {
    * is not offered the tool while it resolves false. Absent: always.
    */
   isAvailable?: (callerLevel: UserPermissionLevel) => Promise<boolean>;
+  /**
+   * What the agent is offered in this conversation as a turn starts, where
+   * that is narrower than the tool, such as no way to advance a guide that is
+   * not open. Undefined, or a failed read, offers the tool as it is. Offering
+   * is not leave to run: the handler validates the full input again.
+   */
+  turnView?: (turn: {
+    conversationId: string;
+    callerLevel: UserPermissionLevel;
+  }) => Promise<Pick<Tool, "description" | "inputSchema"> | undefined>;
   /** Defaults to Admin debug. Only the MCP chat and confirm adapters may use basic exposure. */
   directMcpExposure?: DirectMcpExposure;
   /** MCP protocol annotations advertised to external clients. Derived from sideEffects when omitted. */

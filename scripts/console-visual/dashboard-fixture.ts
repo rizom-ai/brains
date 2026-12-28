@@ -78,6 +78,7 @@ function dashboardInput(
       "agent-discovery:agent-proximity": agentProximityWidget(
         rendering.proximityComponent,
       ),
+      "wishlist:top-wishes": topWishesWidget(),
     },
     authAccess: {
       loginUrl: "/login",
@@ -198,6 +199,41 @@ function skillsWidget(): DashboardWidget {
                 title: "Portable reputation",
                 description: "Trust across networks",
               },
+            ],
+          },
+        ],
+      },
+    },
+  };
+}
+
+/** The wishes asked for most, as the wishlist gives them to a visitor. */
+function topWishesWidget(): DashboardWidget {
+  return {
+    widget: {
+      id: "top-wishes",
+      pluginId: "wishlist",
+      title: "Top Wishes",
+      group: "knowledge",
+      section: "secondary",
+      priority: 30,
+      rendererName: "DeclarativeOperatorWidget",
+      visibility: "public",
+    },
+    data: {
+      view: {
+        blocks: [
+          {
+            type: "list",
+            id: "wishes",
+            empty: "No wishes yet.",
+            items: [
+              {
+                id: "send-text-messages",
+                title: "Send text messages to the people coming to an event",
+                count: 4,
+              },
+              { id: "book-trains", title: "Book trains", count: 1 },
             ],
           },
         ],

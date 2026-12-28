@@ -17,6 +17,7 @@ import type {
   SearchResult,
 } from "@brains/plugins";
 import { createTempDir } from "@brains/test-utils";
+import { publicPagePolicy } from "@brains/utils/page-policy";
 import { authServiceOf, authServicePlugin } from "@brains/auth-service";
 import { dashboardPlugin, type DashboardPlugin } from "./dashboard-plugins";
 import { consoleJumpResponseSchema } from "../src/console-jump";
@@ -115,10 +116,17 @@ describe("DashboardPlugin", () => {
       expect(response?.headers.get("cache-control")).toBe("private, no-store");
       // No other site may frame the page and overlay a click on it.
       expect(response?.headers.get("x-frame-options")).toBe("DENY");
-      expect(response?.headers.get("content-security-policy")).toBe(
-        "frame-ancestors 'none'",
-      );
+      const policy = response?.headers.get("content-security-policy") ?? "";
+      const nonce = /'nonce-([\w-]{36})'/.exec(policy)?.[1];
+      expect(nonce).toBeDefined();
+      expect(policy).toBe(publicPagePolicy(nonce ?? ""));
       const html = await response?.text();
+      // Each inline script of the page is one the policy names.
+      const inline = html?.match(/<script(?![^>]*\ssrc=)[^>]*>/g) ?? [];
+      expect(inline.length).toBeGreaterThan(0);
+      expect(inline.filter((tag) => !tag.includes(`nonce="${nonce}"`))).toEqual(
+        [],
+      );
       expect(html).toContain("Test Owner");
       expect(html).toContain("What I hold");
       expect(html).toContain("Public brain");
@@ -592,6 +600,41 @@ describe("DashboardPlugin", () => {
       expect(html).not.toContain(
         'interaction-link--admin" href="http://brain/studio"',
       );
+    });
+
+    it("shows the brain's version and uptime to an admin only", async () => {
+      await harness.installPlugin(
+        authServicePlugin({
+          storageDir: await createTempDir("dashboard-runtime-auth-"),
+        }),
+      );
+      const auth = authServiceOf(harness.getMockShell().getAuthRegistry());
+      const pageFor = async (
+        role?: "admin" | "trusted",
+      ): Promise<string | undefined> => {
+        const person = role
+          ? await auth.createUser({ displayName: role, role, status: "active" })
+          : undefined;
+        const session = person
+          ? await auth.createAuthSession(person.userId)
+          : undefined;
+        const response = await plugin.getWebRoutes()[0]?.handler(
+          new Request("http://brain/dashboard?view=public", {
+            headers: session ? { Cookie: session.cookie } : {},
+          }),
+        );
+        return response?.text();
+      };
+      const { version } = await harness.getMockShell().getAppInfo();
+
+      const adminPage = await pageFor("admin");
+      expect(adminPage).toContain(`v${version}`);
+      expect(adminPage).toContain("Uptime");
+      for (const page of [await pageFor(), await pageFor("trusted")]) {
+        expect(page).toContain("System status");
+        expect(page).not.toContain(`v${version}`);
+        expect(page).not.toContain("Uptime");
+      }
     });
 
     it("redirects every active person from the public Dashboard into Studio", async () => {

@@ -3,6 +3,7 @@ import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import {
   ROOM_FILE_MAX_BYTES,
   type Room,
+  type RoomEditView,
   type RoomMessageView,
   type RoomOpenInput,
 } from "@brains/contracts";
@@ -13,6 +14,7 @@ import { act, type ReactElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
+import { watchRequests } from "../../test/fixtures/settled";
 import { createStudioQueryClient } from "./query-client";
 import { NewConversation } from "./new-conversation";
 import { RoomList } from "./room-list";
@@ -37,6 +39,7 @@ let root: Root;
 /** The room as the server has it, oldest first. */
 let messages: RoomMessageView[];
 let older: RoomMessageView[];
+let edits: RoomEditView[];
 let version: number;
 let wake: () => void;
 let queries: QueryClient;
@@ -77,18 +80,22 @@ function Providers({ children }: { children: ReactNode }): ReactElement {
   );
 }
 
+const { watch, held, settle } = watchRequests();
+
 const api = new StudioApi({
   basePath: "/studio",
-  fetch: async (input, init): Promise<Response> => {
+  fetch: watch(async (input, init): Promise<Response> => {
     const url = new URL(String(input), "http://brain.test");
     if (url.pathname.endsWith("/room-news")) {
       if (url.searchParams.get("seen") === `v${version}`) {
-        await new Promise<void>((resolve, reject) => {
-          wake = resolve;
-          init?.signal?.addEventListener("abort", () =>
-            reject(new Error("aborted")),
-          );
-        });
+        await held(
+          new Promise<void>((resolve, reject) => {
+            wake = resolve;
+            init?.signal?.addEventListener("abort", () =>
+              reject(new Error("aborted")),
+            );
+          }),
+        );
       }
       return Response.json({ seen: `v${version}` });
     }
@@ -111,7 +118,7 @@ const api = new StudioApi({
         people: [{ id: "@dot:brain", name: "Dot" }],
         brainReads: true,
       });
-    if (url.pathname.endsWith("/room-missed")) {
+    if (/\/room-(missed|assignment)$/.test(url.pathname)) {
       const request = JSON.parse(String(init?.body));
       missed.push(request);
       if (request.assignment)
@@ -162,16 +169,10 @@ const api = new StudioApi({
     return Response.json(
       url.searchParams.get("before")
         ? { messages: older }
-        : { messages, ...(older.length > 0 && { before: "older" }) },
+        : { messages, edits, ...(older.length > 0 && { before: "older" }) },
     );
-  },
+  }),
 });
-
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 15));
-  });
-}
 
 async function show(
   room: Room = ROOM,
@@ -246,6 +247,7 @@ beforeEach(() => {
   });
   messages = [said("$1", "@bob:brain", "Morning")];
   older = [];
+  edits = [];
   version = 1;
   queries = createStudioQueryClient();
   wake = (): void => {};
@@ -333,16 +335,20 @@ describe("a room in Studio", () => {
     document.body.setAttribute("data-studio-root", "");
     document.body.setAttribute("data-studio-principal-id", "ada");
     await show();
+    // Nothing is offered, or asked, until they want it.
+    expect(shown()).not.toContain("Catch me up");
+    expect(missed).toEqual([]);
+    await click("Ask privately");
     await click("Catch me up");
-    expect(missed).toEqual([{ roomId: ROOM.id }]);
+    expect(missed.at(-1)).toEqual({ roomId: ROOM.id });
     expect(shown()).toContain("Decided: noon.");
-    await click("Assignments");
+    await press('[aria-label="Close what you missed"]');
     expect(missed.at(-1)).toMatchObject({
       expectedUserId: "ada",
       assignment: { action: "check" },
     });
     await type("Draft a plan");
-    await click("Start assignment");
+    await click("Ask");
     expect(missed.at(-1)).toMatchObject({
       assignment: { action: "start", instruction: "Draft a plan" },
     });
@@ -351,6 +357,28 @@ describe("a room in Studio", () => {
       "Based on 1 message. Some messages were left out.",
     );
     expect(sent).toEqual([]);
+  });
+
+  it("keeps its tools beside its name, and finds and shows pins from there", async () => {
+    await show();
+    const tool = (label: string): HTMLButtonElement | null =>
+      document.querySelector(`header button[aria-label="${label}"]`);
+    await press('header button[aria-label="Search this room"]');
+    expect(document.querySelector('input[aria-label="Search room"]')).not.toBe(
+      null,
+    );
+    expect(tool("Search this room")?.getAttribute("aria-pressed")).toBe("true");
+    await press('header button[aria-label="Search this room"]');
+    expect(document.querySelector('input[aria-label="Search room"]')).toBe(
+      null,
+    );
+    await press('header button[aria-label="Pinned messages"]');
+    expect(shown()).toContain("Room pins");
+  });
+
+  it("does not offer to ask a brain that is not there", async () => {
+    await show({ ...ROOM, kind: "room", people: ROOM.people.slice(1) });
+    expect(shown()).not.toContain("Ask privately");
   });
 
   it("opens a distinct thread and sends its root; pin acknowledgements are not messages", async () => {
@@ -487,6 +515,37 @@ describe("a room in Studio", () => {
     );
     expect(shown()).toContain("Long ago");
     expect(shown()).not.toContain("Earlier messages");
+  });
+
+  it("shows an edit on a message from before the newest page", async () => {
+    older = [
+      said("$0", "@bob:brain", "Long ago"),
+      said("$0a", "@bob:brain", "Mine"),
+    ];
+    edits = [
+      { target: "$0", from: "@bob:brain", text: "At noon" },
+      { target: "$0", from: "@bob:brain", text: "At ten" },
+      { target: "$0a", from: "@cy:brain", text: "Forged" },
+    ];
+    await show();
+    await act(async () => button("Earlier messages").click());
+    await settle();
+    expect(shown()).toContain("At noon (edited)");
+    expect(shown()).not.toContain("Long ago");
+    expect(shown()).not.toContain("At ten");
+    expect(shown()).toContain("Mine");
+    expect(shown()).not.toContain("Forged");
+
+    // And one that comes while the message is on screen.
+    edits = [{ target: "$0", from: "@bob:brain", text: "At one" }];
+    await act(async () => happens(said("$2", "@bob:brain", "Changed it")));
+    await settle();
+    expect(shown()).toContain("At one (edited)");
+    // Which stays once the edit has left the newest page too.
+    edits = [];
+    await act(async () => happens(said("$3", "@bob:brain", "See above")));
+    await settle();
+    expect(shown()).toContain("At one (edited)");
   });
 
   it("lets go of what was removed, also from before the newest page", async () => {
@@ -771,16 +830,6 @@ describe("a room in Studio", () => {
         ],
       },
     ]);
-    await act(async () => button("Mentions").click());
-    expect(shown()).toContain("Found you");
-    await act(async () =>
-      document
-        .querySelector<HTMLButtonElement>(
-          '[aria-label="Recent mentions"] button',
-        )
-        ?.click(),
-    );
-    expect(opened).toEqual([ROOM.id, "!other"]);
   });
 
   const click = async (label: string): Promise<void> => {

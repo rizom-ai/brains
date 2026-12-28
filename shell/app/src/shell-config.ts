@@ -49,6 +49,8 @@ export function toAppConfig(config?: AppConfigInput): AppConfig {
 
   // Only add optional properties if they're defined
   if (config?.permissions) appConfig.permissions = config.permissions;
+  if (config?.permissionEntityTypes)
+    appConfig.permissionEntityTypes = config.permissionEntityTypes;
   if (config?.spaces) appConfig.spaces = config.spaces;
   if (config?.cliConfig) appConfig.cliConfig = config.cliConfig;
   if (config?.shellConfig) appConfig.shellConfig = config.shellConfig;

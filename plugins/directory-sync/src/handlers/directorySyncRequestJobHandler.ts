@@ -75,6 +75,7 @@ export class DirectorySyncRequestJobHandler {
         rootJobId: jobId,
         interfaceType: data.interfaceType,
         channelId: data.channelId,
+        readers: data.readers,
       },
     });
     const result = reconciled.batch;

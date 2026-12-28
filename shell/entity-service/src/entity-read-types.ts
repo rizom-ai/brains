@@ -44,6 +44,8 @@ export interface ListOptions<
   /** Multi-field sorting - supports system fields (created, updated) and metadata fields */
   sortFields?: SortField[];
   filter?: {
+    /** Exclude historical entries before pagination. */
+    currentOnly?: boolean;
     // Typed metadata filter - partial match on metadata fields
     metadata?: Partial<TMetadata>;
     /** String metadata fields that start with a prefix, e.g. `{ slug: "book/" }`: an index range on an indexed field. */
@@ -58,7 +60,7 @@ export interface ListOptions<
     /** Restricted records kept for the reader's groups, admitted beside the scope. */
     keptTargets?: readonly EntitySharingTarget[] | undefined;
   };
-  /** Filter to only entities with metadata.status = "published" */
+  /** Only entities with metadata.status = "published", and what `keptTargets` admits. */
   publishedOnly?: boolean;
   source?: SourceReadOption;
 }
@@ -92,6 +94,8 @@ export interface SearchOptions extends EntityReadOptions {
   keptTargets?: readonly EntitySharingTarget[] | undefined;
   /** Include queued/failed generation stubs in search results (default: false) */
   includeUngenerated?: boolean;
+  /** Include superseded and frozen records for historical questions. */
+  includeHistory?: boolean;
   /** Only entities their type counts as published, as for published-only listings (default: false) */
   publishedOnly?: boolean;
   /** Minimum relevance score to return. Omit for no score cutoff. */
@@ -119,6 +123,8 @@ export interface ListEntitiesRequest {
 
 export interface QueryEntityHierarchyRequest {
   entityType: string;
+  /** Exact membership in a registered grouping, intersected with the caller's read scope. */
+  membership?: { grouping: string; value: string } | undefined;
   /** Null/omitted means the collection root; segments identify stored identity. */
   prefix?: EntityIdPathInput | null | undefined;
   /** Search matching entries throughout the prefix; no folder rows in this mode. */
@@ -132,6 +138,7 @@ export interface QueryEntityHierarchyRequest {
   sortFields?: SortField[] | undefined;
   filter?:
     | {
+        currentOnly?: boolean;
         metadata?: Record<string, unknown> | undefined;
         contentContains?: string | undefined;
         visibility?: ContentVisibility | undefined;

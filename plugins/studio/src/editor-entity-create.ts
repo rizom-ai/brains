@@ -379,11 +379,10 @@ export async function handleCreateEntity(
         403,
       );
     if (
-      parsed.data.carrierRequest?.length ||
-      (carrier &&
-        !(await context.assignableMembers()).some(
-          (member) => `user:${member.id}` === carrier,
-        ))
+      carrier &&
+      !(await context.assignableMembers()).some(
+        (member) => `user:${member.id}` === carrier,
+      )
     )
       return jsonResponse(
         {
@@ -553,6 +552,8 @@ export async function handleCreateEntity(
     const current = await readDraftSource(context, access, source);
     if (current instanceof Response) return current;
     entity.created = new Date().toISOString();
+    // The draft is the note's own text: what another brain shared, it is too.
+    if (source.fromBrains) entity.fromBrains = source.fromBrains;
   }
   // Explicit paths are create-if-absent; other creation flows retain server-derived IDs.
   let result;
@@ -564,6 +565,11 @@ export async function handleCreateEntity(
         ...(payload.idPath && { conditionalWrite: { expectedRevision: null } }),
         // The editor saves the whole document: its fields above its body.
         contentForm: "document",
+        // Settled above: an admin named an assignable carrier, or nobody did.
+        ...(entityType === "project" &&
+          access.permissionLevel === "admin" && {
+            guardedFields: ["carrier"],
+          }),
       },
     });
   } catch (error) {

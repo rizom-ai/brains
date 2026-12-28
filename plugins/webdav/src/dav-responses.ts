@@ -1,4 +1,4 @@
-import type { WriteOutcome } from "./dav-saves";
+import type { WriteOutcome } from "./dav-write-outcomes";
 import type { ScratchFile } from "./dav-scratch";
 import type { DavNode } from "./dav-tree";
 import { multistatusXml, type DavResourceProps } from "./dav-xml";
@@ -35,7 +35,7 @@ export function written(
   if ("message" in outcome) {
     return new Response(outcome.message, { status: outcome.status });
   }
-  if (outcome.status === 201) {
+  if (outcome.status === 201 && !outcome.awaitsContent) {
     server.scratch.forgetFolders(
       dav.grant.principal.userId,
       segments.slice(0, -1),

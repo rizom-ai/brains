@@ -37,8 +37,10 @@ export type {
 export {
   defineStudioWorkspace,
   defineDashboardWidget,
+  workspaceAskOf,
 } from "../operator/operator-definition-contract";
 export type {
+  StudioWorkspaceAsk,
   StudioWorkspaceDefinition,
   DashboardWidgetDefinition,
 } from "../operator/operator-definition-contract";

@@ -660,6 +660,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
     await suite.harness.sendMessage("job-progress", {
@@ -673,6 +674,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
 
@@ -714,6 +716,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
 
@@ -756,6 +759,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
     await suite.harness.sendMessage("job-progress", {
@@ -769,6 +773,7 @@ describe("ChatInterface tool status and progress", () => {
         operationTarget: "Deck",
         interfaceType: "discord",
         channelId: thread.id,
+        readers: { kind: "place", permissionLevel: "public" },
       },
     });
 

@@ -148,6 +148,8 @@ export interface AccessRuntime {
   ): Promise<"sent" | "unavailable">;
   /** Change the newsletter's list. */
   changeList(change: ListChange): Promise<ListChangeResult>;
+  /** The page that refuses to sign in at `asked`, an address open to being read on the way. */
+  insecurePage(asked: string): Response;
   /** A browser was signed in, by the link or by the code: counted, nothing more. */
   signedIn?(how: "link" | "code"): Promise<void>;
 }
@@ -275,6 +277,22 @@ export class DrawAccess {
     ];
   }
 
+  /**
+   * The answer to signing in at an address where it cannot work: plain http
+   * anywhere but on this machine. The browser would drop the sign-in's
+   * cookie, and a link or code could be read on the way, so none is mailed
+   * and none is taken; one already mailed stays good at the secure address.
+   */
+  refuseInsecure(
+    request: Request,
+    transport: WebRouteTransportContext | undefined,
+  ): Response | undefined {
+    const url = visitorUrl(request, transport);
+    return url.protocol === "https:" || isThisMachine(url)
+      ? undefined
+      : this.runtime.insecurePage(url.origin);
+  }
+
   /** `POST /paperstage/draw/access` `{email, news}`: mail a link, if the limits allow. */
   async requestLink(
     request: Request,
@@ -282,6 +300,8 @@ export class DrawAccess {
   ): Promise<Response> {
     const network = visitorNetwork(request, transport, ACCESS_PATH);
     if (network instanceof Response) return network;
+    if (this.refuseInsecure(request, transport))
+      return answer(403, { error: "insecure" });
     const body: unknown = await request.json().catch(() => null);
     const asked = z
       .object({ email: z.email().max(254), news: z.boolean() })
@@ -311,6 +331,8 @@ export class DrawAccess {
   ): Promise<Response> {
     const network = visitorNetwork(request, transport, SIGN_IN_PATH);
     if (network instanceof Response) return network;
+    const insecure = this.refuseInsecure(request, transport);
+    if (insecure) return insecure;
     const form = new URLSearchParams(
       (await request.text().catch(() => "")).slice(0, 2048),
     );
@@ -410,6 +432,8 @@ export class DrawAccess {
     opened: LinkPurpose = "draw",
     transport?: WebRouteTransportContext,
   ): Promise<Response> {
+    const insecure = this.refuseInsecure(request, transport);
+    if (insecure) return insecure;
     const url = visitorUrl(request, transport);
     const token = url.searchParams.get("t") ?? "";
     const key = sha256Hex(token);
@@ -440,6 +464,9 @@ export class DrawAccess {
     const path = purpose === "draw" ? DRAW_CODE_PATH : SIGN_IN_CODE_PATH;
     const network = visitorNetwork(request, transport, path);
     if (network instanceof Response) return network;
+    const insecure = this.refuseInsecure(request, transport);
+    if (insecure)
+      return purpose === "draw" ? answer(403, { error: "insecure" }) : insecure;
     const wrong = (): Response =>
       purpose === "draw"
         ? answer(400, { error: "wrong-code" })
@@ -662,8 +689,12 @@ export class DrawAccess {
  * names stay unprefixed.
  */
 function overHttps(request: Request): boolean {
-  const { origin, hostname } = new URL(request.url);
-  return !isLoopbackIssuer(origin) && !hostname.endsWith(".localhost");
+  return !isThisMachine(new URL(request.url));
+}
+
+/** Whether an address is this machine's own: localhost or under it, or loopback. */
+function isThisMachine({ origin, hostname }: URL): boolean {
+  return isLoopbackIssuer(origin) || hostname.endsWith(".localhost");
 }
 
 function cookieName(request: Request, name: string): string {

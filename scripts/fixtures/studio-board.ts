@@ -1,5 +1,6 @@
 import { mergeMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
+import { permissionToVisibilityScope } from "@brains/entity-service";
 import {
   createBuiltInStudioWorkspaceRegistration,
   createServicePluginContext,
@@ -52,7 +53,16 @@ const CARDS: ReadonlyArray<{
 /** The board's context over a test plugin context, as the runtime builds it. */
 function boardContextFor(context: ServicePluginContext): BoardContext {
   return {
+    cardReach: async ({
+      permission,
+    }): ReturnType<BoardContext["cardReach"]> => {
+      const view = { visibilityScope: permissionToVisibilityScope(permission) };
+      return { view, changes: view, canUpdate: true, viewOf: () => view };
+    },
     entityService: context.entityService,
+    // This brain holds nothing but tasks.
+    entries: { nextStepOf: () => undefined, titleOf: () => undefined },
+    inbox: context.inbox,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),
       getGroupings: () => [
@@ -98,9 +108,11 @@ function boardContextFor(context: ServicePluginContext): BoardContext {
 }
 
 /** Seed action items, then read the production Board workspace. */
-export async function createBoardFixture(
-  now: number,
-): Promise<(query: Record<string, string>) => Promise<unknown>> {
+export async function createBoardFixture(now: number): Promise<{
+  load: (query: Record<string, string>) => Promise<unknown>;
+  lifecycle: unknown;
+  opens: unknown;
+}> {
   const shell = createMockShell();
   const { registered } = recordStudioWorkspaces(shell, {
     host: () => `/studio/workspaces/${BOARD_WORKSPACE_ID}`,
@@ -156,5 +168,9 @@ export async function createBoardFixture(
     visibilityScope: "restricted",
     isAnchor: false,
   };
-  return (query) => workspace.dataProvider(actor, query);
+  return {
+    load: (query) => workspace.dataProvider(actor, query),
+    lifecycle: workspace.lifecycle,
+    opens: workspace.opens,
+  };
 }

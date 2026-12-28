@@ -1,7 +1,7 @@
 import type { OperatorCaller } from "@brains/sdk/services";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type {
-  ContentVisibility,
   ToolContext,
   ServiceStudio,
 } from "@brains/sdk/internal/service-runtime";
@@ -16,7 +16,7 @@ import {
   getPublicationPipelineSnapshot,
   type PublicationPipelineSnapshot,
   hasPublicationStatus,
-  publicationAccessMessage,
+  publicationRefusal,
 } from "../pipeline-snapshot";
 import type { PipelineContext } from "./pipeline-context";
 import type {
@@ -85,10 +85,7 @@ async function requirePublicationEntity(
   deps: RegisterStudioWorkspaceDeps,
   input: StudioPublishingTarget,
   caller: OperatorCaller,
-): Promise<{
-  metadata: Record<string, unknown>;
-  visibility: ContentVisibility;
-}> {
+): Promise<BaseEntity> {
   // A refusal reaches the operator by its code and public message.
   if (!deps.providerRegistry.has(input.entityType)) {
     throw new SdkError("not_found", {
@@ -108,11 +105,9 @@ async function requirePublicationEntity(
   return entity;
 }
 
-function requirePublic(visibility: ContentVisibility): void {
-  if (visibility !== "public")
-    throw new SdkError("conflict", {
-      publicMessage: publicationAccessMessage(visibility),
-    });
+function requirePublic(entity: Parameters<typeof publicationRefusal>[0]): void {
+  const refusal = publicationRefusal(entity);
+  if (refusal) throw new SdkError("conflict", { publicMessage: refusal });
 }
 
 /**
@@ -132,7 +127,7 @@ async function scheduleEntry(
     "publish",
     toolContext,
   );
-  requirePublic(entity.visibility);
+  requirePublic(entity);
   const status = entity.metadata["status"];
   if (status !== "queued" && !(input.at && status === "draft"))
     throw new SdkError("conflict", {
@@ -169,7 +164,7 @@ async function mutateQueue(
   );
   // The shell has already held queue, remove and retry to the lifecycle.
   if (action === "queue" || action === "retry") {
-    requirePublic(entity.visibility);
+    requirePublic(entity);
     await deps.publicationQueueService.enqueue(
       input.entityType,
       input.entityId,
@@ -211,7 +206,7 @@ async function preparePublish(
     "publish",
     toToolContext(caller),
   );
-  requirePublic(entity.visibility);
+  requirePublic(entity);
   const candidate = await deps.publishExecutor.resolveCandidate({
     entityType: input.entityType,
     id: input.entityId,

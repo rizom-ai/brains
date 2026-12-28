@@ -285,6 +285,7 @@ export function siteInfoDefinition(): SiteInfoDefinition {
       embeddable: false,
       projectionSource: false,
       projectionSourceRole: "excluded",
+      ownWordsOnly: true,
     },
   });
 }

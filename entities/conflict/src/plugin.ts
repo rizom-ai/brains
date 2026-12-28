@@ -2,6 +2,7 @@ import {
   recordConflictContract,
   resolveConflictContract,
   type RecordConflictResponse,
+  type ResolveConflictResponse,
 } from "@brains/contracts";
 import {
   defineServicePlugin,
@@ -65,12 +66,17 @@ export const conflictPackage: ServicePackageDefinition<
       // An editor settles a save of their own that lost, without the Inbox.
       runtime.answer(
         resolveConflictContract,
-        async ({ request }): Promise<{ resolved: true }> => {
+        async ({ request }): Promise<ResolveConflictResponse> => {
           try {
-            await store.resolve(request.conflictId, request.action, {
-              userId: request.userId,
-              permissionLevel: request.permissionLevel,
-            });
+            return await store.resolve(
+              request.conflictId,
+              request.action,
+              {
+                userId: request.userId,
+                permissionLevel: request.permissionLevel,
+              },
+              request.keepHere,
+            );
           } catch (error) {
             // Why a conflict was not resolved is for the person asking: it
             // is about their own edit, and the bus passes on only a message
@@ -78,12 +84,11 @@ export const conflictPackage: ServicePackageDefinition<
             throw new SdkError("conflict", {
               publicMessage: truncateText(
                 getErrorMessage(error, "The conflict could not be resolved"),
-                300,
+                1000,
               ),
               cause: error,
             });
           }
-          return { resolved: true };
         },
       );
     }

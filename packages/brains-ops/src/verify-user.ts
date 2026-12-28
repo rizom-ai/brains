@@ -100,6 +100,7 @@ export async function verifyPilotUser(
         operationalRetryAttempts,
         operationalRetryDelayMs,
         sleep,
+        options.logger,
       ),
     checks,
     failedChecks,
@@ -162,11 +163,15 @@ async function verifyHealthWithRetry(
   attempts: number,
   delayMs: number,
   sleep: (delayMs: number) => Promise<void>,
+  logger: VerifyPilotUserOptions["logger"],
 ): Promise<void> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
-      await verifyHealth(fetchImpl, baseUrl);
+      const warnings = await verifyHealth(fetchImpl, baseUrl);
+      warnings.forEach((name) =>
+        logger?.(`WARN ${name} needs attention: see the brain's log.`),
+      );
       return;
     } catch (error) {
       lastError = error;
@@ -176,10 +181,11 @@ async function verifyHealthWithRetry(
   throw lastError;
 }
 
+/** The checks that warn: they need the operator, not another deploy. */
 async function verifyHealth(
   fetchImpl: FetchLike,
   baseUrl: string,
-): Promise<void> {
+): Promise<string[]> {
   const endpoint = "/health/operate";
   const response = await fetchVerifying(fetchImpl, `${baseUrl}${endpoint}`, {
     method: "GET",
@@ -226,6 +232,9 @@ async function verifyHealth(
       );
     }
   }
+  return health.checks
+    .filter(({ status }) => status === "warning")
+    .map(({ name }) => name);
 }
 
 function boundedStatusMessage(message: string): string {

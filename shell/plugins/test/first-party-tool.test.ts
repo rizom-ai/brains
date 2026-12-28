@@ -63,7 +63,7 @@ describe("a first-party tool", () => {
         output: z.object({ ok: z.boolean() }),
         execute: () => ({ ok: true }),
       },
-      { bareName: true },
+      { bareName: true, keepsToPlace: true },
     );
     const service = defineServicePlugin(
       { id: "playbooks", config: z.object({}) },
@@ -84,6 +84,13 @@ describe("a first-party tool", () => {
         .tools.map(({ name }) => name)
         .sort(),
     ).toEqual(["playbook_manage", "playbooks_check_contracts"]);
+    // Only the tool that asked for it answers in a shared place itself.
+    expect(
+      harness
+        .getCapabilities()
+        .tools.filter(({ keepsToPlace }) => keepsToPlace)
+        .map(({ name }) => name),
+    ).toEqual(["playbook_manage"]);
     await harness.reset();
   });
 

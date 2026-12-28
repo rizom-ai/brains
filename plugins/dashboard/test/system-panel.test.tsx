@@ -14,10 +14,9 @@ function input(): DashboardRenderInput {
     dashboardPath: "/console",
     character: { role: "", purpose: "", values: [] },
     profile: { name: "Owner" },
+    runtime: { uptime: 90061, version: "1.2.3-exact" },
     appInfo: createMockAppInfo({
       entities: 0,
-      uptime: 90061,
-      version: "1.2.3-exact",
       embeddings: 54321,
       daemons: [
         {
@@ -35,6 +34,14 @@ function input(): DashboardRenderInput {
     },
   };
 }
+test("Without an admin the runtime card names neither version nor uptime", () => {
+  const { runtime: _runtime, ...visitor } = input();
+  const html = render(visitor);
+  expect(html).not.toContain("Version");
+  expect(html).not.toContain("Uptime");
+  expect(html).toContain("0 public");
+});
+
 function render(
   data: DashboardRenderInput,
   overrides: Partial<ComponentProps<typeof SystemPanel>> = {},

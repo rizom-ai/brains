@@ -6,14 +6,17 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import { truncateText } from "@brains/utils/string-utils";
 import type { ConflictItem, ConflictStore } from "./lib/conflict-store";
-import { CONFLICT_ENTITY_TYPE } from "@brains/contracts";
+import { CONFLICT_ENTITY_TYPE, keptHereNotice } from "@brains/contracts";
 
 const APPLY = "apply";
+/** The same, for an entry it takes off the site: an action that says so. */
+const APPLY_KEPT_HERE = "apply-kept-here";
 const KEEP = "keep-current";
 /** The most text an Inbox detail carries. */
 const DETAIL_LIMIT = 100_000;
 const TITLE_LIMIT = 160;
 const REF_LIMIT = 300;
+const NOTICE_LIMIT = 600;
 
 const ORIGINS: Record<ConflictItem["origin"], string> = {
   studio: "a save in Studio",
@@ -58,7 +61,17 @@ export class ConflictInboxSource implements InboxSource {
         : {}),
       actions: [
         // Replaces the current version, so the Inbox asks first.
-        { id: APPLY, label: "Apply this version", confirm: true },
+        conflict.keptHereFor.length > 0
+          ? {
+              id: APPLY_KEPT_HERE,
+              label: "Apply this version",
+              confirm: true,
+              notice: truncateText(
+                keptHereNotice(conflict.keptHereFor),
+                NOTICE_LIMIT,
+              ),
+            }
+          : { id: APPLY, label: "Apply this version", confirm: true },
         { id: KEEP, label: "Keep current" },
       ],
     }));
@@ -82,6 +95,8 @@ export class ConflictInboxSource implements InboxSource {
     actor: InboxActor,
   ): Promise<void> {
     if (actionId === APPLY) return this.store.apply(itemId, actor);
+    if (actionId === APPLY_KEPT_HERE)
+      return this.store.apply(itemId, actor, true);
     if (actionId === KEEP) return this.store.dismiss(itemId);
     throw new Error(`Unknown conflict action: ${actionId}`);
   }

@@ -1,3 +1,4 @@
+import { StaysHereRefusal } from "@brains/contracts";
 import { describe, expect, it } from "bun:test";
 import { dest, doc, drive, type As } from "./drive";
 import { fakeBrain, type FakeBrain } from "./fake-brain";
@@ -207,6 +208,25 @@ describe("WebDAV saves", () => {
     );
     expect(brain.updates).toEqual([]);
   });
+
+  it("says why a file is not saved that would take a public entry off the site", async () => {
+    const brain = library();
+    brain.beforeNextUpdate = (): void => {
+      throw StaysHereRefusal.of({ entityType: "post", id: "first" }, [
+        "third.example",
+      ]);
+    };
+    const response = await drive(brain)("PUT", "/dav/post/first.md", {
+      body: doc("Mine"),
+    });
+
+    expect(response.status).toBe(422);
+    const said = await response.text();
+    expect(said).toContain("Nothing was saved");
+    expect(said).toContain("third.example");
+    expect(brain.updates).toEqual([]);
+  });
+
   it("refuses a file whose frontmatter cannot be parsed, with the parser's message", async () => {
     const brain = library();
     const response = await drive(brain)("PUT", "/dav/post/first.md", {

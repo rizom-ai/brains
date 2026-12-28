@@ -9,24 +9,35 @@ import {
   useState,
   type ReactElement,
 } from "react";
+import {
+  ASSIGNMENT_UPDATE_MAX_LENGTH,
+  type AssignmentUpdate,
+} from "../../src/room-assignment-contract";
 import type {
   RoomAssignmentAction,
   RoomAssignmentView,
 } from "../../src/room-assignment-contract";
 import { useStudioApi } from "./studio-api-context";
+import { WorkDraft } from "./work-draft";
 import { studioPrincipalId } from "./ui-utils";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { roomStyles } from "./studio-rooms.styles";
 
+type Shareable = AssignmentUpdate["state"];
+const isShareable = (state: RoomAssignmentView["state"]): state is Shareable =>
+  ["working", "ready", "failed", "cancelled"].includes(state);
+
 function ShareUpdate({
   room,
   id,
+  state,
   view,
   root,
   posted,
 }: {
   room: Room;
   id: string;
+  state: Shareable;
   view: RoomAssignmentView;
   root: string | undefined;
   posted: (root: string) => void;
@@ -34,9 +45,14 @@ function ShareUpdate({
   const api = useStudioApi();
   const owner = studioPrincipalId();
   const [text, edit] = useState<string>();
-  const [status, set] = useState<"idle" | "sending" | "sent" | "unknown">(
-    "idle",
-  );
+  const [last, set] = useState<{
+    status: "sending" | "sent" | "unknown";
+    state: Shareable;
+  }>();
+  /** How the assignment stood when this text was taken from it. */
+  const [taken, take] = useState<Shareable>(state);
+  // What was posted while it worked leaves its result still to be told.
+  const status = last?.state === state ? last.status : undefined;
   const sending = useRef(false);
   async function send(): Promise<void> {
     if (
@@ -47,24 +63,35 @@ function ShareUpdate({
     )
       return;
     sending.current = true;
-    set("sending");
+    const settle = (status: "sending" | "sent" | "unknown"): void =>
+      set({ status, state });
+    settle("sending");
     try {
-      const message = await api.shareAssignment(room.id, owner, {
+      const message = await api.rooms.shareAssignment(room.id, owner, {
         id,
-        state: view.state,
+        state,
         text: text.trim(),
         sendId: crypto.randomUUID(),
         confirmed: true,
         ...(root ? { thread: root } : {}),
       });
       posted(root ?? message);
-      set("sent");
+      settle("sent");
+      edit(undefined);
     } catch {
       // The room may already contain this update. Do not resend it.
-      set("unknown");
+      settle("unknown");
+    } finally {
+      sending.current = false;
     }
   }
-  if (status !== "idle")
+  const review = (): void => {
+    take(state);
+    edit(
+      `Brain assignment · ${state}\n${view.instruction ?? ""}${view.result ? `\n\n${view.result}` : ""}`,
+    );
+  };
+  if (status)
     return (
       <p role="status">
         {status === "unknown" ? (
@@ -72,7 +99,7 @@ function ShareUpdate({
         ) : status === "sending" ? (
           "Posting…"
         ) : root ? (
-          <a href={studioRoomPath(room.id, root)}>Open shared assignment</a>
+          <a href={studioRoomPath(room.id, root)}>Open what you shared</a>
         ) : (
           "Posted."
         )}
@@ -80,16 +107,8 @@ function ShareUpdate({
     );
   if (text === undefined)
     return (
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() =>
-          edit(
-            `Brain assignment · ${view.state}\n${view.instruction ?? ""}${view.result ? `\n\n${view.result}` : ""}`,
-          )
-        }
-      >
-        Review room update
+      <Button size="sm" variant="outline" onClick={review}>
+        Share with the room
       </Button>
     );
   return (
@@ -99,6 +118,14 @@ function ShareUpdate({
         {root ? "thread reply" : "message"}. Remove private details. Further
         progress stays private until you share again.
       </p>
+      {taken !== state && (
+        <p role="status">
+          The answer is now {state}. Your text is as you left it.{" "}
+          <Button size="sm" variant="ghost" onClick={review}>
+            Start again from the {state === "ready" ? "answer" : "question"}
+          </Button>
+        </p>
+      )}
       <Textarea
         aria-label="Room update"
         value={text}
@@ -106,7 +133,9 @@ function ShareUpdate({
       />
       <Button
         size="sm"
-        disabled={!text.trim() || text.trim().length > 12000}
+        disabled={
+          !text.trim() || text.trim().length > ASSIGNMENT_UPDATE_MAX_LENGTH
+        }
         onClick={() => void send()}
       >
         Post update to {room.name}
@@ -119,17 +148,19 @@ function ShareUpdate({
 }
 export function RoomAssignment({
   roomId,
+  handoff,
   room,
-  close,
 }: {
   room?: Room;
   roomId: string;
-  close: () => void;
+  handoff?: { id: string; hash: string; instruction: string };
 }): ReactElement {
   const api = useStudioApi();
   const owner = studioPrincipalId();
   const [view, set] = useState<RoomAssignmentView>();
-  const [instruction, edit] = useState("");
+  const [instruction, edit] = useState(
+    handoff?.instruction.slice(0, 1200) ?? "",
+  );
   const [thread, connect] = useState<{ assignment: string; root: string }>();
   const [saving, save] = useState(false);
   const [failed, fail] = useState(false);
@@ -142,7 +173,14 @@ export function RoomAssignment({
       try {
         if (!owner || studioPrincipalId() !== owner)
           throw new Error("Account changed");
-        const result = await api.roomAssignment(roomId, owner, action);
+        const result = await api.rooms.roomAssignment(
+          roomId,
+          owner,
+          action,
+          action.action === "start" && handoff
+            ? { id: handoff.id, hash: handoff.hash, confirmed: true }
+            : undefined,
+        );
         if (ticket !== version.current || studioPrincipalId() !== owner) return;
         set(result);
         fail(false);
@@ -157,7 +195,7 @@ export function RoomAssignment({
         if (ticket === version.current) save(false);
       }
     },
-    [api, owner, roomId],
+    [api, owner, roomId, handoff?.id, handoff?.hash],
   );
   useEffect(() => {
     void run({ action: "check" });
@@ -173,30 +211,28 @@ export function RoomAssignment({
   const id = view?.id;
   return (
     <section
-      className={chatClass("", roomStyles.missed)}
-      aria-label="Private room assignment"
+      className={chatClass("", roomStyles.preference)}
+      aria-label="Your question about this room"
     >
       <div className={chatClass("", roomStyles.missedText)}>
-        <strong>Private assignment</strong>
-        <p>
-          Analyze recent messages with the brain. Nothing posts automatically.
-          You can leave and return for up to an hour. With server encryption,
-          instructions and results survive restarts. Interrupted work never
-          restarts automatically.
-        </p>
         {failed ? (
           <p role="alert">
-            Couldn’t confirm the assignment. Check its status before starting
-            again.
+            Couldn’t confirm your question arrived. Check before asking again.
           </p>
         ) : !view ? (
           <p role="status">Checking…</p>
         ) : view.state === "idle" ? (
           <>
+            {handoff && handoff.instruction.length > 1200 && (
+              <small>
+                Only the first 1,200 characters were copied. Check the draft
+                before starting.
+              </small>
+            )}
             <textarea
-              className={chatClass("", chatLayout.input)}
-              aria-label="Assignment instructions"
-              placeholder="Draft a handover with decisions and open questions"
+              className={chatClass("", chatLayout.input, roomStyles.askField)}
+              aria-label="Ask anything about this room"
+              placeholder="Or ask anything, e.g. draft a handover with decisions and open questions"
               maxLength={1200}
               value={instruction}
               disabled={saving}
@@ -214,8 +250,11 @@ export function RoomAssignment({
                 })
               }
             >
-              Start assignment
-            </Button>
+              Ask
+            </Button>{" "}
+            <small>
+              You can leave while it works. The answer waits here for an hour.
+            </small>
           </>
         ) : (
           <>
@@ -230,7 +269,7 @@ export function RoomAssignment({
                   void run({ action: "clear", id });
                 }}
               >
-                Return instructions to draft
+                Ask it again
               </Button>
             )}
             {view.count !== undefined && (
@@ -243,8 +282,8 @@ export function RoomAssignment({
             <p role="status">
               {
                 {
-                  busy: "Another assignment is active or the brain is busy.",
-                  failed: "Could not finish this assignment.",
+                  busy: "The brain is busy with another question of yours.",
+                  failed: "The brain could not finish this.",
                   cancelled: "Cancelled",
                   working: "Working in the background…",
                   unavailable:
@@ -256,16 +295,29 @@ export function RoomAssignment({
             {view.result?.split("\n").map((line, i) => (
               <p key={i}>{line}</p>
             ))}
+            {view.id && view.instruction && (
+              <WorkDraft
+                key={`${view.id}-${view.state}`}
+                type="assignment"
+                label="Keep as an assignment"
+                initial={view.instruction}
+                body={[view.instruction, view.result]
+                  .filter(Boolean)
+                  .join("\n\n")}
+              />
+            )}
             {room &&
               id &&
+              isShareable(view.state) &&
               !room.door &&
               !room.teams?.length &&
               room.kind !== "person" &&
               room.kind !== "brain" && (
                 <ShareUpdate
-                  key={`${id}:${view.state}`}
+                  key={id}
                   room={room}
                   id={id}
+                  state={view.state}
                   view={view}
                   root={thread?.assignment === id ? thread.root : undefined}
                   posted={(root) => connect({ assignment: id, root })}
@@ -285,8 +337,8 @@ export function RoomAssignment({
                 }
               >
                 {view.state === "working"
-                  ? "Cancel assignment"
-                  : "Clear assignment"}
+                  ? "Stop"
+                  : "Clear and ask something else"}
               </Button>
             )}
           </>
@@ -304,9 +356,6 @@ export function RoomAssignment({
           </Button>
         )}
       </div>
-      <Button type="button" size="sm" variant="ghost" onClick={close}>
-        Close
-      </Button>
     </section>
   );
 }

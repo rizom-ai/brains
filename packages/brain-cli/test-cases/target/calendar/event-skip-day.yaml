@@ -1,0 +1,26 @@
+id: calendar-event-skip-day
+name: Skip one day of a repeating event
+description: Tests that dropping one occurrence adds its day to those the event already skips, and leaves the other occurrences alone.
+type: tool_invocation
+tags: [recipe-calendar]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: Skip the Weekly planning on Monday 20 May 2030. The other weeks go on as they are.
+successCriteria:
+  expectedTools:
+    - toolName: calendar_list
+      shouldBeCalled: true
+      argsContain: { event: weekly-planning }
+    - toolName: calendar_act
+      shouldBeCalled: true
+      argsContain:
+        action: details
+        items.0.event: weekly-planning
+        items.0.excludedDates.0: "2030-05-13"
+        items.0.excludedDates.1: "2030-05-20"
+      argsAbsent: [items.0.cancelled]
+      resultContains: { done: 1 }
+    - toolName: system_update
+      shouldBeCalled: false
+efficiency:
+  maxToolCalls: 5

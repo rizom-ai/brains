@@ -56,7 +56,9 @@ describe("convertToSDKTools", () => {
       );
       if (action === "note")
         expect(judge).toHaveBeenCalledWith(
-          expect.objectContaining({ material: userText }),
+          expect.objectContaining({
+            material: JSON.stringify({ request: userText }),
+          }),
         );
       else expect(judge).not.toHaveBeenCalled();
       return result;
@@ -80,6 +82,53 @@ describe("convertToSDKTools", () => {
       success: true,
     });
     expect(handler).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the check what the assistant said before, but takes the request from the person's words", async () => {
+    const handler = mock(async () => ({ success: true as const }));
+    const offer = "The review is complete. Shall I run it again?";
+    const ask = async (request: string): Promise<unknown> => {
+      const mocked = createMockAIService({
+        returns: { generateObject: { met: true, request } },
+      });
+      const checks: { instruction: string; material: string }[] = [];
+      const judge: typeof mocked.judge = async (check) => {
+        checks.push(check);
+        return mocked.judge(check);
+      };
+      const tool = convertToSDKTools(
+        [
+          {
+            name: "fixture_act",
+            handler,
+            inputSchema: {},
+            description: "fixture",
+            visibility: "trusted",
+            sideEffects: "writes",
+            agentRequest: (): string => "Did they ask to repeat it?",
+          },
+        ],
+        { conversationId: "room", interfaceType: "web-chat" },
+        { emit: mock(() => {}) },
+        { userText: "Yes", precedingMessage: offer, judge },
+      )["fixture_act"];
+      if (!tool?.execute) throw new Error("Expected tool");
+      const result = await tool.execute(
+        {},
+        { toolCallId: "call", messages: [], context: {} },
+      );
+      const [checked] = checks;
+      const material = z
+        .object({ request: z.string(), precedingMessage: z.string() })
+        .parse(JSON.parse(checked?.material ?? "{}"));
+      expect(material.request).toBe("Yes");
+      expect(material.precedingMessage).toBe(offer);
+      expect(checked?.instruction).toContain("precedingMessage");
+      return result;
+    };
+    expect(await ask("Shall I run it again")).toMatchObject({ success: false });
+    expect(await ask("Yes")).toMatchObject({ success: true });
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a rejected repeat answerable without starting another review", async () => {

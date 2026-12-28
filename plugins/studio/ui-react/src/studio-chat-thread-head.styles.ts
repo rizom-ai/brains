@@ -9,6 +9,7 @@ export const chatThreadHeadStyles: Record<
   | "about"
   | "openEntry"
   | "phoneCommands"
+  | "keyboardTitle"
   | "threadHead"
   | "title"
   | "headCopy"
@@ -71,6 +72,12 @@ export const chatThreadHeadStyles: Record<
     flexWrap: "wrap",
     alignItems: "center",
     gap: 4,
+  },
+  keyboardTitle: {
+    display: "none",
+    "@media (max-height: 520px)": {
+      ":is([data-chat-keyboard] *)": { display: "block" },
+    },
   },
   threadHead: {
     display: "flex",

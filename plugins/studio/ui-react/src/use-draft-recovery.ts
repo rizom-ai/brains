@@ -59,6 +59,8 @@ export function useDraftRecovery(input: {
     [key, storage],
   );
   const [decided, setDecided] = useState<StoredDraft | null>(null);
+  const inboxId =
+    editor.mode.kind === "create" ? editor.mode.inboxId : undefined;
   const entity = editor.mode.kind === "edit" ? editor.mode.entity : null;
   const baseVersionHashes = useMemo(
     () =>
@@ -117,12 +119,14 @@ export function useDraftRecovery(input: {
     const timer = setTimeout(() => {
       attempt(() => {
         const value = keepDraft(storage, key, {
+          ...(inboxId && { inboxId }),
           draft: editor.draft,
           body: editor.body,
           ...(editor.versions && { versions: editor.versions }),
           ...(entity && { baseContentHash: entity.contentHash }),
           ...(baseVersionHashes && { baseVersionHashes }),
           ...(needsReview && { needsReview }),
+          ...(editor.writtenFrom && { writtenFrom: editor.writtenFrom }),
           savedAt: now(),
           secretFields,
         });
@@ -140,9 +144,11 @@ export function useDraftRecovery(input: {
     editor.draft,
     editor.body,
     editor.versions,
+    inboxId,
     entity,
     baseVersionHashes,
     needsReview,
+    editor.writtenFrom,
   ]);
 
   return {
@@ -157,10 +163,13 @@ export function useDraftRecovery(input: {
             versionChanged(stored.baseVersionHashes, baseVersionHashes)));
       dispatch({
         type: "draftRestored",
+        ...(stored.inboxId &&
+          input.entityType === "note" && { inboxId: stored.inboxId }),
         ...(stale && { needsReview: true }),
         draft: stored.draft,
         body: stored.body,
         versions: stored.versions,
+        writtenFrom: stored.writtenFrom,
       });
       setDecided(stored);
     },

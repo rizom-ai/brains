@@ -1,6 +1,7 @@
 import {
   ENTITY_CHANNELS,
   actorRefSchema,
+  agentContextPermissionLevelSchema,
   defineChannel,
   type Channel,
 } from "@brains/contracts";
@@ -32,6 +33,7 @@ type EntityChangePayloadSchema = z.ZodObject<{
   runId: z.ZodOptional<z.ZodString>;
   playbookStep: z.ZodOptional<z.ZodString>;
   toolCallId: z.ZodOptional<z.ZodString>;
+  userPermissionLevel: z.ZodOptional<typeof agentContextPermissionLevelSchema>;
   actor: z.ZodOptional<typeof actorRefSchema>;
   interfaceType: z.ZodOptional<z.ZodString>;
 }>;
@@ -52,6 +54,7 @@ export const entityChangePayloadSchema: EntityChangePayloadSchema = z.object({
   runId: z.string().optional(),
   playbookStep: z.string().optional(),
   toolCallId: z.string().optional(),
+  userPermissionLevel: agentContextPermissionLevelSchema.optional(),
   actor: actorRefSchema.optional(),
   interfaceType: z.string().optional(),
 });

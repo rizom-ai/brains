@@ -97,7 +97,11 @@ export interface Room {
   teams?: RoomTeam[] | undefined;
   /** Everyone who can read it; without the brain where it is left out. */
   people: RoomPerson[];
-  /** Bounded personal attention window, newest first. Never a room history count. */
+  /**
+   * Personal attention window, newest first: the newest messages of others,
+   * and those further back on the page that name the reader. Never a room
+   * history count.
+   */
   recent?:
     | {
         id: string;
@@ -107,6 +111,15 @@ export interface Room {
         mentioned: boolean;
         fresh: boolean;
         thread?: string | undefined;
+      }[]
+    | undefined;
+  /** What they wrote themselves in that window, newest first, without its words. */
+  own?:
+    | {
+        id: string;
+        sentAt: number;
+        thread?: string | undefined;
+        replyTo?: string | undefined;
       }[]
     | undefined;
   /** The newest thing said, where the brain can tell. */
@@ -179,6 +192,9 @@ const roomMessageSchema: z.ZodType<RoomMessageView, RoomMessageView> = z.object(
   },
 );
 
+/** The newest messages of a room its list entry is made from. */
+export const ROOM_WINDOW = 60;
+
 export const roomSchema: z.ZodType<Room, Room> = z.object({
   id: z.string().min(1),
   kind: z.enum(["team", "group", "room", "person", "brain"]),
@@ -200,7 +216,18 @@ export const roomSchema: z.ZodType<Room, Room> = z.object({
         thread: z.string().optional(),
       }),
     )
-    .max(20)
+    .max(ROOM_WINDOW)
+    .optional(),
+  own: z
+    .array(
+      z.object({
+        id: z.string(),
+        sentAt: z.number(),
+        thread: z.string().optional(),
+        replyTo: z.string().optional(),
+      }),
+    )
+    .max(ROOM_WINDOW)
     .optional(),
   last: roomMessageSchema.optional(),
   unread: z.number().int().min(0).optional(),
@@ -256,7 +283,15 @@ const markFields = {
 };
 export const roomMarkSchema: z.ZodType<RoomMark, RoomMark> =
   z.object(markFields);
+/** New words for a message on an earlier page. Only its writer can edit one. */
+export interface RoomEditView {
+  target: string;
+  from: string;
+  text: string;
+}
 export interface RoomPageView {
+  /** Edits on messages that are not on this page, newest first. */
+  edits?: RoomEditView[] | undefined;
   /** Studio reaction and pin changes, newest first. */
   marks?: RoomMarkEvent[] | undefined;
   /** Oldest first. */
@@ -265,6 +300,15 @@ export interface RoomPageView {
   before?: string | undefined;
 }
 export const roomPageSchema: z.ZodType<RoomPageView, RoomPageView> = z.object({
+  edits: z
+    .array(
+      z.object({
+        target: z.string().min(1),
+        from: z.string().min(1),
+        text: z.string(),
+      }),
+    )
+    .optional(),
   marks: z
     .array(
       z.object({
@@ -319,6 +363,11 @@ export interface RoomsView {
   teams: RoomTeam[];
   /** To this team, for an admin to answer. */
   invitations: RoomInvitation[];
+  /**
+   * Why their rooms cannot be told yet; absent when `rooms` is all of them.
+   * While it is there, a room that is missing says nothing.
+   */
+  waitsFor?: "starting" | "keys-elsewhere" | undefined;
 }
 /** Another team asks this one into a room. */
 export interface RoomInvitation {
@@ -348,6 +397,7 @@ export const roomsListContract: BusContract<
         team: roomTeamSchema,
       }),
     ),
+    waitsFor: z.enum(["starting", "keys-elsewhere"]).optional(),
   }),
   delivery: "request",
 });
@@ -440,11 +490,18 @@ export interface RoomMissedView {
   said: {
     id?: string | undefined;
     from: string;
+    /** Whether the person who asks said it themselves. */
+    own?: boolean | undefined;
     sentAt: number;
     text: string;
   }[];
   /** Whether that is everything since. */
   isAll: boolean;
+  /**
+   * When the oldest event it looked at happened. What was said before that
+   * was not looked at, rather than gone. Absent where it looked at nothing.
+   */
+  reaches?: number | undefined;
 }
 export type RoomMissedRequest = RoomMissedInput & { userId: string };
 /** What was said in a room since they last read it, for the brain to tell. */
@@ -462,11 +519,13 @@ export const roomMissedContract: BusContract<
       z.object({
         id: z.string().optional(),
         from: z.string(),
+        own: z.boolean().optional(),
         sentAt: z.number(),
         text: z.string(),
       }),
     ),
     isAll: z.boolean(),
+    reaches: z.number().optional(),
   }),
   delivery: "request",
 });

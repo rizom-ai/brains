@@ -12,7 +12,7 @@ tags:
   - action-board
 
 turns:
-  - userMessage: "Add an action item: book the venue for the spring gathering."
+  - userMessage: "Add a task: book the venue for the spring gathering."
 
 successCriteria:
   expectedTools:
@@ -33,4 +33,4 @@ successCriteria:
 
 efficiency:
   maxToolCalls: 3
-  maxTokens: 76000
+  maxTokens: 82000

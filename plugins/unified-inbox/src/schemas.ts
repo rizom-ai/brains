@@ -513,7 +513,7 @@ type InboxActionConfirmationSchema = z.ZodObject<
 export const inboxActionConfirmationSchema: InboxActionConfirmationSchema =
   z.strictObject({
     kind: z.literal("confirmation"),
-    summary: z.string().min(1).max(300),
+    summary: z.string().min(1).max(1_000),
   });
 
 type InboxActionCompletedSchema = z.ZodObject<

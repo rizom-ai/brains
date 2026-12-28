@@ -9,6 +9,7 @@ import {
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import {
+  outsidePeerContent,
   serviceRuntime,
   withTools,
 } from "@brains/sdk/internal/service-runtime";
@@ -157,12 +158,15 @@ export function createAgentDiscoveryPackages(
           cadence: "daily",
           deliverAlerts: false,
           run: async ({ signal }) => {
-            await refreshKnownAgentCards(
-              context,
-              network.fetch,
-              signal,
-              new Date().toISOString(),
-              network.resolveHostname,
+            // Each contact from its own card, never from the others.
+            await outsidePeerContent(() =>
+              refreshKnownAgentCards(
+                context,
+                network.fetch,
+                signal,
+                new Date().toISOString(),
+                network.resolveHostname,
+              ),
             );
             // What each peer shows only this brain, asked again daily: a
             // peer that came to trust it is heard within a day.
@@ -239,7 +243,9 @@ export function createAgentDiscoveryPackages(
           cadence: "daily",
           deliverAlerts: config.notifyOnNewAgents,
           run: async ({ signal }) => {
-            const result = await scanAgentDirectories(context, network, signal);
+            const result = await outsidePeerContent(() =>
+              scanAgentDirectories(context, network, signal),
+            );
 
             const alerts: Array<{
               dedupeKey: string;

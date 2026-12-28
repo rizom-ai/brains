@@ -1,3 +1,4 @@
+import { staysHereRefusalIn } from "@brains/contracts";
 import { EntityWriteConflictError } from "@brains/sdk/internal/entity-runtime";
 import {
   firstPartyJobHandler,
@@ -21,6 +22,8 @@ export type FaqReconcileJobData = z.output<typeof faqReconcileJobSchema>;
 
 export type FaqReconcileResult =
   | { outcome: "folded"; into: string }
+  /** It stays apart from this one, which folding would take off the site. */
+  | { outcome: "kept-apart"; from: string }
   | { outcome: "unique" | "published" | "gone" | "changed" };
 
 export interface FaqReconcileDeps extends FaqStoreDeps {
@@ -43,6 +46,11 @@ function foldsInto(faq: FaqEntity, other: FaqEntity): boolean {
  * that stays. A draft folds into a published FAQ; of two drafts the newer
  * folds. Either member's job folds the pair the same way, so one "same"
  * verdict is enough. A published FAQ never folds.
+ *
+ * A FAQ written from what another brain shared stays apart from one the
+ * public reads: what is folded brings its brains, so the public one would
+ * leave the site, and nobody is here to agree to that. Both stay, and the
+ * Inbox says why of the one that is kept here.
  */
 export function faqReconcileJob(deps: FaqReconcileDeps): FirstPartyJobHandler {
   return firstPartyJobHandler<FaqReconcileJobData>({
@@ -57,6 +65,8 @@ export async function reconcileFaq(
   deps: FaqReconcileDeps,
   data: FaqReconcileJobData,
   signal?: AbortSignal,
+  /** FAQs that ask the same, and that it stays apart from. */
+  apart: readonly string[] = [],
 ): Promise<FaqReconcileResult> {
   {
     // As stored: it is searched and checked as the document it is.
@@ -73,11 +83,16 @@ export async function reconcileFaq(
     const same = await findSameFaq(deps, {
       content: faq.content,
       visibility: faq.visibility,
-      excludeIds: [faq.id],
+      excludeIds: [faq.id, ...apart],
       signal,
     });
     signal?.throwIfAborted();
-    if (!same) return { outcome: "unique" };
+    if (!same) {
+      const [from] = apart;
+      return from === undefined
+        ? { outcome: "unique" }
+        : { outcome: "kept-apart", from };
+    }
     const question = readFaq(same, "document").frontmatter.question;
     const attempt = async (
       attemptsLeft: number,
@@ -122,6 +137,9 @@ export async function reconcileFaq(
           }),
         });
       } catch (error) {
+        // Another that asks the same can still take it.
+        if (staysHereRefusalIn(error))
+          return reconcileFaq(deps, data, signal, [...apart, same.id]);
         // Never compensate a possible committed fold by recreating its source.
         if (!(error instanceof EntityWriteConflictError)) throw error;
         const currentSource = await deps.entityService.getEntityWriteSnapshot({

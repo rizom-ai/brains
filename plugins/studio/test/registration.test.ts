@@ -46,9 +46,7 @@ async function installed(
       createTestEntityAdapter("note"),
     );
   if (options.webChat)
-    spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
-      id === "web-chat" ? "@brains/web-chat" : undefined,
-    );
+    spyOn(shell, "hasPlugin").mockImplementation((id) => id === "web-chat");
   const plugins = createStudioPlugins();
   const capabilities = await registerAll(shell, plugins, options);
   return { shell, plugins, capabilities };
@@ -76,6 +74,9 @@ describe("the Studio package's registered surface", () => {
     ).toEqual([
       ["grouping-definitions", "entity", "@brains/studio", []],
       ["project", "entity", "@brains/studio", []],
+      ["review", "entity", "@brains/studio", []],
+      ["assignment", "entity", "@brains/studio", []],
+      ["milestone", "entity", "@brains/studio", []],
       ["studio", "service", "@brains/studio", []],
     ]);
     // The agent's workspace tools are the shell's, Studio or not. Studio adds
@@ -88,7 +89,10 @@ describe("the Studio package's registered surface", () => {
           sideEffects,
         ]),
       ),
-    ).toEqual([["studio_connection-setup", "admin", "none"]]);
+    ).toEqual([
+      ["studio_project-review", "trusted", "none"],
+      ["studio_connection-setup", "admin", "none"],
+    ]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     const routes = plugins.flatMap((plugin) => plugin.getWebRoutes?.() ?? []);
     expect(
@@ -116,6 +120,10 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/room-messages exact",
       "POST /studio/api/room-pickup exact",
       "POST /studio/api/room-missed exact",
+      "POST /studio/api/room-review exact",
+      "POST /studio/api/room-plan exact",
+      "POST /studio/api/room-assignment exact",
+      "POST /studio/api/room-assignment-update exact",
       "GET /studio/api/room-readers exact",
       "GET /studio/api/room-news exact",
       "GET /studio/api/room-file exact",
@@ -134,6 +142,9 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/comments exact",
       "GET /studio/api/comment-news exact",
       "POST /studio/api/comments exact",
+      "GET /studio/api/changes exact",
+      "GET /studio/api/cleanup exact",
+      "POST /studio/api/cleanup exact",
       "GET /studio/api/shared-records exact",
       "POST /studio/api/shared-search exact",
       "POST /studio/api/shared-chat exact",
@@ -141,6 +152,7 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/published-records exact",
       "GET /studio/api/published-file exact",
       "POST /studio/api/record-sharing exact",
+      "POST /studio/api/clear-from-brains exact",
       "GET /studio/api/types exact",
       "GET /studio/api/palette exact",
       "POST /studio/api/related-entries exact",
@@ -166,6 +178,8 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/api/groups/members exact",
       "GET /studio/api/groups/usage exact",
       "GET /studio/api/collection-members exact",
+      "GET /studio/api/library-context exact",
+      "POST /studio/api/library-context exact",
       "GET /studio/api/hierarchy exact",
       "GET /studio/api/entities exact",
       "PUT /studio/api/entities exact",
@@ -243,9 +257,10 @@ describe("the Studio package's registered surface", () => {
         contribute: expected,
         withdraw: expected,
         jobProgress: expected,
-        created: expected,
-        updated: expected,
-        deleted: expected,
+        // Home's activity, and the pages that are open.
+        created: expected * 2,
+        updated: expected * 2,
+        deleted: expected * 2,
       });
     }
   });

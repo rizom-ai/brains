@@ -1073,6 +1073,38 @@ members:
     ]);
   });
 
+  it("passes a deploy whose brain only warns, and reports the warning", async () => {
+    const root = await createPilotRepo(baseFiles);
+    const logged: string[] = [];
+
+    const result = await runCommand(
+      { command: "verify-user", args: [root, "alice"], flags: {} },
+      {
+        logger: (message) => logged.push(message),
+        fetchImpl: async (input) => {
+          const url = typeof input === "string" ? input : input.toString();
+          if (url.endsWith("/mcp"))
+            return new Response("Unauthorized", { status: 401 });
+          if (!url.endsWith("/health/operate")) return new Response("ok");
+          return Response.json({
+            status: "ready",
+            operationalStatus: "operational",
+            checks: [
+              { name: "job-worker", status: "healthy" },
+              { name: "shell:nightly-backup", status: "warning" },
+            ],
+            app: { daemons: [{ name: "webserver", status: "running" }] },
+          });
+        },
+      },
+    );
+
+    expect(result.success).toBe(true);
+    expect(logged).toContain(
+      "WARN shell:nightly-backup needs attention: see the brain's log.",
+    );
+  });
+
   it("returns usage error when verify-user is missing a handle", async () => {
     const result = await runCommand({
       command: "verify-user",

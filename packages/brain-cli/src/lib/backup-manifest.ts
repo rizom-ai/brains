@@ -18,7 +18,10 @@ export const requiredFiles: readonly string[] = [
   ...Object.keys(databases),
 ];
 export const trees: readonly string[] = ["brain-data", "src", "seed-content"];
+/** What `brain assets:migrate` records of its runs, beside the database. */
+export const migrationRecord = "binary-asset-migration.json";
 export const optionalFiles: readonly string[] = [
+  `data/${migrationRecord}`,
   "tsconfig.json",
   ".env.schema",
   ".gitignore",

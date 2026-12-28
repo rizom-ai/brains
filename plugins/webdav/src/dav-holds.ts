@@ -19,8 +19,11 @@ export const SAVE_HOLD_CAP_BYTES: number = 16 * 1024 * 1024;
 export interface SaveHold {
   /** The file exactly as it was sent. */
   bytes: Uint8Array<ArrayBuffer>;
-  /** The content hash of the version the brain kept when the save came. */
-  storedHash: string;
+  /**
+   * The content hash of the version the brain kept when the save came; none
+   * for a new file sent empty, which is no entity yet.
+   */
+  storedHash?: string | undefined;
   /** The conflict that keeps the save, when it lost to a newer version. */
   conflictId?: string | undefined;
   /** When it was saved, which is when it was last held. */
@@ -35,9 +38,10 @@ interface Held extends SaveHold {
 
 /**
  * Saves the drive answered as saved but did not store as sent: kept as a
- * conflict, stored in another form, or empty over an entry that has text. Each is shown back as sent to the app
- * password that sent it, and to nobody else, until the hold ends; in memory,
- * so a restart ends every hold.
+ * conflict, stored in another form, empty over an entry that has text, or
+ * empty for a new file that is no entity while it is empty. Each is shown
+ * back as sent to the app password that sent it, and to nobody else, until
+ * the hold ends; in memory, so a restart ends every hold.
  */
 export class SaveHolds {
   private readonly held = new Map<string, Map<string, Held>>();
@@ -87,6 +91,19 @@ export class SaveHolds {
 
   get(mount: string, segments: string[]): SaveHold | undefined {
     return this.live(mount).get(segments.join("/"));
+  }
+
+  /** The new files this mount sent empty into a folder, by path. */
+  newFiles(mount: string, folder: string[]): string[][] {
+    const prefix = folder.map((segment) => `${segment}/`).join("");
+    return [...this.live(mount)]
+      .filter(
+        ([key, hold]) =>
+          hold.storedHash === undefined &&
+          key.startsWith(prefix) &&
+          !key.slice(prefix.length).includes("/"),
+      )
+      .map(([key]) => key.split("/"));
   }
 
   release(mount: string, segments: string[]): void {

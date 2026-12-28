@@ -56,7 +56,7 @@ import { startWorkerHeartbeat } from "../src/lib/process-supervisor";
 import { startPeriodicCollection } from "../src/lib/periodic-collection";
 import { readFileSync } from "fs";
 import { join } from "path";
-import { withProcessRole } from "@brains/utils/logger";
+import { ConsoleLogger, withProcessRole } from "@brains/utils/logger";
 
 setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
   // Data, cache and dist paths default relative to the process, and the
@@ -67,7 +67,7 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
 
   const {
     resolve,
-    parseInstanceOverrides,
+    parseBrainYaml,
     InstanceOverridesParseError,
     App,
     handleCLI,
@@ -77,9 +77,9 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
     await import("../src/lib/register-conventional-site-theme");
 
   const yaml = readFileSync(join(cwd, "brain.yaml"), "utf-8");
-  let overrides;
+  let brainYaml;
   try {
-    overrides = parseInstanceOverrides(yaml);
+    brainYaml = parseBrainYaml(yaml);
   } catch (err) {
     // Printed before the brain's logging is configured; still names the
     // child it came from.
@@ -95,6 +95,8 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
     process.exit(1);
   }
 
+  const { overrides } = brainYaml;
+
   // Dynamically import @-prefixed package refs from brain.yaml
   // (site.package, plugin config values) and register them in the
   // package registry so resolve() can find them. Without this step,
@@ -109,7 +111,17 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
     overrides,
   );
 
-  const config = resolve(definition, process.env, effectiveOverrides);
+  // What brain.yaml gets wrong is logged once per start: by the migrate child,
+  // or by a boot in place. Web and worker read the same file right after, and
+  // a one-off command starts nothing.
+  const reportsSettings = !flags.childRole && flags.mode !== "register-only";
+  const config = resolve(
+    definition,
+    process.env,
+    effectiveOverrides,
+    reportsSettings ? ConsoleLogger.getInstance() : undefined,
+    brainYaml,
+  );
 
   if (flags.operation === "migrate") {
     const app = App.create(config);

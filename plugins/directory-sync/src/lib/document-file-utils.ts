@@ -1,5 +1,8 @@
-import { documentFormatOfExtension } from "@brains/document";
+import { distinctBrains } from "@brains/contracts";
+import { documentFormatOfExtension, documentOrigin } from "@brains/document";
 import { DOCUMENT_EXTENSIONS } from "@brains/entity-placement";
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { computeContentHash, stableJson } from "@brains/utils/hash";
 import { extname } from "path";
 
 export { DOCUMENT_EXTENSIONS };
@@ -21,6 +24,33 @@ export function isDocumentSidecarFile(filePath: string): boolean {
 
 export function getDocumentSidecarPath(pdfPath: string): string {
   return `${pdfPath}${DOCUMENT_SIDECAR_SUFFIX}`;
+}
+
+/**
+ * The hash of what a document's sidecar says of it: who may read it and its
+ * metadata, whichever way the file writes them. The same for a stored
+ * document and for a sidecar read from disk, so that one tells whether the
+ * other changed.
+ */
+export function documentSidecarHash({
+  metadata,
+  visibility,
+  groups,
+  fromBrains,
+}: Pick<BaseEntity, "metadata" | "visibility"> & {
+  groups?: readonly string[] | undefined;
+  fromBrains?: readonly string[] | undefined;
+}): string {
+  // The file's name and its bytes say these two.
+  const { mimeType: _type, sizeBytes: _size, ...stated } = metadata;
+  return computeContentHash(
+    stableJson({
+      visibility,
+      groups: visibility === "public" ? [] : (groups ?? []),
+      fromBrains: distinctBrains(fromBrains ?? []),
+      metadata: { ...stated, origin: documentOrigin(stated) },
+    }),
+  );
 }
 
 /** The media type a document file's extension names; a PDF's by default. */

@@ -49,7 +49,12 @@ export const ACTION_ITEM_LIFECYCLE_INPUT: EntityLifecycleInput = {
       primary: true,
     },
     { action: "reopen", label: "To do", from: ["doing"], to: "open" },
-    { action: "reopen", label: "Reopen", from: ["done"], to: "open" },
+    {
+      action: "reopen",
+      label: "Reopen",
+      from: ["done", "dropped"],
+      to: "open",
+    },
     {
       action: "drop",
       label: "Drop",
@@ -77,8 +82,9 @@ export const cardSchema: z.ZodObject<{
   assignees: z.ZodArray<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodString>;
   overdue: z.ZodBoolean;
+  hasNotes: z.ZodOptional<z.ZodLiteral<true>>;
   age: z.ZodString;
-  place: z.ZodString;
+  place: z.ZodOptional<z.ZodString>;
   source: z.ZodOptional<
     z.ZodObject<{
       label: z.ZodString;
@@ -96,8 +102,9 @@ export const cardSchema: z.ZodObject<{
   dueDate: z.string().optional(),
   /** Still to do and past its due date. */
   overdue: z.boolean(),
+  hasNotes: z.literal(true).optional(),
   age: z.string(),
-  place: z.string(),
+  place: z.string().optional(),
   /** The entity the card came from; a card added on the board has none. */
   source: z
     .object({
@@ -112,9 +119,11 @@ export const openCardSchema: z.ZodObject<{
   projects: z.ZodOptional<z.ZodArray<z.ZodString>>;
   id: z.ZodString;
   revision: z.ZodString;
+  wordsRevision: z.ZodString;
   title: z.ZodString;
   text: z.ZodOptional<z.ZodString>;
   status: typeof actionItemStatusSchema;
+  statusContext: z.ZodOptional<z.ZodString>;
   assignees: z.ZodArray<z.ZodString>;
   requesters: z.ZodArray<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodString>;
@@ -130,11 +139,14 @@ export const openCardSchema: z.ZodObject<{
 }> = z.object({
   id: z.string(),
   revision: z.string(),
+  /** The version of its title and text alone. */
+  wordsRevision: z.string(),
   projects: z.array(z.string()).optional(),
   title: z.string(),
   /** The card's own words, when they say more than its title. */
   text: z.string().optional(),
   status: actionItemStatusSchema,
+  statusContext: z.string().optional(),
   assignees: z.array(z.string()),
   requesters: z.array(z.string()),
   dueDate: z.string().optional(),
@@ -194,7 +206,7 @@ function stepAction<const TName extends string>(
     description: `${description} Takes the card as { entityType: "action-item", entityId }.`,
     ...(name === "start" || name === "finish"
       ? {
-          agentRequest: `Does the person explicitly ask to ${name === "start" ? "start or resume work on a Board card (move to Doing)" : "mark a Board card done or close it out"}? Accept clear equivalents in any language. Handling an item, checking on a blocker or resuming a review does not request a card move.`,
+          agentRequest: `Does the person explicitly ask to ${name === "start" ? "start or resume work on a task, a Board card (move to Doing)" : "mark a task, a Board card, done or close it out"}? Accept clear equivalents in any language. Handling an item, checking on a blocker or resuming a review does not request a card move.`,
         }
       : {}),
     permission: "trusted",
@@ -223,18 +235,26 @@ export const boardReopen: BoardStep<"reopen"> = stepAction(
 export const boardDrop: BoardStep<"drop"> = defineAction({
   name: "drop",
   description:
-    'Drop a card off the board; the Library keeps it. Takes the card as { entityType: "action-item", entityId }.',
+    'Drop a card off the board; its list keeps it, under Dropped. Takes the card as { entityType: "action-item", entityId }.',
   permission: "trusted",
   destructive: true,
   confirmation: {
     kind: "static",
     message:
-      "Drop this action item? It leaves the board; the Library keeps it.",
+      "Drop this task? It leaves the board; the list keeps it, under Dropped.",
   },
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
   input: stepInput,
   output: moveResultSchema,
 });
+
+/** The columns of the Board; a dropped card is on none. */
+const boardStatusSchema: z.ZodEnum<{
+  open: "open";
+  doing: "doing";
+  blocked: "blocked";
+  done: "done";
+}> = z.enum(["open", "doing", "blocked", "done"]);
 
 const projectValue = z
   .string()
@@ -245,6 +265,7 @@ export const updateInput: z.ZodObject<{
   previousProject: z.ZodOptional<z.ZodString>;
   id: z.ZodString;
   revision: z.ZodString;
+  status: z.ZodOptional<typeof boardStatusSchema>;
   assigneeId: z.ZodOptional<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodISODate>;
 }> = z.object({
@@ -254,7 +275,12 @@ export const updateInput: z.ZodObject<{
   revision: z
     .string()
     .min(1)
-    .describe("Copy open.revision from the card details."),
+    .describe("Copy the card's revision, as listed. Moving the card keeps it."),
+  status: boardStatusSchema
+    .optional()
+    .describe(
+      "The column this card goes to, when they ask to move, start, block, finish or reopen it: open is To do, and reopening is open.",
+    ),
   assigneeId: z.string().trim().min(1).max(200).optional(),
   dueDate: z.iso.date().optional(),
 });
@@ -266,18 +292,22 @@ export const boardUpdate: ActionDefinition<
 > = defineAction({
   name: "update",
   description:
-    "For a dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`), or confirmed project membership. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. To mark a card done use system_transition with finish instead. Open the card first for id and revision. Giving the current owner until a date is a deadline change, not reassignment. Send only id, revision and dueDate: the existing owner stays even if not listed in members. Only for a requested reassignment: if `you` is absent for 'assign to me', or a new owner is missing from members, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
+    "Change a card's dueDate (YYYY-MM-DD), owner (assigneeId from members; for me use `you`) or confirmed project membership, and its status when it is to move as well. One call with an item for every card; each item holds everything they asked of that card, for 'reopen it and set a date' both status and dueDate. What an item leaves out stays as it is and is not done later. When nothing but the column changes, use system_transition instead. Take id and revision from the list. Use project to add an exact value, previousProject to remove one, both to replace one. Never guess from titles. Giving the current owner until a date is a deadline change, not reassignment: leave assigneeId out, and the existing owner stays even if not listed in members. Only for a requested reassignment: if `you` is absent for 'assign to me', or a new owner is missing from members, do NOT call update, even for the date. Ask whether to change only the date or choose someone else.",
   permission: "trusted",
   confirmation: { kind: "prepared" },
   input: updateInput,
   output: moveResultSchema,
 });
 
-export const noteInput: z.ZodObject<{ id: z.ZodString; text: z.ZodString }> =
-  z.object({
-    id: z.string().describe("The card's id."),
-    text: z.string().trim().min(1).max(2_000),
-  });
+export const noteInput: z.ZodObject<{
+  id: z.ZodString;
+  text: z.ZodString;
+  notesRevision: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  id: z.string().describe("The card's id."),
+  notesRevision: z.string().min(1).optional(),
+  text: z.string().trim().min(1).max(2_000),
+});
 export const boardNote: ActionDefinition<
   "note",
   typeof noteInput,
@@ -285,11 +315,44 @@ export const boardNote: ActionDefinition<
 > = defineAction({
   name: "note",
   description:
-    "Append a note to an existing Board card under the caller's name. A reason for moving a card is not a request for a note. For deadlines or assignments use update.",
+    "Append a note to an existing task (Board card) under the caller's name. A reason for moving a card is not a request for a note. For deadlines or assignments use update.",
   agentRequest:
     "Did the user explicitly ask to record a note or comment on a card? A move requested with a note to add counts; a reason alone does not. Reject advice, negations, hypothetical or merely quoted requests. If requested, quote the short verbatim clause asking for the note, not the entire move.",
   permission: "trusted",
   input: noteInput,
+  output: moveResultSchema,
+});
+
+/** The longest text a card's page edits; a longer one is for the editor. */
+export const CARD_TEXT_LENGTH = 20_000;
+export const rewordInput: z.ZodObject<{
+  id: z.ZodString;
+  wordsRevision: z.ZodString;
+  title: z.ZodOptional<z.ZodString>;
+  text: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  id: z.string().min(1).describe("The card's id."),
+  wordsRevision: z
+    .string()
+    .min(1)
+    .describe(
+      "For a new title alone, the card's listed revision. For its text, open.wordsRevision from the opened card.",
+    ),
+  title: z.string().trim().min(1).max(500).optional(),
+  text: z.string().max(CARD_TEXT_LENGTH).optional(),
+});
+export const boardReword: ActionDefinition<
+  "reword",
+  typeof rewordInput,
+  typeof moveResultSchema
+> = defineAction({
+  name: "reword",
+  description:
+    "Change a card's title or text. A new title alone goes straight from the list. For its text, open the card first for wordsRevision and its current words. Send only what changes; text replaces the whole text.",
+  agentRequest:
+    "Did the user explicitly ask to change, correct or rewrite this card's title or text? A question about the wording, or a suggestion they have not accepted, is not a request.",
+  permission: "trusted",
+  input: rewordInput,
   output: moveResultSchema,
 });
 
@@ -359,7 +422,7 @@ export const boardCreate: ActionDefinition<
 > = defineAction({
   name: "create",
   description:
-    "Add a card without a project to To do. For a project use create-in-project instead. Supply a title, and text, dueDate (YYYY-MM-DD) and assigneeId when asked. The caller's own member id is action-board_list's `you`; with no `you`, the caller is not a member, so add their card unassigned and say so rather than ask.",
+    "Add a card (a task, to-do or action item) without a project to To do; never system_create. For a project use create-in-project instead. Supply a title, and text, dueDate (YYYY-MM-DD) and assigneeId when asked. The caller's own member id is action-board_list's `you`; with no `you`, the caller is not a member, so add their card unassigned and say so rather than ask.",
   permission: "trusted",
   input: createInput,
   output: moveResultSchema,
@@ -374,45 +437,147 @@ export const createInProject: ActionDefinition<
   name: "create-in-project",
   permission: "trusted",
   description:
-    "Create a Board card with an explicitly requested project (exact value, never inferred from a title). Supply title and project, optionally text, dueDate and assigneeId.",
+    "Create a Board card (a task or action item) with an explicitly requested project (exact value, never inferred from a title). Supply title and project, optionally text, dueDate and assigneeId.",
   input: createInput,
   output: moveResultSchema,
   confirmation: { kind: "prepared" },
 });
 
-export const readInput: z.ZodObject<{
-  project: z.ZodOptional<z.ZodString>;
-  status: z.ZodOptional<
-    z.ZodEnum<{
-      open: "open";
-      doing: "doing";
-      blocked: "blocked";
-      done: "done";
-    }>
-  >;
-  card: z.ZodOptional<z.ZodString>;
-}> = z.object({
-  project: projectValue
+export const readInput: z.ZodObject<
+  {
+    view: z.ZodOptional<z.ZodEnum<{ board: "board"; list: "list" }>>;
+    sort: z.ZodOptional<z.ZodLiteral<"due">>;
+    present: z.ZodOptional<z.ZodBoolean>;
+    projectKey: z.ZodOptional<z.ZodString>;
+    project: z.ZodOptional<z.ZodString>;
+    assigned: z.ZodOptional<z.ZodLiteral<"me">>;
+    status: z.ZodOptional<
+      z.ZodEnum<{
+        open: "open";
+        doing: "doing";
+        blocked: "blocked";
+        done: "done";
+        dropped: "dropped";
+      }>
+    >;
+    q: z.ZodOptional<z.ZodString>;
+    card: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  view: z
+    .enum(["board", "list"])
     .optional()
     .describe(
-      "Only for a known project value. Never infer it from a title or channel. Omit to find a card across the Board.",
+      "The columns (board), or a list, which alone takes q, status and sort. The board when left out, unless one of those is given.",
     ),
-  status: z
-    .enum(["open", "doing", "blocked", "done"])
+  sort: z
+    .literal("due")
     .optional()
-    .describe("Only the cards in this column."),
+    .describe("List by earliest due date, undated cards last."),
+  present: z
+    .boolean()
+    .optional()
+    .describe(
+      "True when they ask to open, show, see, list, narrow, widen, sort or switch tasks ('show my tasks', 'the tasks for River Voices', 'only the blocked ones', 'as a board', 'due first', 'all of them again'): Studio then shows this selection on the Tasks page, or offers a link to it. The other fields are the whole selection: repeat every filter that stays, leave out one they drop. Then answer with the facts in a sentence, not a list, and say nothing about the page or view itself. Absent for a question about them, such as how many, which, who or when, to find a task to change, and with card.",
+    ),
+  projectKey: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Only as the open page gives it. Otherwise leave it out: it is not a project's name or id.",
+    ),
+  project: projectValue
+    .min(1)
+    .optional()
+    .describe(
+      "Only the tasks of this project, by the name they gave. Never infer it from a title or channel. Omit to find a card across the Board, and for all projects.",
+    ),
+  assigned: z
+    .literal("me")
+    .optional()
+    .describe("Only the cards assigned to the caller."),
+  status: z
+    .enum(["open", "doing", "blocked", "done", "dropped"])
+    .optional()
+    .describe(
+      "Only the cards that stand here. Without it, dropped cards are left out.",
+    ),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Only the cards holding these exact words, wherever they stand."),
   card: z
     .string()
     .optional()
     .describe("A card's id, to read its text and notes as well."),
 });
+const cardRef: z.ZodObject<Pick<typeof cardSchema.shape, "id" | "title">> =
+  cardSchema.pick({ id: true, title: true });
+
+/** Tasks and next steps are two lists here and one on the page. */
+const pageRow: z.ZodOptional<z.ZodNumber> = z
+  .number()
+  .int()
+  .positive()
+  .optional()
+  .describe(
+    "Which row of the page it is, tasks and next steps counted together: 1 is the first. On the board, in its own column.",
+  );
+/** A card as it is listed, with the version a change of it names. */
+const listedCardSchema: z.ZodObject<
+  { row: typeof pageRow } & (typeof cardSchema)["shape"] & {
+      revision: z.ZodString;
+    }
+> = z.object({ row: pageRow, ...cardSchema.shape, revision: z.string() });
+/** Work another entry waits for: that entry's own, so no card. */
+const listedStepSchema: z.ZodObject<{
+  row: typeof pageRow;
+  nextStep: z.ZodString;
+  entityType: z.ZodString;
+  entityId: z.ZodString;
+  title: z.ZodString;
+}> = z.object({
+  row: pageRow,
+  nextStep: z.string(),
+  entityType: z.string(),
+  entityId: z.string(),
+  title: z.string(),
+});
+
+const pageView: z.ZodObject<
+  { query: z.ZodRecord<z.ZodString, z.ZodString>; total: z.ZodNumber },
+  z.core.$strict
+> = z.strictObject({
+  query: z.record(z.string(), z.string()),
+  total: z.number().int().nonnegative(),
+});
 export const readOutput: z.ZodObject<{
-  cards: z.ZodArray<typeof cardSchema>;
+  pageView: z.ZodOptional<typeof pageView>;
+  total: z.ZodNumber;
+  cards: z.ZodArray<typeof listedCardSchema>;
+  nextSteps: z.ZodOptional<z.ZodArray<typeof listedStepSchema>>;
+  sameSourceDoneCardsWithNotes: z.ZodOptional<z.ZodArray<typeof cardRef>>;
   members: z.ZodArray<typeof memberSchema>;
   you: z.ZodOptional<z.ZodString>;
   open: z.ZodOptional<typeof openCardSchema>;
 }> = z.object({
-  cards: z.array(cardSchema),
+  total: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Matching tasks, including entry next steps, before display limits. Both lists can be previews.",
+    ),
+  pageView: pageView.optional(),
+  cards: z.array(listedCardSchema),
+  /** To do as well, but for the entry each belongs to: change it there. */
+  nextSteps: z.array(listedStepSchema).optional(),
+  sameSourceDoneCardsWithNotes: z.array(cardRef).optional(),
   /** Who a card can be assigned to: the brain's members. */
   members: z.array(memberSchema),
   /** The caller's own member id, when they are a member. */
@@ -426,7 +591,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "List Board action items (id, status, assignees, due date), assignable members and `you` (your member id). For moves and adding notes use the listed id and status directly without a second read. For details pass only `card` with the exact cards[].id. Read its own date, text, notes and revision from `open`. If a filter misses the card, list once without filters. Open each blocked card before prioritizing blocked work; never guess dependencies from titles.",
+    "List Board action items, which people also call tasks (id, status, assignees, due date, revision), assignable members and `you` (your member id). For moves, notes and updates use the listed id, status and revision directly without a second read. For details pass only `card` with the exact cards[].id. Read its own text, notes and wordsRevision from `open`. If a filter misses the card, list once without filters. Before prioritizing blocked work, open each blocker and relevant Done cards, especially those with `hasNotes`. A Done card's text describes the past task, not its current status. `nextSteps` are to do too, for the entries they name: change them there, never as cards.",
   permission: "trusted",
   input: readInput,
   output: readOutput,
@@ -467,6 +632,12 @@ export const noteAction: WorkspaceActionDefinition<
   typeof moveResultSchema
 > = workspaceActionOf(boardNote, { label: "Add a note" });
 
+export const rewordAction: WorkspaceActionDefinition<
+  "reword",
+  typeof rewordInput,
+  typeof moveResultSchema
+> = workspaceActionOf(boardReword, { label: "Edit text" });
+
 export const trackAction: WorkspaceActionDefinition<
   "track",
   typeof trackInput,
@@ -477,14 +648,14 @@ export const trackAction: WorkspaceActionDefinition<
   input: trackInput,
   output: moveResultSchema,
   agent: false,
-  label: "Track as action item",
+  label: "Track as a task",
 });
 
 export const createAction: WorkspaceActionDefinition<
   "create",
   typeof createInput,
   typeof moveResultSchema
-> = workspaceActionOf(boardCreate, { label: "New card" });
+> = workspaceActionOf(boardCreate, { label: "New task" });
 
 export const dropAction: WorkspaceActionDefinition<
   "drop",
@@ -531,11 +702,40 @@ export const takeAction: WorkspaceActionDefinition<
   output: moveResultSchema,
 });
 
+const planInput: z.ZodObject<{
+  id: z.ZodString;
+  project: z.ZodString;
+  revision: z.ZodString;
+  commitment: z.ZodBoolean;
+  dependsOn: z.ZodArray<z.ZodString>;
+  milestone: z.ZodString;
+}> = z.object({
+  id: z.string().min(1),
+  project: projectValue.min(1),
+  revision: z.string().min(1),
+  commitment: z.boolean(),
+  dependsOn: z.array(z.string().min(1).max(500)).max(50),
+  milestone: z.string().max(500),
+});
+export const planAction: WorkspaceActionDefinition<
+  "plan",
+  typeof planInput,
+  typeof moveResultSchema
+> = defineWorkspaceAction({
+  name: "plan",
+  label: "Plan my task",
+  permission: "trusted",
+  agent: false,
+  input: planInput,
+  output: moveResultSchema,
+});
 export type BoardAction =
+  | typeof planAction
   | typeof takeAction
   | typeof projectAction
   | StepAction
   | typeof dropAction
   | typeof noteAction
+  | typeof rewordAction
   | typeof trackAction
   | typeof createAction;

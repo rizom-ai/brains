@@ -152,12 +152,19 @@ export const conversationMessageSourceSchema: z.ZodObject<{
   channelId: z.ZodOptional<z.ZodString>;
   channelName: z.ZodOptional<z.ZodString>;
   threadId: z.ZodOptional<z.ZodString>;
+  fromTeam: z.ZodOptional<z.ZodBoolean>;
   metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
 }> = z.object({
   messageId: z.string().optional(),
   channelId: z.string().optional(),
   channelName: z.string().optional(),
   threadId: z.string().optional(),
+  /**
+   * Whether all of it is what the team said: anyone's words in a place only
+   * the team reads, and elsewhere those of people who are of the team by their
+   * own level. Absent when a guest said any of it, and when nobody looked.
+   */
+  fromTeam: z.boolean().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
@@ -309,6 +316,11 @@ export interface IConversationService {
   forgetMessages(request: ForgetMessagesRequest): Promise<number>;
   /** Trusted host maintenance; never an anonymous conversation action. */
   deleteExpiredGuestConversations(limit?: number): Promise<number>;
+
+  /** Internal retention check for stored attachment cards and links. */
+  mentionsArtifact?(id: string): Promise<boolean>;
+  /** Exclude new messages until release; null if referenced or not protected. */
+  reserveUnusedArtifact?(id: string): Promise<(() => void) | null>;
 
   // Search operations
   searchConversations(

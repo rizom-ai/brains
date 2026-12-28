@@ -63,6 +63,7 @@ export interface DocumentDescription {
   sourceMediaType?: string;
   attachmentType?: string;
   dedupKey?: string;
+  versionedRender?: boolean;
 }
 
 /** The staging half of the entity service. */

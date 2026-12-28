@@ -24,6 +24,7 @@ import {
   issuerFromRequest,
   listSharedCardSkills,
   permissionToVisibilityScope,
+  readAsPeerBrain,
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
 import {
@@ -69,7 +70,6 @@ import {
   type SearchAllowance,
 } from "./search-allowance";
 import { A2A_MAX_REQUEST_BYTES, readRequestText } from "./request-body";
-import packageJson from "../package.json";
 import { withHeaders } from "@brains/utils/http-response";
 import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
 
@@ -211,7 +211,6 @@ async function agentCardOf(
   return buildAgentCard({
     character: runtime.identity.get(),
     profile: runtime.identity.getProfile(),
-    version: packageJson.version,
     ...(runtime.domain ? { domain: runtime.domain } : {}),
     ...(config.organization ? { organization: config.organization } : {}),
     profileKind: runtime.profileKinds.getResolved(),
@@ -448,23 +447,21 @@ function createApp(
           );
         }
       }
-      const shared =
+      // Asked by another brain, so read as one: nothing a third shared.
+      const shared = await readAsPeerBrain(async () =>
         asked?.op === "search"
-          ? await searchEntries(
+          ? searchEntries(
               runtime.entityReads,
               caller.permissionLevel,
               asked,
               (entry) => runtime.pageUrlOf(entry),
             )
           : asked?.op === "list"
-            ? await listSharedEntities(
-                runtime.entityReads,
-                caller.permissionLevel,
-              )
+            ? listSharedEntities(runtime.entityReads, caller.permissionLevel)
             : asked?.op === "resolve"
               ? // Where a public entry is: for any caller, signed or not; a
                 // shared one's signed text for a trusted caller that asks.
-                await resolveEntry(
+                resolveEntry(
                   runtime.entityReads,
                   asked,
                   (entry) => runtime.pageUrlOf(entry),
@@ -473,12 +470,13 @@ function createApp(
                     sign: createStatementSigner(runtime),
                   },
                 )
-              : await readSharedEntity(
+              : readSharedEntity(
                   runtime.entityReads,
                   caller.permissionLevel,
                   asked,
                   createStatementSigner(runtime),
-                );
+                ),
+      );
       if (!shared) {
         return withCors(c.json({ error: "Not found" }, 404));
       }
@@ -522,6 +520,7 @@ function createApp(
           callerIsAnchor: caller.isAnchor,
           callerDomain: caller.callerDomain,
           publicAsks: state.publicAsks,
+          logger: runtime.logger,
         },
       );
 
@@ -548,6 +547,7 @@ function createApp(
       callerIsAnchor: caller.isAnchor,
       callerDomain: caller.callerDomain,
       publicAsks: state.publicAsks,
+      logger: runtime.logger,
     });
 
     return withCors(c.json(response));

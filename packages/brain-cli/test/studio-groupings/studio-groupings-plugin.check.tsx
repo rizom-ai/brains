@@ -439,7 +439,7 @@ test("production source creation refreshes a cached Note schema and supplies ope
         {
           key: "areas",
           field: "areas",
-          types: ["note", "post"],
+          types: ["review", "assignment", "milestone", "note", "post"],
           rules: { multiple: false },
         },
       ],

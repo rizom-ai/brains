@@ -5,11 +5,29 @@ import type { EntitySharingTarget } from "./auth-access";
 import type { BaseEntity } from "./base-entity";
 import type { ContentVisibility } from "./content-visibility";
 
-/** null means create only if absent; a token means replace that incarnation. */
+/** A conditional write may depend on other records still being the versions reviewed. */
+const reviewedReference: z.ZodType<{
+  entityType: string;
+  id: string;
+  revision: string;
+  created: number;
+}> = z.strictObject({
+  entityType: z.string().min(1),
+  id: z.string().min(1),
+  revision: z.string().min(1),
+  created: z.number().int(),
+});
+
+/** null means create only if absent. Revisions are content-based; a review
+ * can also pin the creation time to reject a delete and identical recreate. */
 export const entityWriteConditionSchema: z.ZodObject<{
   expectedRevision: z.ZodNullable<z.ZodString>;
+  expectedCreated: z.ZodOptional<z.ZodNumber>;
+  references: z.ZodOptional<z.ZodArray<typeof reviewedReference>>;
 }> = z.object({
   expectedRevision: z.string().min(1).nullable(),
+  expectedCreated: z.number().int().optional(),
+  references: z.array(reviewedReference).max(16).optional(),
 });
 
 export type EntityWriteCondition = z.output<typeof entityWriteConditionSchema>;
@@ -35,6 +53,8 @@ export interface EntityMutationEventContext {
   runId?: string;
   playbookStep?: string;
   toolCallId?: string;
+  /** What everyone who reads the conversation's answer may see. */
+  userPermissionLevel?: "admin" | "trusted" | "public";
   actor?: ActorRef;
   interfaceType?: string;
 }
@@ -57,10 +77,31 @@ export interface EntityJobOptions {
    * either way.
    */
   contentForm?: EntityContentForm | undefined;
+  /**
+   * The write settles the brains the entry was written from: its
+   * `fromBrains` is stored as it is, and none clears it. For a file's import
+   * and an owner's own decision; any other write only adds to what is stored.
+   */
+  statesFromBrains?: boolean;
+  /**
+   * Nothing that was read for this write can be in what it stores: it sets a
+   * link, a flag, a status or other bookkeeping, or writes text the brain
+   * ships. It then names no brain whose shared content was read around it. A
+   * write that stores text or values someone or a model made never says so.
+   */
+  carriesNoReadContent?: true;
+  /**
+   * The fields its type guards (`guardedFields`) that this write may set,
+   * its writer having settled who asks: the named ones, or `all` for an
+   * import of the record's own file. Any other is left as stored.
+   */
+  guardedFields?: readonly string[] | "all" | undefined;
 }
 
 /** Options for updating an existing entity. */
 export interface UpdateEntityOptions extends EntityJobOptions {
+  /** A generation handler is recording a failure, not an ordinary edit or publication. */
+  generationFailure?: true;
   /** An import replaced the record at this address, not an in-place edit. */
   replaceInstance?: boolean;
   /** Cancel before the atomic write boundary, not after a mutation commits. */

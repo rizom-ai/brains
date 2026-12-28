@@ -11,6 +11,7 @@ import {
   type OpportunityKind,
   type OpportunityStatus,
 } from "@brains/opportunity-pipeline";
+import { queryOffsetSchema } from "@brains/utils/query";
 import { z } from "@brains/utils/zod";
 
 export const OPPORTUNITY: typeof OPPORTUNITY_ENTITY_TYPE =
@@ -19,6 +20,12 @@ export const MAIL_ITEM = "mail-item";
 
 /** A section shows this many rows until asked for all. */
 export const SECTION_LIMIT = 8;
+/** A column of the board shows this many, the last changed first. */
+export const COLUMN_LIMIT = 25;
+/** The list names this many records that must be corrected. */
+export const FAULTY_LIMIT = 20;
+/** The list shows its records this many at a time. */
+export const PAGE_LIMIT = 50;
 /** The most records of one status the agenda reads. */
 export const STATUS_LIMIT = 500;
 /** Pass… offers this many themes, most used first. */
@@ -124,13 +131,12 @@ export const LENSES: readonly {
   },
 ];
 
-/** Which section shows all its rows, or the passed records. */
+/** Which section shows all its rows. */
 export const showSchema: z.ZodEnum<{
   next: "next";
   decide: "decide";
   waiting: "waiting";
-  passed: "passed";
-}> = z.enum(["next", "decide", "waiting", "passed"]);
+}> = z.enum(["next", "decide", "waiting"]);
 
 const toneSchema: z.ZodEnum<{ warn: "warn"; error: "error" }> = z.enum([
   "warn",
@@ -198,6 +204,19 @@ const rowSchema: z.ZodObject<{
 });
 export type AgendaRow = z.output<typeof rowSchema>;
 
+/** A record of any status, as the board and the list show it. */
+const listedSchema: z.ZodObject<
+  Omit<(typeof rowSchema)["shape"], "status"> & {
+    status: typeof opportunityStatusSchema;
+    reason: z.ZodOptional<z.ZodString>;
+  }
+> = rowSchema.extend({
+  status: opportunityStatusSchema,
+  /** Why it was passed. */
+  reason: z.string().optional(),
+});
+export type ListedRow = z.output<typeof listedSchema>;
+
 const sectionSchema: z.ZodObject<{
   total: z.ZodNumber;
   rows: z.ZodArray<typeof rowSchema>;
@@ -219,9 +238,17 @@ const factSchema: z.ZodObject<{
 const focusSchema: z.ZodObject<{
   id: z.ZodString;
   title: z.ZodString;
-  body: z.ZodOptional<z.ZodString>;
+  status: typeof opportunityStatusSchema;
+  text: z.ZodString;
+  wordsRevision: z.ZodString;
+  canStart: z.ZodOptional<z.ZodBoolean>;
+  projects: z.ZodOptional<z.ZodArray<typeof projectLink>>;
   suggestion: z.ZodOptional<
-    z.ZodObject<{ call: typeof suggestedCallSchema; reason: z.ZodString }>
+    z.ZodObject<{
+      call: typeof suggestedCallSchema;
+      reason: z.ZodString;
+      fit: z.ZodString;
+    }>
   >;
   facts: z.ZodArray<typeof factSchema>;
   linked: z.ZodArray<typeof linkSchema>;
@@ -230,11 +257,16 @@ const focusSchema: z.ZodObject<{
 }> = z.object({
   id: z.string(),
   title: z.string(),
-  /** Why it may fit: the prepared one, else the record's body. */
-  body: z.string().optional(),
-  /** The brain's prepared call and its reason. */
+  status: opportunityStatusSchema,
+  /** The record's own text. */
+  text: z.string(),
+  /** The version of its title and text alone. */
+  wordsRevision: z.string(),
+  canStart: z.boolean().optional(),
+  projects: z.array(projectLink).optional(),
+  /** The brain's prepared call, its reason and why it may fit. */
   suggestion: z
-    .object({ call: suggestedCallSchema, reason: z.string() })
+    .object({ call: suggestedCallSchema, reason: z.string(), fit: z.string() })
     .optional(),
   facts: z.array(factSchema),
   linked: z.array(linkSchema),
@@ -243,6 +275,31 @@ const focusSchema: z.ZodObject<{
   url: z.string().optional(),
 });
 export type Focus = z.output<typeof focusSchema>;
+
+/** The record asked for: as it stands, one the rules refuse, or gone. */
+const openSchema: z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{
+      state: z.ZodLiteral<"record">;
+      record: typeof focusSchema;
+    }>,
+    z.ZodObject<{
+      state: z.ZodLiteral<"unreadable">;
+      id: z.ZodString;
+      title: z.ZodString;
+    }>,
+    z.ZodObject<{ state: z.ZodLiteral<"gone"> }>,
+  ]
+> = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("record"), record: focusSchema }),
+  z.object({
+    state: z.literal("unreadable"),
+    id: z.string(),
+    title: z.string(),
+  }),
+  z.object({ state: z.literal("gone") }),
+]);
+export type Open = z.output<typeof openSchema>;
 
 /** Where the triage walk stands: on a record, past the last, or with nothing to walk. */
 const triageSchema: z.ZodDiscriminatedUnion<
@@ -279,19 +336,56 @@ const triageSchema: z.ZodDiscriminatedUnion<
 ]);
 export type Triage = z.output<typeof triageSchema>;
 
-const passedSchema: z.ZodObject<{
-  id: z.ZodString;
-  title: z.ZodString;
-  metadata: z.ZodArray<z.ZodString>;
-  reason: z.ZodString;
+/** The board's columns: every status that is still on its way. */
+export const BOARD_STATUSES: readonly OpenStatus[] = openStatusSchema.options;
+
+/** What the list is narrowed to, and in which order. */
+const listQuerySchema: z.ZodObject<{
+  q: z.ZodOptional<z.ZodString>;
+  status: z.ZodOptional<typeof opportunityStatusSchema>;
+  sort: z.ZodOptional<z.ZodLiteral<"due">>;
 }> = z.object({
-  id: z.string(),
-  title: z.string(),
-  metadata: z.array(z.string()),
-  reason: z.string(),
+  q: z.string().optional(),
+  status: opportunityStatusSchema.optional(),
+  sort: z.literal("due").optional(),
+});
+export type ListQuery = z.output<typeof listQuerySchema>;
+
+/** A record whose data break its rules, as a file changed by hand can. */
+const faultySchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString }> =
+  z.object({ id: z.string(), title: z.string() });
+export type Faulty = z.output<typeof faultySchema>;
+
+/** The board by column, or a page of the list; neither with the agenda. */
+const shownSchema: z.ZodObject<{
+  rows: z.ZodArray<typeof listedSchema>;
+  counts: z.ZodArray<z.ZodNumber>;
+  faulty: z.ZodArray<typeof faultySchema>;
+  list: z.ZodOptional<
+    z.ZodObject<
+      (typeof listQuerySchema)["shape"] & {
+        offset: z.ZodNumber;
+        total: z.ZodNumber;
+      }
+    >
+  >;
+}> = z.object({
+  rows: z.array(listedSchema),
+  /** How many each column holds, which may be more than it shows. */
+  counts: z.array(z.number()),
+  /** On the list's first page, those that must be corrected to be read. */
+  faulty: z.array(faultySchema),
+  list: listQuerySchema
+    .extend({ offset: z.number(), total: z.number() })
+    .optional(),
 });
 
+const projectFilter = z.string().min(1).max(160);
+const projectChoice: z.ZodObject<{ value: z.ZodString; label: z.ZodString }> =
+  z.object({ value: projectFilter, label: z.string() });
 export const dataSchema: z.ZodObject<{
+  project: z.ZodOptional<z.ZodString>;
+  projectChoices: z.ZodOptional<z.ZodArray<typeof projectChoice>>;
   today: z.ZodString;
   lens: z.ZodOptional<typeof lensSchema>;
   show: z.ZodOptional<typeof showSchema>;
@@ -309,7 +403,9 @@ export const dataSchema: z.ZodObject<{
   waiting: z.ZodObject<
     (typeof sectionSchema)["shape"] & { undated: z.ZodNumber }
   >;
-  passed: z.ZodArray<typeof passedSchema>;
+  shown: z.ZodOptional<typeof shownSchema>;
+  asked: z.ZodOptional<z.ZodString>;
+  open: z.ZodOptional<typeof openSchema>;
   triage: z.ZodOptional<typeof triageSchema>;
   overview: z.ZodObject<{
     counts: z.ZodArray<
@@ -332,6 +428,8 @@ export const dataSchema: z.ZodObject<{
   themes: z.ZodArray<z.ZodString>;
 }> = z.object({
   /** Today, the date sent a Submitted move offers. */
+  project: projectFilter.optional(),
+  projectChoices: z.array(projectChoice).optional(),
   today: z.string(),
   lens: lensSchema.optional(),
   show: showSchema.optional(),
@@ -343,7 +441,10 @@ export const dataSchema: z.ZodObject<{
     walkStart: z.string().optional(),
   }),
   waiting: sectionSchema.extend({ undated: z.number() }),
-  passed: z.array(passedSchema),
+  shown: shownSchema.optional(),
+  /** The id the page was asked to open, in the walk or by itself. */
+  asked: z.string().optional(),
+  open: openSchema.optional(),
   triage: triageSchema.optional(),
   overview: z.object({
     counts: z.array(
@@ -366,32 +467,126 @@ export const dataSchema: z.ZodObject<{
 });
 export type AgendaData = z.output<typeof dataSchema>;
 
-/** The lens, the section shown in full and the triage walk live in the URL. */
+/**
+ * How the page shows its records, the lens, the section shown in full, what
+ * the list is narrowed to, the open record and the triage walk live in the
+ * URL. `listAsked` reads those of the list.
+ */
 export const agendaQuerySchema: z.ZodObject<{
+  project: z.ZodOptional<z.ZodString>;
+  view: z.ZodOptional<z.ZodString>;
+  q: z.ZodOptional<z.ZodString>;
+  status: z.ZodOptional<z.ZodString>;
+  sort: z.ZodOptional<z.ZodString>;
+  offset: typeof queryOffsetSchema;
   lens: z.ZodOptional<z.ZodString>;
   show: z.ZodOptional<z.ZodString>;
+  opportunity: z.ZodOptional<z.ZodString>;
   triage: z.ZodOptional<z.ZodString>;
 }> = z.object({
+  project: projectFilter.optional(),
+  view: z.string().optional(),
+  q: z.string().optional(),
+  status: z.string().optional(),
+  sort: z.string().optional(),
+  offset: queryOffsetSchema,
   lens: z.string().optional(),
   show: z.string().optional(),
+  opportunity: z.string().optional(),
   triage: z.string().optional(),
 });
 
-export const readInput: z.ZodObject<{
-  lens: z.ZodOptional<typeof lensSchema>;
-  show: z.ZodOptional<
-    z.ZodEnum<{ next: "next"; decide: "decide"; waiting: "waiting" }>
-  >;
-}> = z.object({
+const wordsSchema: z.ZodString = z.string().trim().min(1).max(200);
+
+/**
+ * What the list is asked to show; nothing where the page is the agenda or the
+ * board. A filter it does not know is none.
+ */
+export function listAsked({
+  view,
+  q,
+  status,
+  sort,
+}: Pick<z.output<typeof agendaQuerySchema>, "view" | "q" | "status" | "sort">):
+  ListQuery | undefined {
+  if (view !== "list") return undefined;
+  const words = wordsSchema.safeParse(q).data;
+  const stands = opportunityStatusSchema.safeParse(status).data;
+  return {
+    ...(words ? { q: words } : {}),
+    ...(stands ? { status: stands } : {}),
+    ...(sort === "due" ? { sort } : {}),
+  };
+}
+
+const perspective: z.ZodEnum<{
+  agenda: "agenda";
+  list: "list";
+  board: "board";
+}> = z.enum(["agenda", "list", "board"]);
+const pageView: z.ZodObject<
+  { query: z.ZodRecord<z.ZodString, z.ZodString>; total: z.ZodNumber },
+  z.core.$strict
+> = z.strictObject({
+  query: z.record(z.string(), z.string()),
+  total: z.number().int().nonnegative(),
+});
+export const readInput: z.ZodObject<
+  {
+    view: z.ZodOptional<typeof perspective>;
+    project: z.ZodOptional<z.ZodString>;
+    sort: z.ZodOptional<z.ZodLiteral<"due">>;
+    present: z.ZodOptional<z.ZodBoolean>;
+    lens: z.ZodOptional<typeof lensSchema>;
+    show: z.ZodOptional<typeof showSchema>;
+    q: z.ZodOptional<z.ZodString>;
+    status: z.ZodOptional<typeof opportunityStatusSchema>;
+    opportunity: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  view: perspective
+    .optional()
+    .describe(
+      "The view they name: board has a column for each open status; list has every record, closed ones too, and is the only one with q, status and sort; agenda groups the open ones by what to do next. Without a name, the page's own view.",
+    ),
+  project: projectFilter
+    .optional()
+    .describe(
+      "Only the opportunities linked to this project. A name after 'only' is most likely one: give the name as they wrote it, not as q; an unknown one is refused with the names there are. Leave out for all projects. The rows do not name their project, so never infer it from a title.",
+    ),
+  sort: z.literal("due").optional().describe("Due first, list only."),
+  present: z
+    .boolean()
+    .optional()
+    .describe(
+      "True when they ask to open, show, see, list, narrow, widen, sort or switch opportunities ('show our opportunities', 'only River Voices', 'as a board', 'due first', 'all of them again'): Studio then shows this selection on the Opportunities page, or offers a link to it. The other fields are the whole selection: repeat every filter that stays, leave out one they drop. Then answer with the facts in a sentence, not a list, and say nothing about the page or view itself. Absent for a question about them, such as how many, which, who or when.",
+    ),
   lens: lensSchema
     .optional()
     .describe("Only investments, grants and calls, or partners and clients."),
-  show: z
-    .enum(["next", "decide", "waiting"])
+  show: showSchema
     .optional()
     .describe("The section to list in full; the others show their first rows."),
+  q: wordsSchema
+    .optional()
+    .describe(
+      "Words to find records of any status by, passed and lost included; they come in found.",
+    ),
+  status: opportunityStatusSchema
+    .optional()
+    .describe("List every record of this status, in found."),
+  opportunity: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Only before reword: a listed record's id (not its title), for its wordsRevision. Otherwise read a record with system_get.",
+    ),
 });
 export const readOutput: z.ZodObject<{
+  pageView: z.ZodOptional<typeof pageView>;
+  projectChoices: z.ZodOptional<z.ZodArray<typeof projectChoice>>;
   today: z.ZodString;
   actNow: z.ZodObject<{
     rows: z.ZodArray<typeof rowSchema>;
@@ -400,15 +595,25 @@ export const readOutput: z.ZodObject<{
   next: typeof sectionSchema;
   decide: typeof sectionSchema;
   waiting: typeof sectionSchema;
-  passed: z.ZodArray<typeof passedSchema>;
+  found: z.ZodOptional<
+    z.ZodObject<{ total: z.ZodNumber; rows: z.ZodArray<typeof listedSchema> }>
+  >;
+  open: z.ZodOptional<typeof focusSchema>;
   themes: z.ZodArray<z.ZodString>;
 }> = z.object({
+  pageView: pageView.optional(),
+  projectChoices: z.array(projectChoice).optional(),
   today: z.string(),
   actNow: z.object({ rows: z.array(rowSchema), late: z.boolean() }),
   next: sectionSchema,
   decide: sectionSchema,
   waiting: sectionSchema,
-  passed: z.array(passedSchema),
+  /** What the words and the status asked for leave, last changed first. */
+  found: z
+    .object({ total: z.number(), rows: z.array(listedSchema) })
+    .optional(),
+  /** The record asked for by id. */
+  open: focusSchema.optional(),
   /** The themes passed for before, most used first. */
   themes: z.array(z.string()),
 });

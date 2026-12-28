@@ -8,7 +8,12 @@ import {
   chatContinuityRequestSchema,
   renameChatSessionRequestSchema,
 } from "@brains/contracts/chat";
-import { renderEditorShellHtml, studioTypeHierarchy } from "@brains/studio";
+import { publicPagePolicy } from "@brains/utils/page-policy";
+import {
+  renderEditorShellHtml,
+  studioShellPolicy,
+  studioTypeHierarchy,
+} from "@brains/studio";
 import { FIXTURE_THEMES } from "./fixture-themes";
 import {
   type DashboardAppearanceView,
@@ -35,6 +40,7 @@ import {
   accountFixture,
   askMessages,
   cardMessages,
+  cardType,
   entities,
   entity,
   seriesEntities,
@@ -55,14 +61,18 @@ export interface FixtureServerState {
   /** Refine surfaces offer Refine on the fixture collection. */
   refining: boolean;
   /**
-   * Memory surfaces list the Memory page under Home. Every other surface
+   * Memory surfaces list the Memory page under Library. Every other surface
    * shows a brain without it, so the page's arrival moved no other baseline.
    */
   remembering: boolean;
+  /** The open entry was written from what another brain shared. */
+  fromOtherBrains: boolean;
   showProjects?: boolean;
   /** The last save of a System entity, to verify its exact payload. */
   lastSystemSave:
     { frontmatter?: Record<string, unknown>; body?: string } | undefined;
+  /** What a page tried that its Content-Security-Policy refused. */
+  policyViolations: string[];
 }
 
 export interface StudioAssets {
@@ -96,6 +106,17 @@ type FixtureRoute = (
   request: Request,
   url: URL,
 ) => Response | undefined | Promise<Response | undefined>;
+
+const POLICY_REPORT_PATH = "/policy-violation";
+const FIXTURE_NONCE = "fixture";
+
+/** The page under the policy the brain serves it with, refusals reported here. */
+function pageHeaders(policy: string): Record<string, string> {
+  return {
+    "content-type": "text/html",
+    "content-security-policy": `${policy}; report-uri ${POLICY_REPORT_PATH}`,
+  };
+}
 
 function json(value: unknown): Response {
   return Response.json(value);
@@ -136,6 +157,12 @@ export function createFixtureRoutes(
   const sessionTitleOverrides = new Map<string, string>();
   const pendingUploadResponses = new Set<() => void>();
   let retryImageUploadFailed = false;
+
+  const policyReport: FixtureRoute = async (request, url) => {
+    if (url.pathname !== POLICY_REPORT_PATH) return undefined;
+    state.policyViolations.push(await request.text());
+    return new Response(null, { status: 204 });
+  };
 
   const fixtureImage: FixtureRoute = (_request, url) =>
     url.pathname === "/fixture/verdigris.png"
@@ -239,15 +266,16 @@ export function createFixtureRoutes(
     url.pathname === "/dashboard"
       ? new Response(
           climateHtml(
-            renderDashboardPageHtml(
-              dashboardFixtureInput(
+            renderDashboardPageHtml({
+              ...dashboardFixtureInput(
                 url.searchParams.get("fixture-state"),
                 dashboardWidgetRendering,
               ),
-            ),
+              nonce: FIXTURE_NONCE,
+            }),
             request,
           ),
-          { headers: { "content-type": "text/html" } },
+          { headers: pageHeaders(publicPagePolicy(FIXTURE_NONCE)) },
         )
       : undefined;
 
@@ -366,6 +394,11 @@ export function createFixtureRoutes(
       ? json({ conversationId: "web-context-ask" })
       : undefined;
 
+  // As a brain without rooms answers.
+  const rooms: FixtureRoute = (_request, url) =>
+    url.pathname === "/studio/api/rooms"
+      ? Response.json({ rooms: [], people: [], teams: [], invitations: [] })
+      : undefined;
   const chatReaders: FixtureRoute = (_request, url) =>
     url.pathname === "/api/chat/sessions/sharing"
       ? json({
@@ -410,6 +443,7 @@ export function createFixtureRoutes(
             // Drafts save only where a flow saves (Ctrl+S), so captures do
             // not race a timer; the conflict flow turns it back on.
             renderEditorShellHtml({
+              nonce: FIXTURE_NONCE,
               assetPath: `/studio/assets/${studio.manifest.entrypoints.script}`,
               stylesheetPath: `/studio/assets/${studio.manifest.entrypoints.stylesheet}`,
               basePath: "/studio",
@@ -428,7 +462,7 @@ export function createFixtureRoutes(
             ),
             request,
           ),
-          { headers: { "content-type": "text/html" } },
+          { headers: pageHeaders(studioShellPolicy(FIXTURE_NONCE)) },
         )
       : undefined;
 
@@ -463,7 +497,9 @@ export function createFixtureRoutes(
             ),
             ...systemTypes,
           ]
-        : types
+        : state.showProjects
+          ? [...types, cardType]
+          : types
     ).map((item) => ({
       ...item,
       hierarchy: studioTypeHierarchy(item.entityType),
@@ -502,7 +538,15 @@ export function createFixtureRoutes(
           overview,
           administration,
           remembering: state.remembering,
-        }),
+        }).map((w) =>
+          state.showProjects && w["id"] === "action-board:board"
+            ? {
+                ...w,
+                lifecycle: context.board.lifecycle,
+                opens: context.board.opens,
+              }
+            : w,
+        ),
         ...(state.showProjects
           ? [
               {
@@ -527,7 +571,8 @@ export function createFixtureRoutes(
     url.pathname === "/studio/api/refine" && request.method === "POST"
       ? json({
           status: "confirm",
-          summary: "Generate one refined note? They will be removed.",
+          summary:
+            "Generate one refined note? The originals will be kept as history.",
           approval: { confirmed: true, confirmationToken: "fixture" },
         })
       : undefined;
@@ -541,7 +586,7 @@ export function createFixtureRoutes(
     ["directory-sync:sync", (): Promise<unknown> => context.syncView()],
     [
       "action-board:board",
-      (url): Promise<unknown> => context.board(workspaceQuery(url)),
+      (url): Promise<unknown> => context.board.load(workspaceQuery(url)),
     ],
     [
       "conversation-memory:memory",
@@ -700,7 +745,23 @@ export function createFixtureRoutes(
             },
       );
     if (!hierarchyRequest && url.searchParams.has("id"))
-      return json({ entity });
+      return json({
+        entity: {
+          ...entity,
+          ...(url.searchParams.get("id") === "archive-20" && {
+            id: "archive-20",
+            body: Array.from(
+              { length: 100 },
+              (_, index) =>
+                `## Section ${index + 1}\n\nA passage from the archive.`,
+            ).join("\n\n"),
+          }),
+          ...(state.fromOtherBrains && {
+            fromBrains: ["atlas.example"],
+            canClearFromBrains: true,
+          }),
+        },
+      });
     const offset = Number(url.searchParams.get("offset") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 25);
     const query = (url.searchParams.get("q") ?? "").toLowerCase();
@@ -847,6 +908,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
   const routes: readonly FixtureRoute[] = [
     (request, url): ReturnType<FixtureRoute> =>
       appRoutes.find((route) => route.path === url.pathname)?.handler(request),
+    policyReport,
     fixtureImage,
     appearance,
     dashboard,
@@ -856,6 +918,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
     busyChatStream,
     chatUploads,
     chatContextSessions,
+    rooms,
     chatReaders,
     chatMessages,
     studioShell,

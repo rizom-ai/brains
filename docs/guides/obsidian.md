@@ -136,6 +136,8 @@ Select words in a note and run **Comment on selection**, or choose it from the e
 
 **Show the comments on this note** opens the panel without a selection. It lists the note's threads in the order of their passages, and each passage is highlighted in the note. Click a highlight to see its thread, or the quoted words in a thread to select them in the note. Reply in the box under a thread; **Resolve** moves it under **Resolved**, where **Reopen** brings it back. **Remove** takes a thread away for everyone, after a second click; only the person who opened it or an admin can.
 
+When your brain suggests a comment from what people said in a conversation, it stands at the top of the panel under **Suggested from conversations**, with where it was said and each person's own words. Click the quoted words to see the passage in the note. **Add to comments** makes it a thread for everyone who can read the entry; **Dismiss** removes it. Until then only the people of that conversation see it.
+
 A comment stays with its words while the note is edited, here or anywhere else. When the words are gone, the thread says so: select the words it is about now and choose **Attach to the selected words**.
 
 A note has to be in your brain before it can be commented on; what you typed since the last sync does not need to go up first. Comments are not files, so they never appear in the vault.

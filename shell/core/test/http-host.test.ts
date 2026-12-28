@@ -9,6 +9,7 @@ import type {
   PluginCapabilities,
   WebRouteDefinition,
 } from "@brains/plugins";
+import type { AuthPrincipal } from "@brains/contracts";
 import type { StaticSiteOutput } from "@brains/plugins/internal/http-host";
 import { createMockAuthBackend } from "@brains/plugins/test";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
@@ -169,6 +170,59 @@ describe("the shell's HTTP host", () => {
     expect((await fetch(`http://127.0.0.1:${port}/health/live`)).status).toBe(
       200,
     );
+  });
+
+  it("shows the health figures to an admin's session or MCP token only", async () => {
+    shell = Shell.createFresh(config({ enabled: true }), dependencies);
+    await shell.initialize();
+    const principal = (
+      permissionLevel: "admin" | "trusted",
+    ): AuthPrincipal => ({
+      userId: `usr_${permissionLevel}`,
+      personId: `person_${permissionLevel}`,
+      displayName: permissionLevel,
+      role: permissionLevel,
+      status: "active",
+      permissionLevel,
+      isAnchor: false,
+    });
+    shell.getAuthRegistry().bindBackend(
+      createMockAuthBackend({
+        resolveSession: async (request) => {
+          const cookie = request.headers.get("cookie");
+          return cookie === "admin" || cookie === "trusted"
+            ? principal(cookie)
+            : undefined;
+        },
+        resolveBearerGrant: async (request) =>
+          request.headers.get("authorization")?.startsWith("Bearer ")
+            ? {
+                principal: principal("admin"),
+                token: {
+                  subject: "usr_admin",
+                  issuer: "https://brain.example.test",
+                  audience: undefined,
+                  claims: {},
+                  scope:
+                    request.headers.get("authorization")?.slice(7).split(" ") ??
+                    [],
+                },
+              }
+            : undefined,
+      }),
+    );
+
+    const shows = async (headers: Record<string, string>): Promise<boolean> => {
+      const response = await fetch(`http://127.0.0.1:${port}/health/ready`, {
+        headers: { Host: "brain.example.test", ...headers },
+      });
+      return (await response.text()).includes("resources");
+    };
+    expect(await shows({})).toBe(false);
+    expect(await shows({ Cookie: "admin" })).toBe(true);
+    expect(await shows({ Cookie: "trusted" })).toBe(false);
+    expect(await shows({ Authorization: "Bearer mcp" })).toBe(true);
+    expect(await shows({ Authorization: "Bearer other" })).toBe(false);
   });
 
   it.each([

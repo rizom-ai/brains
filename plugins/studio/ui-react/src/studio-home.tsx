@@ -6,14 +6,21 @@ import { useAppFetch } from "@brains/app-ui-react";
 import type * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  useEffect,
+  useState,
   useSyncExternalStore,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
 } from "react";
 import { STUDIO_CHAT_ROUTE_PATH } from "../../src/chat-workspace";
-import { studioCollectionPath, studioEntityPath } from "../../src/studio-paths";
-import { ApiError } from "./api";
+import { draftKey, unfinishedWork, type DraftLocation } from "./draft-store";
+import {
+  studioCreatePath,
+  studioCollectionPath,
+  studioEntityPath,
+} from "../../src/studio-paths";
+import { ApiError, type EntityDetail, type EntityTypeInfo } from "./api";
 import { studioKeys } from "./queries";
 import { getStudioRouterBasePath } from "./studio-router";
 import type { StudioHome, StudioHomeAttention } from "../../src/home-contract";
@@ -31,7 +38,12 @@ import { StudioStatus } from "./studio-status";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { usePhoneLayout } from "./use-phone-layout";
 import { useNoteDrafts } from "./studio-note-drafts";
-import { errorMessage, formatUpdated } from "./ui-utils";
+import {
+  entityTitle,
+  errorMessage,
+  formatUpdated,
+  studioPrincipalId,
+} from "./ui-utils";
 
 /** How often Home asks again while it stays open. */
 const HOME_REFRESH_MS = 15_000;
@@ -40,6 +52,7 @@ const CONVERSATION_LIMIT = 2;
 
 export interface StudioHomeProps {
   role: AuthAccountRole;
+  types?: readonly EntityTypeInfo[];
   /** They may not make a note public. */
   noPublicNotes?: boolean | undefined;
   /** Opens a Studio path in place. */
@@ -156,12 +169,121 @@ function NeedsYou(props: {
   );
 }
 
+/** Recovery is browser-only. Recheck the saved entry before showing its
+ * title; opening a link still goes through normal Restore and review. */
+function Unfinished(
+  props: Pick<StudioHomeProps, "types" | "onNavigate"> & { owner: string },
+): ReactElement | null {
+  const api = useStudioApi();
+  const { owner, types } = props;
+  const [items, setItems] = useState<
+    (DraftLocation & { title: string; href: string })[]
+  >([]);
+  useEffect(() => {
+    if (!types) return;
+    let revision = 0;
+    const refresh = async (): Promise<void> => {
+      const request = ++revision;
+      let locations: DraftLocation[];
+      try {
+        locations = unfinishedWork(window.localStorage, owner, Date.now());
+      } catch {
+        setItems([]);
+        return;
+      }
+      const base = getStudioRouterBasePath();
+      const candidates = locations
+        .flatMap((location) => {
+          const type = types.find((t) => t.entityType === location.entityType);
+          const access = type?.capabilities;
+          return type &&
+            access?.canRead &&
+            (location.id ? access.canUpdate : access.canCreate)
+            ? [{ location, type }]
+            : [];
+        })
+        .slice(0, 4);
+      const rows = await Promise.all(
+        candidates.map(async ({ location, type }) => {
+          const { entityType, id } = location;
+          if (!id)
+            return {
+              ...location,
+              title: `New ${type.singularLabel}`,
+              href: studioCreatePath(base, entityType),
+            };
+          let entry: EntityDetail;
+          try {
+            entry = await api.fetchEntity(entityType, id);
+          } catch {
+            // Never reveal a local title if read access can't be confirmed.
+            // Leave the recovery copy untouched for the next visit.
+            return null;
+          }
+          if (
+            entry.id !== id ||
+            entry.entityType !== entityType ||
+            entry.frozen ||
+            entry.superseded
+          )
+            return null;
+          return {
+            ...location,
+            title: entityTitle(entry),
+            href: studioEntityPath(base, entityType, id),
+          };
+        }),
+      );
+      if (request === revision) setItems(rows.filter((row) => row !== null));
+    };
+    const changed = (event: StorageEvent): void => {
+      if (!event.key || event.key.startsWith(draftKey(owner, "")))
+        void refresh();
+    };
+    void refresh();
+    window.addEventListener("storage", changed);
+    window.addEventListener("focus", refresh);
+    return (): void => {
+      revision++;
+      window.removeEventListener("storage", changed);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [api, owner, types]);
+  if (!items.length) return null;
+  return (
+    <section aria-labelledby="home-unfinished" style={{ marginBottom: 28 }}>
+      <h2 id="home-unfinished" className={cx(styles.bandHead)}>
+        Resume unfinished work
+      </h2>
+      {items.map((item) => (
+        <HomeLink
+          key={item.href}
+          href={item.href}
+          onNavigate={props.onNavigate}
+          className={cx(styles.card)}
+        >
+          <span className={cx(styles.cardMeta)}>
+            <span className={cx(styles.draftBadge)}>Unsaved</span>
+            {`This browser, ${formatUpdated(new Date(item.savedAt).toISOString())}`}
+          </span>
+          <p className={cx(styles.cardTitle)}>{item.title}</p>
+        </HomeLink>
+      ))}
+    </section>
+  );
+}
+
 function Continue(props: {
   drafts: StudioHome["drafts"];
   conversations: readonly ChatSession[];
+  unavailable: boolean;
   onNavigate: (href: string) => void;
 }): ReactElement | null {
-  if (props.drafts.length === 0 && props.conversations.length === 0)
+  if (
+    !props.unavailable &&
+    props.drafts.length === 0 &&
+    props.conversations.length === 0
+  )
     return null;
   return (
     <section aria-labelledby="home-continue">
@@ -182,6 +304,14 @@ function Continue(props: {
           <p className={cx(styles.cardTitle)}>{draft.title}</p>
         </HomeLink>
       ))}
+      {props.unavailable && (
+        <StudioStatus>
+          {props.conversations.length
+            ? "Showing earlier conversations. "
+            : "Conversations unavailable. "}
+          Trying again shortly.
+        </StudioStatus>
+      )}
       {props.conversations.map((session) => (
         <HomeLink
           key={session.id}
@@ -433,10 +563,20 @@ function Composer(props: {
  * The person's latest conversations, read from Chat's sessions route. The
  * Chat client stays in Chat's own lazy chunk, so Home asks the route itself.
  */
-function useConversations(apiPath: string | undefined): readonly ChatSession[] {
+function useConversations(apiPath: string | undefined): {
+  conversations: readonly ChatSession[];
+  unavailable: boolean;
+} {
   const appFetch = useAppFetch();
-  const { data } = useQuery({
-    queryKey: ["studio", "home", "conversations", apiPath ?? ""],
+  const { data, isError } = useQuery({
+    queryKey: [
+      "studio",
+      "home",
+      "conversations",
+      apiPath ?? "",
+      studioPrincipalId(),
+    ],
+    retry: false,
     queryFn: async () => {
       // Loaded with Chat, so the Chat contracts stay out of the first bundle.
       const { chatSessionsResponseSchema } =
@@ -445,15 +585,21 @@ function useConversations(apiPath: string | undefined): readonly ChatSession[] {
       const response = await (appFetch ?? fetch)(
         `${base}/sessions?limit=${CONVERSATION_LIMIT}`,
       );
-      if (!response.ok) return [];
-      return chatSessionsResponseSchema
-        .parse(await response.json())
-        .sessions.slice(0, CONVERSATION_LIMIT);
+      // Query retains the last successful read on transport or server failure.
+      // A denied read, login redirect or invalid response must clear old titles.
+      if (response.status >= 500) throw new Error("Conversations unavailable");
+      if (!response.ok || response.redirected) return null;
+      const parsed = chatSessionsResponseSchema.safeParse(
+        await response.json().catch(() => null),
+      );
+      return parsed.success
+        ? parsed.data.sessions.slice(0, CONVERSATION_LIMIT)
+        : null;
     },
     enabled: apiPath !== undefined,
     refetchInterval: HOME_REFRESH_MS,
   });
-  return data ?? [];
+  return { conversations: data ?? [], unavailable: isError || data === null };
 }
 
 /**
@@ -467,7 +613,8 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
     queryFn: () => api.fetchHome(),
     refetchInterval: HOME_REFRESH_MS,
   });
-  const conversations = useConversations(props.chatApiPath);
+  const { conversations, unavailable } = useConversations(props.chatApiPath);
+  const owner = studioPrincipalId();
   if (!data) {
     return (
       <main className={cx(styles.page)}>
@@ -504,9 +651,18 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
       <div className={cx(styles.columns)}>
         <NeedsYou items={data.needsYou} onNavigate={props.onNavigate} />
         <div>
+          {owner && props.types && (
+            <Unfinished
+              key={owner}
+              owner={owner}
+              types={props.types}
+              onNavigate={props.onNavigate}
+            />
+          )}
           <Continue
             drafts={data.drafts}
             conversations={conversations}
+            unavailable={unavailable}
             onNavigate={props.onNavigate}
           />
           <div style={{ marginTop: 28 }}>
@@ -517,7 +673,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
           </div>
         </div>
       </div>
-      <footer role="status" className={cx(styles.status)}>
+      <div role="status" className={cx(styles.status)}>
         <span
           aria-hidden="true"
           className={cx(styles.statusDot, statusStyle[data.status.tone])}
@@ -530,7 +686,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
         >
           {data.status.history.label}
         </HomeLink>
-      </footer>
+      </div>
     </main>
   );
 }

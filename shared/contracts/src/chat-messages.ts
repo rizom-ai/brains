@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import { studioPageQuerySchema } from "./studio-page-context";
 import {
   chatIdSchema,
   chatRelativeUrlSchema,
@@ -108,15 +109,49 @@ export const chatMessageSchema: z.ZodObject<{
 export type ChatMessage = z.output<typeof chatMessageSchema>;
 export type ChatMessageRole = ChatMessage["role"];
 
+/**
+ * The entry a question is about is open in an editor, which takes what the
+ * answer changes. `unsaved` is what the person wrote there and has not saved.
+ */
+export const chatEditingSchema: Strict<{
+  unsaved: z.ZodOptional<z.ZodString>;
+}> = z.strictObject({ unsaved: z.string().max(1_000_000).optional() });
+
+export type ChatEditing = z.output<typeof chatEditingSchema>;
+
+/**
+ * The page a question is about, as it stands: its filters. Without it, as in
+ * Chat itself, the question is about the whole page.
+ */
+export const chatViewingSchema: Strict<{
+  pageVersion: z.ZodOptional<z.ZodString>;
+  page: z.ZodOptional<z.ZodString>;
+  query: typeof studioPageQuerySchema;
+}> = z.strictObject({
+  page: z.string().min(1).max(200).optional(),
+  /** What they had on screen, for "the first one" and the like. */
+  pageVersion: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  query: studioPageQuerySchema,
+});
+
+export type ChatViewing = z.output<typeof chatViewingSchema>;
+
 export const chatMessageRequestSchema: Strict<{
   id: z.ZodOptional<z.ZodString>;
   messages: z.ZodArray<typeof chatMessageSchema>;
   trigger: z.ZodOptional<z.ZodString>;
+  editing: z.ZodOptional<typeof chatEditingSchema>;
+  viewing: z.ZodOptional<typeof chatViewingSchema>;
 }> = z
   .object({
     id: chatIdSchema.optional(),
     messages: z.array(chatMessageSchema).min(1).max(200),
     trigger: z.string().trim().min(1).max(64).optional(),
+    editing: chatEditingSchema.optional(),
+    viewing: chatViewingSchema.optional(),
   })
   .strict();
 

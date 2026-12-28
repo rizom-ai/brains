@@ -9,7 +9,7 @@ import type {
   UploadSaveHandlerRegistration,
 } from "./entity-create-types";
 import type { EntityGrouping } from "./entity-grouping";
-import type { EntityTypeConfig } from "./entity-type-config";
+import type { EntityTypeConfig, FreezeRegistry } from "./entity-type-config";
 import type { GroupingProjectionTarget } from "./grouping-projection-state";
 
 export type UnknownEntitySchema = EntitySchema<unknown>;
@@ -124,7 +124,7 @@ export interface IEntitiesNamespace {
 /**
  * Entity Registry interface for managing entity types and their schemas/adapters
  */
-export interface EntityRegistry {
+export interface EntityRegistry extends FreezeRegistry {
   registerEntityType<
     TEntity extends BaseEntity<TMetadata>,
     TMetadata extends Record<string, unknown> = Record<string, unknown>,

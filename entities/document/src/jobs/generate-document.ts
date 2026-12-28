@@ -1,6 +1,8 @@
 import { defineJobContract, type PublishMediaData } from "@brains/contracts";
 import {
   documentMetadataSchema,
+  normalizeDocumentId,
+  retirableRender,
   stageDocumentEntity,
   type DocumentMetadata,
   type StagedDocumentEntity,
@@ -20,9 +22,7 @@ import {
 } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import { parseMarkdown } from "@brains/utils/markdown";
-import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
-import { sha256Hex } from "@brains/utils/hash";
 
 type DocumentDefinition = EntityDefinition<
   "document",
@@ -33,8 +33,6 @@ type DocumentEntities = EntityJobHandleContext<unknown>["entities"];
 const DEFAULT_MAX_BYTES = 25 * 1024 * 1024;
 const DEFAULT_MAX_PAGE_COUNT = 20;
 const DEFAULT_TIMEOUT_MS = 60_000;
-const DOCUMENT_ID_MAX_LENGTH = 80;
-const DOCUMENT_ID_HASH_LENGTH = 10;
 
 const documentGenerationJobSchemaShape: {
   renderUrl: z.ZodOptional<z.ZodURL>;
@@ -46,6 +44,7 @@ const documentGenerationJobSchemaShape: {
   filename: z.ZodOptional<z.ZodString>;
   dedupKey: z.ZodOptional<z.ZodString>;
   replace: z.ZodOptional<z.ZodBoolean>;
+  versionedRender: z.ZodOptional<z.ZodBoolean>;
   visibility: z.ZodOptional<
     z.ZodEnum<{ public: "public"; shared: "shared"; restricted: "restricted" }>
   >;
@@ -68,6 +67,8 @@ const documentGenerationJobSchemaShape: {
   filename: z.string().min(1).optional(),
   dedupKey: z.string().min(1).optional(),
   replace: z.boolean().optional(),
+  // The attachment route allocates its version's id before enqueueing.
+  versionedRender: z.boolean().optional(),
   // Who may read the document; the type's default when a request names none.
   visibility: z.enum(["public", "shared", "restricted"]).optional(),
   pageCount: z.number().int().min(0).optional(),
@@ -279,6 +280,12 @@ async function attachDocumentToTarget(
     runtime.anyEntities.getEntityReadForm(entityType) === "document"
       ? parseMarkdown(target.content).frontmatter
       : {};
+  // Never rewrite the attachment list of a post that has already gone out.
+  if (
+    header["status"] === "published" ||
+    target.metadata["status"] === "published"
+  )
+    return;
   const listed: unknown = header["documents"] ?? target.metadata["documents"];
   const existingDocuments = Array.isArray(listed)
     ? listed.filter(isDocumentReference)
@@ -366,6 +373,40 @@ async function failPendingDocument(
   });
 }
 
+/** Only renderer-allocated versions compete. A named file, such as a book's
+ * permanent EPUB, is kept in place by a different contract. The store checks
+ * both revisions and all inbound references again at the point of deletion. */
+async function retireEarlierRenders(
+  runtime: EntityRuntime,
+  document: DocumentDefinition,
+  documentId: string,
+  data: DocumentGenerationJobData,
+): Promise<void> {
+  const replacement = await runtime.assets.getStored(document, documentId);
+  if (
+    !replacement?.content ||
+    replacement.metadata.status !== "draft" ||
+    replacement.metadata.superseded ||
+    !replacement.metadata.versionedRender ||
+    !isSameSourceAttachment(replacement.metadata, data)
+  )
+    return;
+  const records = await runtime.packageEntities.list(document);
+  for (const previous of records) {
+    const { metadata } = previous;
+    if (
+      previous.id === documentId ||
+      !previous.content ||
+      previous.visibility !== replacement.visibility ||
+      Date.parse(previous.created) >= Date.parse(replacement.created) ||
+      !retirableRender(previous.id, metadata) ||
+      !isSameSourceAttachment(metadata, data)
+    )
+      continue;
+    await runtime.retireAsset(previous, replacement);
+  }
+}
+
 /**
  * `document:generate`: a PDF rendered from a URL or resolved from a source
  * attachment, stored as a document, reused when one with the same source
@@ -401,6 +442,8 @@ export function generateDocumentJob(
       const documentId = getDocumentId(data, dedupKey);
       const hasRequestedDocumentIdentity =
         data.documentId !== undefined || data.filename !== undefined;
+      const versionedRender =
+        data.versionedRender ?? !hasRequestedDocumentIdentity;
       if (data.replace !== true) {
         const existing = await findDocumentByDedupKey(
           runtime,
@@ -490,6 +533,7 @@ export function generateDocumentJob(
             sourceEntityId: data.sourceEntityId,
             attachmentType: data.attachmentType,
             dedupKey,
+            ...(versionedRender && { versionedRender }),
           },
         );
         await saveStagedDocument(
@@ -515,6 +559,17 @@ export function generateDocumentJob(
           message: "PDF document generation complete",
         });
 
+        // Cleanup is a follow-up, never a reason to mark a good file failed.
+        if (versionedRender) {
+          try {
+            await retireEarlierRenders(runtime, document(), documentId, data);
+          } catch (error) {
+            runtime.logger.warn("Could not retire earlier renders", {
+              documentId,
+              error: getErrorMessage(error),
+            });
+          }
+        }
         return { success: true, documentId, reused: false };
       } catch (error) {
         const errorMessage = getErrorMessage(error);
@@ -558,22 +613,6 @@ export function getDocumentId(
       ? `${base}-${Date.now()}`
       : base;
   return normalizeDocumentId(idBase);
-}
-
-function normalizeDocumentId(base: string): string {
-  const slug =
-    slugify(base.replace(/[/:]+/g, " ")) || `document-${shortHash(base)}`;
-  if (slug.length <= DOCUMENT_ID_MAX_LENGTH) return slug;
-
-  const suffix = `-${shortHash(base)}`;
-  const prefix = slug
-    .slice(0, DOCUMENT_ID_MAX_LENGTH - suffix.length)
-    .replace(/-+$/g, "");
-  return `${prefix}${suffix}`;
-}
-
-function shortHash(value: string): string {
-  return sha256Hex(value).slice(0, DOCUMENT_ID_HASH_LENGTH);
 }
 
 function isDocumentReference(value: unknown): value is { id: string } {

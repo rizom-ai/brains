@@ -26,15 +26,26 @@ it("marks superseded decisions and insights as overturned but not active ones", 
   );
 });
 
-it("takes the next step from the nearest in-play opportunity, not a watched, submitted or unrelated record", () => {
-  const brief = row("p", "project", { nextStep: "Review the brief" });
+it("shows the project's own next step, whatever its opportunities say", () => {
+  const brief = row("p", "project", { nextStep: " Review the brief " });
+  const fund = row("fund", "opportunity", {
+    status: "in",
+    deadline: "2027-01-01",
+    nextStep: "Draft budget",
+  });
+  expect(projectNextStep(brief, [fund])).toEqual({ step: "Review the brief" });
+  expect(projectNextStep(brief, [])).toEqual({ step: "Review the brief" });
+});
+
+it("borrows a missing next step from the nearest in-play opportunity and names it, not from a watched, submitted or unrelated record", () => {
+  const brief = row("p", "project", { nextStep: " " });
   const due = { deadline: "2027-01-01", nextStep: "Ignore" };
   const inactive = [
     row("watch", "opportunity", { ...due, status: "watch" }),
     row("sent", "opportunity", { ...due, status: "submitted" }),
     row("note", "note", { ...due, status: "in" }),
   ];
-  expect(projectNextStep(brief, inactive)).toBe("Review the brief");
+  expect(projectNextStep(brief, inactive)).toBeUndefined();
   const members = [
     ...inactive,
     row("later", "opportunity", {
@@ -49,11 +60,26 @@ it("takes the next step from the nearest in-play opportunity, not a watched, sub
       nextStep: "Draft budget",
     }),
   ];
-  expect(projectNextStep(brief, members)).toBe("Draft budget");
-  expect(projectNextStep(brief, [...members].reverse())).toBe("Draft budget");
+  for (const rows of [members, [...members].reverse()]) {
+    const next = projectNextStep(brief, rows);
+    expect(next?.step).toBe("Draft budget");
+    expect(next?.from?.id).toBe("first");
+  }
   expect(
     projectNextStep(brief, [row("empty", "opportunity", { status: "in" })]),
-  ).toBe("Review the brief");
+  ).toBeUndefined();
+});
+
+it("offers no card to take that names someone without an account", () => {
+  const progress = projectProgress([
+    row("named", "action-item", {
+      status: "open",
+      assignedTo: [{ name: "Jan" }],
+    }),
+    row("free", "action-item", { status: "open", assignedTo: [] }),
+  ]);
+  expect(progress.take.map(({ id }) => id)).toEqual(["free"]);
+  expect(progress.todo.map(({ id }) => id)).toEqual(["named", "free"]);
 });
 
 it("counts admitted cards beyond a page once and uses the exact saved value, never the title", async () => {
@@ -95,8 +121,10 @@ it("counts admitted cards beyond a page once and uses the exact saved value, nev
   expect(calls).toEqual([0, 100, 200]);
   const counts = projectProgress(members);
   expect(counts.take).toHaveLength(205);
-  expect(counts.todo.map((c) => c.id)).toEqual(["owned"]);
-  expect(counts.doing.map((c) => c.id)).toEqual(["doing", "blocked"]);
+  expect(counts.todo).toHaveLength(206);
+  expect(counts.todo.at(-1)?.id).toBe("owned");
+  expect(counts.doing.map((c) => c.id)).toEqual(["doing"]);
+  expect(counts.blocked.map((c) => c.id)).toEqual(["blocked"]);
   expect(counts.done).toHaveLength(1);
 });
 

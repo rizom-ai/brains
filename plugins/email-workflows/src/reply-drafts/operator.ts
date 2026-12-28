@@ -246,6 +246,7 @@ export class EmailReplyDraftOperator {
           metadata: frontmatter,
           updated: sentAt,
         },
+        options: { carriesNoReadContent: true },
       });
       return {
         text: parsed.replyText,

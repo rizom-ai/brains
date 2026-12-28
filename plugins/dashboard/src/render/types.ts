@@ -81,6 +81,8 @@ export interface PublishedWork {
 }
 
 export interface DashboardRenderInput {
+  /** Marks the page's inline scripts as its own, for its Content-Security-Policy. */
+  nonce?: string;
   title: string;
   baseUrl: string | undefined;
   widgets: Record<string, RenderableWidgetData>;
@@ -96,7 +98,9 @@ export interface DashboardRenderInput {
   askEnabled?: boolean;
   character: CharacterInput;
   profile: ProfileInput;
-  appInfo: AppInfo;
+  appInfo: Omit<AppInfo, "version" | "uptime">;
+  /** What only an admin sees of the running brain. */
+  runtime?: Pick<AppInfo, "version" | "uptime">;
   artwork?: DashboardArtwork;
   authAccess?: DashboardAuthAccess;
   /** Unset when the brain's readiness could not be read. */

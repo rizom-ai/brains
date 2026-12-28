@@ -24,8 +24,9 @@ export const projectFields: z.ZodObject<{
 }> = z.object({
   title: z.string().trim().min(1).max(160),
   goal: z.string().trim().min(1).max(2000),
-  // Who carries the project, and who asked to. Neither is a save's to set:
-  // a member asks and an admin decides, through Studio's carrier actions.
+  // Who carries the project, and who asked to. Neither is a save's to set,
+  // whoever writes (`guardedFields` below): a member asks and an admin
+  // decides, through Studio's carrier actions.
   carrier: z
     .array(z.string().regex(/^user:.+$/))
     .max(1)
@@ -47,6 +48,12 @@ export const projectFields: z.ZodObject<{
   phase: z.enum(["planned", "active", "completed", "archived"]),
 });
 
+/** What only the carrier actions, and an admin's new brief, may write. */
+export const PROJECT_CARRIER_FIELDS: readonly ["carrier", "carrierRequest"] = [
+  "carrier",
+  "carrierRequest",
+];
+
 /** The entity primary key enforces uniqueness without a visibility-blind lookup. */
 export function projectId(binding: {
   grouping: string;
@@ -65,6 +72,7 @@ export const projectEntity: EntityDefinition<"project", typeof projectFields> =
       classification: "system",
       metadata: projectFields,
       config: {
+        guardedFields: [...PROJECT_CARRIER_FIELDS],
         projectionSource: false,
         embeddable: false,
         actionPolicy: {

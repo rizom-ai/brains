@@ -8,6 +8,7 @@ import {
   type AgentContextRequest,
   type AgentResponse,
   type EntityContentForm,
+  type ReplyDraftRequest,
   type SourceCitation,
 } from "@brains/contracts";
 import type { EntityLinks } from "./entity-citation";
@@ -70,6 +71,7 @@ export const brainCallOptionsSchema: z.ZodObject<{
   displayName: z.ZodOptional<z.ZodString>;
   agentContextInstructions: z.ZodOptional<z.ZodString>;
   userText: z.ZodOptional<z.ZodString>;
+  precedingMessage: z.ZodOptional<z.ZodString>;
   disableTools: z.ZodOptional<z.ZodBoolean>;
   enableCreateUpload: z.ZodOptional<z.ZodBoolean>;
   enableCreateTransform: z.ZodOptional<z.ZodBoolean>;
@@ -94,6 +96,8 @@ export const brainCallOptionsSchema: z.ZodObject<{
   agentContextInstructions: z.string().optional(),
   /** The original turn, without model-facing reminders or attachments. */
   userText: z.string().optional(),
+  /** What the assistant said just before it, when this turn may read that. */
+  precedingMessage: z.string().optional(),
   disableTools: z.boolean().optional(),
   enableCreateUpload: z.boolean().optional(),
   enableCreateTransform: z.boolean().optional(),
@@ -225,6 +229,12 @@ export interface AgentConfig {
   agentContextProvider?: (
     request: AgentContextRequest,
   ) => Promise<AgentContextItem[]>;
+  /**
+   * Optional check of a reply before it is saved or shown: what the person
+   * asked for and the draft leaves out. Never asked about a guest turn or a
+   * reply that awaits an approval. When it fails, the draft is sent.
+   */
+  replyDraftCheck?: (request: ReplyDraftRequest) => Promise<string | undefined>;
   /** Optional resolver for prior uploads stored in conversation metadata. */
   uploadAttachmentResolver?: UploadAttachmentResolver;
   /**
@@ -286,6 +296,16 @@ import type {
 /**
  * Agent service interface
  */
+/**
+ * What the agent service hands its caller in this process. Beside the answer
+ * it says why a turn or an approved action failed, for operator tools such as
+ * the evaluations. The published response has no such field, and interfaces
+ * get only that one, so the cause is never shown, sent or stored.
+ */
+export interface AgentTurnResponse extends AgentResponse {
+  failureCause?: string;
+}
+
 export interface IAgentService {
   /** Guest turns can run: the search index they read is ready. */
   readonly guestReady?: boolean;
@@ -300,7 +320,7 @@ export interface IAgentService {
     conversationId: string,
     context?: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse>;
+  ): Promise<AgentTurnResponse>;
 
   /**
    * Confirm a pending approval-gated action
@@ -314,7 +334,7 @@ export interface IAgentService {
     approvalId: string,
     context: ChatContext,
     signal?: AbortSignal,
-  ): Promise<AgentResponse>;
+  ): Promise<AgentTurnResponse>;
 
   /** Stop active turns and release conversation actors. */
   shutdown?(): Promise<void>;

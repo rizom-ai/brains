@@ -1,4 +1,8 @@
 import {
+  createStudioCleanupWorkspace,
+  STUDIO_CLEANUP_WORKSPACE_ID,
+} from "./cleanup-workspace";
+import {
   createStudioCapacityWorkspace,
   STUDIO_CAPACITY_WORKSPACE_ID,
 } from "./capacity-workspace";
@@ -7,10 +11,13 @@ import {
   STUDIO_INTERACTION_ID,
   consoleJumpDestinationsContract,
   studioEntryContextContract,
+  studioPageContextContract,
+  commentOpenThreadsContract,
   studioApprovalRequested,
 } from "@brains/contracts";
 import { StudioPush } from "./studio-push";
 import { createSharedChat } from "./shared-chat";
+import { ChangeFeed } from "./change-feed";
 import type { SharedChatHandler } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import { studioEntryContext } from "./entry-context";
@@ -18,6 +25,10 @@ import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   studioOverviewContributionRegisterContract,
   studioOverviewContributionUnregisterContract,
+  type EntityChangePayload,
+  entityCreatedChannel,
+  entityDeletedChannel,
+  entityUpdatedChannel,
   serviceRuntime,
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
@@ -41,6 +52,18 @@ import { createEditorRoutes } from "./editor-routes";
 import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
+import { projectFacts } from "./project-monitor-source";
+import { projectReview, reviewProject } from "./project-review";
+import {
+  PageOrders,
+  pageVersion,
+  pageOrder,
+  movedSince,
+} from "./page-reference";
+import { studioLibraryContextContract } from "@brains/contracts";
+import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
+import { LibraryReader } from "./library-context-read";
+import { LibraryContexts } from "./library-context";
 import { RoomVault } from "./room-vault";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
@@ -52,6 +75,11 @@ import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
 import { projectEntity } from "./entity/project";
+import {
+  reviewEntity,
+  assignmentEntity,
+  milestoneEntity,
+} from "./entity/team-work";
 import { ProjectCarrierInboxSource } from "./project-carrier";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { postOriginSchema } from "./post-draft";
@@ -160,13 +188,17 @@ function entityBacklink(entityType: string, entityId: string): string {
 
 /** What Studio holds once set up, which its editor routes are built from. */
 interface StudioState {
+  readonly changes: ChangeFeed;
   readonly assignments: RoomAssignments;
   readonly roomPreferences: RoomPreferences | undefined;
   readonly roomPlan: RoomPlan | undefined;
+  readonly reviewVault: RoomVault | undefined;
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
+  readonly libraryReader: LibraryReader | undefined;
   readonly workspaceRegistry: StudioWorkspaceRegistry;
+  readonly pageOrders: PageOrders;
   /** The activity feed and the re-homed widgets Home and History read. */
   readonly overviewRegistry: StudioOverviewRegistry;
   /** The grouping definitions as last read; none until every plugin registered. */
@@ -185,7 +217,13 @@ const studioService = defineServicePlugin(
   {
     id: "studio",
     config: studioPluginConfigSchema,
-    entities: [groupingDefinitionsEntity, projectEntity],
+    entities: [
+      groupingDefinitionsEntity,
+      projectEntity,
+      reviewEntity,
+      assignmentEntity,
+      milestoneEntity,
+    ],
     setup: (slot): StudioState => {
       const runtime = serviceRuntime(slot);
       const context = studioContextOf(
@@ -196,6 +234,16 @@ const studioService = defineServicePlugin(
         }),
       );
       const { routePath } = slot.config;
+      const reviewSealer = runtime.sealer("studio-project-review");
+      const reviewVault = reviewSealer
+        ? new RoomVault(
+            slot.runtimeState({
+              namespace: "project-review",
+              schema: z.string(),
+            }),
+            reviewSealer,
+          )
+        : undefined;
       const roomSealer = runtime.sealer("studio-room-continuity");
       const vault = roomSealer
         ? new RoomVault(
@@ -208,12 +256,24 @@ const studioService = defineServicePlugin(
         : undefined;
       const assignments = new RoomAssignments(vault);
       const roomPreferences = vault ? new RoomPreferences(vault) : undefined;
-      const roomPlan = vault ? new RoomPlan(vault) : undefined;
-      if (roomPlan && !runtime.executionOnly)
-        slot.lifecycle.onCleanup(roomPlan.start(runtime, context, assignments));
+      const roomPlan = vault
+        ? new RoomPlan(vault, (principal, id) =>
+            projectFacts(
+              context,
+              () =>
+                definitionSource?.getEffectiveSnapshot() ?? {
+                  groupings: {},
+                  issues: [],
+                  excludedTypes: [],
+                },
+              principal,
+              id,
+            ),
+          )
+        : undefined;
       if (vault && !runtime.executionOnly) {
         const sweep = (): void => {
-          void vault
+          void assignments
             .sweep()
             .catch(() =>
               runtime.logger.warn("Room assignment expiry unavailable"),
@@ -243,16 +303,24 @@ const studioService = defineServicePlugin(
           : undefined;
       if (push && !runtime.executionOnly) {
         runtime.answer(studioApprovalRequested, async ({ request, sender }) => {
-          if (sender === "web-chat") await push.approval(request.userId);
+          if (sender === "web-chat")
+            await push.remind(request.userId, "approval");
         });
         push.listen(runtime);
         slot.lifecycle.onCleanup(() => push.stop());
       }
+      if (roomPlan && !runtime.executionOnly)
+        slot.lifecycle.onCleanup(
+          roomPlan.start(runtime, context, assignments, async (userId) =>
+            push?.remind(userId, "assignment"),
+          ),
+        );
       const entityDisplay = (): StudioEntityDisplayMap | undefined =>
         slot.config.entityDisplay ?? parseEntityDisplay(context.entityDisplay);
       // The shell keeps the brain's workspaces, Studio or not; Studio serves
       // them at its URLs and keeps its own ids to itself.
       const workspaceRegistry = runtime.workspaceRegistry();
+      const pageOrders = new PageOrders();
       workspaceRegistry.mountHost({
         pluginId: "studio",
         workspaceUrl: (id, section) =>
@@ -269,6 +337,7 @@ const studioService = defineServicePlugin(
           STUDIO_OVERVIEW_WORKSPACE_ID,
           STUDIO_HISTORY_WORKSPACE_ID,
           STUDIO_CAPACITY_WORKSPACE_ID,
+          STUDIO_CLEANUP_WORKSPACE_ID,
         ],
       });
       // The feed outlives a restart: kept in runtime state, a day at a time.
@@ -373,11 +442,31 @@ const studioService = defineServicePlugin(
       workspaceRegistry.register(createStudioHomeWorkspace(homeSources));
       workspaceRegistry.register(createStudioHistoryWorkspace(homeSources));
       workspaceRegistry.register(createStudioCapacityWorkspace(context));
+      workspaceRegistry.register(createStudioCleanupWorkspace());
       registerStudioOverviewActivity(
         context,
         runtime.listen,
         overviewRegistry,
         entityDisplay,
+      );
+      // Raised by whichever process wrote; heard here, where pages are served.
+      const changes = new ChangeFeed();
+      const told = ({
+        payload: { entityType, entityId },
+      }: {
+        payload: EntityChangePayload;
+      }): void => changes.tell({ entityType, entityId });
+      runtime.listen(entityCreatedChannel, told, { mode: "observe" });
+      runtime.listen(entityUpdatedChannel, told, { mode: "observe" });
+      runtime.listen(
+        entityDeletedChannel,
+        ({ payload: { entityType, entityId, entity } }) =>
+          changes.tell({
+            entityType,
+            entityId,
+            deletedAt: entity?.visibility ?? "restricted",
+          }),
+        { mode: "observe" },
       );
       runtime.answer(
         consoleJumpDestinationsContract,
@@ -396,9 +485,125 @@ const studioService = defineServicePlugin(
         studioEntryContext(
           context,
           request,
-          entityDisplay()?.[request.entityType]?.label,
+          {
+            label: entityDisplay()?.[request.entityType]?.label,
+            hasPage: workspaceRegistry.hasPageFor(request.entityType),
+          },
+          async (entry) => {
+            const answer = await runtime.messaging.request(
+              commentOpenThreadsContract,
+              entry,
+            );
+            return answer.status === "answered" ? answer.data.threads : [];
+          },
         ),
       );
+      const selectionSealer = runtime.sealer("studio-library-context");
+      const libraryReader = selectionSealer
+        ? new LibraryReader(
+            new LibraryContexts(
+              new RoomVault(
+                slot.runtimeState({
+                  namespace: "library-context",
+                  schema: z.string(),
+                }),
+                selectionSealer,
+              ),
+            ),
+            context,
+            workspaceRegistry,
+            () =>
+              definitionSource?.getEffectiveSnapshot() ?? {
+                groupings: {},
+                issues: [],
+                excludedTypes: [],
+              },
+          )
+        : undefined;
+      runtime.answer(studioLibraryContextContract, async ({ request }) => {
+        if (!libraryReader) return null;
+        const owner = (await runtime.auth()?.listUsers())?.find(
+          (user) =>
+            user.userId === request.userId &&
+            user.personId === request.personId,
+        );
+        if (!owner) return null;
+        return (
+          (await libraryReader.current(owner, request.id))?.summary ?? null
+        );
+      });
+      // Chat beside a page asks what the brain reads for it.
+      runtime.answer(studioPageContextContract, async ({ request }) => {
+        const reading = workspaceRegistry.readingOf(
+          request.page,
+          request.level,
+          request.query,
+        );
+        const owner = request.beside;
+        if (owner) {
+          const workspace = workspaceRegistry.get(request.page);
+          if (
+            !reading ||
+            !workspace ||
+            workspace.ask?.presentTool !== reading.tool
+          )
+            return null;
+          const user = (await runtime.auth()?.listUsers())?.find(
+            (u) => u.userId === owner.userId && u.personId === owner.personId,
+          );
+          if (
+            user?.status !== "active" ||
+            user.permissionLevel !== request.level ||
+            request.level === "public"
+          )
+            return null;
+          const actor = {
+            interfaceType: "studio" as const,
+            userId: user.userId,
+            displayName: user.displayName,
+            userPermissionLevel: request.level,
+            visibilityScope: permissionToVisibilityScope(request.level),
+            isAnchor: user.isAnchor,
+            actor: {
+              kind: "user" as const,
+              userId: user.userId,
+              ...(user.canonicalId && { canonicalId: user.canonicalId }),
+            },
+          };
+          // The tool name alone cannot prove that a project is still readable.
+          // Check the provider again, without copying rows into the conversation.
+          if (!(await workspace.accessHandler(actor))) return null;
+          if (
+            request.query["projectScope"] !== undefined &&
+            !workspace.opens?.projectBoard
+          )
+            return null;
+          const data = await workspace
+            .dataProvider(actor, request.query)
+            .catch(() => null);
+          if (!data || workspaceRegistry.get(request.page) !== workspace)
+            return null;
+          const seen = pageOrders.seen(request.seen);
+          if (seen)
+            return {
+              ...reading,
+              pageVersion: request.seen,
+              order: seen,
+              ...(movedSince(seen, data) && { moved: true }),
+            };
+          return {
+            ...reading,
+            pageVersion: pageVersion(
+              actor.userId,
+              request.page,
+              request.query,
+              data,
+            ),
+            order: pageOrder(data),
+          };
+        }
+        return reading ?? null;
+      });
       runtime.answer(
         studioOverviewContributionRegisterContract,
         async ({ request }) => {
@@ -430,6 +635,7 @@ const studioService = defineServicePlugin(
             href: studioCreatePath(routePath, "note"),
             state: createStudioCreatePrefillState({
               title: item.title,
+              visibility: "restricted",
               source: inboxSource(
                 entityBacklink(
                   item.entityRef.entityType,
@@ -461,13 +667,17 @@ const studioService = defineServicePlugin(
       });
 
       return {
+        changes,
         context,
         push,
         sharedChat,
+        libraryReader,
         assignments,
         roomPreferences,
         roomPlan,
+        reviewVault,
         workspaceRegistry,
+        pageOrders,
         overviewRegistry,
         entityDisplay,
         // Read paths offer built-in groups, such as series, beside the authored.
@@ -482,6 +692,17 @@ const studioService = defineServicePlugin(
   },
   {
     operations: (context) => [
+      projectReview.bind(context, ({ caller, input, signal }) =>
+        reviewProject(
+          context.state.context,
+          context.state.groupingDefinitions,
+          context.config.routePath,
+          caller,
+          input,
+          signal,
+          context.state.reviewVault,
+        ),
+      ),
       connectionSetup.bind(context, async ({ input }) =>
         connectionSetupLink(
           context.state.context,
@@ -504,7 +725,9 @@ export function createStudioPackage(): ServicePackageDefinition<
         routePath: config.routePath,
         defaultNoteVisibility: config.defaultNoteVisibility,
         getContext: () => state.context,
+        changes: state.changes,
         sharedChat: state.sharedChat,
+        libraryReader: state.libraryReader,
         assignments: state.assignments,
         roomPreferences: state.roomPreferences,
         roomPlan: state.roomPlan,
@@ -516,6 +739,7 @@ export function createStudioPackage(): ServicePackageDefinition<
           Promise.resolve(undefined),
         getEntityDisplay: state.entityDisplay,
         workspaceRegistry: state.workspaceRegistry,
+        pageOrders: state.pageOrders,
         getGroupingDefinitions: state.groupingDefinitions,
         recordAuditEvent: async (event) => {
           await state.context.auth()?.recordAuditEvent(event);

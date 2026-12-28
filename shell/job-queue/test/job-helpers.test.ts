@@ -5,6 +5,7 @@ import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { HandlerRegistry } from "../src/handler-registry";
 import { createEnqueueJobFn, createHasJobFn } from "../src/job-helpers";
+import { JobContextInputSchema } from "../src/schema/types";
 import type { IJobQueueService, JobHandler } from "../src/types";
 import type { JobEnqueuer } from "../src/job-helpers";
 
@@ -85,6 +86,55 @@ describe("createEnqueueJobFn", () => {
     expect(
       expectDefined(enqueue.mock.calls[1]?.[0].options).metadata,
     ).not.toHaveProperty("interfaceId");
+  });
+
+  it("keeps who could read along when the job was asked for, as the call says it", async () => {
+    const enqueue = mock(
+      async (_request: Parameters<IJobQueueService["enqueue"]>[0]) => "job-1",
+    );
+    const enqueueJob = createEnqueueJobFn(
+      { enqueue } satisfies JobEnqueuer,
+      "site-content",
+      true,
+    );
+    const call = {
+      interfaceType: "matrix",
+      channelId: "matrix:room",
+      actor: { kind: "user" as const, userId: "usr_mira" },
+    };
+    const metadataOf = (index: number): unknown =>
+      JobContextInputSchema.parse(
+        expectDefined(enqueue.mock.calls[index]?.[0].options).metadata,
+      ).readers;
+
+    await enqueueJob({
+      type: "generate",
+      data: {},
+      toolContext: {
+        ...call,
+        readers: { kind: "place", permissionLevel: "trusted", groupId: "grp" },
+      },
+    });
+    expect(metadataOf(0)).toEqual({
+      kind: "place",
+      permissionLevel: "trusted",
+      groupId: "grp",
+    });
+
+    // What a package passes beside the call cannot open it to more people.
+    await enqueueJob({
+      type: "generate",
+      data: {},
+      toolContext: call,
+      options: {
+        source: "site-content",
+        metadata: {
+          operationType: "content_operations",
+          readers: { kind: "place", permissionLevel: "public" },
+        },
+      },
+    });
+    expect(metadataOf(1)).toBeUndefined();
   });
 
   it("routes the caller's progress token, and keeps an explicit one when the context has none", async () => {

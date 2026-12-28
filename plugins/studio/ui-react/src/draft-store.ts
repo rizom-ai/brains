@@ -13,17 +13,25 @@ const storedDraftSchema: z.ZodObject<{
   versions: z.ZodOptional<
     z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodUnknown>>
   >;
+  inboxId: z.ZodOptional<z.ZodString>;
   baseContentHash: z.ZodOptional<z.ZodString>;
   baseVersionHashes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   needsReview: z.ZodOptional<z.ZodBoolean>;
+  writtenFrom: z.ZodOptional<z.ZodArray<z.ZodString>>;
   savedAt: z.ZodNumber;
 }> = z.object({
   draft: z.record(z.string(), z.unknown()),
   body: z.string(),
   versions: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+  inboxId: z
+    .string()
+    .regex(/^inbox-[a-f0-9-]{36}$/)
+    .optional(),
   baseContentHash: z.string().optional(),
   baseVersionHashes: z.record(z.string(), z.string()).optional(),
   needsReview: z.boolean().optional(),
+  /** The brains whose answers were put into it. */
+  writtenFrom: z.array(z.string()).optional(),
   savedAt: z.number(),
 });
 
@@ -76,6 +84,40 @@ export function recoverDraft(
 
 export function forgetDraft(storage: Storage, key: string): void {
   storage.removeItem(key);
+}
+
+export interface DraftLocation {
+  entityType: string;
+  id: string | null;
+  savedAt: number;
+}
+
+/** Return locations only. Home must not display text (even titles) from
+ * local storage, or look up entries belonging to a different account. */
+export function unfinishedWork(
+  storage: Storage,
+  principalId: string,
+  now: number,
+): DraftLocation[] {
+  const prefix = draftKey(principalId, "");
+  const locations: DraftLocation[] = [];
+  // Snapshot keys before recoverDraft prunes expired or malformed records.
+  const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
+  for (const key of keys) {
+    if (!key?.startsWith(prefix)) continue;
+    const match = /^([\w-]+):(.+)$/.exec(key.slice(prefix.length));
+    const entityType = match?.[1];
+    const id = match?.[2];
+    if (!entityType || !id || id === "." || id === "..") continue;
+    const saved = recoverDraft(storage, key, now);
+    if (saved && saved.savedAt <= now)
+      locations.push({
+        entityType,
+        id: id === "create" ? null : id,
+        savedAt: saved.savedAt,
+      });
+  }
+  return locations.sort((a, b) => b.savedAt - a.savedAt);
 }
 
 /** Forget every draft one person kept in this browser, as at logout. */

@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { Logger } from "@brains/utils/logger";
 import type { EntityDB } from "./db";
 import type { EntityData } from "./entity-data";
@@ -14,6 +14,8 @@ import type { EmbeddingIndexCoordinator } from "./embedding-index-coordinator";
 import { internalFullScope } from "./internal-scope";
 import type { ProjectionStore } from "./projection-store";
 import { entities } from "./schema/entities";
+import { assertNotFrozen } from "./current-entities";
+import { canRemoveStub } from "./generation-retention";
 import type {
   BaseEntity,
   DeleteEntityRequest,
@@ -27,8 +29,81 @@ interface EntityDeletePlan extends DeleteEntityRequest {
   prior: BaseEntity | undefined;
 }
 
+/** Check inside the delete transaction, across all visibility levels, without
+ * returning the referring records. A literal mention in markdown, a URL or
+ * metadata is enough to keep a file. False positives cost only storage. */
+async function canRetire(
+  db: Pick<EntityDB, "select">,
+  { entityType, id, options }: EntityDeletePlan,
+): Promise<boolean> {
+  const guard = options?.retireIfUnused;
+  if (!guard) return true;
+  const pair = await db
+    .select()
+    .from(entities)
+    .where(
+      and(
+        eq(entities.entityType, entityType),
+        inArray(entities.id, [id, guard.replacementId]),
+      ),
+    );
+  const prior = pair.find((row) => row.id === id);
+  const next = pair.find((row) => row.id === guard.replacementId);
+  if (
+    !prior ||
+    !next ||
+    prior.sharingKey !== null ||
+    prior.groups?.length ||
+    prior.visibility !== next.visibility ||
+    prior.created >= next.created ||
+    (guard.created !== undefined && guard.created !== prior.created) ||
+    (guard.replacementCreated !== undefined &&
+      guard.replacementCreated !== next.created) ||
+    entityRevision(prior) !== guard.expectedRevision ||
+    entityRevision(next) !== guard.replacementRevision
+  )
+    return false;
+
+  return unreferenced(db, entityType, id);
+}
+
+export function artifactMention(
+  entityType: string,
+  id: string,
+): ReturnType<typeof and> {
+  const names = [...new Set([id, encodeURIComponent(id)])];
+  return and(
+    or(ne(entities.entityType, entityType), ne(entities.id, id)),
+    or(
+      ...names.flatMap((value) => [
+        sql`instr(${entities.content}, ${value}) > 0`,
+        sql`instr(${entities.metadata}, ${value}) > 0`,
+      ]),
+    ),
+  );
+}
+
+export async function unreferenced(
+  db: Pick<EntityDB, "select">,
+  entityType: string,
+  id: string,
+): Promise<boolean> {
+  const [mention] = await db
+    .select({ id: entities.id })
+    .from(entities)
+    .where(artifactMention(entityType, id))
+    .limit(1);
+  return !mention;
+}
+
+export type ReserveUnusedArtifact = (
+  id: string,
+) => Promise<(() => void) | null>;
+
 export interface EntityDeletionDeps {
   db: EntityDB;
+  reserveChatArtifact: ReserveUnusedArtifact | undefined;
+  reserveJobArtifact: ReserveUnusedArtifact | undefined;
   entityRegistry: EntityRegistry;
   entitySerializer: EntitySerializer;
   entityQueries: EntityQueries;
@@ -48,6 +123,8 @@ export interface EntityDeletionDeps {
  */
 export class EntityDeletion {
   private readonly db: EntityDB;
+  private readonly reserveChatArtifact: ReserveUnusedArtifact | undefined;
+  private readonly reserveJobArtifact: ReserveUnusedArtifact | undefined;
   private readonly entityRegistry: EntityRegistry;
   private readonly entitySerializer: EntitySerializer;
   private readonly entityQueries: EntityQueries;
@@ -61,6 +138,8 @@ export class EntityDeletion {
 
   constructor(deps: EntityDeletionDeps) {
     this.db = deps.db;
+    this.reserveChatArtifact = deps.reserveChatArtifact;
+    this.reserveJobArtifact = deps.reserveJobArtifact;
     this.entityRegistry = deps.entityRegistry;
     this.entitySerializer = deps.entitySerializer;
     this.entityQueries = deps.entityQueries;
@@ -102,7 +181,13 @@ export class EntityDeletion {
   public async deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
     const plans: EntityDeletePlan[] = [];
     await this.planDeletes(request, plans);
-    if (!plans.length || !(await this.commitDelete(plans))) return false;
+    // Cleanup must never cascade through other records.
+    const cleanup =
+      request.options?.retireIfUnused !== undefined ||
+      request.options?.expiredStub !== undefined ||
+      request.options?.reviewedStub !== undefined;
+    if (!plans.length || (cleanup && plans.length !== 1)) return false;
+    if (!(await this.commitDelete(plans, cleanup))) return false;
 
     for (const { entityType, id } of plans)
       this.embeddingIndex.cancelRetry(entityType, id);
@@ -165,7 +250,10 @@ export class EntityDeletion {
    * version. A new dependent or a changed row rolls the whole cascade back. */
   private async commitDelete(
     plans: readonly EntityDeletePlan[],
+    cleanup: boolean,
   ): Promise<boolean> {
+    let releaseChat: (() => void) | null | undefined;
+    let releaseJobs: (() => void) | null | undefined;
     try {
       await this.projectionStore.withDirtyInputs(
         plans.map(({ entityType, id, stored }) =>
@@ -177,6 +265,21 @@ export class EntityDeletion {
         async (transaction) => {
           for (const plan of plans) {
             const { entityType, id, stored, options } = plan;
+            if (
+              (options?.expiredStub !== undefined ||
+                options?.reviewedStub !== undefined) &&
+              (!plan.prior ||
+                stored.frozen ||
+                !(await canRemoveStub(transaction, entityType, id, options)) ||
+                !(await unreferenced(transaction, entityType, id)))
+            )
+              throw new StaleEntityUpdateError();
+            await assertNotFrozen(transaction, this.entityRegistry, plan);
+            if (
+              options?.retireIfUnused &&
+              !(await canRetire(transaction, plan))
+            )
+              throw new StaleEntityUpdateError();
             // Children were scheduled before their parents, so anything
             // still here was not part of the admitted deletion.
             if (
@@ -184,6 +287,15 @@ export class EntityDeletion {
                 .length > 0
             )
               throw new StaleEntityUpdateError();
+            // Acquire late, in one order: entity → chat → jobs. The final
+            // checks must hold through COMMIT, not just this callback, but
+            // post-commit subscribers must be free to enqueue work.
+            if (cleanup) {
+              releaseChat = await this.reserveChatArtifact?.(id);
+              if (!releaseChat) throw new StaleEntityUpdateError();
+              releaseJobs = await this.reserveJobArtifact?.(id);
+              if (!releaseJobs) throw new StaleEntityUpdateError();
+            }
             const result = await transaction
               .delete(entities)
               .where(
@@ -210,6 +322,12 @@ export class EntityDeletion {
         count: plans.length,
       });
       return false;
+    } finally {
+      try {
+        releaseJobs?.();
+      } finally {
+        releaseChat?.();
+      }
     }
     return true;
   }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { JOB_CHANNELS } from "@brains/contracts";
 import { MessageBus } from "@brains/messaging-service";
-import { OperationContext } from "@brains/operation-context";
+import { OperationContext, trackPeerContent } from "@brains/operation-context";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { BatchJobManager } from "../src/batch-job-manager";
@@ -82,6 +82,7 @@ describe("the completion of a job an event handler enqueued", () => {
       type: "test:message-added",
       payload: {},
       sender: "test",
+      broadcast: true,
     });
     const [jobId] = enqueued;
     if (!jobId) throw new Error("No job was enqueued");
@@ -94,6 +95,32 @@ describe("the completion of a job an event handler enqueued", () => {
     await monitor.emitJobCompletion(jobId);
 
     expect(completed).toEqual([jobId]);
+  });
+
+  it("carries what the turn that queued it read of other brains, never an event's", async () => {
+    const queued = await trackPeerContent(
+      () =>
+        service.enqueue({
+          type: "shell:embedding",
+          data: { id: "note-1" },
+          options: {
+            source: "test",
+            metadata: { operationType: "data_processing" },
+          },
+        }),
+      ["third.example"],
+    );
+    expect((await service.getStatus(queued))?.metadata.fromBrains).toEqual([
+      "third.example",
+    ]);
+
+    const heard = await trackPeerContent(
+      () => enqueueOnEvent(false),
+      ["third.example"],
+    );
+    expect(
+      (await service.getStatus(heard))?.metadata.fromBrains,
+    ).toBeUndefined();
   });
 
   it("is withheld otherwise, as a step of the event's operation", async () => {

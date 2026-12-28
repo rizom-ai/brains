@@ -1,4 +1,5 @@
 import type { AuthMutationContext } from "@brains/contracts";
+import type { AuthorizationCodePersistence } from "./auth-code-store";
 import type { AuthAuditStore } from "./audit-store";
 import { auditActor } from "./mutation-context";
 import type { RefreshTokenPersistence } from "./refresh-token-store";
@@ -16,6 +17,9 @@ export interface AuthUserManagementServiceOptions {
   audit: AuthAuditStore;
   sessions: Pick<AuthSessionPersistence, "revokeSessionsForSubject">;
   refreshTokens: Pick<RefreshTokenPersistence, "revokeTokensForSubject">;
+  authCodes: Pick<AuthorizationCodePersistence, "revokeCodesForSubject">;
+  /** Ends what they started with another brain and have not finished. */
+  endPendingBrainSignIns(userId: string): void;
   consumeTargetedSetupTokensForUser(userId: string): Promise<number>;
   onUserDeleted?(userId: string): void;
 }
@@ -31,6 +35,11 @@ export class AuthUserManagementService {
     RefreshTokenPersistence,
     "revokeTokensForSubject"
   >;
+  private readonly authCodes: Pick<
+    AuthorizationCodePersistence,
+    "revokeCodesForSubject"
+  >;
+  private readonly endPendingBrainSignIns: (userId: string) => void;
   private readonly consumeTargetedSetupTokensForUser: (
     userId: string,
   ) => Promise<number>;
@@ -41,6 +50,8 @@ export class AuthUserManagementService {
     this.audit = options.audit;
     this.sessions = options.sessions;
     this.refreshTokens = options.refreshTokens;
+    this.authCodes = options.authCodes;
+    this.endPendingBrainSignIns = options.endPendingBrainSignIns;
     this.consumeTargetedSetupTokensForUser =
       options.consumeTargetedSetupTokensForUser;
     this.onUserDeleted = options.onUserDeleted;
@@ -129,10 +140,12 @@ export class AuthUserManagementService {
     userId: string,
     context: AuthMutationContext = {},
   ): Promise<{ sessions: number; refreshTokens: number }> {
-    const [sessions, refreshTokens] = await Promise.all([
-      this.sessions.revokeSessionsForSubject(userId),
-      this.refreshTokens.revokeTokensForSubject(userId),
-    ]);
+    this.endPendingBrainSignIns(userId);
+    const sessions = await this.sessions.revokeSessionsForSubject(userId);
+    // Codes before tokens: a code still there could give a token after.
+    await this.authCodes.revokeCodesForSubject(userId);
+    const refreshTokens =
+      await this.refreshTokens.revokeTokensForSubject(userId);
     if (context.actorUserId) {
       await this.audit.append({
         ...auditActor(context),

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { Window } from "happy-dom";
+import type { Window } from "happy-dom";
 import { installGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { storyRuntimeScript } from "../../src/story/runtime";
+import { pageWindow } from "../page-window";
 
 // The shipped script runs on its own in the page, so it is tested by running
 // it: any name it borrows from the module it was written in fails here.
@@ -72,7 +73,7 @@ function reading(): {
 }
 
 beforeEach(() => {
-  window = new Window({ url: "https://rizom.test/brain" });
+  window = pageWindow("/brain");
   tops = [];
 });
 
@@ -882,15 +883,26 @@ describe("the drawing belongs to the page while an answer is open", () => {
       matches: media[query] ?? false,
       addEventListener: (): void => undefined,
     });
+    // The leads follow the drawing for a second, each frame asking for the
+    // next. One frame shows where they land; running the next one inside it
+    // would go on until the second is over or the stack is full.
+    let inFrame = false;
+    const requestAnimationFrame = (frame: () => void): number => {
+      if (inFrame) return 1;
+      inFrame = true;
+      try {
+        frame();
+      } finally {
+        inFrame = false;
+      }
+      return 1;
+    };
     // The room reads the page's window: its size, media, observers and frames.
     Object.assign(window, {
       innerHeight: 900,
       matchMedia,
       MutationObserver: Watcher,
-      requestAnimationFrame: (fn: () => void): number => {
-        fn();
-        return 1;
-      },
+      requestAnimationFrame,
     });
     restoreGlobals = installGlobals({
       window,

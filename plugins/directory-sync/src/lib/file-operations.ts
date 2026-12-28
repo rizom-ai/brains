@@ -2,6 +2,7 @@ import { documentOrigin } from "@brains/document";
 import { detectImageFormatFromBytes, imageMediaType } from "@brains/image";
 import {
   contentOfYamlFile,
+  extractFromBrainsFromMarkdown,
   extractGroupsFromMarkdown,
   yamlFileOf,
 } from "@brains/sdk/internal/entity-runtime";
@@ -231,6 +232,7 @@ export class FileOperations {
       ...entity,
       ...read,
       ...(groups && { groups }),
+      fromBrains: extractFromBrainsFromMarkdown(old),
       content: read.content ?? old,
     });
     if (computeContentHash(asWritten) !== computeContentHash(serialized))
@@ -473,7 +475,9 @@ export class FileOperations {
     }
 
     // A fresh mirror must see the policy before it can see non-public bytes.
-    const protectedDocument = isDocument && entity.visibility !== "public";
+    const protectedDocument =
+      isDocument &&
+      (entity.visibility !== "public" || Boolean(entity.fromBrains?.length));
     if (protectedDocument) await this.writeDocumentSidecar(entity, filePath);
     const assetRef = assetRefSchema.safeParse(entity.content);
     if (assetRef.success) {
@@ -631,8 +635,11 @@ export class FileOperations {
       persistable["visibility"] = entity.visibility;
       if (entity.groups?.length) persistable["groups"] = entity.groups;
     }
+    if (entity.fromBrains?.length)
+      persistable["fromBrains"] = entity.fromBrains;
     for (const [key, value] of Object.entries(metadata)) {
       if (
+        key === "fromBrains" ||
         key === "mimeType" ||
         key === "sizeBytes" ||
         key === "visibility" ||

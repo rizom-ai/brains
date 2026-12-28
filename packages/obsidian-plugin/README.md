@@ -28,7 +28,7 @@ Files that stay in the vault only are listed, with the reason, from the status b
 
 ## Comments
 
-The threads of comments on the open note are read from the drive (`.brain/comments`) when the note opens, when the brain says comments changed, and after every action. `src/obsidian/comments.ts` puts them in a side panel and marks their passages in the editor, with a CodeMirror extension that uses Obsidian's own CodeMirror. A passage is found by its words in the editor's text (`@brains/utils/passage-anchor`), so nothing is uploaded first.
+The threads of comments on the open note are read from the drive (`.brain/comments`) when the note opens, when the brain says comments changed, and after every action. `src/obsidian/comments.ts` puts them in a side panel and marks their passages in the editor, with a CodeMirror extension that uses Obsidian's own CodeMirror. A passage is found by its words in the editor's text (`@brains/utils/passage-anchor`), so nothing is uploaded first. What the brain suggests as a comment from a conversation comes with the threads (`proposals`) and stands above them in the panel, to be added to the comments or dismissed; its passage is marked only while it is looked at.
 
 ## Install
 

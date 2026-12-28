@@ -23,9 +23,10 @@ function queued(
   id: string,
   text: string,
   threadId = THREAD,
+  userId = "U-ONE",
 ): QueueEntry["message"] {
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the queue reads no more of a message than this
-  return { id, threadId, text } as QueueEntry["message"];
+  return { id, threadId, text, author: { userId } } as QueueEntry["message"];
 }
 
 type RuntimeState = ReturnType<
@@ -39,7 +40,7 @@ interface Suite {
   seen: string[];
   warnings: string[];
   clock: { now: number };
-  arrive(id: string, threadId?: string): Promise<number>;
+  arrive(id: string, threadId?: string, userId?: string): Promise<number>;
   kept(): Promise<string[]>;
   /** What the instance does each time its timer fires. */
   beat(): Promise<void>;
@@ -104,13 +105,13 @@ function setUp(
     seen,
     warnings,
     clock,
-    arrive: (id, threadId = THREAD) =>
+    arrive: (id, threadId = THREAD, userId) =>
       waiting.enqueue(
         THREAD,
         {
           enqueuedAt: clock.now,
           expiresAt: clock.now + TTL,
-          message: queued(id, `text of ${id}`, threadId),
+          message: queued(id, `text of ${id}`, threadId, userId),
         },
         5,
       ),
@@ -163,6 +164,47 @@ describe("WaitingMessages", () => {
     await settle();
     expect(seen.filter((entry) => entry.startsWith("!"))).toEqual([]);
     expect(seen.filter((entry) => entry.startsWith("-"))).toHaveLength(3);
+  });
+
+  it("hands over one person's messages at a time, in the order they came", async () => {
+    const { waiting, seen, arrive, kept } = setUp({
+      expectsTurn: async ({ id }) => !id.startsWith("chatter"),
+    });
+    await arrive("chatter-1", THREAD, "U-THREE");
+    await arrive("ada-1", THREAD, "U-ADA");
+    await arrive("ada-2", THREAD, "U-ADA");
+    await arrive("chatter-2", THREAD, "U-GIL");
+    await arrive("gil-1", THREAD, "U-GIL");
+    await settle();
+
+    expect(await drain(waiting)).toEqual([
+      "chatter-1",
+      "ada-1",
+      "ada-2",
+      "chatter-2",
+    ]);
+    await settle();
+    // Still waiting while the first turn runs, and kept if the brain stops.
+    expect(seen).not.toContain("-gil-1");
+    expect(await kept()).toEqual(["gil-1"]);
+
+    await arrive("ada-3", THREAD, "U-ADA");
+    expect(await drain(waiting)).toEqual(["gil-1"]);
+    expect(await drain(waiting)).toEqual(["ada-3"]);
+    expect(await drain(waiting)).toEqual([]);
+    await settle();
+    expect(seen.filter((entry) => entry.startsWith("!"))).toEqual([]);
+    expect(await kept()).toEqual([]);
+  });
+
+  it("keeps two people apart when it cannot yet tell who wants an answer", async () => {
+    const { waiting, arrive } = setUp({
+      expectsTurn: () => Promise.withResolvers<boolean>().promise,
+    });
+    await arrive("ada", THREAD, "U-ADA");
+    await arrive("gil", THREAD, "U-GIL");
+    expect(await drain(waiting)).toEqual(["ada"]);
+    expect(await drain(waiting)).toEqual(["gil"]);
   });
 
   it("tells the sender of the oldest message when a sixth pushes it out, once", async () => {

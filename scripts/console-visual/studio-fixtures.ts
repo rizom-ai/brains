@@ -12,6 +12,18 @@ const editCapabilities = {
   canAssist: true,
 };
 
+/** The Board cards a project page offers to take; listed only beside one. */
+export const cardType = {
+  entityType: "action-item",
+  classification: "content",
+  label: "Action items",
+  singularLabel: "Action item",
+  isSingleton: false,
+  hasBody: true,
+  count: 8,
+  capabilities: editCapabilities,
+};
+
 export const types = [
   {
     entityType: "posts",
@@ -474,8 +486,12 @@ export function studioWorkspaces(badges: {
     {
       id: "action-board:board",
       section: "home",
+      opens: {
+        entityType: "action-item",
+        queryKey: "card",
+      },
       pluginId: "action-board",
-      label: "Board",
+      label: "Tasks",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 45,
       permission: "trusted",
@@ -486,7 +502,7 @@ export function studioWorkspaces(badges: {
       ? [
           {
             id: "conversation-memory:memory",
-            section: "home",
+            section: "library",
             pluginId: "conversation-memory",
             label: "Memory",
             rendererName: "DeclarativeOperatorWorkspace",
@@ -541,7 +557,7 @@ export function studioWorkspaces(badges: {
     },
     {
       id: "studio:appearance",
-      label: "Appearance",
+      label: "Dashboard appearance",
       section: "brain",
       pluginId: "studio",
       rendererName: "StudioAppearance",

@@ -534,7 +534,8 @@ describe("OperatorViewRenderer", () => {
       }),
     );
 
-    expect(delegated).not.toMatch(/<main[^>]*>\s*<header/);
+    expect(delegated).not.toContain("<main");
+    expect(delegated).not.toContain("<header");
     expect(delegated).toContain("Saved");
     expect(delegated).toContain(">1</");
     expect(delegated).toContain("Ready.");
@@ -1309,6 +1310,60 @@ describe("OperatorViewRenderer confirmations", () => {
     ]);
     // Done, the form folds away again.
     expect(menu.querySelector("textarea")).toBeNull();
+  });
+
+  it("closes a row's menu once a move is made, and keeps it open when it fails", async () => {
+    let refuse = true;
+    const render = (moves: string[]): void =>
+      root.render(
+        <OperatorViewRenderer
+          data={{
+            view: {
+              blocks: [
+                {
+                  type: "list",
+                  id: "records",
+                  empty: "Empty",
+                  items: [
+                    {
+                      id: "aster",
+                      title: "Aster Research Grant",
+                      actionsLabel: "Move",
+                      actions: moves.map((label) => ({
+                        actionId: label.toLowerCase(),
+                        label,
+                        input: { id: "aster" },
+                      })),
+                    },
+                  ],
+                },
+              ],
+            },
+          }}
+          onAction={async () => {
+            if (refuse) throw new Error("Someone moved it first.");
+            // The view refreshes first: the button that was used is gone.
+            await act(async () => render(["Block", "Mark done"]));
+            return {};
+          }}
+          onOpenEntity={() => {}}
+        />,
+      );
+    await act(async () => render(["Start", "Block"]));
+    const menu = container.querySelector<HTMLDetailsElement>(
+      ".operator-actions-options",
+    );
+    if (!menu) throw new Error("Expected the Move menu");
+    await act(async () => menu.querySelector("summary")?.click());
+    expect(menu.open).toBe(true);
+
+    await clickButton("Start");
+    expect(menu.open).toBe(true);
+    expect(menu.textContent).toContain("Someone moved it first.");
+
+    refuse = false;
+    await clickButton("Start");
+    expect(menu.open).toBe(false);
   });
 
   it("keeps a single opted-in refusal after a refreshed view removes its button", async () => {

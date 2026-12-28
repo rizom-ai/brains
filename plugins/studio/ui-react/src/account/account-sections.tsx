@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { AccountAssistance } from "./account-assistance";
 import { Button, Input, Switch } from "@brains/app-ui-react";
 import { applyClimateChoice, type ClimateChoice } from "../studio-climate";
 import { StudioPhoneIcon } from "../studio-phone-icon";
@@ -121,6 +122,11 @@ export function AccountProfileSection(
           </>
         ) : null}
       </AccountNote>
+      {role !== "public" && (
+        <div className={accountClass("", accountLayout.apart)}>
+          <AccountAssistance />
+        </div>
+      )}
     </AccountSection>
   );
 }

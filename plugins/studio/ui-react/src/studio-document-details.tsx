@@ -9,6 +9,7 @@ import {
   RecordSharing,
   useSharingState,
 } from "./record-sharing";
+import { OtherBrains } from "./other-brains";
 import { formatByteSize } from "@brains/utils/string-utils";
 import type { DocumentDetails, DocumentLibraryEntry, StudioApi } from "./api";
 import { useStudioApi } from "./studio-api-context";
@@ -57,7 +58,7 @@ function DocumentPreview(props: { documentId: string }): ReactElement {
     const controller = new AbortController();
     // The preview owns its object URL and releases it when no longer shown.
     let objectUrl: string | undefined;
-    void api.fetchDocumentFile(props.documentId, controller.signal).then(
+    void api.media.fetchDocumentFile(props.documentId, controller.signal).then(
       (blob): void => {
         if (controller.signal.aborted) return;
         if (blob.type === "application/pdf")
@@ -232,7 +233,7 @@ export function StudioDocumentDetails(props: {
   const queryKey = ["studio", "document-details", props.documentId];
   const details = useQuery({
     queryKey,
-    queryFn: () => api.fetchDocumentDetails(props.documentId),
+    queryFn: () => api.media.fetchDocumentDetails(props.documentId),
     retry: false,
   });
   const [title, setTitle] = useState("");
@@ -257,7 +258,7 @@ export function StudioDocumentDetails(props: {
       loaded: DocumentDetails;
       acknowledgement?: string;
     }) => {
-      return api.saveDocumentDetails({
+      return api.media.saveDocumentDetails({
         id: loaded.id,
         title,
         description,
@@ -300,6 +301,18 @@ export function StudioDocumentDetails(props: {
               ? "Could not verify who else can read this document."
               : "Shared with additional readers · They can see the title and download the file."}
           </StudioStatus>
+        )}
+        {loaded && (
+          <OtherBrains
+            key={`brains:${loaded.id}:${loaded.contentHash}`}
+            entity={{ ...loaded, entityType: "document" }}
+            dirty={
+              save.isPending ||
+              title !== loaded.title ||
+              description !== storedDescription
+            }
+            onCleared={() => void queryClient.invalidateQueries({ queryKey })}
+          />
         )}
         <label {...stylex.props(shared.label)}>
           <span {...stylex.props(f.label)}>Title</span>
@@ -354,7 +367,7 @@ export function StudioDocumentDetails(props: {
             />
           )}
           <a
-            href={api.documentDownloadPath(props.documentId)}
+            href={api.media.documentDownloadPath(props.documentId)}
             download={loaded?.filename ?? ""}
             {...stylex.props(styles.download)}
           >

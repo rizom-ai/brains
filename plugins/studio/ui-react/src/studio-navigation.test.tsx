@@ -676,7 +676,11 @@ describe("area and leaf navigation", () => {
         ?.textContent,
     ).toBe("Style Guide");
     // A category with one destination is already a link, never a second click.
-    expect(document.querySelector(".studio-leaf-rail summary")).toBeNull();
+    expect(
+      document
+        .querySelector('.studio-leaf-link[aria-current="page"]')
+        ?.closest("details"),
+    ).toBeNull();
     expect(
       [
         ...document.querySelectorAll(
@@ -993,6 +997,66 @@ it("keeps empty Notes first and the current Insight open in both layouts", async
   }
 });
 
+it("lists the Library's pages among its content, in the same order in both layouts", async () => {
+  const page = (id: string, label: string): StudioWorkspaceInfo => ({
+    id,
+    section: "library",
+    pluginId: id.split(":")[0] ?? id,
+    label,
+    rendererName: "DeclarativeOperatorWorkspace",
+    priority: 1,
+    permission: "public",
+    entityTypes: [],
+  });
+  const content = (entityType: string, label: string): EntityTypeInfo => ({
+    entityType,
+    classification: "content",
+    label,
+    singularLabel: label,
+    isSingleton: false,
+    hasBody: true,
+    count: 1,
+    hierarchy: studioTypeHierarchy(entityType),
+    capabilities,
+  });
+  await act(async () =>
+    root.render(
+      <TypeSwitcher
+        types={[content("note", "Notes"), content("topic", "Topics")]}
+        active="note"
+        workspaces={[
+          ...workspaces,
+          page("studio:shared", "Shared with me"),
+          page("conversation-memory:memory", "Memory"),
+          page("linkedin-import:linkedin", "LinkedIn"),
+        ]}
+        workspaceBadges={{ "conversation-memory:memory": 2 }}
+        onSelect={(id) => selected.push(id)}
+        onSelectWorkspace={(id) => selected.push(id)}
+      />,
+    ),
+  );
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[data-studio-tab="library"]')
+      ?.click(),
+  );
+  for (const selector of [".studio-leaf-rail", ".studio-tab-sheet"]) {
+    const panel = document.querySelector(selector);
+    if (!panel) throw new Error(`Missing Library panel: ${selector}`);
+    expect(
+      [...panel.querySelectorAll("a")].map((link) =>
+        link.textContent.replace(/\d.*$/, ""),
+      ),
+    ).toEqual(["Shared with me", "Notes", "LinkedIn", "Topics", "Memory"]);
+    const insights = panel.querySelector('[data-destination-group="Insights"]');
+    expect(insights?.textContent).toContain("Memory");
+    // A folded group still says that something in it is new.
+    expect(insights?.querySelector("summary")?.textContent).toContain("2");
+    expect(panel.textContent).not.toContain("Library tools");
+  }
+});
+
 it("keeps Chat direct and groups visitor questions with administration", async () => {
   await render(null, "web-chat:chat", [
     ...workspaces,
@@ -1012,10 +1076,38 @@ it("keeps Chat direct and groups visitor questions with administration", async (
   ).toBeNull();
   await click(".studio-area-link", "Brain");
   const category = document.querySelector(
-    '[data-destination-group="Access & visitors"]',
+    '[data-destination-group="People & access"]',
   );
   expect(category?.textContent).toContain("Administration");
   expect(category?.textContent).toContain("Visitor questions");
+});
+
+it("gives a group's only page the group's place in Brain, not a row under its neighbor", async () => {
+  await render(null, "web-chat:chat", [
+    ...workspaces,
+    ...["studio:models", "studio:capabilities"].map((id) => ({
+      id,
+      section: "brain" as const,
+      pluginId: "studio",
+      label: id,
+      rendererName: "DeclarativeOperatorWorkspace" as const,
+      priority: 80,
+      permission: "admin" as const,
+      entityTypes: [],
+    })),
+  ]);
+  await click(".studio-area-link", "Brain");
+  const rail = document.querySelector(
+    '.studio-leaf-rail[aria-label="Brain destinations"]',
+  );
+  const lone = [...(rail?.querySelectorAll("a[data-lone-page]") ?? [])];
+  expect(lone.map((link) => link.textContent)).toEqual(["Style Guide"]);
+  expect(lone.every((link) => !link.closest("details"))).toBe(true);
+  expect(
+    rail?.querySelector(
+      '[data-destination-group="Intelligence"] a[data-lone-page]',
+    ),
+  ).toBeNull();
 });
 
 it("counts the brain's images and documents in the phone's Library sheet, as it counts its types", async () => {
@@ -1087,7 +1179,7 @@ it("preserves the Brain's sidebar group headings in its phone picker", async () 
     [...document.querySelectorAll(".studio-tab-sheet details")].map((group) =>
       group.getAttribute("data-destination-group"),
     ),
-  ).toEqual(["Intelligence"]);
+  ).toEqual(["Intelligence", "People & access"]);
   expect(
     document
       .querySelector('[data-studio-tab-option="workspace:studio:models"]')

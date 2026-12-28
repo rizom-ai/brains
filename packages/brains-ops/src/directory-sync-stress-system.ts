@@ -18,7 +18,12 @@ import { loadPilotRegistry, type ResolvedUser } from "./load-registry";
 import type { PilotConfig } from "./schema";
 import { runStressCommand, type StressCommandRunner } from "./stress-command";
 import { GitCheckout } from "./stress-git-checkout";
-import { listProbeFiles, removeProbeFiles } from "./stress-probes";
+import {
+  listProbeFiles,
+  removeProbeFiles,
+  stressProbeFiles,
+  type StressProbeFiles,
+} from "./stress-probes";
 import {
   SystemDirectorySyncStressDriver,
   requiredEnvironmentSchema,
@@ -41,6 +46,7 @@ export interface DeployedDirectorySyncStressOptions {
   env?: NodeJS.ProcessEnv;
   fetchImpl?: FetchLike;
   commandRunner?: StressCommandRunner;
+  probeFiles?: StressProbeFiles;
   logger?: (message: string) => void;
   now?: () => Date;
   sleep?: (milliseconds: number) => Promise<void>;
@@ -148,6 +154,7 @@ export async function runDeployedDirectorySyncStress(
     environment,
     fetchImpl: options.fetchImpl ?? fetch,
     commandRunner: options.commandRunner ?? runStressCommand,
+    probeFiles: options.probeFiles ?? stressProbeFiles,
     logger: options.logger ?? console.info,
     now,
     sleep: options.sleep ?? Bun.sleep,

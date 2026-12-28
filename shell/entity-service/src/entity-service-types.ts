@@ -233,6 +233,30 @@ export interface IndexReadinessOptions {
   signal?: AbortSignal;
 }
 
+type ArtifactUse = Pick<BaseEntity, "entityType" | "id">;
+
+export interface ArtifactRequest {
+  entityType: string;
+  id: string;
+  visibilityScope: ContentVisibility;
+  replacementId?: string;
+  /** Resume the readable uses only. Never narrow the deletion check. */
+  usesAfter?: ArtifactUse;
+}
+
+/** Server-side evidence. A client receives neither revisions nor failure proofs. */
+export type ArtifactReview = EntityWriteSnapshot &
+  (
+    | { kind: "failed"; proof: string; failedAt: number }
+    | { kind: "unused"; replacement: EntityWriteSnapshot }
+    | {
+        kind: "used";
+        replacement: EntityWriteSnapshot;
+        uses: ArtifactUse[];
+        nextAfter?: ArtifactUse;
+      }
+  );
+
 export interface IndexReadinessStatus extends EmbeddingIndexStats {
   ready: boolean;
   degraded: boolean;
@@ -329,6 +353,15 @@ export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
   backfillMissingEmbeddings(): Promise<EmbeddingBackfillResult>;
   /** Ask once for a reading of every file an entry is found by that has none. */
   backfillMissingReads(): Promise<{ queued: number }>;
+  /** Internal assessment for explicitly reviewed cleanup. Never a deletion by itself. */
+  reviewArtifact(
+    request: ArtifactRequest,
+    mentionedInChat: (id: string) => Promise<boolean>,
+  ): Promise<ArtifactReview | null>;
+  /** One bounded maintenance page of unchanged failed generation placeholders. */
+  expireGenerationStubs(
+    mentionedInChat: (id: string) => Promise<boolean>,
+  ): Promise<number>;
   /**
    * The text an entry is found by: its content, or for a type found by its
    * file's text, the text read from it; nothing when there is none yet.

@@ -158,6 +158,7 @@ export class BatchOperationsManager {
           // Routing context for progress messages
           interfaceType: metadata?.interfaceType,
           channelId: metadata?.channelId,
+          readers: metadata?.readers,
         },
       });
       await coordinator.finalizeDurableBulkMutationEnqueue(rootJobId);

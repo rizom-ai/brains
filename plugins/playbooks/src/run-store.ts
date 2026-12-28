@@ -131,33 +131,14 @@ export class PlaybookRunStore {
     return (await this.store.get(runId)) ?? undefined;
   }
 
-  async findActiveByPlaybook(
-    playbookId: string,
-  ): Promise<PlaybookRun | undefined> {
-    return (await this.list()).find(
-      (run) =>
-        run.playbookId === playbookId &&
-        (run.status === "active" || run.status === "offered"),
-    );
-  }
-
+  /** The run a lifecycle offer depends on: an open one before a closed one. */
   async findByLifecycle(lifecycle: string): Promise<PlaybookRun | undefined> {
-    return (await this.list()).find((run) => run.lifecycle === lifecycle);
-  }
-
-  async findActiveByConversation(
-    conversationId: string,
-  ): Promise<PlaybookRun | undefined> {
-    return (await this.listActiveByConversation(conversationId))[0];
-  }
-
-  async listActiveByConversation(
-    conversationId: string,
-  ): Promise<PlaybookRun[]> {
-    return (await this.list()).filter(
-      (run) =>
-        run.conversationId === conversationId &&
-        (run.status === "active" || run.status === "offered"),
+    const runs = (await this.list()).filter(
+      (run) => run.lifecycle === lifecycle,
+    );
+    return (
+      runs.find(({ status }) => status === "active" || status === "offered") ??
+      runs[0]
     );
   }
 

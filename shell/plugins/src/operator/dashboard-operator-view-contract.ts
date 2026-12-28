@@ -90,7 +90,7 @@ export interface DashboardOperatorTableBlock extends Omit<
 
 export interface DashboardOperatorMatrixCell extends Omit<
   OperatorMatrixCell<never>,
-  "items"
+  "items" | "more"
 > {
   readonly items: readonly DashboardOperatorListItem[];
 }
@@ -145,4 +145,9 @@ export interface DashboardDigest {
     readonly tone?: "good" | "warn" | undefined;
   }[];
   readonly attention?: number | undefined;
+  /**
+   * The Inbox source that holds what `attention` counts. Whoever has those
+   * items in their Inbox sees them counted there, not a second time here.
+   */
+  readonly attentionInInbox?: string | undefined;
 }

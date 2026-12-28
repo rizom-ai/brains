@@ -271,7 +271,13 @@ export const chatComposerStyles: Record<
         default: "max(62px, calc(100% - 132px))",
         ":has(.studio-chat-upload-strip)": "max(62px, calc(100% - 72px))",
       },
-      ":is([data-chat-keyboard] *)": "max(62px, calc(100% - 68px))",
+      ":is([data-chat-keyboard] *)": {
+        default: "max(62px, calc(100% - 68px))",
+        "@media (max-height: 520px)": {
+          default: "max(62px, calc(100% - 44px))",
+          ":has(.studio-chat-upload-strip)": "100%",
+        },
+      },
     },
     overflowY: {
       default: null,
@@ -296,6 +302,12 @@ export const chatComposerStyles: Record<
     maxHeight: {
       default: 140,
       "@media (max-width: 640px)": "clamp(44px, 18dvh, 116px)",
+    },
+    "@media (max-height: 520px)": {
+      // Room for a line of conversation or the upload row and its retry controls.
+      ":is([data-chat-keyboard] *)": {
+        maxHeight: "clamp(44px, calc(var(--chat-height) - 76px), 96px)",
+      },
     },
     resize: "none",
     padding: { default: 5, "@media (max-width: 640px)": "10px 4px" },

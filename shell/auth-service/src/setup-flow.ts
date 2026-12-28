@@ -3,6 +3,8 @@ import { SerialQueue } from "@brains/utils/serial-queue";
 import type { PasskeyService } from "./passkey-service";
 import {
   setupTokenId,
+  type HandedOutSetupLink,
+  type SaveSetupTokenOptions,
   type TargetedSetupStatePersistence,
 } from "./setup-state-store";
 import { absoluteUrl } from "./issuer";
@@ -92,7 +94,8 @@ export class SetupFlow {
     if (activeSetupToken) return activeSetupToken;
     const now = Math.floor(Date.now() / 1000);
     if (await this.setupStateStore.hasActiveSetupToken(now)) {
-      return (await this.setupStateStore.hasActiveSetupDelivery(now))
+      // Someone holds that link: another would end it.
+      return (await this.setupStateStore.handedOutSetupLink(now))
         ? undefined
         : this.createSetupToken();
     }
@@ -100,12 +103,14 @@ export class SetupFlow {
     return this.createSetupToken();
   }
 
-  private async createSetupToken(): Promise<SetupTokenState> {
+  private async createSetupToken(
+    options: SaveSetupTokenOptions = {},
+  ): Promise<SetupTokenState> {
     const setupToken = {
       token: `setup_${randomUUID()}`,
       expiresAt: Math.floor(Date.now() / 1000) + this.setupTokenTtlSeconds,
     };
-    await this.setupStateStore.saveSetupToken(setupToken);
+    await this.setupStateStore.saveSetupToken(setupToken, options);
     this.setupToken = setupToken;
     return setupToken;
   }
@@ -201,21 +206,51 @@ export class SetupFlow {
       let setupToken = await this.getActiveSetupToken();
       if (!setupToken && options.rotateHidden) {
         const now = Math.floor(Date.now() / 1000);
-        if (await this.setupStateStore.hasActiveSetupDelivery(now)) {
+        if (await this.setupStateStore.handedOutSetupLink(now)) {
           return undefined;
         }
         setupToken = await this.createSetupToken();
       }
-      if (!setupToken) return undefined;
-      return {
-        setupUrl: absoluteUrl(
-          issuer,
-          `/setup?token=${encodeURIComponent(setupToken.token)}`,
-        ),
-        expiresAt: setupToken.expiresAt,
-        setupTokenId: setupTokenId(setupToken.token),
-      };
+      return setupToken ? this.asRequired(issuer, setupToken) : undefined;
     });
+  }
+
+  /**
+   * A new first-passkey link in place of any before it, a mailed one
+   * included. For the operator of the machine only: asked for from anywhere
+   * else, it would let someone end the link the owner was sent. It is recorded
+   * as the operator's, so that no restart replaces it while it still works.
+   */
+  replaceSetupLink(issuer: string): Promise<PasskeySetupRequired | undefined> {
+    return this.setupOperations.run(async () =>
+      (await this.isSetUp())
+        ? undefined
+        : this.asRequired(
+            issuer,
+            await this.createSetupToken({ operatorIssued: true }),
+          ),
+    );
+  }
+
+  /** Who holds the link that lets the owner in, while nobody can sign in. */
+  async handedOutSetupLink(): Promise<HandedOutSetupLink | undefined> {
+    return (await this.isSetUp())
+      ? undefined
+      : this.setupStateStore.handedOutSetupLink(Math.floor(Date.now() / 1000));
+  }
+
+  private asRequired(
+    issuer: string,
+    setupToken: SetupTokenState,
+  ): PasskeySetupRequired {
+    return {
+      setupUrl: absoluteUrl(
+        issuer,
+        `/setup?token=${encodeURIComponent(setupToken.token)}`,
+      ),
+      expiresAt: setupToken.expiresAt,
+      setupTokenId: setupTokenId(setupToken.token),
+    };
   }
 
   async createUserPasskeySetup(
@@ -232,14 +267,7 @@ export class SetupFlow {
       userId,
       options,
     );
-    return {
-      setupUrl: absoluteUrl(
-        issuer,
-        `/setup?token=${encodeURIComponent(setupToken.token)}`,
-      ),
-      expiresAt: setupToken.expiresAt,
-      setupTokenId: setupTokenId(setupToken.token),
-    };
+    return this.asRequired(issuer, setupToken);
   }
 
   consumeTargetedSetupTokensForUser(userId: string): Promise<number> {

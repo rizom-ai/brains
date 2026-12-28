@@ -8,6 +8,8 @@ export const chatFrameStyles: Record<
   | "root"
   | "frame"
   | "room"
+  | "withPage"
+  | "pageHidden"
   | "threadHidden"
   | "phoneGoneFlex"
   | "starters"
@@ -30,6 +32,9 @@ export const chatFrameStyles: Record<
   canvasBody: { height: "20dvh", resize: "vertical", lineHeight: 1.6 },
   shell: {
     display: "grid",
+    "@media (max-height: 520px)": {
+      ":is([data-chat-keyboard] *)": { display: "flex" },
+    },
     flex: 1,
     minHeight: 0,
     minWidth: 0,
@@ -40,12 +45,15 @@ export const chatFrameStyles: Record<
     flexDirection: "column",
     height: "100dvh",
     maxHeight: "100dvh",
+    // A phone on its side can be wider than the desktop breakpoint.
     ":is([data-chat-keyboard])": {
-      "@media (max-width: 900px)": {
-        position: "fixed",
-        insetInline: 0,
-        top: "var(--chat-offset)",
-        height: "var(--chat-height)",
+      position: "fixed",
+      insetInline: 0,
+      top: "var(--chat-offset)",
+      height: "var(--chat-height)",
+      "@media (max-height: 520px)": {
+        paddingInlineStart: "env(safe-area-inset-left)",
+        paddingInlineEnd: "env(safe-area-inset-right)",
       },
     },
     minHeight: 0,
@@ -75,6 +83,13 @@ export const chatFrameStyles: Record<
     minWidth: 0,
     overflow: "hidden",
   },
+  withPage: {
+    gridTemplateColumns: {
+      default: "minmax(0, 1fr) minmax(360px, 36%)",
+      "@media (max-width: 900px)": "minmax(0,1fr)",
+    },
+  },
+  pageHidden: { display: "none" },
   threadHidden: {
     display: {
       default: "flex",
@@ -85,6 +100,9 @@ export const chatFrameStyles: Record<
   // A head the phone's top bar replaces.
   phoneGoneFlex: {
     display: { default: "flex", "@media (max-width: 640px)": "none" },
+    "@media (max-height: 520px)": {
+      ":is([data-chat-keyboard] *)": { display: "none" },
+    },
   },
   starters: {
     display: "flex",

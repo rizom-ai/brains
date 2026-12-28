@@ -177,7 +177,7 @@ export class MailThreadOrdinalCoordinator {
       write: (changed, expectedContentHash) =>
         this.entityService.updateEntity({
           entity: changed,
-          options: { expectedContentHash },
+          options: { expectedContentHash, carriesNoReadContent: true },
         }),
     });
   }

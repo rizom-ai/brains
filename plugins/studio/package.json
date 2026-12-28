@@ -1,7 +1,7 @@
 {
   "name": "@brains/studio",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1217",
+  "version": "0.2.0-alpha.1277",
   "description": "Studio plugin for config and browser authoring routes",
   "dependencies": {
     "@brains/app-ui-react": "workspace:*",
@@ -50,7 +50,7 @@
     "@types/react-dom": "^19.0.3",
     "@types/web-push": "^3.6.4",
     "bun-types": "^1.5.0",
-    "happy-dom": "^20.10.6",
+    "happy-dom": "^20.14.6",
     "typescript": "^7.1.2"
   },
   "exports": {

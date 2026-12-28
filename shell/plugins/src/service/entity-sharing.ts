@@ -132,13 +132,13 @@ export interface ServiceEntitySharing {
   ): Promise<(ReceivedRecord & { kept?: true })[]>;
   /**
    * The groups this person can keep a record for: the ones they are in, and
-   * for an Admin every one. None for a Public account.
+   * for an Admin every one.
    */
   groups(principal: AuthPrincipal): Promise<KeepingGroup[]>;
   /**
    * The names of the groups this person is a member of, for what their groups
-   * let them do: an Admin's own, not every one, and none for a Public or
-   * inactive account. Membership is read at the call: ask once per request
+   * let them do: an Admin's own, not every one, and none for an inactive
+   * account. Membership is read at the call: ask once per request
    * and never keep it for another. Nothing is read, and there are none, while
    * the brain grants no group an action.
    */
@@ -153,10 +153,10 @@ export interface ServiceEntitySharing {
     address: Pick<BaseEntity, "entityType" | "id">,
   ): Promise<KeptRecord | null>;
   /**
-   * What a Trusted member's groups are given, for a read's own
+   * What a member's groups are given, for a read's own
    * `keptTargets`: it admits these records beside what their role reads.
    * One per record, of types that may reach a reader. None for an Admin, who
-   * reads by role, nor for a Public or inactive account. Membership is read
+   * reads by role, nor for an inactive account. Membership is read
    * at the call: ask once per request and never keep the result for another,
    * or someone who left a group goes on reading its records.
    */
@@ -230,7 +230,7 @@ export function entitySharingOf(
   };
   const view = (record: BaseEntity): ReaderView | undefined =>
     recordView(granted, record);
-  /** A person's own groups; every group for an Admin; none for Public. */
+  /** A person's own groups; every group for an Admin. */
   async function groupsOf(principal: AuthPrincipal): Promise<PeopleGroup[]> {
     return principal.status === "active"
       ? groupsOfMember(context.auth.get(), principal)

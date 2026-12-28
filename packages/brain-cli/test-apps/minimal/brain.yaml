@@ -19,5 +19,3 @@ plugins:
       repo: rizom-ai/canonical-minimal-test-content
       gitUrl: file:///tmp/canonical-minimal-offline-test-content.git
       bootstrapFromSeed: true
-  onboarding:
-    enabled: false

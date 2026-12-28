@@ -165,6 +165,7 @@ export function normalizeStudioBlock(
         id: cell.id,
         label: cell.label,
         ...(cell.tone ? { tone: cell.tone } : {}),
+        ...definedFields({ count: cell.count, more: cell.more }),
         empty: cell.empty,
         items: cell.items.map((item, itemIndex) => {
           const normalized = normalizeStudioListItem(
@@ -305,7 +306,8 @@ export function normalizeStudioBlock(
         !masterBlock ||
         (masterBlock.type !== "list" &&
           masterBlock.type !== "table" &&
-          masterBlock.type !== "matrix")
+          masterBlock.type !== "matrix" &&
+          masterBlock.type !== "columns")
       ) {
         return { issues };
       }

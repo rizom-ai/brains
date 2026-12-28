@@ -82,7 +82,7 @@ export function createMockReceiptMethods(
         created: proposed.created ?? now,
         updated: now,
       };
-      const canonical = store.serialize(entity, undefined, options.contentForm);
+      const canonical = store.serialize(entity, undefined, options);
       Object.assign(entity, canonical, {
         contentHash: computeContentHash(canonical.content),
       });

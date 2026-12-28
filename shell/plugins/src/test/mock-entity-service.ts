@@ -1,3 +1,4 @@
+import { sameBrains } from "@brains/contracts";
 import {
   getVisibleContentVisibilities,
   entityRevision,
@@ -93,6 +94,16 @@ export function createMockEntityService(
     return status === "published" || status === "active";
   }
 
+  // As the real query layer: unscoped reads see public only, and what another
+  // brain's words went into is read by nobody outside.
+  const readableAt = (
+    scope: BaseEntity["visibility"] = "public",
+  ): ((entity: BaseEntity) => boolean) => {
+    const levels = new Set(getVisibleContentVisibilities(scope));
+    return ({ visibility, fromBrains }) =>
+      levels.has(visibility) && (scope !== "public" || !fromBrains?.length);
+  };
+
   // Overloaded like the real service: without a schema reads return the
   // stored BaseEntity view; with one they parse, so T is proven not asserted.
   async function getEntityFake(
@@ -110,11 +121,7 @@ export function createMockEntityService(
       store.entityKey(request.entityType, request.id),
     );
     if (!entity) return null;
-    // Fail closed like the real query layer: unscoped reads see public only.
-    const visible = getVisibleContentVisibilities(
-      request.visibilityScope ?? "public",
-    ).includes(entity.visibility);
-    if (!visible) return null;
+    if (!readableAt(request.visibilityScope)(entity)) return null;
     if (request.publishedOnly && !isPublished(entity)) return null;
     const read = readEntity(entity, request.source);
     if (!read) return null;
@@ -167,15 +174,9 @@ export function createMockEntityService(
   }
 
   function filterEntitiesFake(request: ListEntitiesRequest): BaseEntity[] {
-    // Fail closed like the real query layer: unscoped reads see public only.
-    const visible = new Set(
-      getVisibleContentVisibilities(
-        request.options?.filter?.visibilityScope ?? "public",
-      ),
-    );
-    let results = Array.from(store.entities.values()).filter(
-      (e) => e.entityType === request.entityType && visible.has(e.visibility),
-    );
+    let results = Array.from(store.entities.values())
+      .filter((e) => e.entityType === request.entityType)
+      .filter(readableAt(request.options?.filter?.visibilityScope));
     const exactVisibility = request.options?.filter?.visibility;
     if (exactVisibility)
       results = results.filter(
@@ -190,6 +191,14 @@ export function createMockEntityService(
       );
     if (request.options?.publishedOnly) {
       results = results.filter(isPublished);
+    }
+    if (request.options?.filter?.currentOnly) {
+      results = results.filter(
+        ({ metadata, frozen }) =>
+          !frozen &&
+          metadata["status"] !== "superseded" &&
+          metadata["superseded"] !== true,
+      );
     }
     if (request.options?.filter?.metadata) {
       const filterEntries = Object.entries(request.options.filter.metadata);
@@ -260,7 +269,7 @@ export function createMockEntityService(
       // `EntityInput<T>` leaves id, timestamps and contentHash to the service,
       // so the fake fills them the way the real one does rather than assuming
       // the caller passed a complete entity.
-      const { groups, ...input } = request.entity;
+      const { groups, fromBrains, ...input } = request.entity;
       const now = new Date().toISOString();
       const id = input.id ?? `entity-${Date.now()}`;
       const entity: BaseEntity = {
@@ -274,12 +283,13 @@ export function createMockEntityService(
         entityType: input.entityType,
         contentHash: "",
         ...(groups && { groups }),
+        ...(fromBrains && { fromBrains }),
       };
       store.types.add(entity.entityType);
       const { content, metadata } = store.serialize(
         entity,
         undefined,
-        request.options?.contentForm,
+        request.options,
       );
       store.entities.set(store.entityKey(entity.entityType, id), {
         ...entity,
@@ -335,7 +345,7 @@ export function createMockEntityService(
         entity,
         store.entities.get(store.entityKey(entity.entityType, entity.id))
           ?.content,
-        request.options?.contentForm,
+        request.options,
       );
       const contentHash = computeContentHash(content);
       // Mirror the real entity service: a byte-identical write is skipped —
@@ -357,6 +367,7 @@ export function createMockEntityService(
       if (
         existing?.contentHash === contentHash &&
         existing.visibility === entity.visibility &&
+        sameBrains(existing.fromBrains, entity.fromBrains) &&
         JSON.stringify(existing.metadata) === JSON.stringify(metadata)
       ) {
         store.markExportIntent(
@@ -416,7 +427,7 @@ export function createMockEntityService(
       const { content, metadata } = store.serialize(
         entity,
         undefined,
-        request.options?.contentForm,
+        request.options,
       );
       const prepared = {
         ...entity,
@@ -457,14 +468,36 @@ export function createMockEntityService(
       });
       return ids.length;
     },
-    deleteEntity: async (request: {
-      entityType: string;
-      id: string;
-      options?: {
-        persistenceOrigin?: "ordinary" | "directory-sync";
-        expectedContentHash?: string | undefined;
-      };
-    }): Promise<boolean> => {
+    deleteEntity: async (
+      request: Parameters<IEntityService["deleteEntity"]>[0],
+    ): Promise<boolean> => {
+      const guard = request.options?.retireIfUnused;
+      if (guard) {
+        const { entityType, id } = request;
+        const prior = store.entities.get(store.entityKey(entityType, id));
+        const next = store.entities.get(
+          store.entityKey(entityType, guard.replacementId),
+        );
+        if (
+          !prior ||
+          prior.visibility !== next?.visibility ||
+          Date.parse(prior.created) >= Date.parse(next.created) ||
+          entityRevision(prior) !== guard.expectedRevision ||
+          entityRevision(next) !== guard.replacementRevision
+        )
+          return false;
+        const mentions = new Set([id, encodeURIComponent(id)]);
+        for (const row of store.entities.values()) {
+          if (row === prior) continue;
+          for (const value of mentions) {
+            if (
+              row.content.includes(value) ||
+              JSON.stringify(row.metadata).includes(value)
+            )
+              return false;
+          }
+        }
+      }
       const expectedContentHash = request.options?.expectedContentHash;
       if (
         expectedContentHash !== undefined &&
@@ -539,7 +572,7 @@ export function createMockEntityService(
       const { content, metadata } = store.serialize(
         { ...entity, id },
         undefined,
-        request.options?.contentForm,
+        request.options,
       );
       store.entities.set(key, {
         ...entity,
@@ -593,12 +626,10 @@ export function createMockEntityService(
     getEntityCounts: async (
       visibilityScope?: BaseEntity["visibility"],
     ): Promise<Array<{ entityType: string; count: number }>> => {
-      const visible = new Set(
-        getVisibleContentVisibilities(visibilityScope ?? "public"),
-      );
+      const readable = readableAt(visibilityScope);
       const counts = new Map<string, number>();
       for (const entity of store.entities.values()) {
-        if (!visible.has(entity.visibility)) continue;
+        if (!readable(entity)) continue;
         counts.set(entity.entityType, (counts.get(entity.entityType) ?? 0) + 1);
       }
       return Array.from(counts.entries()).map(([entityType, count]) => ({
@@ -629,6 +660,8 @@ export function createMockEntityService(
     countEmbeddings: async (): Promise<number> => 0,
     backfillMissingEmbeddings: async () => ({ queued: 0, skipped: 0 }),
     backfillMissingReads: async () => ({ queued: 0 }),
+    reviewArtifact: async () => null,
+    expireGenerationStubs: async () => 0,
     fileTextOf: async () => undefined,
     searchTextOf: async (entity: BaseEntity) => entity.content,
     applyFixedVisibility: async () => ({ changed: 0, skipped: 0 }),

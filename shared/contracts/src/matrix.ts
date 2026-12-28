@@ -27,6 +27,14 @@ const matrixBotCredentialsRequestSchema: MatrixBotCredentialsRequestSchema =
     directMessages: z.boolean().optional(),
   });
 
+/** A full Matrix user id: `@localpart:server`, with an optional port. */
+export const MATRIX_USER_ID_PATTERN: RegExp =
+  /^@[a-z0-9._=/+-]+:[A-Za-z0-9.-]+(:[0-9]+)?$/;
+export const matrixUserIdSchema: z.ZodString = z
+  .string()
+  .trim()
+  .regex(MATRIX_USER_ID_PATTERN);
+
 export const matrixBotCredentialsSchema: MatrixBotCredentialsSchema = z.object({
   userId: z.string().min(1),
   password: z.string().min(1),

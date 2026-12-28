@@ -9,8 +9,7 @@ export type UnwrittenFile = "empty-content" | "empty-frontmatter";
 export function unwrittenFile(text: string): UnwrittenFile | undefined {
   const trimmed = text.trim();
   if (trimmed === "") return "empty-content";
-  if (trimmed === "---" || trimmed === "---\n---" || trimmed === "---\r\n---") {
-    return "empty-frontmatter";
-  }
+  // Blank lines between the markers are an empty YAML file, read as a header.
+  if (/^---(\s*\n---)?$/.test(trimmed)) return "empty-frontmatter";
   return undefined;
 }

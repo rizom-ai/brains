@@ -1,5 +1,6 @@
 export {
   ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   CONVERSATION_SUMMARY_ENTITY_TYPE,
 } from "./constants";
 export {
@@ -39,6 +40,11 @@ export {
   actionItemTitle,
   applyMove,
   applyNote,
+  actionItemRevision,
+  actionItemWordsHash,
+  actionItemNotesHash,
+  isActionItemRevision,
+  applyWords,
   isBoardOwned,
   StaleActionItemStatusError,
   type ActionItemMove,
@@ -47,6 +53,7 @@ export {
 } from "./board";
 export {
   addActionItemNote,
+  rewordActionItem,
   createActionItem,
   type ActionItemAssigneeMember,
   boardCardId,

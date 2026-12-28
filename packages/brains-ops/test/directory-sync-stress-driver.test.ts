@@ -15,7 +15,11 @@ import {
   type StressCommandResult,
   type StressCommandRunner,
 } from "../src/directory-sync-stress-system";
-import { listProbeFiles } from "../src/stress-probes";
+import {
+  listProbeFiles,
+  stressProbeFiles,
+  type StressProbeFiles,
+} from "../src/stress-probes";
 
 interface CommandCall {
   command: string;
@@ -33,7 +37,7 @@ interface ScriptedSystemOptions {
   queueNeverAdvances?: boolean;
   /** Make `docker inspect` answer with something we cannot read. */
   unreadableContainerInspect?: boolean;
-  /** Make /health/operate answer 200 with a body of the wrong shape. */
+  /** Make the in-container /health/operate answer a body of the wrong shape. */
   malformedQueuePayload?: boolean;
   /** Make the in-container entity count print something we cannot read. */
   unreadableEntityCounts?: boolean;
@@ -118,7 +122,9 @@ class ScriptedStressSystem {
   // sleep() call time would let event-loop scheduling decide which loop gets
   // the settle window's virtual time. Instead sleepers park with a wake time
   // and a single advancer wakes them in wake-time order, pausing while any
-  // scripted fetch or command is in flight so I/O takes zero virtual time.
+  // scripted fetch or command, or any work on the probe files, is in flight so
+  // I/O takes zero virtual time. Otherwise a slow disk would let the monitors
+  // sample on and on while the run writes its probes.
   private sleepers: Array<{
     wakeAt: number;
     seq: number;
@@ -127,6 +133,7 @@ class ScriptedStressSystem {
   private sleeperSeq = 0;
   private advancing = false;
   private inflight = 0;
+  private idle: (() => void) | undefined;
 
   sleep = (milliseconds: number): Promise<void> => {
     return new Promise<void>((resolve) => {
@@ -145,8 +152,13 @@ class ScriptedStressSystem {
     try {
       while (this.sleepers.length > 0) {
         // Let every runnable continuation execute and park before time moves.
-        await Bun.sleep(0);
-        if (this.inflight > 0) continue;
+        await new Promise((resolve) => setImmediate(resolve));
+        if (this.inflight > 0) {
+          await new Promise<void>((resolve) => {
+            this.idle = resolve;
+          });
+          continue;
+        }
         const next = this.sleepers.reduce((a, b) =>
           b.wakeAt < a.wakeAt || (b.wakeAt === a.wakeAt && b.seq < a.seq)
             ? b
@@ -165,13 +177,25 @@ class ScriptedStressSystem {
     input: string | URL | Request,
     init?: RequestInit,
   ): Promise<Response> => {
+    return this.outsideTime(() => this.fetchScripted(input, init));
+  };
+
+  readonly probeFiles: StressProbeFiles = {
+    apply: (...args) => this.outsideTime(() => stressProbeFiles.apply(...args)),
+    list: (...args) => this.outsideTime(() => stressProbeFiles.list(...args)),
+    remove: (...args) =>
+      this.outsideTime(() => stressProbeFiles.remove(...args)),
+  };
+
+  private async outsideTime<T>(work: () => Promise<T>): Promise<T> {
     this.inflight += 1;
     try {
-      return await this.fetchScripted(input, init);
+      return await work();
     } finally {
       this.inflight -= 1;
+      if (this.inflight === 0) this.idle?.();
     }
-  };
+  }
 
   private fetchScripted = async (
     input: string | URL | Request,
@@ -204,14 +228,6 @@ class ScriptedStressSystem {
       return new Response("not found", { status: 404 });
     }
 
-    if (
-      this.options.malformedQueuePayload &&
-      url.pathname === "/health/operate" &&
-      init?.method === "GET"
-    ) {
-      return Response.json({ status: "ready", resources: { queue: {} } });
-    }
-
     const isPayloadPoll = init?.method !== "GET";
     if (isPayloadPoll) {
       this.healthPayloadCalls += 1;
@@ -221,11 +237,22 @@ class ScriptedStressSystem {
       }
     }
 
-    // The public payload: health fields only, no entity counts.
+    // What a caller without a session gets: no queue and no entity counts.
     return Response.json({
       status: "ready",
       operationalStatus: "operational",
-      app: { version: "0.2.0-alpha.253", uptime: 60, daemons: [] },
+      checks: [],
+      app: { version: "0.2.0-alpha.253", daemons: [] },
+    });
+  };
+
+  /** What /health/operate answers inside the container. */
+  private queueHealth(): unknown {
+    if (this.options.malformedQueuePayload)
+      return { status: "ready", resources: { queue: {} } };
+    return {
+      status: "ready",
+      operationalStatus: "operational",
       resources: {
         queue: {
           totals: { pending: 0, processing: 0 },
@@ -238,8 +265,8 @@ class ScriptedStressSystem {
           ],
         },
       },
-    });
-  };
+    };
+  }
 
   /** What the runtime's database holds: 7 notes and 34 others, plus probes. */
   private async entityCounts(): Promise<
@@ -270,12 +297,9 @@ class ScriptedStressSystem {
     args: readonly string[],
     commandOptions?: StressCommandOptions,
   ): Promise<StressCommandResult> => {
-    this.inflight += 1;
-    try {
-      return await this.runScriptedCommand(command, args, commandOptions);
-    } finally {
-      this.inflight -= 1;
-    }
+    return this.outsideTime(() =>
+      this.runScriptedCommand(command, args, commandOptions),
+    );
   };
 
   private runScriptedCommand = async (
@@ -376,6 +400,8 @@ class ScriptedStressSystem {
         remote[3] === "bun" &&
         remote[4] === "-e"
       ) {
+        if (remote[5]?.includes("/health/operate"))
+          return ok(JSON.stringify(this.queueHealth()));
         this.entityCountReads += 1;
         if (this.options.unreadableEntityCounts) {
           return ok("not json at all");
@@ -414,6 +440,7 @@ async function runScriptedProfile(
     env: environment,
     fetchImpl: system.fetchImpl,
     commandRunner: system.commandRunner,
+    probeFiles: system.probeFiles,
     now: system.now,
     sleep: system.sleep,
     logger() {},
@@ -696,6 +723,7 @@ describe("deployed directory-sync stress driver", () => {
         env: environment,
         fetchImpl: system.fetchImpl,
         commandRunner: system.commandRunner,
+        probeFiles: system.probeFiles,
         now: system.now,
         sleep: system.sleep,
         logger() {},
@@ -727,6 +755,7 @@ discord:
         env: environment,
         fetchImpl: system.fetchImpl,
         commandRunner: system.commandRunner,
+        probeFiles: system.probeFiles,
         now: system.now,
         sleep: system.sleep,
         logger() {},
@@ -756,6 +785,7 @@ discord:
       env: environment,
       fetchImpl: system.fetchImpl,
       commandRunner: system.commandRunner,
+      probeFiles: system.probeFiles,
       now: system.now,
       sleep: system.sleep,
       logger() {},
@@ -801,6 +831,7 @@ discord:
         env: environment,
         fetchImpl: system.fetchImpl,
         commandRunner: system.commandRunner,
+        probeFiles: system.probeFiles,
         now: system.now,
         sleep: system.sleep,
         logger() {},

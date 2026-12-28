@@ -34,6 +34,7 @@ interface AskBoxAvailabilityStore {
   set(key: string, value: AskBoxAvailability): Promise<void>;
 }
 import { createScheduledMaintenanceDaemon } from "@brains/sdk/internal/interface-runtime";
+import { publicPagePolicy } from "@brains/utils/page-policy";
 import { chatActionRequestSchema } from "@brains/contracts/chat";
 import {
   handleRemoteAgentChatRequest as handleRemoteAgentChatRoute,
@@ -478,8 +479,10 @@ class WebChatHost {
           headers: { "Cache-Control": "no-store" },
         });
       }
+      const nonce = crypto.randomUUID();
       return new SitePageResponse(
         renderGuestChatPage({
+          nonce,
           apiPath: `${createChatApiPaths(this.config.apiPath).stream}/guest`,
           name: this.runtime.identity.getProfile().name,
           siteLabel: this.runtime.identity.getProfile().name,
@@ -489,6 +492,7 @@ class WebChatHost {
           headers: {
             "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "no-store",
+            "Content-Security-Policy": publicPagePolicy(nonce),
           },
         },
       );

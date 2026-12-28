@@ -186,10 +186,14 @@ const siteInfoService = defineServicePlugin(
 
       const currentSiteInfo = async (): Promise<ResolvedSiteInfoBody> => {
         try {
-          const record = await entities.get(siteInfo, SITE_INFO);
-          if (record?.visibility === "public") {
-            return await translated(record.metadata);
-          }
+          // What anyone may read of it, as every public read decides.
+          const open = await entityService.getEntity({
+            entityType: SITE_INFO,
+            id: SITE_INFO,
+            visibilityScope: "public",
+          });
+          const record = open && (await entities.get(siteInfo, SITE_INFO));
+          if (record) return await translated(record.metadata);
         } catch (error) {
           logger.debug("Site info not found, using defaults", { error });
         }

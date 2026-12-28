@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { z } from "@brains/utils/zod";
-import { listOutput } from "../src/reading";
+import { listingOf, listOutput } from "../src/reading";
 import { calendarBrain, MEMBER, type CalendarBrain } from "./brain";
 
 type Listed = z.output<typeof listOutput>;
@@ -42,6 +42,79 @@ describe("reading the calendar", () => {
     );
   });
 
+  it("opens the month although a calendar could not be read, and says what is missing", async () => {
+    const read = (more: boolean, stale: boolean): Promise<Listed> =>
+      listingOf(
+        [
+          {
+            id: "brain",
+            name: "Calendar",
+            kind: "brain",
+            entries: [],
+            ...(stale && { error: "stale" }),
+          },
+        ],
+        async () => ({ entries: [], more }),
+        { month: "2027-03", present: true },
+        "Europe/Amsterdam",
+        new Date("2027-03-01"),
+      );
+    expect((await read(false, false)).incomplete).toBeUndefined();
+    for (const listed of [await read(true, false), await read(false, true)])
+      expect(listed).toMatchObject({
+        incomplete: true,
+        more: true,
+        pageView: { query: { month: "2027-03", view: "month" } },
+      });
+  });
+  it("presents the requested month only, counting occurrences before the preview limit", async () => {
+    const shown = await list({
+      present: true,
+      month: "this",
+      view: "list",
+      show: "events",
+      limit: 1,
+    });
+    expect(shown.events).toHaveLength(1);
+    expect(shown).toMatchObject({
+      more: true,
+      pageView: {
+        query: { month: "2027-03", view: "list", show: "events" },
+        total: 6,
+      },
+    });
+    expect(await list({ month: "this" })).not.toHaveProperty("pageView");
+    expect(await list({ present: true }, MEMBER)).toMatchObject({
+      pageView: { query: { month: "2027-03", view: "month" }, total: 1 },
+    });
+    expect(await list({ present: true, show: "deadlines" })).toMatchObject({
+      pageView: { total: 0 },
+      events: [],
+    });
+    for (const input of [
+      { view: "setup" },
+      { event: "private" },
+      { from: "2027-03-01" },
+      { projectScope: "invalid" },
+      { status: "open" },
+    ])
+      expect(
+        await brain.call("calendar_list", { present: true, ...input }),
+      ).not.toHaveProperty("data.pageView");
+  });
+  it("lists a whole month, this one or another, as the page shows it", async () => {
+    const march = await list({ month: "this" });
+    // Its first and last midnights, on either side of the clock change.
+    expect(march.from).toBe("2027-02-28T23:00:00.000Z");
+    expect(march.to).toBe("2027-03-31T22:00:00.000Z");
+    expect(march.events[0]).toMatchObject({ day: "2027-03-08" });
+    expect((await list({ month: "2027-03" })).events).toEqual(march.events);
+    expect((await list({ month: "2027-04" })).events[0]).toMatchObject({
+      title: "Standup",
+      day: "2027-04-05",
+    });
+  });
+
   it("lists the next thirty days from today, in the calendar's zone", async () => {
     const listed = await list();
     expect(listed.timezone).toBe("Europe/Amsterdam");
@@ -65,7 +138,7 @@ describe("reading the calendar", () => {
     const { events } = await list({ from: "2027-03-15", to: "2027-03-16" });
     expect(events).toEqual([
       {
-        id: "brain:standup-2027-03-08:2027-03-15T08:30:00.000Z",
+        occurrence: "brain:standup-2027-03-08:2027-03-15T08:30:00.000Z",
         calendar: "Test Brain",
         kind: "brain",
         event: "standup-2027-03-08",
@@ -79,7 +152,7 @@ describe("reading the calendar", () => {
         cancelled: false,
       },
       {
-        id: "brain:kickoff-2027-03-15:2027-03-15T09:00:00.000Z",
+        occurrence: "brain:kickoff-2027-03-15:2027-03-15T09:00:00.000Z",
         calendar: "Test Brain",
         kind: "brain",
         event: "kickoff-2027-03-15",

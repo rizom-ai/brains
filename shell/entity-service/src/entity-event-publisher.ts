@@ -37,6 +37,9 @@ function eventContextFields(
     ...(eventContext?.toolCallId
       ? { toolCallId: eventContext.toolCallId }
       : {}),
+    ...(eventContext?.userPermissionLevel
+      ? { userPermissionLevel: eventContext.userPermissionLevel }
+      : {}),
     ...(eventContext?.actor ? { actor: eventContext.actor } : {}),
     ...(eventContext?.interfaceType
       ? { interfaceType: eventContext.interfaceType }

@@ -59,7 +59,7 @@ export type RecordSharingPanel = NonNullable<
 > & {
   title: string;
   visibility: BaseEntity["visibility"];
-  /** The type as people call it, such as "Board card". */
+  /** The type as people call it, such as "Task". */
   label: string;
   /** The record is shared as its own stored file. */
   file: boolean;

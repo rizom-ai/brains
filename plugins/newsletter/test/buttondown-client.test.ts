@@ -204,9 +204,11 @@ describe("ButtondownClient", () => {
       // request at all, or issued the wrong one against the wrong subscriber.
       let capturedUrl: string | undefined;
       let capturedMethod: string | undefined;
+      let capturedBody: unknown;
       stubFetch((url, options) => {
         capturedUrl = url;
         capturedMethod = options.method;
+        capturedBody = options.body;
         return Promise.resolve({
           ok: true,
           status: 200,
@@ -216,7 +218,8 @@ describe("ButtondownClient", () => {
 
       await client.unsubscribe("test@example.com");
 
-      expect(capturedMethod).toBe("DELETE");
+      expect(capturedMethod).toBe("PATCH");
+      expect(capturedBody).toBe(JSON.stringify({ type: "unsubscribed" }));
       expect(capturedUrl).toContain("/subscribers/test%40example.com");
     });
   });

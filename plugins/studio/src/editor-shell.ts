@@ -14,6 +14,8 @@ export interface EditorShellPrincipal {
 }
 
 export interface EditorShellOptions {
+  /** Marks the shell's inline scripts as its own, for {@link studioShellPolicy}. */
+  nonce: string;
   sharedNotes?: boolean;
   /** Of notes and documents, those this person may not make public. */
   noPublic?: readonly string[];
@@ -41,6 +43,34 @@ export interface EditorShellOptions {
 }
 
 /**
+ * Studio's Content-Security-Policy: only the app's own scripts run, and
+ * nothing it holds can post or fetch elsewhere.
+ *
+ * - Styles may be inline: the shell inlines its sheets, and the editor and
+ *   React set style elements and attributes no nonce covers.
+ * - Images come from anywhere, as an entry may link one; the brain's own are
+ *   blobs.
+ * - Frames show a document as a blob and, sandboxed without scripts, whatever
+ *   web page a workspace names, as the Site page does the preview.
+ * - Forms post here and, for `brain vault`'s Connect, to this computer.
+ */
+export function studioShellPolicy(nonce: string): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}'`,
+    "connect-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' blob: data: http: https:",
+    "frame-src 'self' blob: http: https:",
+    "object-src 'none'",
+    "form-action 'self' http://127.0.0.1:* http://localhost:*",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
+/**
  * HTML shell for the first-party Studio editor.
  *
  * Hosts the Bun-bundled React app as the sole authenticated shell. Palette
@@ -58,7 +88,7 @@ export function renderEditorShellHtml(options: EditorShellOptions): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Content Studio</title>
-    ${studioAppHead(normalizeStudioBasePath(options.basePath))}
+    ${studioAppHead(normalizeStudioBasePath(options.basePath), options.nonce)}
     <style data-console-theme>
 ${RIZOM_CONSOLE_CSS}
 ${RIZOM_STUDIO_CSS}

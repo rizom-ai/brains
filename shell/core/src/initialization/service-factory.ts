@@ -72,6 +72,7 @@ import {
   answerPeerRequests,
   forwardRequestsToPeer,
 } from "../peer-request-relay";
+import { nightlyBackupHealth } from "../nightly-backup-health";
 import { createProviderKeyGuard } from "../provider-key-guard";
 import { initializeIdentityAndAgentServices } from "./identity-agent-services";
 import { initializeJobServices } from "./job-services";
@@ -205,6 +206,12 @@ export function createShellServices(options: {
       guard.health,
       { onlyOnFailure: true },
     ),
+    operationalHealthRegistry.register(
+      "shell",
+      "nightly-backup",
+      nightlyBackupHealth(config.runtimeStateDatabase.url),
+      { onlyOnFailure: true },
+    ),
   );
   const embeddingService =
     dependencies?.embeddingService ??
@@ -323,6 +330,9 @@ export function createShellServices(options: {
       entityRegistry,
       logger,
       jobQueueService,
+      // The conversation layer below is ready before any cleanup runs.
+      reserveChatArtifact: async (id) =>
+        (await conversationService.reserveUnusedArtifact?.(id)) ?? null,
       messageBus,
       mutationAdmission: projectionRuntimeSupervisor,
       ...(dependencies?.projectionRuntime?.now && {
@@ -363,6 +373,19 @@ export function createShellServices(options: {
         logger: logger.child("RecordGroups"),
       }),
     );
+  registerShellDaemon(
+    "shell:generation-retention",
+    createScheduledMaintenanceDaemon({
+      intervalMs: 60 * 60 * 1000,
+      logger,
+      run: async (): Promise<void> => {
+        await entityService.expireGenerationStubs(
+          async (id) =>
+            (await conversationService.mentionsArtifact?.(id)) ?? true,
+        );
+      },
+    }),
+  );
   registerShellDaemon(
     "shell:guest-retention",
     createScheduledMaintenanceDaemon({

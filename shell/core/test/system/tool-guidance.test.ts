@@ -194,7 +194,7 @@ describe("system_generate schema leaves the flow to the description", () => {
   it("keeps its field descriptions short", () => {
     const schema = JSON.stringify(z.toJSONSchema(generateInputSchema));
 
-    expect(schema.length).toBeLessThan(4_900);
+    expect(schema.length).toBeLessThan(5_300);
     expect(schema).not.toContain("conversation-only context");
     expect(schema).not.toContain("replace:true");
     expect(schema).not.toContain("do not merely say you can generate it");

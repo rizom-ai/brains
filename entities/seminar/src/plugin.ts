@@ -11,6 +11,8 @@ import {
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import {
+  internalFullScope,
+  outsidePeerContent,
   serviceRuntime,
   withJobHandlers,
   withTools,
@@ -64,6 +66,11 @@ export const seminarConfigSchema: z.ZodObject<{
 export type SeminarConfig = z.output<typeof seminarConfigSchema>;
 
 const AGENT_ENTITY_TYPE = "agent";
+
+/** One another brain's words went into is not public to read, but it is there. */
+const heldSeminars = internalFullScope(
+  "the brain's own seminars, redone and named apart whoever may read them",
+);
 
 /** The approved peers of the directory, as a seminar names them. */
 async function approvedPeers(runtime: ServiceRuntime): Promise<SeminarPeer[]> {
@@ -124,7 +131,11 @@ function redoDeps(
   const stored = (
     id: string,
   ): ReturnType<ServiceRuntime["entityReads"]["getEntity"]> =>
-    runtime.entityReads.getEntity({ entityType: seminar.type, id });
+    runtime.entityReads.getEntity({
+      entityType: seminar.type,
+      id,
+      visibilityScope: heldSeminars,
+    });
   return {
     ...turnDeps(runtime, config),
     load: async (id): Promise<StoredSeminar | null> => {
@@ -151,11 +162,16 @@ function holdDeps(
   return {
     ...turnDeps(runtime, config),
     peers: () => approvedPeers(runtime),
-    exists: async (id) =>
-      (await runtime.entityReads.getEntity({
-        entityType: seminar.type,
-        id,
-      })) !== null,
+    // Only whether the id is taken: nothing of that seminar is read.
+    exists: (id) =>
+      outsidePeerContent(
+        async () =>
+          (await runtime.entityReads.getEntity({
+            entityType: seminar.type,
+            id,
+            visibilityScope: heldSeminars,
+          })) !== null,
+      ),
     create: async (entity) =>
       (await runtime.entityWrites.createEntity({ entity })).entityId,
     today: () => new Date().toISOString().slice(0, 10),

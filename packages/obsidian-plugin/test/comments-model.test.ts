@@ -9,8 +9,10 @@ import { connect, fresh, type Synced } from "@brains/vault-sync/test";
 import {
   NoteComments,
   commentMarks,
+  markedThreads,
   passageLine,
   placeComments,
+  proposalSource,
   selectedPassage,
   type CommentsBrain,
 } from "../src/obsidian/comments-model";
@@ -53,7 +55,10 @@ interface AskedBrain extends CommentsBrain {
   connected: boolean;
 }
 
-function brain(threads: CommentThread[] = []): AskedBrain {
+function brain(
+  threads: CommentThread[] = [],
+  proposals: CommentThread[] = [],
+): AskedBrain {
   const made: AskedBrain = {
     reads: [],
     acts: [],
@@ -62,7 +67,7 @@ function brain(threads: CommentThread[] = []): AskedBrain {
     read: async (path): Promise<CommentsAnswer | undefined> => {
       made.reads.push(path);
       if (!made.connected) return undefined;
-      return made.answers.read ?? { status: "ok", threads };
+      return made.answers.read ?? { status: "ok", threads, proposals };
     },
     act: async (_path, action): Promise<CommentAnswer | undefined> => {
       made.acts.push(action);
@@ -113,6 +118,33 @@ describe("the threads of a note, placed in its text", () => {
     expect(marks).toEqual([
       { id: "a", from: NOTE.indexOf("at eleven"), to: NOTE.indexOf(".\n", 60) },
     ]);
+  });
+});
+
+describe("what the brain suggests as a comment", () => {
+  it("says where it was said", () => {
+    expect(
+      proposalSource(thread("a", "at six", { proposed: { place: "Ferry" } })),
+    ).toBe("From the conversation in Ferry");
+    expect(proposalSource(thread("a", "at six", { proposed: {} }))).toBe(
+      "From a conversation",
+    );
+  });
+
+  it("is marked in the note only while it is looked at", () => {
+    const threads = [thread("a", "at eleven")];
+    const proposals = [
+      thread("bb", "Doors open", { proposed: {} }),
+      thread("ccc", "at six", { proposed: {} }),
+    ];
+    const marked = (active: string | undefined): string[] =>
+      commentMarks(NOTE, markedThreads(threads, proposals, active)).map(
+        ({ id }) => id,
+      );
+
+    expect(marked(undefined)).toEqual(["a"]);
+    expect(marked("a")).toEqual(["a"]);
+    expect(marked("ccc")).toEqual(["ccc", "a"]);
   });
 });
 
@@ -259,8 +291,16 @@ describe("the comments on the open note", () => {
 
     const first = comments.show("lanterns.md");
     const second = comments.show("ferry.md");
-    waiting[1]?.({ status: "ok", threads: [thread("bb", "ferry")] });
-    waiting[0]?.({ status: "ok", threads: [thread("a", "at six")] });
+    waiting[1]?.({
+      status: "ok",
+      threads: [thread("bb", "ferry")],
+      proposals: [],
+    });
+    waiting[0]?.({
+      status: "ok",
+      threads: [thread("a", "at six")],
+      proposals: [],
+    });
     await Promise.all([first, second]);
 
     expect(comments.shown.threads.map(({ id }) => id)).toEqual(["bb"]);
@@ -307,11 +347,94 @@ describe("the comments on the open note", () => {
     expect(comments.shown.threads.map(({ id }) => id)).toEqual(["a", "bb"]);
 
     asked.answers.act = { status: "ok" };
-    asked.answers.read = { status: "ok", threads: [thread("bb", "at eleven")] };
+    asked.answers.read = {
+      status: "ok",
+      threads: [thread("bb", "at eleven")],
+      proposals: [],
+    };
     expect(
       await comments.act({ act: "remove", threadId: "a" }),
     ).toBeUndefined();
     expect(comments.shown.threads.map(({ id }) => id)).toEqual(["bb"]);
+  });
+
+  it("keep what the brain suggests apart from the threads, read after read", async () => {
+    const proposed = thread("p", "at six", { proposed: { place: "Ferry" } });
+    const asked = brain([thread("a", "at eleven")], [proposed]);
+    const comments = new NoteComments(asked, () => undefined);
+
+    await comments.show("lanterns.md");
+    comments.look("p");
+    await comments.read();
+
+    expect(comments.shown).toMatchObject({
+      threads: [{ id: "a" }],
+      proposals: [proposed],
+      // Still suggested, so still looked at.
+      active: "p",
+    });
+
+    asked.answers.read = { status: "offline" };
+    await comments.read();
+    expect(comments.shown.proposals).toEqual([proposed]);
+
+    asked.answers.read = { status: "old-brain" };
+    await comments.read();
+    expect(comments.shown.proposals).toEqual([]);
+    expect(comments.shown.active).toBeUndefined();
+  });
+
+  it("add a suggested comment to the threads, and look at it", async () => {
+    const proposed = thread("p", "at six", { proposed: {} });
+    const asked = brain([thread("a", "at eleven")], [proposed]);
+    const comments = new NoteComments(asked, () => undefined);
+    await comments.show("lanterns.md");
+    const accepted = thread("p", "at six");
+    asked.answers.act = { status: "ok", thread: accepted };
+    asked.answers.read = {
+      status: "ok",
+      threads: [thread("a", "at eleven"), accepted],
+      proposals: [],
+    };
+
+    expect(
+      await comments.act({ act: "accept", threadId: "p" }),
+    ).toBeUndefined();
+
+    expect(asked.acts).toEqual([{ act: "accept", threadId: "p" }]);
+    expect(comments.shown).toMatchObject({
+      threads: [{ id: "a" }, { id: "p" }],
+      proposals: [],
+      active: "p",
+    });
+  });
+
+  it("take a dismissed suggestion away, and keep one the brain refuses", async () => {
+    const proposed = thread("p", "at six", { proposed: {} });
+    const asked = brain([], [proposed]);
+    const comments = new NoteComments(asked, () => undefined);
+    await comments.show("lanterns.md");
+    comments.look("p");
+
+    asked.answers.act = {
+      status: "refused",
+      reason: "There is no such thread",
+    };
+    expect(await comments.act({ act: "dismiss", threadId: "p" })).toBe(
+      "There is no such thread",
+    );
+    expect(comments.shown.proposals).toEqual([proposed]);
+
+    asked.answers.act = { status: "ok" };
+    asked.answers.read = { status: "ok", threads: [], proposals: [] };
+    expect(
+      await comments.act({ act: "dismiss", threadId: "p" }),
+    ).toBeUndefined();
+    expect(comments.shown).toMatchObject({
+      threads: [],
+      proposals: [],
+      active: undefined,
+    });
   });
 
   it("say why an action did not go through, and keep the draft", async () => {
@@ -332,6 +455,23 @@ describe("the comments on the open note", () => {
     expect(comments.shown.draft).toBeUndefined();
   });
 });
+
+/** What the brain took from a conversation about the note. */
+const fromTheRoom: Parameters<Synced["brain"]["propose"]>[0] = {
+  entityType: "note",
+  entityId: "lanterns",
+  quote: "at six",
+  remarks: [
+    {
+      by: "usr_colleague",
+      name: "Colleague",
+      at: "2026-12-24T13:40:00.000Z",
+      text: "Is six right?",
+    },
+  ],
+  conversationId: "room-lanterns",
+  key: "room-lanterns:12",
+};
 
 /** The comments as the plugin reaches them: through the sync engine. */
 const reaching = (engine: Synced["engine"]): CommentsBrain => ({
@@ -377,6 +517,53 @@ describe("commenting from a vault, against a brain", () => {
     expect(placeComments(text, comments.shown.threads).resolved).toHaveLength(
       1,
     );
+  });
+
+  it("shows what the brain suggests, adds one to the comments and dismisses another", async () => {
+    synced = await fresh();
+    const text = "# Lanterns\n\nDoors open at six.\n";
+    await synced.brain.write("note", "lanterns", text);
+    await connect(synced);
+    await synced.brain.propose({ ...fromTheRoom, place: "Lantern night" });
+    await synced.brain.propose({
+      ...fromTheRoom,
+      quote: "Doors open",
+      remarks: fromTheRoom.remarks.map((remark) => ({
+        ...remark,
+        at: "2026-12-24T13:50:00.000Z",
+      })),
+      key: "room-lanterns:13",
+    });
+    const comments = new NoteComments(reaching(synced.engine), () => undefined);
+
+    await comments.show("lanterns.md");
+    const [first, second] = comments.shown.proposals;
+    if (!first || !second) throw new Error("Nothing suggested");
+
+    expect(comments.shown.threads).toEqual([]);
+    expect(proposalSource(first)).toBe(
+      "From the conversation in Lantern night",
+    );
+    expect(proposalSource(second)).toBe("From a conversation");
+    expect(commentMarks(text, comments.shown.threads)).toEqual([]);
+
+    expect(
+      await comments.act({ act: "accept", threadId: first.id }),
+    ).toBeUndefined();
+    expect(
+      await comments.act({ act: "dismiss", threadId: second.id }),
+    ).toBeUndefined();
+    await comments.read();
+
+    expect(comments.shown.proposals).toEqual([]);
+    expect(comments.shown.threads).toMatchObject([
+      {
+        id: first.id,
+        passage: { quote: "at six" },
+        remarks: [{ name: "Colleague", text: "Is six right?" }],
+      },
+    ]);
+    expect(comments.shown.threads[0]?.proposed).toBeUndefined();
   });
 
   it("says a note that has not gone up is not in the brain yet", async () => {

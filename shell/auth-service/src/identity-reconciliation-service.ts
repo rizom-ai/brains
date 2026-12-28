@@ -9,6 +9,17 @@ import {
 } from "./identity-store";
 import type { AuthUserStore } from "./user-store";
 
+/** An account on another brain is that brain's: its key alone is ambiguous. */
+function lookupKey(
+  type: string,
+  issuer: string | null | undefined,
+  identityKeyHash: string,
+): string {
+  return type === "oauth"
+    ? JSON.stringify([issuer?.trim(), identityKeyHash])
+    : identityKeyHash;
+}
+
 export interface IdentityReconciliationServiceOptions {
   identities: AuthIdentityStore;
   users: AuthUserStore;
@@ -30,10 +41,13 @@ export class IdentityReconciliationService {
       this.identities.listAllIdentities(),
       this.users.listUsers(),
     ]);
-    const activeIdentityByHash = new Map(
+    const activeIdentityByKey = new Map(
       identities
         .filter((identity) => identity.revokedAt === null)
-        .map((identity) => [identity.identityKeyHash, identity]),
+        .map((identity) => [
+          lookupKey(identity.type, identity.issuer, identity.identityKeyHash),
+          identity,
+        ]),
     );
     const userByPersonId = new Map(users.map((user) => [user.personId, user]));
 
@@ -46,7 +60,9 @@ export class IdentityReconciliationService {
             ...(claim.issuer ? { issuer: claim.issuer } : {}),
           }),
         );
-        const identity = activeIdentityByHash.get(identityKeyHash);
+        const identity = activeIdentityByKey.get(
+          lookupKey(claim.type, claim.issuer, identityKeyHash),
+        );
         if (!identity) {
           return {
             index,

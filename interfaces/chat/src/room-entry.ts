@@ -1,4 +1,5 @@
 import {
+  ENTRY_CHANGED_BY_ACTIONS,
   studioEntryAttachment,
   type RoomEntry,
   type StudioEntryContext,
@@ -32,7 +33,9 @@ export async function roomEntryAttachment(
     ? studioEntryAttachment(entry, {
         intro: `The people in this room talk about this ${entry.typeLabel}: "${entry.title}". A message may begin with a passage quoted from it.`,
         howTo: [
-          "You cannot change it from here: when they ask for other text, write it in your answer.",
+          entry.fields.length === 0
+            ? ENTRY_CHANGED_BY_ACTIONS
+            : "You cannot change it from here: when they ask for other text, write it in your answer.",
         ],
       })
     : {

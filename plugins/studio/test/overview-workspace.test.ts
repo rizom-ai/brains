@@ -4,6 +4,7 @@ import { createTestEntity } from "@brains/entity-service/test";
 import { ENTITY_CHANNELS, JOB_CHANNELS } from "@brains/contracts";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
+  DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   createServicePluginContext,
   defineEntity,
   defineEntityPackage,
@@ -26,6 +27,7 @@ import {
 } from "@brains/plugins/test";
 
 import { afterEach, describe, expect, it } from "bun:test";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
 import {
@@ -37,6 +39,7 @@ import {
   STUDIO_HISTORY_WORKSPACE_ID,
   STUDIO_OVERVIEW_WORKSPACE_ID,
   StudioOverviewRegistry,
+  brainFacts,
   createStudioHistoryWorkspace,
   createStudioHomeWorkspace,
   overviewActivitySchema,
@@ -161,6 +164,32 @@ function historyTitles(data: unknown): string[] {
 }
 
 describe("Overview composition", () => {
+  it("tells only an admin that nightly backups have stopped", async () => {
+    const context = await studioContextOn(createMockShell());
+    const readiness = await context.readiness();
+    const warned: typeof context = {
+      ...context,
+      readiness: async () => ({
+        ...readiness,
+        checks: [
+          {
+            name: "shell:nightly-backup",
+            status: "warning",
+            message: "Nightly backups have stopped",
+          },
+        ],
+      }),
+    };
+
+    expect((await brainFacts(warned, admin)).backupProblem).toBe(
+      "Nightly backups have stopped",
+    );
+    expect(
+      (await brainFacts(warned, { ...admin, userPermissionLevel: "trusted" }))
+        .backupProblem,
+    ).toBeUndefined();
+  });
+
   it("says in the status line when the brain is degraded or jobs failed", () => {
     const facts = {
       runtime: "degraded",
@@ -211,6 +240,46 @@ describe("Overview composition", () => {
     });
 
     expect(await workspace.badgeProvider?.(admin)).toBe(2);
+  });
+
+  it("counts what the Inbox holds once beside Home, as Home lists it", async () => {
+    const registry = new StudioOverviewRegistry();
+    registry.register(
+      contribution({
+        dataProvider: async () => ({
+          view: { blocks: [] },
+          digest: { items: [], attention: 2, attentionInInbox: "action-items" },
+        }),
+      }),
+    );
+    const workspaces = new StudioWorkspaceRegistry();
+    workspaces.register({
+      id: "inbox",
+      pluginId: "unified-inbox",
+      label: "Inbox",
+      rendererName: DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
+      priority: 20,
+      permission: "admin",
+      section: "home",
+      entityTypes: [],
+      accessHandler: (actor) => actor.userPermissionLevel === "admin",
+      dataProvider: async () => ({}),
+      attentionProvider: () => [
+        {
+          id: "open",
+          title: "2 items in your inbox",
+          severity: "info",
+          inboxSources: ["action-items"],
+          action: { label: "Open inbox" },
+        },
+      ],
+    });
+    const workspace = createStudioHomeWorkspace({
+      context: await studioContextOn(createMockShell()),
+      registry,
+      workspaces,
+    });
+    expect(await workspace.badgeProvider?.(admin)).toBe(1);
   });
 
   it("keeps the job type on a job's line, naming the plugin it belongs to", () => {

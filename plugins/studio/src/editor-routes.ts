@@ -1,58 +1,34 @@
 import { handleRefine } from "./editor-refine";
-import { paletteEntries, paletteGroups } from "./palette";
-import { studioJumpDestinations } from "./jump-destinations";
 import {
-  issuerFromRequest,
   permissionToVisibilityScope,
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
-import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
-import { hasPermission } from "@brains/sdk/internal/service-runtime";
-import { sdkErrorHttpStatus, toSdkError } from "@brains/contracts";
-import type { studioAssetManifestSchema } from "./ui-assets";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
-  MCP_INTERACTION_ID,
-  WEBDAV_INTERACTION_ID,
   directorySyncStatusContract,
   entryLinkResolveContract,
 } from "@brains/contracts";
-import { z } from "@brains/utils/zod";
 import { parseEntryAddress } from "@brains/utils/entry-address";
-import { renderEditorShellHtml } from "./editor-shell";
-import { studioAppRoutes } from "./installable";
+import { cleanupRoutes } from "./cleanup-routes";
 import { normalizeStudioBasePath } from "./studio-paths";
-import {
-  resolveStudioChatApiPath,
-  STUDIO_CHAT_ROUTE_PATH,
-} from "./chat-workspace";
-import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { jsonResponse } from "./editor-response";
 import { studioRouteGuards } from "./editor-route-guard";
 import { commentsRoutes } from "./comments-routes";
+import { changeRoutes } from "./change-routes";
+import { ENTRY_MAX_BODY_BYTES, entityRoutes } from "./entity-routes";
+import { paletteRoutes } from "./palette-routes";
 import { roomsRoutes } from "./rooms-routes";
 import { sharingRoutes } from "./sharing-routes";
-import { readStudioAssetManifest, serveStudioAsset } from "./studio-assets";
+import { shellRoutes } from "./shell-routes";
+import { workspaceRoutes } from "./workspace-routes";
 import { handleListTypes } from "./editor-type-list";
 import { handleGetSchema } from "./editor-schema";
 import { handleFormFile } from "./form-file";
 import { handleFormTrial } from "./form-trial";
-import { collectionMembersPage, collectionMemberCounts } from "./collections";
+import { collectionMembersPage } from "./collections";
 import { handleGroupingRead } from "./editor-groupings";
-import {
-  defaultVisibility,
-  handleCreateEntity,
-  handlePreviewDestination,
-} from "./editor-entity-create";
-import {
-  handleGetEntities,
-  handleGetEntityHierarchy,
-  handleGetImagePreview,
-} from "./editor-entity-read";
-import { handleDeleteEntity, handleUpdateEntity } from "./editor-entity-update";
-import { handleSaveVersion } from "./editor-translations";
-import { handleResolveConflict } from "./editor-conflicts";
-import { handleUpload, UPLOAD_MAX_BODY_BYTES } from "./editor-upload";
+import { handlePreviewDestination } from "./editor-entity-create";
+import { handleGetImagePreview } from "./editor-entity-read";
 import {
   handleGetDocumentDetails,
   handleGetDocumentFile,
@@ -71,8 +47,8 @@ import {
 } from "./editor-assist";
 import {
   getTypeCapabilities,
+  requireEntityAction,
   studioMutationOptions,
-  toStudioWorkspaceActor,
 } from "./editor-access";
 import {
   changeProjectCarrier,
@@ -92,17 +68,6 @@ export type {
 } from "./editor-contracts";
 
 /**
- * A save carries the whole entry: at most 5 MB as a file, of which JSON may
- * write every byte in six, as `\u00e9`, and its other fields.
- */
-const ENTRY_MAX_BODY_BYTES = 32 * 1024 * 1024;
-
-const workspaceActionPayloadSchema = z.object({
-  id: z.string().trim().min(1),
-  action: z.unknown(),
-});
-
-/**
  * Routes for the first-party Studio editor: the React shell, its bundled
  * assets, install metadata and entity API. Shell and API requests require
  * an authenticated session; writes go through the entity service so
@@ -119,10 +84,6 @@ export function createEditorRoutes(
     workspaceRegistry,
   } = options;
   const normalizedBase = normalizeStudioBasePath(routePath);
-  const shellPath = normalizedBase || "/";
-  const brandName = (): string =>
-    getContext().identity.getProfile().name.trim() || "Brain";
-  const assetPrefix = `${normalizedBase}/assets`;
   const apiPath = (suffix: string): string => `${normalizedBase}/api/${suffix}`;
 
   const resolveRequestAccess = async (
@@ -168,152 +129,13 @@ export function createEditorRoutes(
     apiPath,
   );
 
-  const serveShell = async (request: Request): Promise<Response> => {
-    const requestUrl = new URL(request.url);
-    const nativeChat = requestUrl.pathname === STUDIO_CHAT_ROUTE_PATH;
-    const returnTo = `${requestUrl.pathname}${requestUrl.search}`;
-    const resolution = await resolveRequestAccess(request);
-    if (resolution.state === "unauthenticated") {
-      return new Response(null, {
-        status: 302,
-        headers: {
-          Location: `/login?return_to=${encodeURIComponent(returnTo)}`,
-          "Cache-Control": "no-store",
-        },
-      });
-    }
-    if (nativeChat && !resolveStudioChatApiPath(getContext())) {
-      return new Response("Chat is not configured", { status: 404 });
-    }
-    const context = getContext();
-    const dashboardHref = context.routeByRole("dashboard")?.fullPath;
-    const [mcpUrl, davUrl] = await Promise.all(
-      [MCP_INTERACTION_ID, WEBDAV_INTERACTION_ID].map((interactionId) =>
-        resolveInteractionUrl(
-          context,
-          request,
-          resolution.access.principal.role,
-          interactionId,
-        ),
-      ),
-    );
-    let manifest: z.output<typeof studioAssetManifestSchema>;
-    try {
-      manifest = await readStudioAssetManifest();
-    } catch {
-      // A missing or invalid build must not advertise stale or mutable assets.
-      return new Response("Studio editor UI assets not built", {
-        status: 503,
-        headers: { "Cache-Control": "no-store" },
-      });
-    }
-    const levels = await Promise.all(
-      ["note", "document"].map(async (type) => ({
-        type,
-        level: await defaultVisibility(context, resolution.access, type),
-      })),
-    );
-    const noPublic = levels.flatMap(({ type, level }) =>
-      level === "public" ? [] : [type],
-    );
-    return new Response(
-      renderEditorShellHtml({
-        assetPath: `${assetPrefix}/${manifest.entrypoints.script}`,
-        stylesheetPath: `${assetPrefix}/${manifest.entrypoints.stylesheet}`,
-        basePath: shellPath,
-        sharedNotes:
-          noPublic.includes("note") ||
-          (options.defaultNoteVisibility === "shared" &&
-            canWriteVisibility(resolution.access.permissionLevel, "shared")),
-        noPublic,
-        sessionHref: `/logout?return_to=${encodeURIComponent(returnTo)}`,
-        dashboardHref: `${dashboardHref ?? "/dashboard"}?view=public`,
-        // A brain with a public site offers it from the account menu.
-        siteHref: context.hasPlugin("site-builder")
-          ? context.siteUrl
-          : undefined,
-        brandName: brandName(),
-        principal: {
-          id: resolution.access.principal.userId,
-          displayName: resolution.access.principal.displayName,
-          role: resolution.access.principal.role,
-        },
-        mcpUrl,
-        davUrl,
-      }),
-      {
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "no-store",
-          // No other site may frame Studio and overlay a click on it.
-          "X-Frame-Options": "DENY",
-          "Content-Security-Policy": "frame-ancestors 'none'",
-        },
-      },
-    );
-  };
-
   return [
-    {
-      path: STUDIO_CHAT_ROUTE_PATH,
-      method: "GET",
-      public: true,
-      role: "studio-chat",
-      handler: serveShell,
-    },
-    {
-      path: shellPath,
-      method: "GET",
-      public: true,
-      role: "studio",
-      handler: serveShell,
-    },
-    {
-      path: `${normalizedBase}/entities`,
-      match: "prefix",
-      method: "GET",
-      public: true,
-      handler: serveShell,
-    },
-    {
-      path: `${normalizedBase}/groups`,
-      match: "prefix",
-      method: "GET",
-      public: true,
-      handler: serveShell,
-    },
-    {
-      path: `${normalizedBase}/images`,
-      method: "GET",
-      public: true,
-      handler: serveShell,
-    },
-    {
-      path: `${normalizedBase}/documents`,
-      method: "GET",
-      public: true,
-      handler: serveShell,
-    },
-    {
-      path: `${normalizedBase}/workspaces`,
-      match: "prefix",
-      method: "GET",
-      public: true,
-      role: "studio-workspaces",
-      handler: serveShell,
-    },
-    {
-      path: assetPrefix,
-      match: "prefix",
-      method: "GET",
-      public: true,
-      handler: (request): Promise<Response> =>
-        serveStudioAsset(request, assetPrefix),
-    },
-    ...studioAppRoutes(normalizedBase, () => ({
-      name: brandName(),
-      hasChat: Boolean(resolveStudioChatApiPath(getContext())),
-    })),
+    ...shellRoutes({
+      normalizedBase,
+      getContext,
+      options,
+      resolveRequestAccess,
+    }),
     api(
       "POST",
       "push",
@@ -334,6 +156,14 @@ export function createEditorRoutes(
       roomPlan: options.roomPlan,
     }),
     ...commentsRoutes({ api, getContext }),
+    ...(options.changes
+      ? changeRoutes({ api, getContext, feed: options.changes })
+      : []),
+    ...cleanupRoutes({
+      api,
+      getContext,
+      recordAuditEvent: options.recordAuditEvent,
+    }),
     ...sharingRoutes({
       api,
       getContext,
@@ -355,71 +185,13 @@ export function createEditorRoutes(
         );
       },
     ),
-    // ⌘K: the pages and entries a trusted member or an admin may open.
-    api(
-      "GET",
-      "palette",
-      { level: "trusted" },
-      async (request, access): Promise<Response> => {
-        const context = getContext();
-        const entityDisplay = getEntityDisplay();
-        const query = (new URL(request.url).searchParams.get("q") ?? "")
-          .trim()
-          .slice(0, 200);
-        const destinations = studioJumpDestinations({
-          context,
-          routePath,
-          permissionLevel: access.permissionLevel,
-          workspaceRegistry,
-          hasChat: resolveStudioChatApiPath(context) !== undefined,
-          entityDisplay,
-        });
-        // Commands and pages remain available even while the index warms.
-        const entries = await paletteEntries({
-          context,
-          routePath,
-          query,
-          access,
-          entityDisplay,
-        }).catch(() => []);
-        const actions = await workspaceRegistry.listPaletteActions(
-          toStudioWorkspaceActor(access),
-        );
-        return jsonResponse(
-          paletteGroups({ query, destinations, entries, actions, routePath }),
-        );
-      },
-    ),
-    // Keep the person's question out of URLs. No commands, chat turn or peer call.
-    api(
-      "POST",
-      "related-entries",
-      { level: "trusted", sameOrigin: "json" },
-      async (request, access): Promise<Response> => {
-        const input = z
-          .strictObject({ query: z.string().trim().min(2).max(12_000) })
-          .safeParse(await request.json().catch(() => null));
-        if (!input.success)
-          return jsonResponse({ error: "Invalid search query" }, 400);
-        const query = input.data.query;
-        try {
-          const entries = await paletteEntries({
-            context: getContext(),
-            routePath,
-            query,
-            related: true,
-            access,
-            entityDisplay: getEntityDisplay(),
-          });
-          return jsonResponse(
-            paletteGroups({ query, entries, destinations: [] }),
-          );
-        } catch {
-          // The caller can retry a failed search; a successful empty one is different.
-          return jsonResponse({ error: "Entry search is unavailable" }, 503);
-        }
-      },
-    ),
+    ...paletteRoutes({
+      api,
+      getContext,
+      routePath,
+      getEntityDisplay,
+      workspaceRegistry,
+    }),
     // A link to another brain's entry, followed from the editor: its page,
     // as agent-discovery last heard of it or asks for now.
     api(
@@ -430,22 +202,7 @@ export function createEditorRoutes(
         return handleEntryLink(getContext(), request, access.permissionLevel);
       },
     ),
-    api(
-      "GET",
-      "workspace",
-      { level: "active" },
-      async (request, access): Promise<Response> => {
-        return handleGetWorkspace(workspaceRegistry, request, access);
-      },
-    ),
-    api(
-      "POST",
-      "workspace",
-      { level: "active", sameOrigin: "json" },
-      async (request, access): Promise<Response> => {
-        return handleWorkspaceAction(workspaceRegistry, request, access);
-      },
-    ),
+    ...workspaceRoutes({ api, getContext, workspaceRegistry, options }),
     api(
       "POST",
       "project-carrier",
@@ -456,6 +213,14 @@ export function createEditorRoutes(
         );
         if (!change.success)
           return jsonResponse({ error: "Invalid carrier change" }, 400);
+        // As the page offers it: to whoever may update a project.
+        const denied = await requireEntityAction(
+          getContext(),
+          "project",
+          "update",
+          access,
+        );
+        if (denied) return denied;
         const outcome = await changeProjectCarrier(
           getContext(),
           {
@@ -515,6 +280,9 @@ export function createEditorRoutes(
       "schema",
       { level: "trusted" },
       async (request, access): Promise<Response> => {
+        const principal = request.headers.get("X-Studio-Principal");
+        if (principal !== null && principal !== access.principal.userId)
+          return jsonResponse({ error: "Selection unavailable" }, 404);
         return handleGetSchema(getContext(), request, access, options);
       },
     ),
@@ -642,144 +410,26 @@ export function createEditorRoutes(
           : jsonResponse({ error: "Not a collection" }, 404);
       },
     ),
-    api(
-      "GET",
-      "hierarchy",
-      { level: "trusted" },
-      async (request, access): Promise<Response> => {
-        const context = getContext();
-        return handleGetEntityHierarchy(
-          context,
-          request,
-          access,
-          (type, entities) =>
-            collectionMemberCounts(
-              {
-                context,
-                access,
-                entityDisplay: getEntityDisplay(),
-                getDefinitions: options.getGroupingDefinitions,
-              },
-              type,
-              entities,
-            ),
-        );
-      },
+    ...(["GET", "POST"] as const).map((method) =>
+      api(
+        method,
+        "library-context",
+        method === "POST"
+          ? { level: "trusted", sameOrigin: "json" }
+          : { level: "trusted" },
+        async (request, access): Promise<Response> =>
+          options.libraryReader?.handle(request, access.principal) ??
+          new Response("Private selections unavailable", { status: 404 }),
+      ),
     ),
-    api(
-      "GET",
-      "entities",
-      { level: "trusted" },
-      async (request, access): Promise<Response> => {
-        const context = getContext();
-        return handleGetEntities(context, request, access, (type, entities) =>
-          collectionMemberCounts(
-            {
-              context,
-              access,
-              entityDisplay: getEntityDisplay(),
-              getDefinitions: options.getGroupingDefinitions,
-            },
-            type,
-            entities,
-          ),
-        );
-      },
-    ),
-    api(
-      "PUT",
-      "entities",
-      {
-        level: "trusted",
-        sameOrigin: "json",
-        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
-      },
-      async (request, access): Promise<Response> => {
-        return handleUpdateEntity(
-          getContext(),
-          request,
-          access,
-          options.recordAuditEvent,
-        );
-      },
-    ),
-    // A language version of an entry, written beside it.
-    api(
-      "PUT",
-      "translations",
-      {
-        level: "trusted",
-        sameOrigin: "json",
-        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
-      },
-      async (request, access): Promise<Response> => {
-        return handleSaveVersion(
-          getContext(),
-          request,
-          access,
-          options.recordAuditEvent,
-        );
-      },
-    ),
-    // An editor settles a save of their own that lost to a newer version.
-    api(
-      "POST",
-      "conflicts",
-      { level: "trusted", sameOrigin: "json" },
-      async (request, access): Promise<Response> => {
-        return handleResolveConflict(getContext(), request, access);
-      },
-    ),
-    api(
-      "POST",
-      "entities",
-      {
-        level: "trusted",
-        sameOrigin: "json",
-        maxBodyBytes: ENTRY_MAX_BODY_BYTES,
-      },
-      async (request, access): Promise<Response> => {
-        return handleCreateEntity(
-          getContext(),
-          request,
-          access,
-          options.recordAuditEvent,
-          workspaceRegistry,
-          options.getGroupingDefinitions,
-        );
-      },
-    ),
-    api(
-      "DELETE",
-      "entities",
-      { level: "trusted", sameOrigin: "json" },
-      async (request, access): Promise<Response> => {
-        return handleDeleteEntity(
-          getContext(),
-          request,
-          access,
-          options.recordAuditEvent,
-        );
-      },
-    ),
-    api(
-      "POST",
-      "upload",
-      {
-        level: "trusted",
-        sameOrigin: "request",
-        maxBodyBytes: UPLOAD_MAX_BODY_BYTES,
-      },
-      async (request, access): Promise<Response> => {
-        return handleUpload(
-          getContext(),
-          request,
-          apiPath("upload"),
-          access,
-          options.recordAuditEvent,
-        );
-      },
-    ),
+    ...entityRoutes({
+      api,
+      apiPath,
+      getContext,
+      getEntityDisplay,
+      workspaceRegistry,
+      options,
+    }),
     api(
       "POST",
       "assist",
@@ -876,132 +526,4 @@ async function handleEntryLink(
   return jsonResponse(
     result.status === "answered" ? result.data : { status: "not-answering" },
   );
-}
-
-async function handleGetWorkspace(
-  workspaceRegistry: StudioWorkspaceRegistry,
-  request: Request,
-  access: StudioRequestAccess,
-): Promise<Response> {
-  const searchParams = new URL(request.url).searchParams;
-  const id = searchParams.get("id");
-  if (!id) {
-    return jsonResponse({ error: "id query parameter is required" }, 400);
-  }
-
-  const workspace = workspaceRegistry.get(id);
-  if (!workspace) {
-    return jsonResponse({ error: `Unknown Studio workspace: ${id}` }, 404);
-  }
-
-  const actor = toStudioWorkspaceActor(access);
-  if (!(await workspace.accessHandler(actor))) {
-    return jsonResponse({ error: `Unknown Studio workspace: ${id}` }, 404);
-  }
-
-  try {
-    return jsonResponse({
-      workspace: {
-        id: workspace.id,
-        rendererName: workspace.rendererName,
-        data: await workspace.dataProvider(
-          actor,
-          workspaceQueryFromSearchParams(searchParams),
-          request.signal,
-        ),
-      },
-    });
-  } catch (error) {
-    return workspaceFailure(error, request);
-  }
-}
-
-/**
- * A workspace's failure in its public form, `{ error, code }`, with the status
- * its code names: never 502, which a proxy in front of the brain (Cloudflare)
- * replaces with its own page. The diagnostic is the declaring package's to
- * log, and the runtime has logged it there.
- */
-function workspaceFailure(error: unknown, request: Request): Response {
-  const { code, message } = toSdkError(
-    error,
-    request.signal.aborted ? "cancelled" : "handler_failed",
-  ).toJSON();
-  return jsonResponse({ error: message, code }, sdkErrorHttpStatus(code));
-}
-
-function workspaceQueryFromSearchParams(
-  searchParams: URLSearchParams,
-): Record<string, string> {
-  const { id: _id, ...query } = Object.fromEntries(searchParams);
-  return query;
-}
-
-async function handleWorkspaceAction(
-  workspaceRegistry: StudioWorkspaceRegistry,
-  request: Request,
-  access: StudioRequestAccess,
-): Promise<Response> {
-  let payload: z.infer<typeof workspaceActionPayloadSchema>;
-  try {
-    payload = workspaceActionPayloadSchema.parse(await request.json());
-  } catch {
-    return jsonResponse({ error: "Invalid workspace action payload" }, 400);
-  }
-
-  const workspace = workspaceRegistry.get(payload.id);
-  if (!workspace) {
-    return jsonResponse(
-      { error: `Unknown Studio workspace: ${payload.id}` },
-      404,
-    );
-  }
-  const actor = toStudioWorkspaceActor(access);
-  if (!(await workspace.accessHandler(actor))) {
-    return jsonResponse(
-      { error: `Unknown Studio workspace: ${payload.id}` },
-      404,
-    );
-  }
-  if (!workspace.actionHandler) {
-    return jsonResponse(
-      { error: `Studio workspace ${payload.id} does not provide actions` },
-      405,
-    );
-  }
-
-  try {
-    return jsonResponse({
-      result: await workspace.actionHandler(
-        payload.action,
-        actor,
-        request.signal,
-      ),
-    });
-  } catch (error) {
-    return workspaceFailure(error, request);
-  }
-}
-
-/**
- * The address a client connects to for one of the brain's protocols — MCP for
- * AI tools, WebDAV for the drive — when the brain serves it over HTTP and the
- * person's role can use it. Built from the request's public origin, the same
- * one OAuth issues tokens for.
- */
-async function resolveInteractionUrl(
-  context: StudioContext,
-  request: Request,
-  role: UserPermissionLevel,
-  interactionId: string,
-): Promise<string | undefined> {
-  const appInfo = await context.identity.getAppInfo().catch(() => undefined);
-  const served = appInfo?.interactions.find(
-    (interaction) =>
-      interaction.id === interactionId && interaction.href.startsWith("/"),
-  );
-  if (!served || !hasPermission(role, served.visibility)) {
-    return undefined;
-  }
-  return `${issuerFromRequest(request)}${served.href}`;
 }

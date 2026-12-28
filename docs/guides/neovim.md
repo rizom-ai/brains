@@ -130,9 +130,12 @@ Select words in a note and run `:'<,'>Brain comment`. It asks what you want to s
 - Enter on a thread goes to its passage.
 - `r` replies, `x` resolves the thread or reopens it.
 - `D` removes a thread you opened, after a yes.
+- `+` adds a suggestion to the comments, `-` dismisses it.
 - `q` closes the list.
 
 A comment stays with its words while the note is edited. When the words are gone, the thread is listed as lost: select the words it is about now, then press `a` on it in the list.
+
+When your brain suggests a comment from what people said in a conversation, the list shows it above the threads under **Suggested from conversations**, with where it was said and each person's own words. Enter on a suggestion goes to its passage and highlights it. `+` makes it a thread for everyone who can read the note; `-` removes it. Until then only the people of that conversation see it.
 
 ## See what is related
 

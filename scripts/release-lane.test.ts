@@ -14,6 +14,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { readReleaseLine } from "./lib/release-line";
 
 const repositoryRoot = join(import.meta.dir, "..");
 const fixtures: string[] = [];
@@ -376,6 +377,18 @@ test("actual Node CLI uses the policy patch, not merely the Bun planner", async 
     join(root, ".changeset", "core--peer.md"),
     '---\n"peer-lib": minor\n---\n\nKeep the reviewed peer bump policy.\n',
   );
+  // Private, so the intended release line does not hold them.
+  for (const dir of ["lib", "client"]) {
+    const path = join(root, "packages", dir, "package.json");
+    const manifest: Record<string, unknown> = JSON.parse(
+      await readFile(path, "utf8"),
+    );
+    await writeFile(path, JSON.stringify({ ...manifest, private: true }));
+  }
+  await writeFile(
+    join(root, ".changeset", "release-line.json"),
+    '{ "line": "0.2" }',
+  );
   expect((await run(root, "release-lane.ts", "version", "core")).exit).toBe(0);
   expect(await version(root, "lib")).toBe("1.1.0");
   expect(await version(root, "client")).toBe("2.0.0");
@@ -434,6 +447,116 @@ test.each(["patch", "minor", "major"] as const)(
     if (type !== "patch") expect(client?.newVersion).toBe("2.0.0");
   },
 );
+
+/** The fixture after its stable exit: no prerelease state, 0.2.0 published. */
+async function stableFixture(
+  changesets: Record<string, string>,
+  line = '{ "line": "0.2" }',
+): Promise<string> {
+  const root = await fixture();
+  await rm(join(root, ".changeset", "pre.json"));
+  for (const name of [
+    "core--past",
+    "site--past",
+    "core--fresh",
+    "site--fresh",
+  ]) {
+    await rm(join(root, ".changeset", `${name}.md`));
+  }
+  for (const dir of ["core", "brain", "ops", "site"]) {
+    const path = join(root, "packages", dir, "package.json");
+    const manifest: Record<string, unknown> = JSON.parse(
+      await readFile(path, "utf8"),
+    );
+    await writeFile(path, JSON.stringify({ ...manifest, version: "0.2.0" }));
+  }
+  for (const [name, frontMatter] of Object.entries(changesets)) {
+    await writeFile(
+      join(root, ".changeset", `${name}.md`),
+      `---\n${frontMatter}\n---\n\nWhat changed.\n`,
+    );
+  }
+  await writeFile(join(root, ".changeset", "release-line.json"), line);
+  return root;
+}
+
+test.each([
+  ["core--new-field", "@rizom/brain", "minor", "0.3.0"],
+  ["core--rewrite", "@rizom/ops", "major", "1.0.0"],
+  // Private, and the public Brain follows it.
+  ["core--private", "@brains/core", "minor", "0.3.0"],
+  ["site--new-section", "@rizom/site-fixture", "minor", "0.3.0"],
+])(
+  "after the stable exit, %s (%s: %s) is refused before it can publish %s",
+  async (name, packageName, bump, leaving) => {
+    const root = await stableFixture({
+      "core--fix": '"@rizom/brain": patch',
+      [name]: `"${packageName}": ${bump}`,
+    });
+    const lane = name.startsWith("site") ? "site" : "core";
+    for (const args of [["check"], ["check", lane], ["version", lane]]) {
+      const refused = await run(root, "release-lane.ts", ...args);
+      expect(refused.exit).not.toBe(0);
+      expect(refused.output).toContain(
+        `@rizom/${lane === "site" ? "site-fixture" : "brain"} ${leaving}`,
+      );
+      expect(refused.output).toContain(
+        `more than a patch: .changeset/${name}.md\n`,
+      );
+      expect(refused.output).toContain("0.2 release line");
+      expect(refused.output).toContain(".changeset/release-line.json");
+    }
+    expect(await version(root, "brain")).toBe("0.2.0");
+    expect(await version(root, "site")).toBe("0.2.0");
+  },
+);
+
+test("after the stable exit, a patch stays on the line and versions", async () => {
+  const root = await stableFixture({ "core--fix": '"@rizom/brain": patch' });
+  expect((await run(root, "release-lane.ts", "check")).exit).toBe(0);
+  expect((await run(root, "release-lane.ts", "version", "core")).exit).toBe(0);
+  expect(await version(root, "brain")).toBe("0.2.1");
+});
+
+test("raising the stated line lets the minor through, and patches until then", async () => {
+  const raised = '{ "line": "0.3" }';
+  const root = await stableFixture(
+    {
+      "core--new-field": '"@rizom/brain": minor',
+      "site--fix": '"@rizom/site-fixture": patch',
+    },
+    raised,
+  );
+  expect((await run(root, "release-lane.ts", "check")).exit).toBe(0);
+  expect((await run(root, "release-lane.ts", "version", "core")).exit).toBe(0);
+  expect(await version(root, "brain")).toBe("0.3.0");
+});
+
+test.each([
+  ["missing", undefined],
+  ["malformed", '{ "line": "0.2.0" }'],
+])("a stable release with a %s line is refused", async (_state, line) => {
+  const root = await stableFixture({ "core--fix": '"@rizom/brain": patch' });
+  const path = join(root, ".changeset", "release-line.json");
+  if (line === undefined) await rm(path);
+  else await writeFile(path, line);
+  const refused = await run(root, "release-lane.ts", "check");
+  expect(refused.exit).not.toBe(0);
+  expect(refused.output).toContain("release-line.json");
+});
+
+test("while alphas ship, a minor passes and no line is read", async () => {
+  const root = await fixture();
+  await writeFile(
+    join(root, ".changeset", "core--new-field.md"),
+    '---\n"@rizom/brain": minor\n---\n\nA new field.\n',
+  );
+  expect((await run(root, "release-lane.ts", "check")).exit).toBe(0);
+});
+
+test("this repository states its release line", async () => {
+  expect(await readReleaseLine(repositoryRoot)).toMatch(/^\d+\.\d+$/u);
+});
 
 test("a summary of more than one paragraph leaves formatted changelogs", async () => {
   const root = await fixture();

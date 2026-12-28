@@ -432,6 +432,7 @@ export {
   defineRead,
   defineAction,
   workspaceActionOf,
+  workspaceAskOf,
   type ActionDefinition,
   type ReadDefinition,
   type AccountSettingsDefinition,
@@ -441,6 +442,7 @@ export {
   type AnyServiceJobDefinition,
   type AnyServiceToolDefinition,
   type ServiceToolDefinition,
+  type StudioWorkspaceAsk,
   type StudioWorkspaceDefinition,
   type StudioWorkspaceView,
   type StudioWorkspaceViewBlock,
@@ -609,6 +611,7 @@ export type {
 } from "@brains/entity-service";
 export {
   applyVisibilityToMarkdown,
+  extractFromBrainsFromMarkdown,
   extractGroupsFromMarkdown,
   extractVisibilityFromMarkdown,
   BaseEntityAdapter,
@@ -674,6 +677,13 @@ export {
   type RelatedEntityReader,
 } from "./service/related-entities";
 export { paginationInfoSchema } from "@brains/entity-service";
+export {
+  notePeerContent,
+  outsidePeerContent,
+  peerContentRead,
+  trackPeerContent,
+} from "@brains/operation-context";
+export { brainsBehind, readAsPeerBrain } from "@brains/entity-service";
 // How first-party types store their files (docs/external-plugin-authoring.md, The stored format).
 export {
   contentOfYamlFile,
@@ -795,17 +805,20 @@ export {
 export { AppInfoSchema, type AppInfo } from "./contracts/app-info";
 export { toPublicAppInfo } from "./base/public-app-info";
 export {
-  publicDaemonHealthSchema,
   publicHealthInfoSchema,
-  publicStatusInfoSchema,
+  toOperatorHealthInfo,
+  toOperatorRuntimeReadiness,
   toPublicHealthInfo,
+  toPublicOperationalStatus,
   toPublicRuntimeReadiness,
-  type PublicDaemonHealth,
+  type HealthCheckStatus,
+  type OperatorDaemonHealth,
+  type OperatorHealthInfo,
+  type OperatorProjectionCircuitSignal,
+  type OperatorRuntimeReadiness,
   type PublicHealthInfo,
-  type PublicProjectionCircuitSignal,
-  type PublicRuntimeHealthCheck,
+  type PublicOperationalStatus,
   type PublicRuntimeReadiness,
-  type PublicStatusInfo,
 } from "./contracts/public-health";
 export {
   OperationalHealthRegistry,
@@ -859,6 +872,9 @@ export {
   groupHeldMessageIds,
   groupRecordsOf,
   heldMessageIds,
+  isFromSharedCopy,
+  sharedContentBrains,
+  sharedContentMetadata,
   isTeamReadableAnswer,
   conversationMessageActorSchema,
   conversationMessageMetadataSchema,
@@ -1254,6 +1270,7 @@ export {
   type StudioWorkspaceActor,
   type StudioWorkspaceAttentionProvider,
   type StudioWorkspaceAlias,
+  type StudioWorkspaceOpens,
   type StudioWorkspaceDescriptor,
   type StudioWorkspaceRegistration,
   type StudioWorkspaceRegistrationResult,

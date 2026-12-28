@@ -131,9 +131,12 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
   "DELETE /_matrix*": homeserver,
   "POST /_matrix*": homeserver,
   "PUT /_matrix*": homeserver,
-  "DELETE /_tuwunel*": homeserver,
-  "POST /_tuwunel*": homeserver,
-  "PUT /_tuwunel*": homeserver,
+  "DELETE /_tuwunel/oidc*": homeserver,
+  "DELETE /_tuwunel/sso*": homeserver,
+  "POST /_tuwunel/oidc*": homeserver,
+  "POST /_tuwunel/sso*": homeserver,
+  "PUT /_tuwunel/oidc*": homeserver,
+  "PUT /_tuwunel/sso*": homeserver,
 
   // Forms on the site
   "POST /contact": byDefault("a form; its policy allows at most 256 KB"),
@@ -227,6 +230,11 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
     "a selection of 8,000 characters and an instruction",
   ),
   // (5,000 + 2,000 + 2 x 200) x 6 = 43 KB
+  "POST /studio/api/cleanup": characters(
+    50 * 40,
+    "up to 50 cleanup review tickets",
+  ),
+  "POST /studio/api/clear-from-brains": ids,
   "POST /studio/api/comments": characters(
     5_000 + 2_000 + 2 * 200,
     "a comment of 5,000 characters on a passage of 2,000",
@@ -246,6 +254,7 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
   ),
   "POST /studio/api/form-trial": entry,
   "PUT /studio/api/image-details": byDefault("a title and alt text"),
+  "POST /studio/api/library-context": ids,
   "POST /studio/api/project-carrier": ids,
   // An address of 2,048 and two keys x 6 = 13 KB
   "POST /studio/api/push": characters(
@@ -274,6 +283,14 @@ export const REQUEST_BODY_LIMITS: Record<string, BodyLimit> = {
     "a message of 20,000 characters and 100 mentions",
   ),
   "POST /studio/api/room-missed": ids,
+  "POST /studio/api/room-review": ids,
+  "POST /studio/api/room-plan": ids,
+  "POST /studio/api/room-assignment": ids,
+  // (12,000 + 2,000 of ids) x 6 = 82 KB
+  "POST /studio/api/room-assignment-update": characters(
+    14_000,
+    "an update of 12,000 characters, and its ids",
+  ),
   // 200 x 300 x 6 = 352 KB
   "POST /studio/api/room-people": characters(
     200 * 300,
