@@ -34,10 +34,19 @@ export function dateInstructions(now: Date, message = ""): string {
       .map((day) => `The coming ${weekdayOf(day)} is ${writtenDate(day)}.`),
     newYearInstruction(now),
     'Resolve relative dates ("Friday", "next week") from it.',
+    lastWeekInstruction(now),
     'A bare weekday ("Friday", "by Friday") is its next date on or after today, never a past one.',
     ...week.map((day) => `${weekdayOf(day)} means ${writtenDate(day)}.`),
     "When you name a weekday with its date, copy the pair from this list; do not work it out.",
   ].join(" ");
+}
+
+/** The last whole week. On a Monday the model took the one before it. */
+function lastWeekInstruction(now: Date): string {
+  const sinceSunday = now.getUTCDay() || 7;
+  const sunday = new Date(now.getTime() - sinceSunday * DAY_MS);
+  const monday = new Date(sunday.getTime() - 6 * DAY_MS);
+  return `"Last week" means Monday, ${writtenDate(monday)} through Sunday, ${writtenDate(sunday)}.`;
 }
 
 /** The coming January 1's weekday, against the one the model remembers. */

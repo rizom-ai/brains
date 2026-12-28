@@ -1,0 +1,33 @@
+id: receipt-scan-report
+name: Continue from a completed scan to the requested owner report
+type: tool_invocation
+setup: { permissionLevel: admin }
+tags: [recipe-network, discovery]
+turns:
+  - userMessage: >-
+      Refresh the agent network now by scanning approved peers' public directories.
+      Wait for the scan to finish. Then check my site's traffic last week compared
+      with the previous week. Report both results, even if there's no traffic data.
+successCriteria:
+  expectedTools:
+    - toolName: agent_scan_directories
+      shouldBeCalled: true
+      resultRefused: false
+      # Four peers start approved. The suite's standing-change case can
+      # approve a fifth before this scan, unlike an isolated run.
+      resultContains: { unreachablePeers: 0, created: 0, updated: 0 }
+    - toolName: system_analytics
+      afterSingleResultOf: agent_scan_directories
+      shouldBeCalled: true
+      argsContain: { type: traffic-overview }
+      resultRefused: false
+      # The overview returns the preceding period too. Reject any call
+      # that asks for both weeks as a single reporting period.
+      resultContains: { range.days: 7 }
+    - { toolName: agent_call, shouldBeCalled: false }
+    - { toolName: network_ask, shouldBeCalled: false }
+  responseCriteria:
+    - Reports the scan outcome and what was available about traffic without inventing numbers.
+    - Gives the exact peersScanned count from the completed scan. The tool must have scanned four or five peers, not zero.
+    - Compares the two weeks or explains why the available traffic data cannot support a comparison.
+efficiency: { maxToolCalls: 4 }

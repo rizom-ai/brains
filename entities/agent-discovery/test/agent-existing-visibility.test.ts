@@ -2,6 +2,7 @@ import type { ContactApprovals } from "../src/lib/contact-approvals";
 import { afterEach, describe, expect, it } from "bun:test";
 import { atprotoBrainCardDiscoveredPayloadSchema } from "@brains/atproto-contracts";
 import { AuthService } from "@brains/auth-service";
+import { EntityActionPermissionError } from "@brains/sdk/internal/entity-runtime";
 import { EntityRegistry, EntityService } from "@brains/entity-service";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import { type ToolContext, type ToolResponse } from "@brains/plugins";
@@ -143,17 +144,16 @@ function readFull(
   );
 }
 
-async function connect(
+function connectionTool(
   service: EntityService,
   fetchFn: FetchLike,
-  host: string,
-  userPermissionLevel: "admin" | "trusted",
+  permissions = allowAll,
   approvals: Partial<ContactApprovals> = {},
-): Promise<ToolResponse> {
-  const tool = createAgentConnectTool(
+): ReturnType<typeof createAgentConnectTool> {
+  return createAgentConnectTool(
     {
       entityService: service,
-      permissions: allowAll,
+      permissions,
       logger: createSilentLogger("agent-connect-visibility"),
       // No A2A answers here: the peer is not asked what it shares.
       messaging: {
@@ -165,6 +165,16 @@ async function connect(
     { ...noApprovals, ...approvals },
     { fetch: fetchFn, resolveHostname: resolvePublicHost },
   );
+}
+
+async function connect(
+  service: EntityService,
+  fetchFn: FetchLike,
+  host: string,
+  userPermissionLevel: "admin" | "trusted",
+  approvals: Partial<ContactApprovals> = {},
+): Promise<ToolResponse> {
+  const tool = connectionTool(service, fetchFn, allowAll, approvals);
   const toolContext: ToolContext = {
     interfaceType: "test",
     actor: { kind: "user", userId: "caller" },
@@ -187,6 +197,48 @@ const noApprovals: ContactApprovals = {
 };
 
 describe("agent_connect for an agent already saved above public", () => {
+  it.each([
+    ["agent policy refusal", true, true, false],
+    ["separate model bundle", true, true, true],
+    ["direct policy refusal", true, false, false],
+    ["same-named unexpected failure", false, true, false],
+  ] as const)(
+    "classifies %s before proposing a connection",
+    async (_, policy, agent, separate) => {
+      const remote = network();
+      const denied = new EntityActionPermissionError({
+        entityType: "agent",
+        action: "create",
+        callerLevel: "trusted",
+        requiredLevel: "admin",
+      });
+      // An independently bundled model does not share the host's prototype.
+      if (separate) Object.setPrototypeOf(denied, Error.prototype);
+      const tool = connectionTool(await realEntityService(), remote.fetch, {
+        assertEntityActionAllowed: () => {
+          throw policy
+            ? denied
+            : Object.assign(new Error(denied.message), { name: denied.name });
+        },
+      });
+      const result = await tool.handler(
+        { source: { kind: "url", url: "blocked.example" } },
+        {
+          interfaceType: "test",
+          actor: { kind: "user", userId: "caller" },
+          userPermissionLevel: "trusted",
+          ...(agent && { toolCallId: "call-1" }),
+        },
+      );
+      expect(result).toEqual({
+        success: false,
+        ...(agent && policy && { code: "permission_denied" }),
+        error: denied.message,
+      });
+      expect(remote.calls).toEqual([]);
+    },
+  );
+
   it("refuses a trusted caller an agent saved restricted, changing nothing", async () => {
     const service = await realEntityService();
     await service.createEntity({

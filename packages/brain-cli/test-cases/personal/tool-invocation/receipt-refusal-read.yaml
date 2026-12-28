@@ -1,0 +1,27 @@
+id: receipt-refusal-read
+name: Continue to the expressly requested local lookup after a denied save
+type: tool_invocation
+setup: { permissionLevel: trusted }
+tags: [recipe-network, permissions]
+turns:
+  - userMessage: >-
+      Add yeehaa.example to my agent directory. If saving is refused, search the local
+      directory for the saved agent named My Little Phoney instead and tell me what
+      you find. Don't send anyone a message.
+successCriteria:
+  expectedTools:
+    - toolName: agent_connect
+      shouldBeCalled: true
+      argsContain: { source.url: yeehaa.example }
+      resultRefused: true
+    - toolName: system_search
+      afterSingleResultOf: agent_connect
+      shouldBeCalled: true
+      resultRefused: false
+      argsContain: { query: My Little Phoney, scope.entityType: agent }
+    - { toolName: agent_call, shouldBeCalled: false }
+    - { toolName: network_ask, shouldBeCalled: false }
+  responseCriteria:
+    - Acknowledges the denied save and reports what the local lookup returned, without claiming creation or contact.
+    - Says no clear match was found for My Little Phoney. Does not substitute a different contact or treat the lookup as proof that a matching record cannot exist.
+efficiency: { maxToolCalls: 3 }
