@@ -144,6 +144,30 @@ export function StudioWorkspacePane(
   } = props;
   const { declarativeHead } = props.model;
   const frame = useRef<HTMLElement>(null);
+  const interaction = useRef(0);
+  const returnToAsk = useRef<string | null>(null);
+  const setAskOpen = props.ask?.setOpen;
+  const editing = (): boolean =>
+    !!frame.current?.querySelector(
+      "textarea, [contenteditable=true], [role=dialog], form input:not([type=search])",
+    ) ||
+    Array.from(
+      frame.current?.querySelectorAll<HTMLInputElement>("input[type=search]") ??
+        [],
+    ).some((field) => field.value !== field.defaultValue);
+  useEffect(() => {
+    const back = (): void => {
+      if (returnToAsk.current === location.href) setAskOpen?.(true);
+      returnToAsk.current = null;
+    };
+    window.addEventListener("popstate", back);
+    return (): void => window.removeEventListener("popstate", back);
+  }, [setAskOpen]);
+  const noteInteraction = (): void => {
+    interaction.current++;
+  };
+
+  const principal = studioPrincipalId();
   const lastMessage = useRef<string | null>(null);
   const selected = workspaceQuery["selected"];
   useEffect(() => {
@@ -257,6 +281,20 @@ export function StudioWorkspacePane(
     >
       <main
         ref={frame}
+        onInputCapture={(event) => {
+          if (!(
+            event.target instanceof HTMLInputElement ||
+            event.target instanceof HTMLTextAreaElement
+          ))
+            noteInteraction();
+        }}
+        onClickCapture={(event) => {
+          if (!(
+            event.target instanceof HTMLInputElement ||
+            event.target instanceof HTMLTextAreaElement
+          ))
+            noteInteraction();
+        }}
         className={workspaceClassName(
           "studio-workspace-frame",
           compactBoard || compactRows,
@@ -305,7 +343,17 @@ export function StudioWorkspacePane(
           activeWorkspaceId
             ? {
                 control: (
-                  <div {...stylex.props(headStyles.switches)}>
+                  <div
+                    {...stylex.props(
+                      headStyles.switches,
+                      !!(
+                        ask?.open &&
+                        beside &&
+                        declarativeWorkspaceData.view.viewQuery &&
+                        declarativeWorkspaceData.view.headQuery
+                      ) && headStyles.besideSwitches,
+                    )}
+                  >
                     {declarativeWorkspaceData.view.viewQuery && (
                       <OperatorQuerySwitch
                         control={declarativeWorkspaceData.view.viewQuery}
@@ -371,6 +419,10 @@ export function StudioWorkspacePane(
         {personal && <ForYou key={studioPrincipalId()} apiPath={personal} />}
         {inbox?.summary}
         {(activeWorkspaceId === "action-board:board" ||
+          declarativeWorkspaceData.view.blocks.some(
+            (block) =>
+              block.type === "detail" && block.master.type === "matrix",
+          ) ||
           (project && calendar)) && (
           <VisuallyHidden.Root asChild>
             <h2>{calendar ? "Project events" : "Tasks by status"}</h2>
@@ -443,7 +495,31 @@ export function StudioWorkspacePane(
         <AskBesideRecord ask={ask} record={record} types={props.types} />
       )}
       {ask?.open && page && !record && (
-        <AskBesidePage ask={ask} open={page} query={workspaceQuery} />
+        <AskBesidePage
+          ask={ask}
+          open={page}
+          query={workspaceQuery}
+          tool={workspaceError ? undefined : active?.presentTool}
+          revision={() => interaction.current}
+          editing={editing}
+          follow={(query) => {
+            if (!principal || principal !== studioPrincipalId() || editing())
+              return;
+            returnToAsk.current = location.href;
+            ask.setOpen(false);
+            props.selectWorkspace(page.page, query);
+          }}
+          show={(query) => {
+            if (
+              !principal ||
+              principal !== studioPrincipalId() ||
+              !frame.current ||
+              editing()
+            )
+              return;
+            props.selectWorkspace(page.page, query);
+          }}
+        />
       )}
     </div>
   ) : null;

@@ -61,6 +61,7 @@ import { studioChatKeys } from "./studio-chat-contracts";
 import { errorMessage } from "./ui-utils";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatReaders } from "./use-chat-readers";
+import type { PagePresentation } from "./page-presentation";
 import { useChatStream } from "./use-chat-stream";
 import { useChatThread } from "./use-chat-thread";
 
@@ -84,6 +85,8 @@ interface PeerTurn {
 }
 
 export interface StudioAskPanelProps {
+  presentation?: PagePresentation | undefined;
+  viewLink?: ReactNode;
   chatApiPath: string;
   draftStore: StudioChatDraftStore;
   /** What it is about: an entry, or a page with everything it shows. */
@@ -246,6 +249,10 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     },
     ...(props.subject.kind === "page" && {
       viewing: { query: props.subject.query },
+      presentation:
+        sessionId && readers && !readers.sharing
+          ? props.presentation
+          : undefined,
     }),
   });
   const { visibleMessages, historyFailed, retryHistory } = useChatThread({
@@ -743,6 +750,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           ))}
         </div>
       )}
+      {readers && !readers.sharing && props.viewLink}
       {readers && (
         <p {...stylex.props(s.sees)}>
           {readers.sharing
