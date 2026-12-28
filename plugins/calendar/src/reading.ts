@@ -88,7 +88,7 @@ export const listInput: ListInputSchema = z.strictObject({
     .min(1)
     .optional()
     .describe(
-      "An event record's id, to read that event alone: open has its whole notes and the version a change needs.",
+      "After finding an occurrence, pass its event id here to read the record. Required before changing notes, title or skipped days: only open has wordsRevision and excludedDates.",
     ),
   show: showSchema
     .optional()

@@ -49,7 +49,12 @@ export const calendarReword: ActionDefinition<
   permission: "admin",
   input: z.object({
     event: z.string().min(1),
-    wordsRevision: z.string().min(1).describe("Copy open.wordsRevision."),
+    wordsRevision: z
+      .string()
+      .min(1)
+      .describe(
+        "Copy open.wordsRevision from calendar_list({event: id}). Never use an occurrence or guess a revision.",
+      ),
     title: z.string().trim().min(1).max(TITLE_LENGTH).optional(),
     notes: z.string().max(NOTES_LENGTH).optional(),
   }),
@@ -62,6 +67,7 @@ type DetailsInput = z.ZodObject<{
   url: z.ZodOptional<z.ZodString>;
   recurrence: z.ZodOptional<z.ZodString>;
   excludedDates: z.ZodOptional<z.ZodArray<z.ZodISODate>>;
+  removeExclusionsRevision: z.ZodOptional<z.ZodString>;
   dateLabel: z.ZodOptional<z.ZodString>;
   cancelled: z.ZodOptional<z.ZodBoolean>;
 }>;
@@ -77,12 +83,37 @@ export const calendarDetails: ActionDefinition<
   permission: "admin",
   input: z.object({
     event: z.string().min(1),
-    location: z.string().trim().max(LOCATION_LENGTH).optional(),
+    location: z
+      .string()
+      .trim()
+      .max(LOCATION_LENGTH)
+      .optional()
+      .describe(
+        "Only a new meeting place. Never repeat the existing location when calling an event off. A reason is not a change of place.",
+      ),
     url: z.string().trim().optional(),
     recurrence: z.string().trim().optional(),
-    excludedDates: z.array(z.iso.date()).max(500).optional(),
+    excludedDates: z
+      .array(z.iso.date())
+      .max(500)
+      .optional()
+      .describe(
+        "Only to change skipped days. Otherwise omit (null in strict calls), never default to []. First read calendar_list({event: id}). To skip a day, copy every open.excludedDates entry and add that day.",
+      ),
+    removeExclusionsRevision: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "Only for removing a date from open.excludedDates on request. Copy open.revision. Omit when adding a skipped day or changing cancellation status.",
+      ),
     dateLabel: z.string().trim().max(DATE_LABEL_LENGTH).optional(),
-    cancelled: z.boolean().optional(),
+    cancelled: z
+      .boolean()
+      .optional()
+      .describe(
+        "To call off an event send only event and cancelled: true. False puts it back on. Include another change only if stated. Neither changes skipped days.",
+      ),
   }),
   output: plannedOutput,
 });
@@ -131,7 +162,10 @@ export const calendarEdit: WorkspaceActionDefinition<
   output: plannedOutput,
 });
 
-type Details = Omit<z.output<DetailsInput>, "event">;
+type Details = Omit<
+  z.output<DetailsInput>,
+  "event" | "removeExclusionsRevision"
+>;
 
 /** An event's fields with some of its details changed; an empty one is gone. */
 function withDetails(metadata: EventMetadata, changes: Details): EventMetadata {
@@ -188,11 +222,50 @@ export async function rewordEvent(
 /** Changes the details named and leaves everything else as it was. */
 export async function changeDetails(
   entities: EventAccess,
-  { event: id, ...changes }: z.output<DetailsInput>,
+  {
+    event: id,
+    excludedDates,
+    removeExclusionsRevision,
+    ...changes
+  }: z.output<DetailsInput>,
 ): Promise<Planned> {
-  return changeEvent(entities, id, ({ metadata }) => ({
-    metadata: withDetails(metadata, changes),
-  }));
+  let originalExclusions: string | undefined;
+  return changeEvent(entities, id, (event) => {
+    const { metadata } = event;
+    // A retry may keep an unrelated edit, but must not reapply a whole list
+    // over another writer's skip or restoration.
+    const exclusions = (metadata.excludedDates ?? []).join(",");
+    originalExclusions ??= exclusions;
+    if (
+      (excludedDates !== undefined && exclusions !== originalExclusions) ||
+      (removeExclusionsRevision !== undefined &&
+        removeExclusionsRevision !== revisionOf(event))
+    ) {
+      throw new SdkError("conflict", {
+        publicMessage:
+          "The event changed. Read it again with calendar_list before changing skipped days.",
+      });
+    }
+    const removesDay =
+      excludedDates !== undefined &&
+      metadata.excludedDates?.some((day) => !excludedDates.includes(day));
+    if (removesDay && removeExclusionsRevision === undefined) {
+      refuse(
+        "Read calendar_list with this event id. To skip a day, keep all open.excludedDates and add that day. Only to remove a skipped day on request, send removeExclusionsRevision from open.revision.",
+      );
+    }
+    if (!removesDay && removeExclusionsRevision !== undefined) {
+      refuse(
+        "Only send removeExclusionsRevision when removing a date from excludedDates. To put a cancelled event back on, use cancelled: false.",
+      );
+    }
+    return {
+      metadata: withDetails(
+        metadata,
+        excludedDates === undefined ? changes : { ...changes, excludedDates },
+      ),
+    };
+  });
 }
 
 /** A form's field as it was left: nothing when empty. */
