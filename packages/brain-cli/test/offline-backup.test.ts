@@ -1068,6 +1068,26 @@ test("keeps the record `brain assets:migrate` leaves beside the database", async
   expect(await readFile(join(target, record), "utf8")).toBe('{"runs":[]}\n');
 });
 
+test("leaves out the auth files that auth.db replaced", async () => {
+  await writeFile(join(source, "data/auth/a2a-signing-key.jwk"), "old key");
+  await writeFile(join(source, "data/auth/oauth-sessions.json"), "{}");
+  await writeFile(
+    join(source, "data/auth/oauth-passkeys.json.reset-20260718T141738"),
+    "{}",
+  );
+  await capture();
+  expect(await readdir(join(source, "data/auth"))).toContain(
+    "a2a-signing-key.jwk",
+  );
+  await writeFile(join(source, "data/auth/other.jwk"), "unknown");
+  await writeFile(join(source, "data/unknown.db"), "unknown");
+  const { message } = await backup();
+  expect(message).toContain("Unsupported storage");
+  expect(message).toContain("data/auth/other.jwk");
+  expect(message).toContain("data/unknown.db");
+  expect(message).not.toContain("a2a-signing-key");
+});
+
 test("fails closed on missing databases, custom storage and external primaries", async () => {
   await writeFile(
     join(source, "brain.yaml"),
