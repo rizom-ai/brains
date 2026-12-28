@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1277
+
+### Patch Changes
+
+- [#2090](https://github.com/rizom-ai/brains/pull/2090) [`44e999c`](https://github.com/rizom-ai/brains/commit/44e999c6cf8a3bb44ca63ec4c98a90769f024933) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search older project evidence, distinguish conflicting sources from superseded decisions, compare private reviews and revise an application draft in the original conversation. No automatic submission or shared edits.
+
+- [#2090](https://github.com/rizom-ai/brains/pull/2090) [`6aa24f1`](https://github.com/rizom-ai/brains/commit/6aa24f16402b7c3b1c7c2d5ec8c26358beb57a10) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask about a project by its name across linked records, compare a specific opportunity’s requirements with quoted evidence, and prepare an application draft in conversation. Missing evidence stays visible for review, and what no record says is left out. The project review does not save, send or submit anything.
+
 ## 0.2.0-alpha.1276
 
 ### Patch Changes
