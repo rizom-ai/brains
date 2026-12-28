@@ -1,5 +1,20 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1279
+
+### Patch Changes
+
+- [#2005](https://github.com/rizom-ai/brains/pull/2005) [`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let the assistant request a shorter tool list when a standalone directory scan finishes or a standalone save is denied. Compound requests keep their tools without spending a step to restore them. A contact lookup by name should report a miss rather than substitute an unrelated search result. Direct tool permissions and approvals are unchanged.
+- Updated dependencies [[`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a)]:
+  - @brains/sdk@0.2.0-alpha.1279
+  - @brains/dashboard@0.2.0-alpha.1279
+  - @rizom/brain-ui@0.2.0-alpha.1279
+  - @brains/atproto-contracts@0.2.0-alpha.1279
+  - @brains/content-formatters@0.2.0-alpha.1279
+  - @brains/contracts@0.2.0-alpha.1279
+  - @brains/http-signatures@0.2.0-alpha.1279
+  - @brains/utils@0.2.0-alpha.1279
+
 ## 0.2.0-alpha.1278
 
 ### Patch Changes

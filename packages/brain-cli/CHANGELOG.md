@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1279
+
+### Patch Changes
+
+- [#2100](https://github.com/rizom-ai/brains/pull/2100) [`e680e5d`](https://github.com/rizom-ai/brains/commit/e680e5d510ec2004f9a9f45a2676b340d803d6cf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking for the status of a playbook run that does not exist now answers "Playbook run not found". `playbook_manage` used to answer with the latest run instead. A guide's own name given as the run id still finds that guide's latest run.
+
 ## 0.2.0-alpha.1278
 
 ### Patch Changes

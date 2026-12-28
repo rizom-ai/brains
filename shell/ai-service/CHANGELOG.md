@@ -1,5 +1,24 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1279
+
+### Patch Changes
+
+- [#2005](https://github.com/rizom-ai/brains/pull/2005) [`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let the assistant request a shorter tool list when a standalone directory scan finishes or a standalone save is denied. Compound requests keep their tools without spending a step to restore them. A contact lookup by name should report a miss rather than substitute an unrelated search result. Direct tool permissions and approvals are unchanged.
+
+- [#2005](https://github.com/rizom-ai/brains/pull/2005) [`7c0d102`](https://github.com/rizom-ai/brains/commit/7c0d102d5c5f3671586a6bea682a9105679c010a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - "Last week" now means the last whole week, Monday through Sunday. Asked on a Monday, the assistant could report the week before it.
+- Updated dependencies [[`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a)]:
+  - @brains/mcp-service@0.2.0-alpha.1279
+  - @brains/templates@0.2.0-alpha.1279
+  - @brains/messaging-service@0.2.0-alpha.1279
+  - @brains/entity-service@0.2.0-alpha.1279
+  - @brains/conversation-service@0.2.0-alpha.1279
+  - @brains/document@0.2.0-alpha.1279
+  - @brains/identity-service@0.2.0-alpha.1279
+  - @brains/contracts@0.2.0-alpha.1279
+  - @brains/operation-context@0.2.0-alpha.1279
+  - @brains/utils@0.2.0-alpha.1279
+
 ## 0.2.0-alpha.1278
 
 ### Patch Changes

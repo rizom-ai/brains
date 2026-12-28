@@ -1,5 +1,16 @@
 # @brains/analytics
 
+## 0.2.0-alpha.1279
+
+### Patch Changes
+
+- [#2005](https://github.com/rizom-ai/brains/pull/2005) [`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Clarify that one traffic overview already compares visits and pageviews with the preceding equal period. For last week, ask for the last completed calendar week.
+- Updated dependencies [[`2bdee85`](https://github.com/rizom-ai/brains/commit/2bdee85435b05d9cd307fdf6a98b2d77dc89d64a)]:
+  - @brains/sdk@0.2.0-alpha.1279
+  - @brains/contracts@0.2.0-alpha.1279
+  - @brains/site-composition@0.2.0-alpha.1279
+  - @brains/utils@0.2.0-alpha.1279
+
 ## 0.2.0-alpha.1278
 
 ### Patch Changes
