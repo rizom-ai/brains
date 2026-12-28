@@ -61,6 +61,39 @@ describe("brain instructions", () => {
     );
   });
 
+  // Left to work it out, the model took "last week" on a Monday for the week
+  // before the one that had just ended, and reported that one's traffic.
+  it.each([
+    [
+      "a Monday",
+      "2026-12-28",
+      "December 21, 2026 (2026-12-21) through Sunday, December 27, 2026 (2026-12-27)",
+    ],
+    [
+      "a Sunday",
+      "2026-12-27",
+      "December 14, 2026 (2026-12-14) through Sunday, December 20, 2026 (2026-12-20)",
+    ],
+    [
+      "a new year",
+      "2027-01-06",
+      "December 28, 2026 (2026-12-28) through Sunday, January 3, 2027 (2027-01-03)",
+    ],
+  ])("date last week as the last whole one, on %s", (_, today, week) => {
+    const instructions = buildInstructions(
+      identity,
+      "admin",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      new Date(`${today}T16:00:00.000Z`),
+    );
+
+    expect(instructions).toContain(`"Last week" means Monday, ${week}.`);
+  });
+
   // The model remembers January 1 as last year's weekday: in the last week of
   // 2026 it put "Thursday" on January 1, 2027, a Friday, and saved that date.
   it("tell which weekday the coming January 1 falls on", () => {
