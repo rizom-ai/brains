@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { studioChatWorkspacePath } from "../../src/chat-workspace";
-import { studioChatSessionId } from "./App";
+import { studioChatSessionId } from "./studio-chat-routing";
 
 describe("Studio Chat browser routing", () => {
   it("round-trips one bounded conversation id through canonical query state", () => {
