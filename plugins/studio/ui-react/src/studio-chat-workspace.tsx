@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import type { SelectWorkspace } from "./use-studio-navigation-actions";
+
 import { tabBarStyles } from "./studio-tab-bar.styles";
 import { libraryStyles as library } from "./studio-library.styles";
 import { Button, useAppFetch, useFollowTail } from "@brains/app-ui-react";
@@ -37,8 +37,8 @@ import {
   studioEntryRoomPath,
   studioRoomPath,
 } from "../../src/chat-workspace";
-import type { EntityDetail, EntityTypeInfo, StudioWorkspaceInfo } from "./api";
-import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
+import type { EntityDetail } from "./api";
+
 import { useStudioNavigationCollapsed } from "./studio-navigation-state";
 import { StudioChrome } from "./studio-chrome";
 import {
@@ -58,6 +58,7 @@ import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatSessions } from "./use-chat-sessions";
+import { useChatPage, type ChatPageProps } from "./chat-page";
 import { useChatStream } from "./use-chat-stream";
 import { useChatUploads } from "./use-chat-uploads";
 import { useChatArchive } from "./use-chat-archive";
@@ -102,7 +103,7 @@ import { StudioChatReviewDialog } from "./studio-chat-review-dialog";
 import { StudioChatHistoryState } from "./studio-chat-history-state";
 import { UncitedLookup, uncitedLookup } from "./studio-chat-uncited-lookup";
 
-export interface StudioChatWorkspaceProps {
+export interface StudioChatWorkspaceProps extends ChatPageProps {
   libraryNavigation?: LibraryNavigation;
   apiPath?: string | undefined;
   canSearchEntries?: boolean;
@@ -112,24 +113,14 @@ export interface StudioChatWorkspaceProps {
   draftStore?: StudioChatDraftStore | undefined;
   onNavigationStateChange?:
     ((state: StudioChatNavigationState) => void) | undefined;
-  studioBasePath: string;
-  sessionId: string | null;
-  /** The room that is open, in the place of a conversation. */
-  roomId?: string | null;
+
   /** The message in it to show first. */
   roomMessageId?: string | undefined;
-  types: EntityTypeInfo[];
-  workspaces: StudioWorkspaceInfo[];
-  handoff: StudioChatHandoff | null;
+
   /** A question carried in from another page, to put in the composer. */
   question?: string | null;
   onQuestionHandled?: () => void;
-  navigate: (
-    href: string,
-    options?: { preserveWork?: boolean; state?: Record<string, unknown> },
-  ) => void;
   selectEntityType: (entityType: string) => void;
-  selectWorkspace: SelectWorkspace;
 }
 
 export function StudioChatWorkspace(
@@ -173,6 +164,12 @@ export function StudioChatWorkspace(
     navigate: props.navigate,
   });
   const { navigateToSession, closeDisclosures } = chatSessions;
+  const readers = useChatReaders({ chatClient, sessionId: props.sessionId });
+  const beside = useChatPage(
+    props,
+    chatSessions.currentSession,
+    !!readers.readers && !readers.readers.sharing,
+  );
   const marks = chatSessions.sessionControls.marks;
   const bookmarks = marks.bookmarks
     .filter(([thread]) => thread === props.sessionId)
@@ -198,6 +195,8 @@ export function StudioChatWorkspace(
     abortActiveStream,
     reset: resetStream,
   } = useChatStream({
+    viewing: beside.viewing,
+    onPageRead: beside.onPageRead,
     chatClient,
     queryClient,
     sessionId: props.sessionId,
@@ -355,7 +354,6 @@ export function StudioChatWorkspace(
     uploading,
   });
 
-  const readers = useChatReaders({ chatClient, sessionId: props.sessionId });
   const {
     visibleMessages,
     playbook,
@@ -459,6 +457,7 @@ export function StudioChatWorkspace(
   };
   const sendPrompt = async (text: string): Promise<void> => {
     if (
+      beside.blocked ||
       sending ||
       uploading ||
       uploadAttempts.length ||
@@ -591,119 +590,129 @@ export function StudioChatWorkspace(
               active={props.roomId ?? null}
               open={showRoom}
             />
-            <div className={chatClass("studio-chat-room", chatLayout.room)}>
-              <SessionRail
-                {...chatSessions.sessionControls}
-                activeSessionId={props.sessionId}
-                hasDraft={(id) => {
-                  const local = draftStore.read(
-                    studioChatDraftKey(props.apiPath, id),
-                  );
-                  return Boolean(local.text || local.uploads.length);
-                }}
-                activeStatus={
-                  sending
-                    ? "In progress"
-                    : interrupted || error
-                      ? "Needs attention"
-                      : needsApproval
-                        ? "Needs approval"
-                        : undefined
-                }
-                loading={chatSessions.sessionsLoading}
-                sessions={chatSessions.sessions}
-                above={
-                  <>
-                    {principal && props.apiPath && rooms.length > 0 && (
-                      <ForYou
-                        key={principal}
-                        apiPath={props.apiPath}
-                        onOpened={() => {
-                          chatSessions.setConversationsOpen(false);
-                          closeDisclosures();
-                        }}
-                      />
-                    )}
-                    {principal &&
-                      props.types.some((t) => t.entityType === "project") && (
-                        <>
-                          <button
-                            type="button"
-                            className={chatClass(
-                              "studio-projects-link",
-                              chatLayout.session,
-                              roomStyles.row,
-                            )}
-                            aria-haspopup="dialog"
-                            onClick={() => showProjects(true)}
-                          >
-                            <svg
-                              aria-hidden="true"
-                              width="22"
-                              height="22"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M2.5 6a2 2 0 0 1 2-2H9l2 2.5h8.5a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM3 10h18" />
-                            </svg>
-                            <strong>Projects</strong>
-                            <span aria-hidden="true">›</span>
-                          </button>
-                          {projectsOpen && (
-                            <Suspense
-                              fallback={
-                                <span role="status">Opening projects…</span>
-                              }
-                            >
-                              <ChatProjects
-                                key={principal}
-                                close={() => showProjects(false)}
-                                apiPath={props.apiPath}
-                                draftStore={draftStore}
-                                visit={(id) => {
-                                  showProjects(false);
-                                  navigateToSession(id);
-                                }}
-                              />
-                            </Suspense>
-                          )}
-                        </>
-                      )}
-                    <RoomList
-                      rooms={rooms}
-                      invitations={roomsQuery.data?.invitations}
-                      onAnswer={setInvitation}
-                      activeRoomId={props.roomId ?? null}
-                      onSelect={showRoom}
-                    />
-                  </>
-                }
-                startsMore={canStartMore}
-                onNew={() =>
-                  canStartMore ? setStarting(true) : navigateToSession()
-                }
-                onSelect={(session) => {
-                  const match = chatSessions.sessions.find(
-                    (item) => item.id === session,
-                  )?.match;
-                  jumpTarget.current = match
-                    ? { session, id: match.messageId }
-                    : null;
-                  if (
-                    match &&
-                    props.sessionId === session &&
-                    !chatSessions.conversationsOpen
-                  ) {
-                    jump(match.messageId);
-                    jumpTarget.current = null;
+            <div
+              className={chatClass(
+                "studio-chat-room",
+                chatLayout.room,
+                beside.showPage && chatLayout.withPage,
+              )}
+            >
+              {beside.showPage ? (
+                beside.page
+              ) : (
+                <SessionRail
+                  {...chatSessions.sessionControls}
+                  activeSessionId={props.sessionId}
+                  hasDraft={(id) => {
+                    const local = draftStore.read(
+                      studioChatDraftKey(props.apiPath, id),
+                    );
+                    return Boolean(local.text || local.uploads.length);
+                  }}
+                  activeStatus={
+                    sending
+                      ? "In progress"
+                      : interrupted || error
+                        ? "Needs attention"
+                        : needsApproval
+                          ? "Needs approval"
+                          : undefined
                   }
-                  navigateToSession(session);
-                }}
-                phoneHidden={!chatSessions.conversationsOpen}
-              />
+                  loading={chatSessions.sessionsLoading}
+                  sessions={chatSessions.sessions}
+                  above={
+                    <>
+                      {principal && props.apiPath && rooms.length > 0 && (
+                        <ForYou
+                          key={principal}
+                          apiPath={props.apiPath}
+                          onOpened={() => {
+                            chatSessions.setConversationsOpen(false);
+                            closeDisclosures();
+                          }}
+                        />
+                      )}
+                      {principal &&
+                        props.types.some((t) => t.entityType === "project") && (
+                          <>
+                            <button
+                              type="button"
+                              className={chatClass(
+                                "studio-projects-link",
+                                chatLayout.session,
+                                roomStyles.row,
+                              )}
+                              aria-haspopup="dialog"
+                              onClick={() => showProjects(true)}
+                            >
+                              <svg
+                                aria-hidden="true"
+                                width="22"
+                                height="22"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.5"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M2.5 6a2 2 0 0 1 2-2H9l2 2.5h8.5a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2zM3 10h18" />
+                              </svg>
+                              <strong>Projects</strong>
+                              <span aria-hidden="true">›</span>
+                            </button>
+                            {projectsOpen && (
+                              <Suspense
+                                fallback={
+                                  <span role="status">Opening projects…</span>
+                                }
+                              >
+                                <ChatProjects
+                                  key={principal}
+                                  close={() => showProjects(false)}
+                                  apiPath={props.apiPath}
+                                  draftStore={draftStore}
+                                  visit={(id) => {
+                                    showProjects(false);
+                                    navigateToSession(id);
+                                  }}
+                                />
+                              </Suspense>
+                            )}
+                          </>
+                        )}
+                      <RoomList
+                        rooms={rooms}
+                        invitations={roomsQuery.data?.invitations}
+                        onAnswer={setInvitation}
+                        activeRoomId={props.roomId ?? null}
+                        onSelect={showRoom}
+                      />
+                    </>
+                  }
+                  startsMore={canStartMore}
+                  onNew={() =>
+                    canStartMore ? setStarting(true) : navigateToSession()
+                  }
+                  onSelect={(session) => {
+                    const match = chatSessions.sessions.find(
+                      (item) => item.id === session,
+                    )?.match;
+                    jumpTarget.current = match
+                      ? { session, id: match.messageId }
+                      : null;
+                    if (
+                      match &&
+                      props.sessionId === session &&
+                      !chatSessions.conversationsOpen
+                    ) {
+                      jump(match.messageId);
+                      jumpTarget.current = null;
+                    }
+                    navigateToSession(session);
+                  }}
+                  phoneHidden={!chatSessions.conversationsOpen}
+                />
+              )}
               {isStarting && (
                 <NewConversation
                   people={team}
@@ -795,9 +804,11 @@ export function StudioChatWorkspace(
                     "studio-chat-thread",
                     chatLayout.thread,
                     chatSessions.conversationsOpen && chatLayout.threadHidden,
+                    beside.hideThread && chatLayout.pageHidden,
                   )}
                   aria-label="Conversation"
                 >
+                  {beside.notice}
                   <StudioChatThreadHead
                     sessionId={props.sessionId}
                     sessions={chatSessions}
@@ -1168,7 +1179,7 @@ export function StudioChatWorkspace(
                     onRetryUpload={(attempts) => void runUploads(attempts)}
                     onDismissUpload={dismissAttempt}
                     onDraft={setDraft}
-                    locked={archiving || deletion.deleting}
+                    locked={beside.blocked || archiving || deletion.deleting}
                     onRemoveUpload={(id) =>
                       setUploads((current) =>
                         current.filter((upload) => upload.id !== id),

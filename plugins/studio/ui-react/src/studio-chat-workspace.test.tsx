@@ -8,7 +8,8 @@ import {
 } from "@tanstack/react-query";
 const originalIsServer = environmentManager.isServer();
 import { Window } from "happy-dom";
-import { act, createElement } from "react";
+import { act, createElement, useState, type ReactElement } from "react";
+import { useChatPage } from "./chat-page";
 import { createRoot, type Root } from "react-dom/client";
 import { AppFetchProvider, type AppFetch } from "@brains/app-ui-react";
 import { StudioChatWorkspace } from "./studio-chat-workspace";
@@ -164,6 +165,125 @@ async function mountChat(
   );
   await settle();
 }
+
+it("opens a plugin page in the original chat, keeps filters out of history, and hides a withdrawn read", async () => {
+  document.body.setAttribute("data-studio-root", "");
+  document.body.setAttribute("data-studio-principal-id", "reader");
+  queryClient = createStudioQueryClient();
+  let denied = false;
+  const paths: string[] = [];
+  const id = "visiting:shows";
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (input): Promise<Response> => {
+      paths.push(String(input));
+      return denied
+        ? Response.json({ error: "Unavailable" }, { status: 404 })
+        : Response.json({
+            workspace: {
+              id,
+              rendererName: "DeclarativeOperatorWorkspace",
+              data: { view: { title: "Only river shows", blocks: [] } },
+            },
+          });
+    },
+  });
+  function Probe(): ReactElement {
+    const [visit, setVisit] = useState<string | null>(null);
+    const page = useChatPage(
+      {
+        sessionId: "same",
+        studioBasePath: "/studio",
+        handoff: null,
+        types: [],
+        workspaces: [
+          {
+            id,
+            pluginId: "visiting",
+            label: "Shows",
+            rendererName: "DeclarativeOperatorWorkspace",
+            priority: 1,
+            permission: "trusted",
+            section: "library",
+            entityTypes: [],
+            asks: true,
+            urlQuery: true,
+            presentTool: "visiting_list",
+          },
+        ],
+        pageHost: {
+          visit,
+          perform: async () => undefined,
+          openWorkspaceEntity: () => {},
+          openWorkspaceLaunch: () => {},
+        },
+        navigate: (href) => {
+          navigations.push(href);
+          setVisit(
+            new URL(href, "http://brain.test").searchParams.get("panel"),
+          );
+        },
+        selectWorkspace: () => {},
+      },
+      {
+        id: "same",
+        title: "Conversation",
+        lastActiveAt: "2026-07-10T12:04:00.000Z",
+      },
+      true,
+    );
+    return (
+      <div>
+        <button
+          onClick={() =>
+            page.onPageRead?.("same", [
+              {
+                toolName: "visiting_list",
+                args: { present: true },
+                data: {
+                  pageView: { query: { project: "River Voices" }, total: 1 },
+                },
+              },
+            ])
+          }
+        >
+          Show
+        </button>
+        {page.page}
+        {page.notice}
+        <output>
+          {page.blocked ? "Blocked" : page.viewing?.query["project"]}
+        </output>
+      </div>
+    );
+  }
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <StudioApiProvider api={api}>
+          <Probe />
+        </StudioApiProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  await act(async () => click(document.querySelector("button"), "show"));
+  await untilShown(
+    () => document.body.textContent.includes("Only river shows"),
+    "the original workspace",
+  );
+  expect(navigations[0]).toStartWith("/chat?session=same&panel=");
+  expect(navigations[0]).not.toContain("River");
+  expect(paths[0]).toContain("project=River+Voices");
+  expect(document.querySelector("output")?.textContent).toBe("River Voices");
+  denied = true;
+  await act(async () => queryClient.getQueryCache().onFocus());
+  await untilShown(
+    () => document.body.textContent.includes("Page unavailable"),
+    "denied read",
+  );
+  expect(document.body.textContent).not.toContain("Only river shows");
+  expect(document.querySelector("output")?.textContent).toBe("Blocked");
+});
 
 it("drops a private preview when the provider disappears while the tab is away", async () => {
   document.body.setAttribute("data-studio-root", "");

@@ -1,4 +1,8 @@
-import { presentedQuery, type PagePresentation } from "./page-presentation";
+import {
+  presentedQuery,
+  type PagePresentation,
+  type PageResults,
+} from "./page-presentation";
 import { useCallback, useRef, useState } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
@@ -55,6 +59,7 @@ export interface ChatStreamInput {
   /** The page the conversation is about, as it stands: every question is about that. */
   viewing?: ChatViewing | undefined;
   presentation?: PagePresentation | undefined;
+  onPageRead?: ((session: string, results: PageResults) => void) | undefined;
 }
 
 export interface ChatStream {
@@ -130,6 +135,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     : null;
   const visit = useRef({ key: visitKey });
   if (visit.current.key !== visitKey) visit.current = { key: visitKey };
+  const pageReadRef = useRef(input.onPageRead);
+  pageReadRef.current = input.onPageRead;
   const pageRef = useRef(input.presentation);
   pageRef.current = input.presentation;
   const viewingRef = useRef(viewing);
@@ -191,6 +198,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       );
       const startedAt = visit.current;
       const page = pageRef.current;
+      const pageRead = pageReadRef.current;
       const revision = page?.revision();
       const results: Array<Parameters<typeof presentedQuery>[1][number]> = [];
       const controller = new AbortController();
@@ -235,7 +243,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         for await (const event of readChatProtocolEvents(response)) {
           if (activeStreamRef.current !== controller) return accepted;
           if (event.type === "abort") stoppedByServer = true;
-          if (page && event.type === "data-tool-result")
+          if ((page || pageRead) && event.type === "data-tool-result")
             results.push(event.data);
           // Capture every job before React coalesces consecutive stream events.
           if (
@@ -331,6 +339,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
             const query = presentedQuery(page, results);
             if (query) page.show(query);
           }
+          if (pageRead && mountedRef.current && results.length)
+            pageRead(conversationId, results);
         } catch {
           // The completed response remains visible from the optimistic state;
           // a later session visit can retry the authoritative history read.

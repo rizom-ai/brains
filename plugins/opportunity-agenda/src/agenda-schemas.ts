@@ -560,7 +560,7 @@ export const readInput: z.ZodObject<
     .boolean()
     .optional()
     .describe(
-      "Only true when explicitly asked to show or change the current page. Preserve the active project, lens and filters. Never for an information question.",
+      "Set true only for an explicit request to open or change the Opportunities page in Studio Chat. Preserve the active project, lens and filters. Resolve ambiguous projects before presenting. Never for an information question.",
     ),
   lens: lensSchema
     .optional()

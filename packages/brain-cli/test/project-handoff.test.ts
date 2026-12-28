@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import { studioPageContextContract } from "@brains/contracts";
 import { expect, it } from "bun:test";
 import { authServiceOf } from "@brains/auth-service";
 import { createTestDirectory } from "@brains/test-utils";
@@ -322,6 +323,32 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         )
       ).ok,
     ).toBe(false);
+    const askBeside = async (
+      role: "admin" | "trusted",
+      level = "admin",
+    ): Promise<unknown> => {
+      const user = (await auth.listUsers()).find(
+        (u) => u.userId === users.get(role),
+      );
+      if (!user) throw new Error("Missing user");
+      const response = await shell.getMessageBus().send({
+        type: studioPageContextContract.name,
+        sender: "web-chat",
+        payload: {
+          page: "opportunity-agenda:opportunities",
+          level,
+          query: { view: "board", project: value },
+          beside: { userId: user.userId, personId: user.personId },
+        },
+      });
+      return z.object({ data: z.unknown() }).parse(response).data;
+    };
+    expect(await askBeside("admin")).toMatchObject({
+      tool: "opportunity-agenda_list",
+      input: { project: value, view: "board" },
+    });
+    expect(await askBeside("trusted")).toBeNull();
+    expect(await askBeside("trusted", "trusted")).toBeNull();
     expect((await filteredAgenda("unknown")).ok).toBe(false);
     expect((await filteredAgenda("")).ok).toBe(false);
     expect(
@@ -750,6 +777,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     expect((await scoped(member, project, presentation)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(200);
     await changeBrief({ phase: "archived" });
+    expect(await askBeside("admin")).toBeNull();
     expect((await filteredAgenda(value)).ok).toBe(false);
     expect((await scoped(admin, project)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(404);
