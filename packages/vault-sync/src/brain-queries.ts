@@ -3,10 +3,10 @@ import {
   DriveMissingError,
   DriveOfflineError,
   DriveUnavailableError,
-  type AskOutcome,
-  type CommentAction,
-  type DriveClient,
-} from "./drive-client";
+} from "./drive-errors";
+import type { AskOutcome } from "./drive-asks";
+import type { CommentAction } from "./drive-comments";
+import type { DriveClient } from "./drive-client";
 import type {
   AskAnswer,
   BrainsAnswer,
