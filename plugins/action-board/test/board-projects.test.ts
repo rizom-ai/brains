@@ -22,10 +22,8 @@ import {
   type ActionItemMetadata,
   type ActionItemStatus,
 } from "@brains/action-items";
-import {
-  createBoardHandlers,
-  registerBoardWorkspace,
-} from "../src/board-workspace";
+import { createBoardHandlers } from "../src/board-handlers";
+import { registerBoardWorkspace } from "../src/board-workspace";
 import { boardContextFor, createActionBoardPlugins } from "./board-plugins";
 import {
   createRefusingEmbeddingService,
