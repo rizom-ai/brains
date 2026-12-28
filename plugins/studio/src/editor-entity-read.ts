@@ -154,6 +154,7 @@ export async function handleGetEntities(
   request: Request,
   access: StudioRequestAccess,
   memberCounts?: MemberCounts,
+  defaultNoteVisibility?: EditorRouteOptions["defaultNoteVisibility"],
 ): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const entityType = params.get("type");
@@ -172,10 +173,19 @@ export async function handleGetEntities(
     }
     const { entity } = work;
     const group = groupOf(work);
-    const accessFields = await entryAccessFields(context, access, work);
+    // Note editors briefly reuse their raw document layout, never its access
+    // choices. Resolve those with the fresh entry, including group membership.
+    const accessFields = await entryAccessFields(
+      context,
+      access,
+      work,
+      defaultNoteVisibility,
+    );
     const offersGroup =
       work.viaGroup ||
-      (await keepingGroups(context, access, entityType)).length > 0;
+      (accessFields
+        ? accessFields.some((field) => field.name === GROUP_FIELD)
+        : (await keepingGroups(context, access, entityType)).length > 0);
     const { frontmatter, body } = splitEntityContent(
       entityType,
       entity.content,

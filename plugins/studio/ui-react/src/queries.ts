@@ -45,9 +45,13 @@ export type AgentTargetsQueryKey = readonly [
   string,
 ];
 export type SyncStatusQueryKey = readonly ["studio", "sync-status"];
-export type EntitySchemaQueryKey =
-  | readonly ["studio", "schema", string]
-  | readonly ["studio", "schema", string, string];
+export type EntitySchemaQueryKey = readonly [
+  "studio",
+  "schema",
+  string,
+  string | null,
+  string | null,
+];
 export type EntityListScopeKey = readonly ["studio", "entities", string];
 export type EntityListQueryKey = readonly [
   "studio",
@@ -93,10 +97,14 @@ export const studioKeys = {
   schema: (
     entityType: string,
     entryId?: string | null,
-  ): EntitySchemaQueryKey =>
-    entryId
-      ? ["studio", "schema", entityType, entryId]
-      : ["studio", "schema", entityType],
+    principal: string | undefined = studioPrincipalId(),
+  ): EntitySchemaQueryKey => [
+    "studio",
+    "schema",
+    entityType,
+    entryId ?? null,
+    principal ?? null,
+  ],
   entityLists: (): readonly ["studio", "entities"] => ["studio", "entities"],
   entities: (entityType: string): EntityListScopeKey => [
     "studio",
@@ -310,9 +318,10 @@ export function entitySchemaQueryOptions(
   entityType: string,
   entryId?: string | null,
 ): UseQueryOptions<TypeSchema, Error, TypeSchema, EntitySchemaQueryKey> {
+  const principal = studioPrincipalId();
   return {
-    queryKey: studioKeys.schema(entityType, entryId),
-    queryFn: () => api.fetchSchema(entityType, entryId),
+    queryKey: studioKeys.schema(entityType, entryId, principal),
+    queryFn: () => api.fetchSchema(entityType, entryId, principal),
     // Collection switching explicitly refreshes schemas. Its mounted observer
     // must share that request rather than immediately issuing another.
     staleTime: Number.POSITIVE_INFINITY,
@@ -356,9 +365,10 @@ export function entityDetailQueryOptions(
   entityType: string,
   entityId: string,
 ): UseQueryOptions<EntityDetail, Error, EntityDetail, EntityDetailQueryKey> {
+  const principal = studioPrincipalId();
   return {
     queryKey: studioKeys.entity(entityType, entityId),
-    queryFn: () => api.fetchEntity(entityType, entityId),
+    queryFn: () => api.fetchEntity(entityType, entityId, principal),
     // Opening/reloading is explicit. Mounting the observer after an explicit
     // load must not trigger a duplicate request or replace a dirty draft.
     staleTime: Number.POSITIVE_INFINITY,

@@ -32,6 +32,15 @@ export async function readAgain(
         queryKey: studioKeys.entity(entityType, entityId),
       }),
     ),
+    // Refresh a reusable layout on the next open, not under a live draft.
+    ...(types.has("note")
+      ? [
+          client.invalidateQueries({
+            queryKey: studioKeys.schema("note"),
+            refetchType: "none",
+          }),
+        ]
+      : []),
     ...[...types].map((type) => refreshSoon(client, studioKeys.entities(type))),
     // A page says which kinds of entry it shows; none of them is named here.
     ...pages
