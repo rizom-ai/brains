@@ -18,7 +18,6 @@ import {
 } from "react";
 import { usePublishPhoneBar } from "./phone-bar";
 import { usePhoneLayout } from "./use-phone-layout";
-import { StudioPhoneIcon } from "./studio-phone-icon";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
 import type { StudioAppViewProps } from "./app-view-props";
 import {
@@ -29,16 +28,7 @@ import {
 } from "./body-editor";
 import { writePreferredBodyMode } from "./studio-body-view";
 import { useStudioApi } from "./studio-api-context";
-import { imageWordsFromFile, type BodyImageSource } from "./body-images";
-import type { LinkableEntry } from "./body-link-picker";
-import { parseWikiTarget } from "@brains/utils/wiki-link";
-import { openOtherBrainEntry, studioCopyHref } from "./entry-link-open";
-import { uploadImage } from "./mutations";
-import {
-  STUDIO_SAVE_REASON_ID,
-  editorSaveBlockReason,
-  isEditorSaveBlocked,
-} from "./editor-save-rule";
+import { editorSaveBlockReason, isEditorSaveBlocked } from "./editor-save-rule";
 import { createEditorDocument } from "./editor-document";
 import { editorDocumentKey } from "./editor-workflow";
 import { LifecycleActions, lifecycleStateIn } from "./lifecycle-actions";
@@ -52,7 +42,10 @@ import {
 import { editorContentStyles as contentLayout } from "./studio-editor-content.styles";
 import { StudioEditorFields } from "./studio-editor-fields";
 import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
+import { StudioEditorNotices } from "./studio-editor-notices";
+import { StudioDraftOffer } from "./studio-draft-offer";
 import { StudioEditorSaveBar } from "./studio-editor-save-bar";
+import { StudioEditorSaveButton } from "./studio-editor-save-button";
 import { StudioAskToggle } from "./studio-ask-toggle";
 import { StudioCommentsToggle } from "./studio-comments-toggle";
 import {
@@ -71,8 +64,9 @@ import { headStyles } from "./studio-page-head.styles";
 import { systemFieldStyles } from "./studio-system-fields.styles";
 import { typographyStyles } from "./studio-typography.styles";
 import { entityTitle, studioPrincipalId } from "./ui-utils";
+import { useBodyImages, useBodyLinks } from "./use-body-sources";
+import { useEditorAutosave } from "./use-editor-autosave";
 import { useInspectorPreference } from "./use-inspector-preference";
-import { StudioStatus } from "./studio-status";
 import { StudioShortcuts } from "./studio-shortcuts";
 import { FieldIssueSource } from "./field-issue-source";
 import { StudioDocumentMenu, StudioSyncDetails } from "./studio-document-menu";
@@ -83,12 +77,7 @@ import { noteAudienceLabel } from "./studio-home-model";
 import { NotePostDraft } from "./note-post-draft";
 import { OtherBrains } from "./other-brains";
 import { draftAudiences } from "../../src/note-draft-contract";
-import {
-  AUTOSAVE_DELAY_MS,
-  autosaveAllowed,
-  savesAsYouType,
-  shouldAutosave,
-} from "./editor-autosave";
+import { savesAsYouType } from "./editor-autosave";
 
 export function StudioEditorPane(
   props: StudioAppViewProps & { model: StudioAppModel },
@@ -268,169 +257,36 @@ export function StudioEditorPane(
       canEdit,
     });
   const publishing = mode.kind === "edit" && publicationState === "published";
-  const lastTried = useRef<{ draft: unknown; body: string } | null>(null);
-  useEffect(() => {
-    if (
-      !autosaving ||
-      !autosaveAllowed() ||
-      !shouldAutosave({
-        modeKind: mode.kind,
-        publicationState,
-        canEdit,
-        hasUnsavedChanges,
-        saveBlocked,
-        saveKind: saveState.kind,
-      })
-    )
-      return;
-    // One try per version of the draft: a refused save waits for a change.
-    if (
-      lastTried.current?.draft === editor.draft &&
-      lastTried.current.body === body
-    )
-      return;
-    const timer = window.setTimeout(() => {
-      // A field the browser would refuse waits for ⌘S, which says why.
-      const form = formRef.current;
-      const valid =
-        form !== null &&
-        Array.from(form.elements).every(
-          (element) =>
-            !(
-              element instanceof HTMLInputElement ||
-              element instanceof HTMLTextAreaElement ||
-              element instanceof HTMLSelectElement
-            ) || element.validity.valid,
-        );
-      if (!valid) return;
-      lastTried.current = { draft: editor.draft, body };
-      save();
-    }, AUTOSAVE_DELAY_MS);
-    return (): void => window.clearTimeout(timer);
+  const lastTried = useEditorAutosave({
+    autosaving,
+    modeKind: mode.kind,
+    publicationState,
+    canEdit,
+    hasUnsavedChanges,
+    saveBlocked,
+    saveKind: saveState.kind,
+    draft: editor.draft,
+    body,
+    formRef,
+    save,
   });
-  const saveStatus = (
-    <span
-      className={`studio-editor-head-save-status ${stylex.props(headStyles.saveStatus).className ?? ""}`}
-      role="status"
-      aria-live="polite"
-      title="Drafts save as you type (Ctrl+S or ⌘S saves now)"
-    >
-      {saveState.kind === "saving" ? (
-        "Saving…"
-      ) : saveState.kind === "error" || saveState.kind === "conflict" ? (
-        "Not saved"
-      ) : hasUnsavedChanges ? (
-        docked ? (
-          <span {...stylex.props(layout.unsaved)}>Unsaved</span>
-        ) : (
-          "Unsaved changes"
-        )
-      ) : (
-        <>
-          <span {...stylex.props(headStyles.phoneOnly)}>
-            <StudioPhoneIcon name="saved" />
-          </span>
-          <span {...stylex.props(headStyles.savedLabel)}>Saved</span>
-        </>
-      )}
-    </span>
-  );
-  const saveButton = autosaving ? (
-    saveStatus
-  ) : (
-    <Button
-      type="submit"
-      form={formId}
-      className="studio-editor-head-save"
-      variant={hasUnsavedChanges ? "default" : "outline"}
-      title={`${creating ? "Create" : publishing ? "Publish changes" : "Save changes"} (Ctrl+S or ⌘S)`}
-      aria-keyshortcuts="Control+s Meta+s"
-      disabled={saveBlocked}
-      {...(saveBlockReason && {
-        "aria-describedby": STUDIO_SAVE_REASON_ID,
-      })}
-    >
-      {saveState.kind === "saving" ? (
-        creating ? (
-          "Creating…"
-        ) : publishing ? (
-          "Publishing…"
-        ) : (
-          "Saving…"
-        )
-      ) : (
-        <>
-          {creating ? "Create" : publishing ? "Publish" : "Save"}
-          {/* A phone's top bar has room for the page's name too. */}
-          {!creating && (
-            <span {...stylex.props(headStyles.phoneHidden)}> changes</span>
-          )}
-        </>
-      )}
-    </Button>
+  const saveButton = (
+    <StudioEditorSaveButton
+      formId={formId}
+      saveState={saveState}
+      hasUnsavedChanges={hasUnsavedChanges}
+      autosaving={autosaving}
+      creating={creating}
+      publishing={publishing}
+      docked={docked}
+      saveBlocked={saveBlocked}
+      saveBlockReason={saveBlockReason}
+    />
   );
   const api = useStudioApi();
-  // Links to entries: found by Studio's search, opened in place. A short
-  // [[id]], as Obsidian users type it, is found by its id.
   const openEntity = props.openEntity;
-  const bodyLinks = useMemo(() => {
-    const entriesFor = (query: string): Promise<LinkableEntry[]> =>
-      api.fetchPalette(query).then((palette) =>
-        (palette.groups.find((group) => group.id === "entries")?.items ?? [])
-          .map((item) => {
-            const split = item.id.indexOf(":");
-            return {
-              type: item.id.slice(0, split),
-              id: item.id.slice(split + 1),
-              title: item.title,
-              typeLabel: item.sub ?? "",
-            };
-          })
-          .filter((entry) => entry.type && entry.id),
-      );
-    return {
-      findEntries: entriesFor,
-      open: (target: string): void => {
-        const { brain, type, id } = parseWikiTarget(target);
-        // Another brain's entry: its copy here, its page or its text, in a new tab.
-        if (brain !== undefined) {
-          void openOtherBrainEntry(target, {
-            openTab: () => window.open("about:blank", "_blank"),
-            resolve: (address) => api.resolveEntryLink(address),
-            copyHref: studioCopyHref,
-          });
-          return;
-        }
-        if (type) {
-          openEntity(id, type);
-          return;
-        }
-        void entriesFor(id).then((entries) => {
-          const found = entries.find((entry) => entry.id === id);
-          if (found) openEntity(found.id, found.type);
-        });
-      },
-    };
-  }, [api, openEntity]);
-  // The brain's images, newest first, and upload: to add images to the writing.
-  const bodyImages = useMemo(
-    (): BodyImageSource => ({
-      library: () =>
-        api.fetchImageLibrary({ offset: 0, limit: 12 }).then(({ images }) =>
-          images.map((image) => ({
-            id: image.id,
-            alt: image.alt,
-            title: image.title,
-          })),
-        ),
-      upload: (file) =>
-        uploadImage(api, file).then(({ entityId }) => ({
-          id: entityId,
-          alt: imageWordsFromFile(file.name),
-        })),
-    }),
-    [api],
-  );
+  const bodyLinks = useBodyLinks(openEntity);
+  const bodyImages = useBodyImages();
   const changeBodyMode = (nextMode: BodyMode): void => {
     setBodyMode(nextMode);
     writePreferredBodyMode(nextMode);
@@ -452,8 +308,6 @@ export function StudioEditorPane(
     saveState.kind === "conflict";
   const sourceNoteId =
     mode.kind === "edit" ? mode.entity.sourceNoteId : undefined;
-  const replacement =
-    mode.kind === "edit" ? mode.entity.replacement : undefined;
   const documentActions = {
     draft:
       note && audiences.length
@@ -555,29 +409,12 @@ export function StudioEditorPane(
   }
   const recovery = props.draftRecovery;
   const draftOffer = recovery?.offer && (
-    <div data-studio-draft-offer="">
-      <StudioStatus className={editorClass("", !docked && headStyles.inset)}>
-        Unsaved changes from{" "}
-        <time dateTime={new Date(recovery.offer.savedAt).toISOString()}>
-          {new Date(recovery.offer.savedAt).toLocaleString(undefined, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
-        </time>{" "}
-        were kept in this browser.{" "}
-        <Button
-          type="button"
-          variant="outline"
-          disabled={saveState.kind === "saving"}
-          onClick={recovery.restore}
-        >
-          Restore
-        </Button>{" "}
-        <Button type="button" variant="ghost" onClick={recovery.discard}>
-          Discard
-        </Button>
-      </StudioStatus>
-    </div>
+    <StudioDraftOffer
+      recovery={recovery}
+      offer={recovery.offer}
+      docked={docked}
+      saving={saveState.kind === "saving"}
+    />
   );
   return (
     <form
@@ -697,37 +534,13 @@ export function StudioEditorPane(
             )
           }
         />
-        {mode.kind === "edit" && mode.entity.frozen && (
-          <StudioStatus className={editorClass("", headStyles.inset)}>
-            Frozen · Make a copy to edit this entry.
-          </StudioStatus>
+        {mode.kind === "edit" && (
+          <StudioEditorNotices
+            entity={mode.entity}
+            additional={additional}
+            openEntity={openEntity}
+          />
         )}
-        {mode.kind === "edit" && mode.entity.superseded && (
-          <StudioStatus className={editorClass("", headStyles.inset)}>
-            Superseded · Kept as history.
-            {replacement && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  openEntity(replacement.id, replacement.entityType)
-                }
-              >
-                {replacement.entityType === "refined-note"
-                  ? "Open refined note"
-                  : "Open replacement"}
-              </Button>
-            )}
-          </StudioStatus>
-        )}
-        {mode.kind === "edit" &&
-          (mode.entity.audienceUnknown === true || additional) && (
-            <StudioStatus className={editorClass("", headStyles.inset)}>
-              {mode.entity.audienceUnknown
-                ? "Could not verify who else can read this item."
-                : "Shared with additional readers · They will see your edits."}
-            </StudioStatus>
-          )}
         {saveState.kind === "error" && saveState.acknowledgement && (
           <AudienceReviewDialog
             titleId="record-sharing-confirm"
