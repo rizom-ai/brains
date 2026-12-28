@@ -126,7 +126,7 @@ const expectedCaseCounts: Record<SuiteName, number> = {
   paperstage: 3,
   "paperstage-reports": 3,
   providers: 2,
-  capabilities: 31,
+  capabilities: 33,
   calendar: 4,
   network: 25,
   team: 58,
