@@ -1,4 +1,5 @@
-import { DriveAuthError, type DriveClient } from "./drive-client";
+import { DriveAuthError } from "./drive-errors";
+import type { DriveClient } from "./drive-client";
 
 export type WatchState =
   | "idle"
