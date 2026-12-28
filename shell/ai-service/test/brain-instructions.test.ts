@@ -8,6 +8,22 @@ const identity = {
   values: ["clarity"],
 };
 
+/** The instructions for a message sent on Monday, December 28, 2026. */
+function onMonday(userText?: string): string {
+  return buildInstructions(
+    identity,
+    "admin",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    new Date("2026-12-28T09:00:00.000Z"),
+    undefined,
+    userText,
+  );
+}
+
 describe("brain instructions", () => {
   it("tell the agent today's date, so it can resolve relative dates", () => {
     const instructions = buildInstructions(
@@ -72,6 +88,30 @@ describe("brain instructions", () => {
     expect(on("2028-12-28")).toContain(
       "January 1 was a Saturday in 2028, but January 1, 2029 is a Monday and the Saturday before it is December 30, 2028.",
     );
+  });
+
+  // With every weekday listed, it still put "Thursday" on January 1 in some
+  // replies. Told the one that was asked about, it did not.
+  it.each([
+    ["Check back on Thursday.", "The coming Thursday is December 31, 2026"],
+    [
+      "Zet de deadline op donderdag.",
+      "The coming Thursday is December 31, 2026",
+    ],
+    ["Bis Mittwoch, bitte.", "The coming Wednesday is December 30, 2026"],
+    ["On se voit vendredi ?", "The coming Friday is January 1, 2027"],
+    ["Lo vemos el sábado.", "The coming Saturday is January 2, 2027"],
+  ])("say the date of the weekday named in %p", (message, expected) => {
+    expect(onMonday(message)).toContain(expected);
+  });
+
+  it("say each named weekday once, and nothing for a message without one", () => {
+    const coming = (message?: string): number =>
+      onMonday(message).split("The coming").length - 1;
+
+    expect(coming("Monday or Friday? Friday is better.")).toBe(2);
+    expect(coming("What is on the Board?")).toBe(0);
+    expect(coming()).toBe(0);
   });
 
   // The system tools' Entity CRUD rules say how a write is confirmed; a second
