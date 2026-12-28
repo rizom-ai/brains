@@ -2,6 +2,7 @@ import { contactEmailOf } from "@brains/contracts";
 import type { BrainCharacter, AnchorProfile } from "@brains/identity-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { BrainAgentConfig, BrainCallOptions } from "./agent-types";
+import { dateInstructions } from "./date-instructions";
 import { privateOffer, unseenAnswer, type SharedPlace } from "./shared-place";
 
 /** What an agent's instructions are built from, fixed when the agent is made. */
@@ -19,6 +20,7 @@ export function buildAgentInstructions(
     | "sharedPlace"
     | "isAnchor"
     | "agentContextInstructions"
+    | "userText"
   >,
 ): string {
   return buildInstructions(
@@ -31,62 +33,12 @@ export function buildAgentInstructions(
     call.isAnchor,
     undefined,
     call.sharedPlace,
+    call.userText,
   );
 }
 
 export function conversationMemorySection(context: string): string {
   return `### Retrieved Conversation Memory (CONTEXT)\n\n${context}`;
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-function weekdayOf(day: Date): string {
-  return day.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
-}
-
-/** A UTC day as "October 31, 2026 (2026-10-31)": as a reply writes it, and as
- * a tool takes it. */
-function writtenDate(day: Date): string {
-  const written = day.toLocaleDateString("en-US", {
-    dateStyle: "long",
-    timeZone: "UTC",
-  });
-  return `${written} (${day.toISOString().slice(0, 10)})`;
-}
-
-/**
- * Today, and each weekday's coming date. Without them the model dates
- * "Friday" or "next week" from its training. Told only to look forward, it
- * still read "by Friday" on a Saturday as the day before. Given only the
- * dates, it put January 1 on last year's weekday, in replies and in what it
- * saved: hence each date written both ways, and first what the new year moves.
- */
-function dateInstructions(now: Date): string {
-  const week = Array.from(
-    { length: 7 },
-    (_, offset) => new Date(now.getTime() + offset * DAY_MS),
-  );
-  return [
-    `Today is ${weekdayOf(now)}, ${writtenDate(now)}, UTC.`,
-    newYearInstruction(now),
-    'Resolve relative dates ("Friday", "next week") from it.',
-    'A bare weekday ("Friday", "by Friday") is its next date on or after today, never a past one.',
-    ...week.map((day) => `${weekdayOf(day)} means ${writtenDate(day)}.`),
-    "When you name a weekday with its date, copy the pair from this list; do not work it out.",
-  ].join(" ");
-}
-
-/** The coming January 1's weekday, against the one the model remembers. */
-function newYearInstruction(now: Date): string {
-  const yesterday = new Date(now.getTime() - DAY_MS);
-  const year = yesterday.getUTCFullYear();
-  const last = new Date(Date.UTC(year, 0, 1));
-  const next = new Date(Date.UTC(year + 1, 0, 1));
-  const shift = (next.getUTCDay() - last.getUTCDay() + 7) % 7;
-  const before = new Date(next.getTime() - shift * DAY_MS);
-  const day = (date: Date): string =>
-    date.toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
-  return `Weekdays shift every year. January 1 was a ${weekdayOf(last)} in ${year}, but ${day(next)} is a ${weekdayOf(next)} and the ${weekdayOf(last)} before it is ${day(before)}.`;
 }
 
 /**
@@ -145,6 +97,7 @@ export function buildInstructions(
   isAnchor = false,
   now: Date = new Date(),
   sharedPlace?: SharedPlace,
+  userText?: string,
 ): string {
   const callerLevel = sharedPlace?.actorPermissionLevel ?? userPermissionLevel;
   const placeContext = placeInstructions(userPermissionLevel, sharedPlace);
@@ -169,7 +122,7 @@ export function buildInstructions(
 ## Current User
 ${permissionContext}
 ${anchorContext}
-${[dateInstructions(now), memberLookup, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
+${[dateInstructions(now, userText), memberLookup, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
 
   let profileSection = "";
   if (profile) {
