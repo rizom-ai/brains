@@ -1,5 +1,16 @@
 # @brains/action-board
 
+## 0.2.0-alpha.1280
+
+### Patch Changes
+
+- [#2103](https://github.com/rizom-ai/brains/pull/2103) [`dae4710`](https://github.com/rizom-ai/brains/commit/dae47107f43bea8127ea9c5a7cdfe7059edc0d8c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Protect task edits in Chat and comment drafts beside an entry. Recognise retries after a lost comment confirmation and follow live comments without a second initial read. Open feedback at its passage, make commenting accessible on phones and improve highlight contrast. Restore Calendar and writing position, remove revoked Library results and surface assigned tasks and accessible unfinished edits on Home.
+- Updated dependencies [[`dae4710`](https://github.com/rizom-ai/brains/commit/dae47107f43bea8127ea9c5a7cdfe7059edc0d8c)]:
+  - @brains/contracts@0.2.0-alpha.1280
+  - @brains/sdk@0.2.0-alpha.1280
+  - @brains/action-items@0.2.0-alpha.1280
+  - @brains/utils@0.2.0-alpha.1280
+
 ## 0.2.0-alpha.1279
 
 ### Patch Changes

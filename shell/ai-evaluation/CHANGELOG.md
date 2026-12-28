@@ -1,5 +1,19 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1280
+
+### Patch Changes
+
+- Updated dependencies [[`dae4710`](https://github.com/rizom-ai/brains/commit/dae47107f43bea8127ea9c5a7cdfe7059edc0d8c)]:
+  - @brains/contracts@0.2.0-alpha.1280
+  - @brains/content-formatters@0.2.0-alpha.1280
+  - @brains/ai-service@0.2.0-alpha.1280
+  - @brains/app@0.2.0-alpha.1280
+  - @brains/mcp-service@0.2.0-alpha.1280
+  - @brains/plugins@0.2.0-alpha.1280
+  - @brains/templates@0.2.0-alpha.1280
+  - @brains/utils@0.2.0-alpha.1280
+
 ## 0.2.0-alpha.1279
 
 ### Patch Changes
