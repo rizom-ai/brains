@@ -57,9 +57,11 @@ function boardContextFor(context: ServicePluginContext): BoardContext {
       permission,
     }): ReturnType<BoardContext["cardReach"]> => {
       const view = { visibilityScope: permissionToVisibilityScope(permission) };
-      return { view, changes: view, canUpdate: true };
+      return { view, changes: view, canUpdate: true, viewOf: () => view };
     },
     entityService: context.entityService,
+    // This brain holds nothing but tasks.
+    entries: { nextStepOf: () => undefined, titleOf: () => undefined },
     inbox: context.inbox,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),

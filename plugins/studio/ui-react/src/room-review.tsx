@@ -156,7 +156,7 @@ export function DiscussionReview({
           : kind === "expertise"
             ? "Suggestions reflect recent contributions, not qualifications or availability."
             : kind === "planning" || kind === "retro"
-              ? "Review proposed steps individually before adding shared cards."
+              ? "Review proposed steps individually before adding shared tasks."
               : "No posting or record creation."}
       </small>
       <Textarea

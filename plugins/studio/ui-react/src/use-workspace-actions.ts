@@ -4,6 +4,9 @@ import { z } from "@brains/utils/zod";
 import type { LifecycleStepRequest, LifecycleStepResult } from "./api";
 import { invalidateAfterWorkspaceAction } from "./queries";
 import { lifecycleWorkspaceFor } from "./studio-app-model";
+import { checkCardSave } from "./card-save";
+import { useStudioApi } from "./studio-api-context";
+import { studioPrincipalId } from "./ui-utils";
 
 const preparedConfirmationSchema = z.object({
   kind: z.literal("prepared-confirmation"),
@@ -51,6 +54,7 @@ export interface WorkspaceActions {
   ) => Promise<LifecycleStepResult>;
   performDeclarativeAction: (
     action: RuntimeOperatorActionControl,
+    pageId?: string,
   ) => Promise<unknown>;
 }
 
@@ -157,24 +161,36 @@ export function useWorkspaceActions(
     ],
   );
 
+  const api = useStudioApi();
   const performDeclarativeAction = useCallback(
-    async (action: RuntimeOperatorActionControl): Promise<unknown> => {
-      if (!activeWorkspaceId) {
+    async (
+      action: RuntimeOperatorActionControl,
+      pageId = activeWorkspaceId,
+    ): Promise<unknown> => {
+      if (!pageId) {
         throw new Error("Declarative workspace is unavailable");
       }
       try {
-        const result = await declarativeWorkspaceActionMutation.mutateAsync({
-          workspaceId: activeWorkspaceId,
-          action,
-        });
+        const principal = studioPrincipalId();
+        const result = await declarativeWorkspaceActionMutation
+          .mutateAsync({
+            workspaceId: pageId,
+            action,
+          })
+          .catch(async (error: unknown) => {
+            if (pageId !== "action-board:board" || action.actionId !== "reword")
+              throw error;
+            await checkCardSave(api, action, principal, error);
+            return {};
+          });
         if (action.invocation?.mode !== "prepare")
-          await invalidateAfterWorkspaceAction(queryClient, activeWorkspaceId);
+          await invalidateAfterWorkspaceAction(queryClient, pageId);
         return result;
       } finally {
         declarativeWorkspaceActionMutation.reset();
       }
     },
-    [activeWorkspaceId, declarativeWorkspaceActionMutation, queryClient],
+    [activeWorkspaceId, api, declarativeWorkspaceActionMutation, queryClient],
   );
 
   return { performLifecycleStep, performDeclarativeAction };

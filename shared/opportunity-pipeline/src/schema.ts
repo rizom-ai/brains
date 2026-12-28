@@ -53,6 +53,12 @@ export const opportunityStatusSchema: z.ZodEnum<{
 export type OpportunityStatus = z.output<typeof opportunityStatusSchema>;
 
 /** The statuses still before an answer, where a deadline matters. */
+/** Those the team works on, each with a next step to do. */
+export const PURSUED_STATUSES: readonly OpportunityStatus[] = [
+  "in",
+  "drafting",
+];
+
 export const OPEN_STATUSES: readonly OpportunityStatus[] = [
   "watch",
   "in",

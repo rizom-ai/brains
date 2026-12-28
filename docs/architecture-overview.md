@@ -189,7 +189,7 @@ Service plugins live in `plugins/` and provide tools, handlers, routes, orchestr
 
 | Package                      | Purpose                                                                                                                                                                |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plugins/action-board`       | The team's Board over action items, blocked items in the Inbox, and moves from chat                                                                                    |
+| `plugins/action-board`       | The team's Tasks page over action items, blocked ones in the Inbox, moves from chat                                                                                    |
 | `plugins/admin`              | Headless source owner for Admin-gated Studio workspaces                                                                                                                |
 | `plugins/analytics`          | Analytics integration and reports                                                                                                                                      |
 | `plugins/atproto`            | AT Protocol identity, publishing, discovery, feeds                                                                                                                     |

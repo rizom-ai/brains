@@ -134,6 +134,32 @@ export class ChatRequestHandler {
     // Others read a shared chat, so whoever asks, it shows what the team may.
     const readingLevel = isShared ? "trusted" : permissionLevel;
     const inboxContext = contextHandoffOf(conversation);
+    const viewing = parsed.data.viewing;
+    let beside: ChatAttachment | undefined;
+    if (viewing?.page) {
+      const page =
+        principal &&
+        conversation?.personId === principal.personId &&
+        !inboxContext &&
+        !isShared &&
+        !parsed.data.editing
+          ? await this.readPageContext(
+              viewing.page,
+              readingLevel,
+              viewing,
+              principal,
+            )
+          : null;
+      if (!page)
+        return new Response("Page unavailable. Close it to continue in Chat.", {
+          status: 409,
+        });
+      if (!approvalResponses.length)
+        beside = {
+          ...pageContextAttachment(page),
+          ...(readingLevel === "admin" && { adminsOnly: true }),
+        };
+    }
     const privateSelection = inboxContext?.sourceId === STUDIO_LIBRARY_SOURCE;
     const selected =
       privateSelection &&
@@ -162,7 +188,9 @@ export class ChatRequestHandler {
     if (resolvedContext instanceof Response && !isShared)
       return resolvedContext;
     const inboxAttachment =
-      resolvedContext instanceof Response ? undefined : resolvedContext;
+      resolvedContext instanceof Response
+        ? undefined
+        : (beside ?? resolvedContext);
 
     const streamContext = this.runtime;
     const streamDeps = {
@@ -439,9 +467,17 @@ export class ChatRequestHandler {
     page: string,
     level: UserPermissionLevel,
     viewing: ChatViewing = { query: {} },
+    owner?: { userId: string; personId: string },
   ): Promise<StudioPageContext> {
     const result = await this.runtime
-      .request(studioPageContextContract, { page, level, ...viewing })
+      .request(studioPageContextContract, {
+        page,
+        level,
+        query: viewing.query,
+        ...(owner && {
+          beside: { userId: owner.userId, personId: owner.personId },
+        }),
+      })
       .catch(() => null);
     return result?.status === "answered" ? result.data : null;
   }

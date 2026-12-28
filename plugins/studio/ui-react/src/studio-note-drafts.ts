@@ -22,6 +22,13 @@ interface NewCardDraft {
   };
 }
 
+interface CardNoteDraft {
+  text: string;
+  saving: boolean;
+  /** A lost reply must not rebase the same append onto a newer set of notes. */
+  retryRevision?: string;
+}
+
 const emptyCard: NewCardDraft = { fields: {}, saving: false };
 
 /** Lives only as long as the signed-in Studio app, including while away in Chat. */
@@ -34,7 +41,7 @@ export class StudioNoteDrafts {
   }
   private homeSave: HomeSave | null = null;
   private readonly newCards = new Map<string, NewCardDraft>();
-  private cards = new Map<string, string>();
+  private cards = new Map<string, CardNoteDraft>();
   private readonly listeners = new Set<() => void>();
 
   subscribe = (listener: () => void): (() => void) => {
@@ -117,7 +124,7 @@ export class StudioNoteDrafts {
     scope = "",
   ): Promise<unknown> {
     const draft = this.readNewCard(scope);
-    if (draft.saving) throw new Error("This card is already being added.");
+    if (draft.saving) throw new Error("This task is already being added.");
     const { fields } = draft;
     this.setNewCard(scope, { ...draft, saving: true });
     let saved = false,
@@ -146,15 +153,47 @@ export class StudioNoteDrafts {
       );
     }
   }
-  readCards = (): ReadonlyMap<string, string> => this.cards;
-  updateCard(id: string, text: string): void {
+  readCards = (): ReadonlyMap<string, CardNoteDraft> => this.cards;
+  private setCard(id: string, draft: CardNoteDraft): void {
     this.cards = new Map(this.cards);
-    if (text) this.cards.set(id, text);
+    if (draft.text || draft.saving) this.cards.set(id, draft);
     else this.cards.delete(id);
     this.notify();
   }
-  savedCard(id: string, submitted: string): void {
-    if (this.cards.get(id) === submitted) this.updateCard(id, "");
+  updateCard(id: string, text: string): void {
+    this.setCard(id, { text, saving: this.cards.get(id)?.saving ?? false });
+  }
+  async submitCardNote(
+    id: string,
+    notesRevision: string,
+    append: (revision: string) => Promise<unknown>,
+  ): Promise<unknown> {
+    const draft = this.cards.get(id);
+    if (!draft?.text.trim()) throw new Error("Enter a note first.");
+    if (draft.saving) throw new Error("This note is already being added.");
+    const pending = { text: draft.text, saving: true };
+    const revision = draft.retryRevision ?? notesRevision;
+    this.setCard(id, pending);
+    let confirmed = false;
+    let saved = false;
+    try {
+      const result = await append(revision);
+      if (result && typeof result === "object") {
+        saved = Object.keys(result).length === 0;
+        confirmed = saved || "status" in result;
+      }
+      return result;
+    } finally {
+      const current = this.cards.get(id);
+      const unchanged = current === pending;
+      this.setCard(id, {
+        text: saved && unchanged ? "" : (current?.text ?? ""),
+        saving: false,
+        ...(unchanged &&
+          !saved &&
+          (!confirmed || draft.retryRevision) && { retryRevision: revision }),
+      });
+    }
   }
 }
 

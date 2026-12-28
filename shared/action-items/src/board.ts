@@ -251,6 +251,11 @@ export function applyWords(
   return { ...entity, content, contentHash: computeContentHash(content) };
 }
 
+/** Append against the notes alone: moving or renaming a card is unrelated. */
+export function actionItemNotesHash(notes: string | undefined): string {
+  return computeContentHash(notes ?? "");
+}
+
 export interface ActionItemNote {
   text: string;
   /** The writer's name as the signed-in surface knows it. */
@@ -284,8 +289,8 @@ export function actionItemCapturedAt(entity: ActionItemEntity): string {
 }
 
 export interface ActionItemSource {
-  /** Where the item came from, in a word: its channel, the Inbox, or the Board. */
-  place: string;
+  /** Where the item came from, in a word: its channel or the Inbox. None when added by hand. */
+  place?: string;
   /** The entity it came from, if any. */
   link?: { label: string; entityType: string; entityId: string };
 }
@@ -311,7 +316,7 @@ export function actionItemSource(entity: ActionItemEntity): ActionItemSource {
             entityId: origin.sourceRef.entityId,
           },
         }
-      : { place: "Board" };
+      : {};
   }
   return origin.kind === "conversation"
     ? {

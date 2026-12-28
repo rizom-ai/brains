@@ -407,6 +407,29 @@ it("proposes a project without changing the watch record, and refuses a stale pr
   ).rejects.toMatchObject({ code: "conflict" });
 });
 
+it("proposes no task for the next step, which Tasks shows already", async () => {
+  const fixture = await brain([
+    {
+      id: "call",
+      metadata: { title: "Call", status: "watch", nextStep: "Read the terms" },
+      body: "For building open tools.",
+    },
+  ]);
+  open.push(fixture);
+  const { service, registration } = fixture;
+  const entry = await service.getEntity({
+    entityType: "opportunity",
+    id: "call",
+    visibilityScope: "restricted",
+  });
+  expect(
+    await act(registration, "propose-project", {
+      id: "call",
+      hash: entry?.contentHash,
+    }),
+  ).toMatchObject({ cards: ["Review eligibility"] });
+});
+
 it("links exact project membership, counts only unassigned open cards past page one and keeps ordinary pursuit", async () => {
   const fixture = await brain(
     [
@@ -734,14 +757,13 @@ const record = (entityId: string): Record<string, string> => ({
 });
 
 describe("the opportunity agenda", () => {
-  it("keeps the agenda admin-only in Library and on its global shortcut", async () => {
+  it("keeps the agenda admin-only under Home", async () => {
     const { registration } = await opened([]);
     expect(registration.id).toBe("opportunity-agenda:opportunities");
     expect(registration.label).toBe("Opportunities");
     expect(registration.permission).toBe("admin");
-    expect(registration.section).toBe("library");
-    expect(registration.opens?.globalShortcut).toBe("Opportunity agenda");
-    expect(registration.priority).toBe(61);
+    expect(registration.section).toBe("home");
+    expect(registration.priority).toBe(17);
     expect(await registration.accessHandler(ada)).toBe(true);
     expect(await registration.accessHandler(sam)).toBe(false);
   });
@@ -1261,7 +1283,6 @@ describe("the opportunity agenda", () => {
     it("is where Studio opens one, beside the list", async () => {
       const { registration } = await opened();
       expect(registration.opens).toEqual({
-        globalShortcut: "Opportunity agenda",
         entityType: "opportunity",
         queryKey: "opportunity",
         list: { view: "list" },
@@ -1837,6 +1858,80 @@ describe("the agent's agenda tools", () => {
         visibilityScope: "restricted",
       })
     )?.metadata["status"];
+
+  it("reads beyond one status page and proposes navigation only on an explicit request", async () => {
+    const agenda = await opened(
+      Array.from({ length: 501 }, (_, i) => ({
+        id: `open-${i}`,
+        metadata: {
+          title: `Opening ${i}`,
+          status: "watch" as const,
+          deadline: i === 0 ? "2027-01-02" : "2027-06-01",
+        },
+      })),
+      [],
+    );
+    const { list } = await agenda.tools();
+    // Words mean the list, whatever view the agent names with them.
+    expect(
+      await list.handler({ view: "agenda", q: "Opening 0" }, adaInChat),
+    ).toMatchObject({
+      success: true,
+      data: { found: { total: 1, rows: [{ id: "open-0" }] } },
+    });
+    const query = { view: "list", sort: "due", status: "watch" };
+    expect(agenda.registration.ask?.reading(query).input).toEqual(query);
+    expect(agenda.registration.ask?.presentTool).toBe(
+      agenda.registration.ask?.reading(query).tool,
+    );
+    const answer = await list.handler({ ...query, present: true }, adaInChat);
+    expect(answer).toMatchObject({
+      success: true,
+      data: { found: { total: 501 }, pageView: { query, total: 501 } },
+    });
+    expect(
+      z
+        .object({
+          data: z.object({
+            found: z.object({ rows: z.array(z.object({ id: z.string() })) }),
+          }),
+        })
+        .parse(answer).data.found.rows[0]?.id,
+    ).toBe("open-0");
+    expect(
+      await list.handler(
+        { ...query, present: true, q: "Opening 0" },
+        adaInChat,
+      ),
+    ).toMatchObject({
+      success: true,
+      data: {
+        found: { total: 1, rows: [{ id: "open-0" }] },
+        pageView: { total: 1 },
+      },
+    });
+    expect(
+      await list.handler(
+        { view: "board", unsupported: "x", present: true },
+        adaInChat,
+      ),
+    ).not.toHaveProperty("data.pageView");
+    expect(await list.handler(query, adaInChat)).not.toHaveProperty(
+      "data.pageView",
+    );
+    expect(
+      await list.handler({ view: "board", present: true }, adaInChat),
+    ).toMatchObject({
+      success: true,
+      data: { pageView: { query: { view: "board" }, total: 501 } },
+    });
+    expect(
+      await list.handler(
+        { view: "board", status: "watch", present: true },
+        adaInChat,
+      ),
+    ).not.toHaveProperty("data.pageView");
+  }, 20000);
 
   it("reads the agenda's sections with each record's id and status", async () => {
     const agenda = await opened(

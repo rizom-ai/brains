@@ -47,10 +47,10 @@ export function noteCardAction(
 ): { label: string; open?: () => void } | undefined {
   const visibility = note.frontmatter["visibility"];
   if (visibility !== "public" && visibility !== "shared") return undefined;
-  if (unsaved) return { label: "Save note before creating a card" };
+  if (unsaved) return { label: "Save note before creating a task" };
   // The Board can only link back to ids within its link target limit.
   if (note.id.length > 120)
-    return { label: "Note ID too long for a card link" };
+    return { label: "Note ID too long for a task link" };
   // The same writing a post starts from, cut where the brain cuts the header.
   const text = noteWritingBody(note.body, title, form);
   if (text === undefined)
@@ -59,8 +59,8 @@ export function noteCardAction(
   return {
     label:
       existing.source || Object.keys(existing.fields).length
-        ? "Resume unfinished card"
-        : "Create card from note",
+        ? "Resume unfinished task"
+        : "Create task from note",
     open: (): void => {
       drafts.openCard(
         { id: note.id, hash: note.contentHash, title, visibility },

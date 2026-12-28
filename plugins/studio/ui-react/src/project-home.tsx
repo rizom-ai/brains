@@ -31,7 +31,6 @@ import {
   type StudioWorkspaceData,
 } from "./api";
 import { Create } from "./chat-projects";
-import { GlobalShortcuts } from "./global-shortcuts";
 import { ProjectViews } from "./project-views";
 import { workspaceUrlHref } from "./workspace-url-query";
 import { OpportunityReview } from "./opportunity-review";
@@ -316,7 +315,6 @@ export default function ProjectHome({
         A running list of what we carry together. Pick a task or carry a
         project.
       </p>
-      <GlobalShortcuts workspaces={navigation.workspaces} navigate={navigate} />
       {!page.isError && page.data && page.data.length > 0 && (
         <Briefing
           projects={page.data.map(({ brief, rows }) => ({
@@ -636,13 +634,13 @@ function NewTask({
   const cache = useQueryClient();
   return (
     <NewCardAction
-      action={{ ...action, label: "+ New card" }}
+      action={{ ...action, label: "+ New task" }}
       grouping={grouping}
       inProjectPage
       opened={false}
       onAction={async (request) => {
         if (!principal || principal !== studioPrincipalId())
-          throw new Error("Sign in again before creating a card.");
+          throw new Error("Sign in again before creating a task.");
         const result = await runDeclarativeWorkspaceAction(api, {
           workspaceId: boardId,
           action: request,
@@ -759,7 +757,7 @@ function Project({
       },
       (error) =>
         error.status === 409
-          ? "This card was taken or changed. Nothing was reassigned."
+          ? "This task was taken or changed. Nothing was reassigned."
           : error.status === 403
             ? error.message
             : undefined,
@@ -903,7 +901,7 @@ function Project({
           <Bar counts={counts} />
           {board && (
             <Link navigate={navigate} to={boardUrl()}>
-              Board
+              See them
             </Link>
           )}
         </div>
@@ -1046,10 +1044,10 @@ function Project({
             />
             <details className={css("", s.section)}>
               <summary>
-                Project health · {report.risks.length} cards to check
+                Project health · {report.risks.length} tasks to check
               </summary>
               <p className={css("", s.small)}>
-                Open cards per person, not capacity. Shared work counts for each
+                Open tasks per person, not capacity. Shared work counts for each
                 person. Dates use UTC.
               </p>
               <WorkOutlook
@@ -1084,7 +1082,7 @@ function Project({
                   {cards.length ? (
                     list(cards)
                   ) : (
-                    <p>No linked card visible in this project.</p>
+                    <p>No linked task visible in this project.</p>
                   )}
                   {newCard?.audience === "shared" &&
                     linkableDecision(decision) && (

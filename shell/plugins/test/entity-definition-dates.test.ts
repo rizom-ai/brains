@@ -70,3 +70,13 @@ describe("the dates a type declares", () => {
     );
   });
 });
+
+describe("the next step a type declares", () => {
+  it("reaches whoever reads the type's config", async () => {
+    const nextStep = { field: "title", statuses: ["asked"] };
+    const harness = await install(permit({ nextStep }));
+    expect(
+      harness.getEntityRegistry().getEntityTypeConfig("permit").nextStep,
+    ).toEqual(nextStep);
+  });
+});

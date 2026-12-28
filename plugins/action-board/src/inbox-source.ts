@@ -8,8 +8,9 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { BoardContext } from "./board-context";
 import { truncateText } from "@brains/utils/string-utils";
-import { ACTION_ITEM_ENTITY_TYPE } from "@brains/action-items";
 import {
+  ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   actionItemBody,
   actionItemSource,
   actionItemTitle,
@@ -32,9 +33,9 @@ const LIST_LIMIT = 100;
  * and daily digest. Every action goes through the board's move path.
  */
 export class ActionItemInboxSource implements InboxSource {
-  readonly sourceId: string = "action-items";
+  readonly sourceId: string = ACTION_ITEM_INBOX_SOURCE;
   readonly watchedEntityType: string = ACTION_ITEM_ENTITY_TYPE;
-  readonly displayName: string = "Action items";
+  readonly displayName: string = "Blocked tasks";
   private readonly context: Pick<BoardContext, "entityService">;
 
   constructor(context: Pick<BoardContext, "entityService">) {
@@ -62,12 +63,12 @@ export class ActionItemInboxSource implements InboxSource {
       const summary = [
         ...(entity.metadata.assignedTo ?? []).map((assignee) => assignee.name),
         entity.metadata.dueDate ? `due ${entity.metadata.dueDate}` : "",
-        actionItemSource(entity).place,
+        actionItemSource(entity).place ?? "",
       ].filter((segment) => segment.length > 0);
       return {
         id: entity.id,
         title: truncateText(actionItemTitle(entity), 160),
-        summary: summary.join(" · "),
+        ...(summary.length > 0 ? { summary: summary.join(" · ") } : {}),
         // A blocked card's last change is, as a rule, its blocking.
         receivedAt: entity.updated,
         urgency: "normal",
@@ -96,7 +97,7 @@ export class ActionItemInboxSource implements InboxSource {
       actionItemSchema,
     );
     signal.throwIfAborted();
-    if (!entity) throw new Error("Action item unavailable");
+    if (!entity) throw new Error("Task unavailable");
     const text = actionItemBody(entity.content)
       .trimStart()
       .replace(/^#\s+.+\n+/, "")
@@ -118,6 +119,6 @@ export class ActionItemInboxSource implements InboxSource {
       },
       { id: itemId, from: "blocked", to },
     );
-    if (result.status !== "moved") throw new Error("Action item unavailable");
+    if (result.status !== "moved") throw new Error("Task unavailable");
   }
 }

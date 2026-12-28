@@ -89,6 +89,13 @@ interface Harness {
 async function renderStream(
   respond: (call: StreamCall) => Response | Promise<Response>,
   sessionId: string | null = "c1",
+  page?: {
+    tool: string;
+    revision: () => number;
+    query: Record<string, string>;
+    show: (query: Record<string, string>) => void;
+    offer: (query: Record<string, string>) => void;
+  },
 ): Promise<Harness> {
   const client = createStudioQueryClient();
   const draftStore = new StudioChatDraftStore();
@@ -123,6 +130,10 @@ async function renderStream(
           usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
         }),
       },
+      ...(page && {
+        viewing: { query: page.query },
+        presentation: { ...page },
+      }),
       queryClient: client,
       sessionId,
       apiPath: undefined,
@@ -157,6 +168,90 @@ const userTurn: ChatMessage[] = [
 ];
 
 describe("useChatStream", () => {
+  it("moves only the asking page, once, after a completed provider read, and offers the view where it cannot", async () => {
+    let edits = 0;
+    const shown: Record<string, string>[] = [];
+    const offered: Record<string, string>[] = [];
+    const page = {
+      query: { project: "Harbor + Fair #2" },
+      tool: "example_read",
+      revision: (): number => edits,
+      show: (q: Record<string, string>): void => {
+        shown.push(q);
+      },
+      offer: (q: Record<string, string>): void => {
+        offered.push(q);
+      },
+    };
+    const query = { ...page.query, view: "board" };
+    const result = (
+      toolName = page.tool,
+      present = true,
+      target: Record<string, string> = query,
+      error?: string,
+    ): string =>
+      JSON.stringify({
+        type: "data-tool-result",
+        data: {
+          toolName,
+          args: { present },
+          ...(error && { error: { message: error } }),
+          data: { pageView: { query: target, total: 2 } },
+        },
+      });
+    const done = '{"type":"finish"}';
+    let events: string[] = [];
+    let interrupt = false;
+    const h = await renderStream(
+      () => {
+        if (interrupt) edits++;
+        return sse(...events);
+      },
+      "c1",
+      page,
+    );
+    for (events of [
+      [result("other"), done],
+      [result(undefined, false), done],
+      [result(), result(undefined, true, query, "failed"), done],
+      [result()],
+      [result(), '{"type":"abort"}', done],
+    ]) {
+      await act(async () => {
+        await h.stream().runStream("c1", userTurn);
+      });
+      expect(shown).toEqual([]);
+    }
+    events = [result(), done];
+    interrupt = true;
+    await act(async () => {
+      await h.stream().runStream("c1", userTurn);
+    });
+    expect(shown).toEqual([]);
+    // The person changed the page meanwhile: it stays, and the view is offered.
+    expect(offered).toEqual([query]);
+    interrupt = false;
+    await act(async () => {
+      await h.stream().runStream("c1", userTurn);
+    });
+    expect(shown).toEqual([query]);
+    // A filter they dropped or replaced goes, and a corrected read counts.
+    const wider = { view: "list" };
+    const other = { view: "list", project: "Reading room" };
+    for (events of [
+      [result(undefined, true, wider), done],
+      [
+        result(undefined, true, query, "failed"),
+        result(undefined, true, other),
+        done,
+      ],
+    ])
+      await act(async () => {
+        await h.stream().runStream("c1", userTurn);
+      });
+    expect(shown).toEqual([query, wider, other]);
+    expect(offered).toHaveLength(1);
+  });
   it("replaces the optimistic copy with authoritative history when a turn completes", async () => {
     const harness = await renderStream(() =>
       sse('{"type":"text-delta","id":"r","delta":"Hi"}', '{"type":"finish"}'),

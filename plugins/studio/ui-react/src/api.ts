@@ -3,6 +3,8 @@ import {
   cleanupPageSchema,
   cleanupResultSchema,
   cleanupRetryPreviewSchema,
+  cleanupUsesSchema,
+  type CleanupUses,
   type CleanupPage,
   type CleanupResult,
 } from "../../src/cleanup-contract";
@@ -412,6 +414,19 @@ export class StudioApi {
     );
   }
 
+  async moreCleanupUses(
+    ticket: string,
+    signal: AbortSignal,
+  ): Promise<CleanupUses> {
+    return cleanupUsesSchema.parse(
+      await this.sendJson<unknown>(
+        this.path("cleanup"),
+        { action: "more-uses", ticket },
+        { signal },
+      ),
+    );
+  }
+
   async reviewCleanupRetry(
     ticket: string,
   ): Promise<{ summary: string; preview: string }> {
@@ -427,6 +442,16 @@ export class StudioApi {
     z.object({ status: z.literal("queued") }).parse(
       await this.sendJson<unknown>(this.path("cleanup"), {
         action: "retry",
+        ticket,
+        confirmed: true,
+      }),
+    );
+  }
+
+  async replaceCleanupAttachment(ticket: string): Promise<void> {
+    z.strictObject({ status: z.literal("updated") }).parse(
+      await this.sendJson<unknown>(this.path("cleanup"), {
+        action: "replace-attachment",
         ticket,
         confirmed: true,
       }),

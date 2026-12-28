@@ -85,6 +85,7 @@ export const studioAttentionItemSchema: z.ZodObject<
       },
       z.core.$strict
     >;
+    inboxSources: z.ZodOptional<z.ZodArray<z.ZodString>>;
   },
   z.core.$strict
 > = z.strictObject({
@@ -96,6 +97,11 @@ export const studioAttentionItemSchema: z.ZodObject<
     label: z.string().trim().min(1).max(40),
     query: z.record(z.string().min(1).max(60), z.string().max(500)).optional(),
   }),
+  /**
+   * The Inbox sources whose items this one counts. A dashboard widget that
+   * counts the same things (`attentionInInbox`) is then not listed beside it.
+   */
+  inboxSources: z.array(z.string().min(1).max(120)).max(100).optional(),
 });
 
 export type StudioAttentionItem = z.output<typeof studioAttentionItemSchema>;
@@ -144,7 +150,6 @@ type StudioWorkspaceOpensSchema = z.ZodObject<
     projectCalendar: z.ZodOptional<z.ZodLiteral<true>>;
     projectBoard: z.ZodOptional<z.ZodLiteral<true>>;
     list: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
-    globalShortcut: z.ZodOptional<z.ZodString>;
   },
   z.core.$strict
 >;
@@ -161,8 +166,6 @@ const studioWorkspaceOpensSchema: StudioWorkspaceOpensSchema = z.strictObject({
    * their list as well: Studio then has no list of its own for them.
    */
   list: z.record(z.string().trim().min(1), z.string()).optional(),
-  /** Label for a direct, unfiltered launch from Home and Projects. */
-  globalShortcut: z.string().trim().min(1).max(60).optional(),
 });
 
 /** The kind of entry a workspace is the page for, and the query field that names one. */
@@ -176,12 +179,14 @@ export interface StudioWorkspaceReading {
 
 /** What the brain reads to answer about a page, and who may have it read. */
 export interface StudioWorkspaceAskSurface {
+  readonly presentTool?: string | undefined;
   readonly permission: UserPermissionLevel;
   reading(query: unknown): StudioWorkspaceReading;
 }
 
 type StudioWorkspaceAskSurfaceSchema = z.ZodObject<
   {
+    presentTool: z.ZodOptional<z.ZodString>;
     permission: z.ZodEnum<{
       public: "public";
       trusted: "trusted";
@@ -198,6 +203,7 @@ type StudioWorkspaceAskSurfaceSchema = z.ZodObject<
 const studioWorkspaceAskSurfaceSchema: StudioWorkspaceAskSurfaceSchema =
   z.strictObject({
     permission: z.enum(["public", "trusted", "admin"]),
+    presentTool: z.string().min(1).optional(),
     reading: z.custom<StudioWorkspaceAskSurface["reading"]>(
       (value) => typeof value === "function",
       { message: "Expected Studio workspace reading function" },

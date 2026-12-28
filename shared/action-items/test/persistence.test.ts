@@ -24,6 +24,7 @@ import {
   actionItemParts,
   actionItemTitle,
   actionItemWordsHash,
+  actionItemNotesHash,
   trackInboxItem,
   actionItemRevision,
   updateActionItemPlan,
@@ -932,7 +933,7 @@ describe("creating a card on the board", () => {
     expect(actionItemBody(card.content)).toContain(
       "Two hundred, with the new logo.",
     );
-    expect(actionItemSource(card)).toEqual({ place: "Board" });
+    expect(actionItemSource(card)).toEqual({});
   });
 
   it("keeps a Board card's note source in the stored document", async () => {
@@ -1180,6 +1181,29 @@ describe("rewording a stored card", () => {
     });
     expect(after.metadata.status).toBe(before.metadata.status);
     expect(isBoardOwned(after)).toBe(true);
+  });
+
+  it("guards the same note submission across moves, retries and intentional repeats", async () => {
+    const service = await brain();
+    const revision = async (): Promise<string> =>
+      actionItemNotesHash(
+        actionItemParts((await stored(service)).content).notes,
+      );
+    const note = { id: ID, text: "Checked.", notesRevision: await revision() };
+    await moveActionItem(deps(service), { id: ID, from: "open", to: "doing" });
+    expect((await addActionItemNote(deps(service), note)).status).toBe("noted");
+    expect((await addActionItemNote(deps(service), note)).status).toBe(
+      "conflict",
+    );
+    expect((await stored(service)).content.match(/Checked\./g)).toHaveLength(1);
+    expect(
+      (
+        await addActionItemNote(deps(service), {
+          ...note,
+          notesRevision: await revision(),
+        })
+      ).status,
+    ).toBe("noted");
   });
 
   it("holds when only the card moved or was noted meanwhile", async () => {

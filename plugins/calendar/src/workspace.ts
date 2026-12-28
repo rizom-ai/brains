@@ -480,16 +480,15 @@ export const calendarWorkspace: ReturnType<
   description:
     "What is planned and what is due: events, deadlines and the calendars the brain follows.",
   keywords: ["Events", "Agenda", "Schedule", "Deadlines", "Due", "iCal"],
-  priority: 60,
+  priority: 16,
   permission: "trusted",
-  section: "library",
+  section: "home",
   // The agent reads calendar_list and acts through calendar_act.
   agent: false,
   opens: {
     entityType: EVENT_ENTITY_TYPE,
     queryKey: "event",
     projectCalendar: true,
-    globalShortcut: "Calendar",
   },
   entityCatalog: datedEntries,
   ask: workspaceAskOf(calendarList, (query) => {
