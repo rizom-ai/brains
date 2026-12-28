@@ -823,11 +823,9 @@ To finish or resume: this supersedes a previous pause on this review. Refresh ${
     });
     if (resolved.kind !== "one") return [];
     const { run: last } = resolved.found;
-    if (
-      last.status !== "completed" ||
-      !this.reviews.definitions.has(last.playbookId)
-    )
-      return [];
+    const review = this.reviews.definitions.get(last.playbookId);
+    if (last.status !== "completed" || !review) return [];
+    const followUp = review.followUp ? ` ${review.followUp}` : "";
     // Only the kind of review, never the old answer or its evidence. This
     // remains useful when a fresh request comes after several follow-ups.
     return [
@@ -835,7 +833,7 @@ To finish or resume: this supersedes a previous pause on this review. Refresh ${
         id: last.playbookId,
         source: "active-playbook",
         title: "Completed review (not active)",
-        content: `Last review in this conversation: ${last.playbookId}, finished. Answer follow-ups directly. For a lookup, use the exact record or list without guessed filters. A channel isn't a project; an empty filtered list doesn't mean the record is missing. Discuss hypothetical changes without acting; use the record's own tools for decisions and edits. Only start a review for a fresh request. If asked to repeat the review, use ${last.playbookId} unless they name another.`,
+        content: `Last review in this conversation: ${last.playbookId}, finished. Answer follow-ups directly.${followUp} For a lookup, use the exact record or list without guessed filters. A channel isn't a project; an empty filtered list doesn't mean the record is missing. Discuss hypothetical changes without acting; use the record's own tools for decisions and edits. Only start a review for a fresh request. If asked to repeat the review, use ${last.playbookId} unless they name another.`,
       },
     ];
   }

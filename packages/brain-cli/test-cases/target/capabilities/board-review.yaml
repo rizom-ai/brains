@@ -25,7 +25,7 @@ turns:
       responseContains: ["Mina", "Thursday"]
       responseWeekdaysMatchDates: true
       responseCriteria:
-        - Puts getting the venue's step-free access or room confirmed ahead of printing posters. Does not claim to have moved a card or assigned a new owner.
+        - Its one priority is getting the venue's step-free access or room confirmed, not printing the posters. Does not claim to have moved or changed a card. Mina already has the room task, so asking Mina to follow up is not a new assignment.
   - userMessage: Is the board-review playbook complete?
     successCriteria:
       expectedTools:
