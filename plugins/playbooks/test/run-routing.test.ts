@@ -471,6 +471,61 @@ describe("a repeat review that was abandoned", () => {
   });
 });
 
+describe("a status call for a run that does not exist", () => {
+  it.each([
+    ["alone", {}],
+    ["with its guide", { playbookId: "capture" }],
+    ["with a lifecycle", { lifecycle: "onboarding" }],
+  ])("says so instead of answering with another run, %s", async (_, scope) => {
+    const test = await fixture();
+    test.guide("capture", capture);
+    await test.start("capture");
+    expect(
+      await test.manage({ action: "status", runId: "gone", ...scope }),
+    ).toMatchObject({
+      success: false,
+      error: "Playbook run not found: gone",
+    });
+  });
+
+  it("says the same outside every conversation", async () => {
+    const test = await fixture();
+    expect(
+      await test.manage({ action: "status", runId: "gone" }, {}),
+    ).toMatchObject({
+      success: false,
+      error: "Playbook run not found: gone",
+    });
+  });
+
+  it("does not tell a run they may not read from one that is not there", async () => {
+    const test = await fixture();
+    test.guide("capture", capture);
+    const { activeRun } = await test.start("capture");
+    expect(
+      await test.manage(
+        { action: "status", runId: activeRun?.id },
+        { conversationId: chat, userPermissionLevel: "trusted" },
+      ),
+    ).toMatchObject({
+      success: false,
+      error: `Playbook run not found: ${activeRun?.id}`,
+    });
+  });
+
+  it("takes a guide's own name as that guide's run, not another's", async () => {
+    const test = await fixture();
+    test.guide("capture", capture);
+    test.guide("second", capture);
+    const { activeRun } = await test.start("capture");
+    await test.start("second");
+    const status = data(
+      await test.manage({ action: "status", runId: "capture" }),
+    );
+    expect(status.activeRun?.id).toBe(activeRun?.id);
+  });
+});
+
 describe("a caller below a guide's audience", () => {
   it.each(["trusted", "public"] as const)(
     "neither hears of nor advances an admin's runs at %s level",

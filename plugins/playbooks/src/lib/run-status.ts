@@ -51,6 +51,8 @@ export class RunStatusReader {
       throw new Error(severalOpenRuns(resolved.found));
     const found = resolved.kind === "one" ? resolved.found : undefined;
     const activeRun = found?.run;
+    if (input.runId && !activeRun && input.runId !== input.playbookId)
+      throw new Error(`Playbook run not found: ${input.runId}`);
     if (
       input.conversationId &&
       !activeRun &&
