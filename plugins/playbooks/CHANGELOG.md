@@ -1,5 +1,17 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1270
+  - @brains/action-items@0.2.0-alpha.1270
+  - @brains/content-formatters@0.2.0-alpha.1270
+  - @brains/contracts@0.2.0-alpha.1270
+  - @brains/opportunity-pipeline@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+
 ## 0.2.0-alpha.1269
 
 ### Patch Changes

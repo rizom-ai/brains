@@ -1,5 +1,9 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1270
+
+No changes in this release.
+
 ## 0.2.0-alpha.1269
 
 ### Patch Changes
