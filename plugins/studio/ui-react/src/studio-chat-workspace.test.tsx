@@ -171,6 +171,7 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
   document.body.setAttribute("data-studio-principal-id", "reader");
   queryClient = createStudioQueryClient();
   let denied = false;
+  let version = "a";
   const paths: string[] = [];
   const id = "visiting:shows";
   const api = new StudioApi({
@@ -183,6 +184,7 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
             workspace: {
               id,
               rendererName: "DeclarativeOperatorWorkspace",
+              pageVersion: version.repeat(64),
               data: { view: { title: "Only river shows", blocks: [] } },
             },
           });
@@ -249,6 +251,10 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
         >
           Show
         </button>
+        <button id="previous" onClick={() => page.goBack()}>
+          Previous
+        </button>
+        <small>{page.viewing?.pageVersion}</small>
         {page.page}
         {page.notice}
         <output>
@@ -274,6 +280,30 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
   expect(navigations[0]).toStartWith("/chat?session=same&panel=");
   expect(navigations[0]).not.toContain("River");
   expect(paths[0]).toContain("project=River+Voices");
+  expect(document.querySelector("small")?.textContent).toBe("a".repeat(64));
+  await act(async () => click(document.querySelector("button"), "show again"));
+  await untilShown(
+    () => document.body.textContent.includes("Only river shows"),
+    "second visit",
+  );
+  await act(async () => click(document.getElementById("previous"), "return"));
+  expect(navigations.at(-1)).toBe(navigations[0]);
+  await untilShown(
+    () => document.body.textContent.includes("Only river shows"),
+    "first visit",
+  );
+  expect(document.querySelector("output")?.textContent).toBe("River Voices");
+  version = "b";
+  await act(async () => queryClient.getQueryCache().onFocus());
+  await untilShown(
+    () => document.body.textContent.includes("Check the new order"),
+    "a changed page",
+  );
+  expect(document.querySelector("output")?.textContent).toBe("Blocked");
+  const checked = Array.from(document.querySelectorAll("button")).find(
+    (button) => button.textContent === "Use updated page",
+  );
+  await act(async () => click(checked ?? null, "accept changed page"));
   expect(document.querySelector("output")?.textContent).toBe("River Voices");
   denied = true;
   await act(async () => queryClient.getQueryCache().onFocus());

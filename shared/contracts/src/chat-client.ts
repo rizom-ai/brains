@@ -304,6 +304,16 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
         ...(streamOptions.signal ? { signal: streamOptions.signal } : {}),
       });
       if (!response.ok) {
+        if (
+          body.viewing?.pageVersion &&
+          response.status === 409 &&
+          response.headers.get("X-Studio-Page") === "changed"
+        ) {
+          const error = new ChatApiError("send messages", 409);
+          error.message =
+            "The page changed. Refresh it and check the order before asking again. No action was taken.";
+          throw error;
+        }
         let submission: GuestChatSubmissionStatus | undefined;
         let refusal: GuestChatRefusal | undefined;
         if ([409, 429, 503].includes(response.status)) {

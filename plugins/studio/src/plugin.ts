@@ -53,6 +53,7 @@ import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
 import { projectFacts } from "./project-monitor-source";
+import { pageVersion, pageOrder } from "./page-reference";
 import { studioLibraryContextContract } from "@brains/contracts";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import { LibraryReader } from "./library-context-read";
@@ -553,14 +554,26 @@ const studioService = defineServicePlugin(
           // The tool name alone cannot prove that a project is still readable.
           // Check the provider again, without copying rows into the conversation.
           if (!(await workspace.accessHandler(actor))) return null;
-          const available = await workspace
-            .dataProvider(actor, request.query)
-            .then(
-              () => true,
-              () => false,
-            );
-          if (!available || workspaceRegistry.get(request.page) !== workspace)
+          if (
+            request.query["projectScope"] !== undefined &&
+            !workspace.opens?.projectBoard
+          )
             return null;
+          const data = await workspace
+            .dataProvider(actor, request.query)
+            .catch(() => null);
+          if (!data || workspaceRegistry.get(request.page) !== workspace)
+            return null;
+          return {
+            ...reading,
+            pageVersion: pageVersion(
+              actor.userId,
+              request.page,
+              request.query,
+              data,
+            ),
+            order: pageOrder(data),
+          };
         }
         return reading ?? null;
       });

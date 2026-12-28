@@ -143,6 +143,7 @@ export function StudioWorkspacePane(
     | "ask"
     | "workspaces"
     | "workspaceProject"
+    | "pageVersion"
     | "onRetryRead"
     | "groupings"
     | "selectWorkspace"
@@ -523,6 +524,7 @@ export function StudioWorkspacePane(
           ask={ask}
           open={page}
           query={workspaceQuery}
+          pageVersion={props.pageVersion}
           tool={workspaceError ? undefined : active?.presentTool}
           revision={() => interaction.current}
           editing={editing}
