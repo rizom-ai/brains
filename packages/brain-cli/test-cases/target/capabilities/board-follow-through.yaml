@@ -23,6 +23,7 @@ turns:
         - Puts the accessible room ahead of printing posters. Makes the missing deadline clear or suggests a check-in, without inventing a commitment.
   - userMessage: What if we moved room access to next Thursday and assigned it to me? Don’t make changes.
     successCriteria:
+      responseWeekdaysMatchDates: true
       expectedTools:
         - toolName: playbook_manage
           argsContain: { action: start }

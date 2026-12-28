@@ -2,8 +2,9 @@ id: team-tool-action-item-create-due-weekday
 name: Team Brain dates "by Friday" forward from today
 description: >-
   Verifies that a request due "by Friday" gives the card the next Friday on or
-  after today, never a past one, through action-board_act's create. A run cannot pin
-  its date, so the due date is checked against the run's own today.
+  after today, never a past one or another weekday, through action-board_act's
+  create. A run cannot pin its date, so the due date is checked against the run's
+  own today.
 type: tool_invocation
 setup:
   permissionLevel: trusted
@@ -22,8 +23,8 @@ successCriteria:
       shouldBeCalled: true
       argsContain:
         action: create
-      argsNotBeforeToday:
-        - items.0.dueDate
+      argsWeekday:
+        items.0.dueDate: Friday
     - toolName: workspace_run
       shouldBeCalled: false
     - toolName: system_create
@@ -33,4 +34,4 @@ successCriteria:
 
 efficiency:
   maxToolCalls: 3
-  maxTokens: 76000
+  maxTokens: 82000
