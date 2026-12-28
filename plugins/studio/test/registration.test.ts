@@ -89,7 +89,10 @@ describe("the Studio package's registered surface", () => {
           sideEffects,
         ]),
       ),
-    ).toEqual([["studio_connection-setup", "admin", "none"]]);
+    ).toEqual([
+      ["studio_project-review", "trusted", "none"],
+      ["studio_connection-setup", "admin", "none"],
+    ]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     const routes = plugins.flatMap((plugin) => plugin.getWebRoutes?.() ?? []);
     expect(

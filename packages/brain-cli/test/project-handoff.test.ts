@@ -216,6 +216,99 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       },
     });
     expect(otherCard.status, await otherCard.clone().text()).toBe(200);
+    const evidence = async (
+      role: "admin" | "trusted",
+      mode = "sources",
+      opportunity?: string,
+    ): Promise<unknown> => {
+      const read = shell
+        .getMCPService()
+        .listTools()
+        .find(({ tool }) => tool.name === "studio_project-review");
+      if (!read) throw new Error("Missing project review");
+      return read.tool.handler(
+        { project, mode, ...(opportunity && { opportunity }) },
+        {
+          interfaceType: "mcp",
+          actor: { kind: "user", userId: users.get(role) ?? "" },
+          userPermissionLevel: role,
+        },
+      );
+    };
+    const sharedEvidence = await evidence("trusted");
+    expect(sharedEvidence).toMatchObject({
+      success: true,
+      data: { complete: true },
+    });
+    expect(JSON.stringify(sharedEvidence)).toContain("Review budget");
+    expect(JSON.stringify(sharedEvidence)).not.toContain(
+      "A differently named grant",
+    );
+    expect(JSON.stringify(sharedEvidence)).not.toContain("Wrong project");
+    expect(JSON.stringify(await evidence("admin"))).toContain(
+      "A differently named grant",
+    );
+    expect(
+      shell
+        .getMCPService()
+        .listAgentToolsForPermissionLevel("trusted")
+        .some(({ tool }) => tool.name === "studio_project-review"),
+    ).toBe(true);
+    const generate = shell.generateObject;
+    let reads = 0;
+    shell.generateObject = async <T>(
+      prompt: string,
+      schema: { parse(value: unknown): T },
+    ): Promise<{ object: T }> => {
+      reads++;
+      expect(prompt).not.toContain("Wrong project");
+      const citations = [{ source: 1, quote: "Submit on time" }];
+      return {
+        object: schema.parse({
+          points: [{ text: "We aim to submit on time.", evidence: citations }],
+          requirements: [
+            {
+              requirement: "Keep these terms.",
+              finding: "No confirmation yet",
+              state: "gap",
+              evidence: [],
+              draft: "Unverified promise",
+            },
+          ],
+        }),
+      };
+    };
+    try {
+      expect(await evidence("trusted", "draft", "offer")).toMatchObject({
+        success: false,
+      });
+      expect(await evidence("admin", "draft", "missing")).toMatchObject({
+        success: false,
+      });
+      expect(reads).toBe(0);
+      expect(await evidence("trusted", "summary")).toMatchObject({
+        success: true,
+        data: {
+          points: [{ text: "We aim to submit on time." }],
+          requirements: [],
+        },
+      });
+      expect(await evidence("admin", "readiness", "offer")).toMatchObject({
+        success: true,
+        data: { assessment: "gaps" },
+      });
+      const proposal = await evidence("admin", "draft", "offer");
+      expect(proposal).toMatchObject({
+        success: true,
+        data: {
+          requirements: [{ draft: "[Needs review: No confirmation yet]" }],
+        },
+      });
+      expect(JSON.stringify(proposal)).not.toContain("Unverified promise");
+      expect(reads).toBe(3);
+    } finally {
+      shell.generateObject = generate;
+    }
     const scoped = (
       cookie: string,
       projectId: string,
@@ -774,13 +867,39 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       );
       expect(changed.status, await changed.clone().text()).toBe(200);
     };
+    shell.generateObject = async <T>(
+      _prompt: string,
+      schema: { parse(value: unknown): T },
+    ): Promise<{ object: T }> => {
+      await changeBrief({ goal: "Review before submitting" });
+      return {
+        object: schema.parse({
+          points: [
+            {
+              text: "Outdated conclusion",
+              evidence: [{ source: 1, quote: "Submit on time" }],
+            },
+          ],
+          requirements: [],
+        }),
+      };
+    };
+    try {
+      const changed = await evidence("admin", "summary");
+      expect(changed).toMatchObject({ success: false });
+      expect(JSON.stringify(changed)).not.toContain("Outdated conclusion");
+    } finally {
+      shell.generateObject = generate;
+    }
     await changeBrief({ visibility: "restricted" });
+    expect(await evidence("trusted")).toMatchObject({ success: false });
     expect((await calendar(project)).status).toBe(404);
     expect((await scoped(member, project)).status).toBe(404);
     expect((await scoped(member, project, presentation)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(200);
     await changeBrief({ phase: "archived" });
     expect(await askBeside("admin")).toBeNull();
+    expect(await evidence("admin")).toMatchObject({ success: false });
     expect((await filteredAgenda(value)).ok).toBe(false);
     expect((await scoped(admin, project)).status).toBe(404);
     expect((await scoped(admin, project, presentation)).status).toBe(404);

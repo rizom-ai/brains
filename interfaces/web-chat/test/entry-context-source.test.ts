@@ -15,6 +15,20 @@ describe("the open entry as a turn's context", () => {
     ],
   };
 
+  test("uses project evidence without editing the brief or treating drafts as submissions", () => {
+    const { content } = entryContextAttachment({
+      ...entry,
+      entityType: "project",
+      fields: [],
+    });
+    expect(content).toContain("studio_project-review");
+    expect(content).toContain("exact opportunity");
+    expect(content).toContain("never submit");
+    expect(entryContextAttachment(entry).content).not.toContain(
+      "studio_project-review",
+    );
+  });
+
   test("frames the entry as material, and has text for it proposed", () => {
     const attachment = entryContextAttachment(entry);
     expect(attachment.kind).toBe("text");

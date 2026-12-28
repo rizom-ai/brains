@@ -53,6 +53,7 @@ import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
 import { projectFacts } from "./project-monitor-source";
+import { projectReview, reviewProject } from "./project-review";
 import { studioLibraryContextContract } from "@brains/contracts";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import { LibraryReader } from "./library-context-read";
@@ -650,6 +651,16 @@ const studioService = defineServicePlugin(
   },
   {
     operations: (context) => [
+      projectReview.bind(context, ({ caller, input, signal }) =>
+        reviewProject(
+          context.state.context,
+          context.state.groupingDefinitions,
+          context.config.routePath,
+          caller,
+          input,
+          signal,
+        ),
+      ),
       connectionSetup.bind(context, async ({ input }) =>
         connectionSetupLink(
           context.state.context,
