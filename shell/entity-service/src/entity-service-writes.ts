@@ -1,7 +1,11 @@
 import type { StagedAsset } from "@brains/assets";
 import type { Logger } from "@brains/utils/logger";
 import type { EntityMutations } from "./entity-mutations";
-import type { EntityMutationReceipt } from "./entity-mutation-receipt";
+import {
+  entityMutationReceiptKeySchema,
+  type EntityMutationReceipt,
+  type EntityMutationReceiptKey,
+} from "./entity-mutation-receipt";
 import { snapshotEntityMutation } from "./entity-mutation-request";
 import type { EntityQueries } from "./entity-queries";
 import type { EntitySerializer } from "./entity-serializer";
@@ -19,6 +23,7 @@ import type {
   FoldEntityRequest,
   RenameEntityRequest,
   RenameEntityResult,
+  RestatedEntity,
   UpdateEntityRequest,
   UpsertEntityRequest,
 } from "./types";
@@ -117,6 +122,14 @@ export class EntityServiceWrites {
     });
   }
 
+  public async getEntityMutationReceipt(
+    key: EntityMutationReceiptKey,
+  ): Promise<EntityMutationReceipt | null> {
+    const captured = entityMutationReceiptKeySchema.parse(key);
+    await this.initialize();
+    return this.entityMutations.getEntityMutationReceipt(captured);
+  }
+
   public async applyEntityMutationOnce(
     request: ApplyEntityMutationOnceRequest,
   ): Promise<EntityMutationReceipt> {
@@ -144,6 +157,15 @@ export class EntityServiceWrites {
     const result = await this.entityMutations.foldEntity(request);
     await this.groupings.afterGroupingSourceMutation(request.entity.entityType);
     return result;
+  }
+
+  public async restateEntity(request: {
+    entityType: string;
+    id: string;
+    body: string;
+  }): Promise<RestatedEntity | null> {
+    await this.initialize();
+    return this.entityMutations.restateEntity(request);
   }
 
   public async renameEntity(
