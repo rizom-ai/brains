@@ -1,5 +1,17 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1276
+
+### Patch Changes
+
+- [#2097](https://github.com/rizom-ai/brains/pull/2097) [`95b803e`](https://github.com/rizom-ai/brains/commit/95b803ee60b41cf368d262736dfa01a30a536aa7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - "Show everything again" beside a page, such as the Calendar with only its events, now lifts the filter. It used to stay on.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1276
+  - @brains/app-ui-react@0.2.0-alpha.1276
+  - @brains/console-theme@0.2.0-alpha.1276
+  - @brains/contracts@0.2.0-alpha.1276
+  - @brains/utils@0.2.0-alpha.1276
+
 ## 0.2.0-alpha.1275
 
 ### Patch Changes

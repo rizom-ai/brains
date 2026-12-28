@@ -1,7 +1,7 @@
 {
   "name": "@brains/site-personal",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1275",
+  "version": "0.2.0-alpha.1276",
   "description": "Personal site composition package",
   "dependencies": {
     "@brains/blog": "workspace:*",
