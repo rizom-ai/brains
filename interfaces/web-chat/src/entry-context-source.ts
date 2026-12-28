@@ -65,10 +65,9 @@ export function entryContextAttachment(
       entry.entityType === "project"
         ? [
             ...howTo(),
-            "For project updates, readiness or application drafts use studio_project-review with this project id on each turn. For readiness or drafting, identify the exact opportunity from sources, asking if ambiguous. If unavailable, say so; do not substitute another project or an unrestricted search.",
-            "Use focus with distinctive terms to find older evidence. Separate superseded decisions from open contradictions, citing both sources. For what changed, use changes to compare with the previous private review. State if there is no baseline; a change in visibility does not prove creation or deletion.",
-            "Cite the supplied source links, separate facts from interpretations and disclose incomplete coverage. Unverified requirements are not a pass. Draft only on request, in the conversation with gaps marked for review; never submit, send or edit the brief as part of preparing a draft.",
-            "To revise the current application, use revise with the same opportunity and the requested editorial instruction. If the revision is unavailable, say why and ask before starting over. Do not reconstruct a private draft from another thread.",
+            "When they ask what is happening, what changed, whether they are ready to apply, or for an application draft, use studio_project-review with this project id, once for each question: read it again every turn. If it is unavailable, say so and why; never substitute another project or an unrestricted search.",
+            "Answer from its points, issues and requirements, and link the sources it gives. Say when coverage is partial. Give a draft whole in the conversation, with its [Needs review] parts; never submit or send it, or edit the brief for it.",
+            "To reword that draft, use revise with the same opportunity and what they ask. When that is not possible, say why and offer a new draft; never piece one together from the conversation.",
           ]
         : howTo(),
   });

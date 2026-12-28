@@ -21,6 +21,7 @@ const state = z
                 requirement: z.string().max(800),
                 state: z.enum(["gap", "conflict", "supported"]),
                 draft: z.string().max(4000),
+                note: z.string().max(1200),
               }),
             )
             .max(30),
@@ -34,16 +35,24 @@ export interface ReviewChanges {
   newlyVisible: number;
   noLongerVisible: number;
 }
-interface Section {
+/** One requirement of an application, as it was drafted and checked. */
+export interface Section {
   requirement: string;
   state: "gap" | "conflict" | "supported";
+  /** What the records support, or nothing. */
   draft: string;
+  /** What is still missing, or nothing. */
+  note: string;
 }
 interface History {
   changes: ReviewChanges | null;
   change: (key: string) => "updated" | "newly visible" | undefined;
   revise: (opportunity: string) => Section[];
-  save: (draft?: { opportunity: string; sections: Section[] }) => Promise<void>;
+  /** Whether it was kept: not when another review finished first. */
+  save: (draft?: {
+    opportunity: string;
+    sections: Section[];
+  }) => Promise<boolean>;
 }
 /** One encrypted, expiring comparison per project. Old titles, excerpts and chat messages never enter the baseline. */
 export async function reviewHistory(
@@ -62,7 +71,7 @@ export async function reviewHistory(
     sha256Hex(JSON.stringify([identity.personId, identity.userId]));
   const project = sha256Hex(identity.project);
   const thread = sha256Hex(identity.conversationId);
-  const { token, data } = await vault.read(key, state);
+  const { token, data } = await vault.readOpen(key, state);
   const recent = (data ?? []).filter((row) => row.time > now - day);
   const prior = recent.find((row) => row.project === project);
   const changes = prior
@@ -97,26 +106,40 @@ export async function reviewHistory(
       if (current?.thread !== thread || current.opportunity !== opportunity)
         throw new SdkError("invalid_input", {
           publicMessage:
-            "The draft expired, belongs to another conversation, or its sources changed. Review the current project before drafting again.",
+            "There is no current draft of this application in this conversation: a draft is kept for a day, and no longer once the project's records change. Ask for a new draft.",
         });
       return current.sections;
     },
-    async save(draft): Promise<void> {
+    async save(draft): Promise<boolean> {
       const next = {
         project,
         time: now,
         versions,
         draft: draft ? { ...draft, thread, time: now } : current,
       };
-      const entries = [
-        next,
-        ...recent.filter((row) => row.project !== project),
-      ].slice(0, 5);
-      if (!(await vault.replace(key, token, state.parse(entries))))
-        throw new SdkError("invalid_input", {
-          publicMessage:
-            "A newer project review finished first. Check it before continuing.",
-        });
+      const put = async (
+        at: string | null,
+        rows: typeof recent,
+      ): Promise<boolean> =>
+        (await vault.replace(
+          key,
+          at,
+          state.parse(
+            [next, ...rows.filter((row) => row.project !== project)].slice(
+              0,
+              5,
+            ),
+          ),
+        )) !== null;
+      // Without a draft, what another review left just now is as good.
+      const again = async (tries: number): Promise<boolean> => {
+        if (!draft || !tries) return false;
+        const newer = await vault.readOpen(key, state);
+        return (
+          (await put(newer.token, newer.data ?? [])) || (await again(tries - 1))
+        );
+      };
+      return (await put(token, recent)) || (await again(3));
     },
   };
 }

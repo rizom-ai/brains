@@ -332,6 +332,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         (prompt.includes('"mode":"draft"') && reads > 3);
       return {
         object: schema.parse({
+          issues: [],
           points: [{ text: "We aim to submit on time.", evidence: citations }],
           requirements: [
             {
@@ -442,6 +443,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         schema: { parse(value: unknown): T },
       ): Promise<{ object: T }> => ({
         object: schema.parse({
+          issues: [],
           points: [
             {
               text: "Orphan rewrite",
@@ -1048,6 +1050,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       await changeBrief({ goal: "Review before submitting" });
       return {
         object: schema.parse({
+          issues: [],
           points: [
             {
               text: "Outdated conclusion",
@@ -1081,6 +1084,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         expect(prompt).not.toContain("Submit promptly.");
         return {
           object: schema.parse({
+            issues: [],
             points: [
               {
                 text: "The updated brief calls for review.",
