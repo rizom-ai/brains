@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1278
+
+### Patch Changes
+
+- [#2098](https://github.com/rizom-ai/brains/pull/2098) [`6416411`](https://github.com/rizom-ai/brains/commit/6416411b937ab7b0412014ea4dcde84315214f76) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Back up a brain that still has the auth files its database replaced. `brain backup` refused them as unsupported storage. The brain has not read them since the move to `auth.db`, so the backup leaves them out. A refusal now names every file under `data/` that it does not know, not only the first.
+
 ## 0.2.0-alpha.1277
 
 ### Patch Changes
