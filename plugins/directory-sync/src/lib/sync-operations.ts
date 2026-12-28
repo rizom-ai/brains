@@ -19,6 +19,7 @@ import type { DirectorySyncOperationStatusService } from "./directory-sync-opera
 import { requestDirectorySync } from "./request-directory-sync";
 import { notConnectedReason } from "./git-connect-refusal";
 import type { DirectorySyncCore } from "./sync-context";
+import { buildEntityPath, containmentOf } from "./entity-paths";
 
 /**
  * Directory sync as the agent and Studio use it: the sync it runs, and the
@@ -56,7 +57,7 @@ export const syncAction: ActionDefinition<
 > = defineAction({
   name: "sync",
   description:
-    "Sync the brain's content directory: with git, a pull plus a scan of the checkout; without, a scan of the directory. Only when the user asks to sync, refresh, pull, import or back up the content. Its status follow-ups go to directory-sync_status; a sync's jobId is not a system_job_status batchId.",
+    "Sync the brain's content directory: with a git remote, a pull plus a scan of the checkout; without, a scan of the directory. Only when the user asks to sync, refresh, pull, import or back up the content. Its status follow-ups go to directory-sync_status; a sync's jobId is not a system_job_status batchId.",
   permission: "admin",
   input: syncInput,
   output: syncOutput,
@@ -86,7 +87,7 @@ export const statusRead: ReadDefinition<
 > = defineRead({
   name: "status",
   description:
-    "Only for directory or git sync questions, including 'what is the status' after a sync. Reports the directory, last sync, startup import issues, git branch, changes and remote. Not for saving or checking entries or chat uploads.",
+    "Only for directory or git sync questions, including 'what is the status' after a sync. Reports the directory, last sync, startup import issues, git branch, changes and remote; without a remote, localHistory is the history kept on this server. Not for saving or checking entries or chat uploads.",
   permission: "admin",
   input: z.object({}),
   output: statusOutput,
@@ -141,6 +142,8 @@ export interface SyncOperationsDeps {
   readonly gitSync?: IGitSync | undefined;
   /** Why the configured repository is not connected, when it was refused. */
   readonly gitConnectRefusal?: (() => string | undefined) | undefined;
+  /** Why a brain without a remote keeps no local history, when it can't. */
+  readonly noHistory?: (() => string | undefined) | undefined;
   readonly operationStatus?: DirectorySyncOperationStatusService | undefined;
 }
 
@@ -204,6 +207,7 @@ export async function readStatus(
   const startup = snapshot?.lastStartupRun;
   const git = deps.gitSync ? await deps.gitSync.getStatus() : undefined;
   const refusal = deps.gitConnectRefusal?.();
+  const noHistory = deps.noHistory?.();
   return {
     syncPath: syncStatus.syncPath,
     ...(syncStatus.lastSync
@@ -232,27 +236,37 @@ export async function readStatus(
         }
       : {}),
     git: git
-      ? {
-          isRepo: git.isRepo,
-          branch: git.branch,
-          hasChanges: git.hasChanges,
-          ahead: git.ahead,
-          behind: git.behind,
-          remote: git.remote,
-          connected: git.connected,
-          // Not reached, or reached and refused by a sync since.
-          ...(git.isRepo && !git.connected
-            ? {
-                notConnected: notConnectedReason(
-                  snapshot?.issues.some(({ kind }) => kind === "connection") ??
-                    false,
-                ),
-              }
-            : {}),
-        }
+      ? !deps.gitSync?.hasRemote()
+        ? {
+            configured: false,
+            localHistory: {
+              branch: git.branch,
+              hasChanges: git.hasChanges,
+              ...(git.lastCommit ? { lastCommit: git.lastCommit } : {}),
+            },
+          }
+        : {
+            isRepo: git.isRepo,
+            branch: git.branch,
+            hasChanges: git.hasChanges,
+            ahead: git.ahead,
+            behind: git.behind,
+            remote: git.remote,
+            connected: git.connected,
+            // Not reached, or reached and refused by a sync since.
+            ...(git.isRepo && !git.connected
+              ? {
+                  notConnected: notConnectedReason(
+                    snapshot?.issues.some(
+                      ({ kind }) => kind === "connection",
+                    ) ?? false,
+                  ),
+                }
+              : {}),
+          }
       : refusal
         ? { configured: true, connected: false, refused: refusal }
-        : { configured: false },
+        : { configured: false, ...(noHistory ? { noHistory } : {}) },
   };
 }
 
@@ -278,11 +292,17 @@ export async function readHistory(
 ): Promise<z.input<typeof historyOutput>> {
   if (!deps.gitSync) {
     throw new SdkError("not_found", {
-      publicMessage: "History is unavailable because git is not configured",
+      publicMessage: "This brain keeps no git history of its content",
     });
   }
-  const extension = deps.context.entityService.fileExtension(input.entityType);
-  const filePath = `${input.entityType}/${input.id}${extension}`;
+  const { entityService } = deps.context;
+  // Where the entry's file is, which for a note is no folder of its type.
+  const filePath = buildEntityPath(
+    input.id,
+    input.entityType,
+    entityService.fileExtension(input.entityType),
+    containmentOf(entityService),
+  );
   const { entityType, id } = input;
   if (input.sha) {
     const content = await deps.gitSync.show(input.sha, filePath);

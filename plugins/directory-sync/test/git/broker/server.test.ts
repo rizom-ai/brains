@@ -62,8 +62,10 @@ interface Harness {
   runtimeDir: string;
 }
 
-async function startBroker(): Promise<Harness> {
+async function startBroker(withRemote = false): Promise<Harness> {
   scratch = await mkdtemp(join(tmpdir(), "broker-server-"));
+  const remote = join(scratch, "remote.git");
+  if (withRemote) await git(["init", "--bare", remote], scratch);
   const checkout = join(scratch, "checkout");
   const runtimeDir = join(scratch, "runtime");
 
@@ -75,7 +77,7 @@ async function startBroker(): Promise<Harness> {
             logger: createSilentLogger(),
             dataDir: checkout,
             branch: "main",
-            remoteUrl: "",
+            remoteUrl: withRemote ? `file://${remote}` : "",
             remoteFingerprint: FINGERPRINT,
             timeoutMs: 30_000,
             authorName: "Test",
@@ -129,7 +131,7 @@ describe.skipIf(!LINUX)("git broker server", () => {
   }, 60_000);
 
   it("runs no connection's work inside another connection's turn", async () => {
-    const harness = await startBroker();
+    const harness = await startBroker(true);
     const web = await connect(harness);
     const worker = await connect(harness);
     await web.execute(harness.checkout, { name: "initialize" });

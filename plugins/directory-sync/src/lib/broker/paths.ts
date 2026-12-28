@@ -13,6 +13,11 @@ import { sha256Hex } from "@brains/utils/hash";
 /** Linux allows 108 bytes including the terminating NUL. */
 const MAX_UNIX_SOCKET_PATH = 107;
 
+/** Whether a socket can be bound at this path at all. */
+export function fitsUnixSocket(path: string): boolean {
+  return Buffer.byteLength(path) <= MAX_UNIX_SOCKET_PATH;
+}
+
 /**
  * The instance-owned runtime directory: journal, and the socket when it fits.
  * Derived here for the supervisor and the broker child alike; it is never
@@ -24,7 +29,7 @@ export function gitBrokerRuntimeDir(cwd: string): string {
 
 export function gitBrokerSocketPath(runtimeDir: string): string {
   const instanceSocket = join(runtimeDir, "git-broker.sock");
-  if (Buffer.byteLength(instanceSocket) <= MAX_UNIX_SOCKET_PATH) {
+  if (fitsUnixSocket(instanceSocket)) {
     return instanceSocket;
   }
   // A unix socket address is bounded and the kernel truncates rather than

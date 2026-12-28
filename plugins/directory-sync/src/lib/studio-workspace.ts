@@ -205,13 +205,19 @@ const directorySyncWorkspace = defineStudioWorkspace({
               { label: "Branch", value: data.git.branch },
               {
                 label: "Remote",
-                value: data.git.remoteLabel ?? "Not supplied",
+                value:
+                  data.git.remoteLabel ??
+                  "none, history is kept on this server",
               },
               ...(data.git.lastCommit
                 ? [{ label: "Last commit", value: data.git.lastCommit }]
                 : []),
-              { label: "Commits ahead", value: data.git.ahead },
-              { label: "Commits behind", value: data.git.behind },
+              ...(data.git.remoteLabel
+                ? [
+                    { label: "Commits ahead", value: data.git.ahead },
+                    { label: "Commits behind", value: data.git.behind },
+                  ]
+                : []),
             ]
           : [{ label: "Remote", value: "files only" }]),
         { label: "Content files", value: data.directory.totalFiles },
@@ -498,9 +504,11 @@ export class DirectorySyncWorkspaceProvider {
       automation: {
         autoSync: this.options.config.autoSync,
         watchIntervalMs: this.options.config.watchInterval,
+        ...(gitSync?.hasRemote()
+          ? { remoteIntervalMinutes: this.options.config.syncInterval }
+          : {}),
         ...(gitSync
           ? {
-              remoteIntervalMinutes: this.options.config.syncInterval,
               commitDebounceMs: this.options.config.commitDebounce,
             }
           : {}),

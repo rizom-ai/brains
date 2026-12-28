@@ -10,6 +10,7 @@ import { buildGitCredentialEnv } from "./git-credentials";
 import { runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
 import { pathExists } from "../fs-utils";
+import { markHistoryRewritten } from "./git-first-contact";
 
 /**
  * Taking deleted files out of a branch's whole history.
@@ -293,6 +294,22 @@ async function dropUnreachable(baseDir: string): Promise<void> {
   await git(baseDir, ["gc", "--prune=now", "--quiet"]);
 }
 
+/**
+ * What a removed remote last held is still referenced, and keeps the purged
+ * files with it. The references go; that remote itself is not contacted, so
+ * meeting it again must not merge the files back.
+ */
+async function forgetFormerRemote(baseDir: string): Promise<void> {
+  const refs = lines(
+    await git(baseDir, ["for-each-ref", "--format=%(refname)", "refs/remotes"]),
+  );
+  if (refs.length === 0) return;
+  await markHistoryRewritten(baseDir);
+  for (const ref of refs) {
+    await git(baseDir, ["update-ref", "--no-deref", "-d", ref]);
+  }
+}
+
 function mapCheckpoint(
   checkpoint: GitReconciliationCheckpoint | undefined,
   map: ReadonlyMap<string, string>,
@@ -367,6 +384,8 @@ export async function purgeDeletedHistory(
       throw error;
     }
     await git(baseDir, ["update-ref", remoteRef, newHead]);
+  } else {
+    await forgetFormerRemote(baseDir);
   }
 
   await dropUnreachable(baseDir);

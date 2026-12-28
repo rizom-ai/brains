@@ -31,6 +31,14 @@ export interface PeriodicGitSyncOptions {
   operationStatus?: DirectorySyncOperationStatusService | undefined;
 }
 
+/** What a cycle that queued no import did, in words. */
+function periodicSummary(remote: boolean, files: number): string {
+  const checked = remote ? "Remote" : "Content folder";
+  return files === 0
+    ? `${checked} checked; no changes found`
+    : `${checked} changes required no imports`;
+}
+
 export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
   const {
     gitSync,
@@ -102,9 +110,7 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
       } else if (runId) {
         await operationStatus?.completeRun(
           runId,
-          files.length === 0
-            ? "Remote checked; no changes found"
-            : "Remote changes required no imports",
+          periodicSummary(gitSync.hasRemote(), files.length),
         );
       }
       await purge(signal);

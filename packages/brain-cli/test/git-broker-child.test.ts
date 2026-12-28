@@ -111,6 +111,29 @@ describe("git broker child", () => {
     expect(await running).toEqual({ success: true });
   });
 
+  it("doesn't take a remote named by an unset variable for a brain without one", async () => {
+    const processImpl = createProcess({
+      [GIT_BROKER_SOCKET_ENV]: "/run/brain/git-broker.sock",
+    });
+    const startHost = mock(async () => ({
+      stop: async (): Promise<void> => {},
+    }));
+
+    const result = await runGitBrokerChild(
+      "/brain",
+      {
+        plugins: {
+          "directory-sync": { git: { gitUrl: "${CONTENT_REMOTE}" } },
+        },
+      },
+      { processImpl, startHost },
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("environment variable");
+    expect(startHost).not.toHaveBeenCalled();
+  });
+
   it("reports ready to its supervisor and stops only on request", async () => {
     const stop = mock(async () => {});
     const startHost = mock(async () => ({

@@ -41,7 +41,7 @@ export async function ownerGit(
       description:
         "Sync your content directory with a private Git repository in both directions.",
       guidance:
-        "Start with an empty private repository. Back up this Brain first. Repository readers can see files and history, including restricted notes. Writers can change or delete content here. Keep the repository private and limit access to trusted collaborators.",
+        "Start with an empty private repository. Back up this Brain first. The repository receives the history this Brain already keeps, with earlier versions and deleted entries. Repository readers can see files and history, including restricted notes. Writers can change or delete content here. Keep the repository private and limit access to trusted collaborators.",
       fields: [
         {
           key: "repo",
