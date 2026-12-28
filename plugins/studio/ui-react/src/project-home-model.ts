@@ -3,6 +3,12 @@ import type { EntitySummary, StudioApi } from "./api";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { studioGroupingQuerySchema } from "../../src/grouping-query";
 
+/** A field of an entry, where it holds words. */
+export function text(row: EntitySummary, key: string): string {
+  const value = row.frontmatter[key];
+  return typeof value === "string" ? value : "";
+}
+
 export function overturned(row: EntitySummary): boolean {
   return (
     (row.entityType === "decision" || row.entityType === "insight") &&

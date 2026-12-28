@@ -2,6 +2,7 @@ export {
   applySqlitePragmas,
   createSqliteDatabase,
   createSqliteClient,
+  reserveSqliteCondition,
   resolveAuthToken,
   type CreateSqliteDatabaseOptions,
   type PragmaClient,

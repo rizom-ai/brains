@@ -11,6 +11,8 @@ import {
 
 /** Grouping reads page at most this many entries. */
 const PAGE_LIMIT = 100;
+/** How long the names in a refusal may be together: its message has a limit. */
+const NAMES_LENGTH = 700;
 /** Filter options carry the value as a label, so it must be one. */
 const LABEL_LENGTH = 160;
 
@@ -73,6 +75,26 @@ export async function definedProjectGrouping(
     );
 }
 
+/** What to say of a project there is none of: the names there are to choose. */
+export async function unknownProject(
+  context: BoardContext,
+  grouping: string | undefined,
+  view: CardView,
+  asked: string,
+): Promise<string> {
+  const names = grouping
+    ? (await projectOptions(context, grouping, view)).map(({ value }) => value)
+    : [];
+  const listed = names.filter(
+    (_, index) => names.slice(0, index + 1).join(", ").length <= NAMES_LENGTH,
+  );
+  return `No project has the exact name "${asked.slice(0, LABEL_LENGTH)}". ${
+    listed.length
+      ? `Choose one of: ${listed.join(", ")}.`
+      : "No task here has a project."
+  }`;
+}
+
 /** Each project the caller can see, with how many action items it holds. */
 export async function projectOptions(
   context: BoardContext,
@@ -122,20 +144,30 @@ export async function projectMembers(
     value: string;
     view: CardView;
   },
-  offset = 0,
 ): Promise<ActionItemEntity[]> {
-  const page = await context.groupings.queryGroupingMembers({
-    grouping: request.grouping,
-    value: request.value,
-    entityTypes: [ACTION_ITEM_ENTITY_TYPE],
-    ...request.view,
-    limit: PAGE_LIMIT,
-    offset,
-    sort: "updated-desc",
-  });
-  const members = page.entities.map((entity) => actionItemSchema.parse(entity));
-  const next = offset + page.entities.length;
-  return page.entities.length > 0 && next < page.total
-    ? [...members, ...(await projectMembers(context, request, next))]
-    : members;
+  const members = new Map<string, ActionItemEntity>();
+  let total: number | undefined;
+  do {
+    const page = await context.groupings.queryGroupingMembers({
+      grouping: request.grouping,
+      value: request.value,
+      entityTypes: [ACTION_ITEM_ENTITY_TYPE],
+      ...request.view,
+      limit: PAGE_LIMIT,
+      offset: members.size,
+      sort: "updated-desc",
+    });
+    total ??= page.total;
+    const expected = members.size + page.entities.length;
+    for (const entity of page.entities)
+      members.set(entity.id, actionItemSchema.parse(entity));
+    if (
+      total !== page.total ||
+      members.size !== expected ||
+      expected > total ||
+      (!page.entities.length && expected < total)
+    )
+      throw new Error("Project selection changed. Refresh the Board.");
+  } while (members.size < total);
+  return [...members.values()];
 }

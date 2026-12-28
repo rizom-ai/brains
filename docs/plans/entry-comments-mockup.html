@@ -11,8 +11,7 @@
       rel="stylesheet"
     />
     <style>
-      /* Frame, type and colors follow team-rooms-beside-mockup.html, which
-         follows Studio with the Rizom brand. The team, its people and
+      /* Frame, type and colors follow Studio with the Rizom brand. The team, its people and
          everything said are made up. */
       :root {
         --display: "Bricolage Grotesque", system-ui, sans-serif;
@@ -786,7 +785,11 @@
             "14:05",
             "Good catch. On festival nights it leaves at 23:30, that is in <span class='link'>Ferry agreement</span>.",
           ) +
-          say("tomas", "14:11", "Then let us write the time of the ferry too.") +
+          say(
+            "tomas",
+            "14:11",
+            "Then let us write the time of the ferry too.",
+          ) +
           state.replies.ferry.join("") +
           (done
             ? ""

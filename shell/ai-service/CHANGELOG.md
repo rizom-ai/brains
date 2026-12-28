@@ -1,5 +1,73 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/document@0.2.0-alpha.1274
+  - @brains/operation-context@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+  - @brains/conversation-service@0.2.0-alpha.1274
+  - @brains/entity-service@0.2.0-alpha.1274
+  - @brains/identity-service@0.2.0-alpha.1274
+  - @brains/mcp-service@0.2.0-alpha.1274
+  - @brains/messaging-service@0.2.0-alpha.1274
+  - @brains/templates@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- Updated dependencies [[`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741)]:
+  - @brains/contracts@0.2.0-alpha.1273
+  - @brains/document@0.2.0-alpha.1273
+  - @brains/operation-context@0.2.0-alpha.1273
+  - @brains/conversation-service@0.2.0-alpha.1273
+  - @brains/entity-service@0.2.0-alpha.1273
+  - @brains/identity-service@0.2.0-alpha.1273
+  - @brains/mcp-service@0.2.0-alpha.1273
+  - @brains/messaging-service@0.2.0-alpha.1273
+  - @brains/templates@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies [[`3238f9e`](https://github.com/rizom-ai/brains/commit/3238f9ea8195218d8c68476f7a409e9edd0ae918)]:
+  - @brains/entity-service@0.2.0-alpha.1272
+  - @brains/conversation-service@0.2.0-alpha.1272
+  - @brains/document@0.2.0-alpha.1272
+  - @brains/identity-service@0.2.0-alpha.1272
+  - @brains/contracts@0.2.0-alpha.1272
+  - @brains/operation-context@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+  - @brains/mcp-service@0.2.0-alpha.1272
+  - @brains/messaging-service@0.2.0-alpha.1272
+  - @brains/templates@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2064](https://github.com/rizom-ai/brains/pull/2064) [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you name a weekday, the brain now uses the right date. In the last week of December it often took "Thursday" for January 1, a Friday, and could save that as a task's deadline.
+
+  When you approve a new deadline for a task, the weekday is shown with the date, so a wrong day is easy to spot.
+
+- Updated dependencies [[`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a), [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/contracts@0.2.0-alpha.1271
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/document@0.2.0-alpha.1271
+  - @brains/operation-context@0.2.0-alpha.1271
+  - @brains/conversation-service@0.2.0-alpha.1271
+  - @brains/entity-service@0.2.0-alpha.1271
+  - @brains/identity-service@0.2.0-alpha.1271
+  - @brains/mcp-service@0.2.0-alpha.1271
+  - @brains/messaging-service@0.2.0-alpha.1271
+  - @brains/templates@0.2.0-alpha.1271
+
 ## 0.2.0-alpha.1270
 
 ### Patch Changes

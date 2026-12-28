@@ -1,4 +1,5 @@
 import { handleRefine } from "./editor-refine";
+import { pageVersion } from "./page-reference";
 import { paletteEntries, paletteGroups } from "./palette";
 import { recentLocations } from "./palette-contract";
 import { studioJumpDestinations } from "./jump-destinations";
@@ -473,6 +474,7 @@ export function createEditorRoutes(
           access,
           getContext(),
           options.getGroupingDefinitions,
+          options.pageOrders,
         );
       },
     ),
@@ -961,6 +963,7 @@ async function handleGetWorkspace(
   access: StudioRequestAccess,
   context: StudioContext,
   definitions: EditorRouteOptions["getGroupingDefinitions"],
+  pageOrders: EditorRouteOptions["pageOrders"],
 ): Promise<Response> {
   const searchParams = new URL(request.url).searchParams;
   const id = searchParams.get("id");
@@ -1026,12 +1029,23 @@ async function handleGetWorkspace(
         delete query["projectScope"];
       }
     }
+    const data = await workspace.dataProvider(actor, query, request.signal);
+    const version = workspace.ask?.presentTool
+      ? pageVersion(
+          actor.userId,
+          workspace.id,
+          workspaceQueryFromSearchParams(searchParams),
+          data,
+        )
+      : undefined;
+    if (version) pageOrders?.keep(version, data);
     return jsonResponse({
       workspace: {
         id: workspace.id,
+        ...(version && { pageVersion: version }),
         rendererName: workspace.rendererName,
         ...(project && { project }),
-        data: await workspace.dataProvider(actor, query, request.signal),
+        data,
       },
     });
   } catch (error) {

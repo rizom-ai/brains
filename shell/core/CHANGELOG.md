@@ -1,5 +1,78 @@
 # @brains/core
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1274
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/image@0.2.0-alpha.1274
+  - @brains/operation-context@0.2.0-alpha.1274
+  - @brains/site-composition@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+  - @brains/http-host@0.2.0-alpha.1274
+  - @brains/plugins@0.2.0-alpha.1274
+  - @brains/recurring-checks@0.2.0-alpha.1274
+  - @brains/runtime-state@0.2.0-alpha.1274
+  - @brains/scheduler@0.2.0-alpha.1274
+  - @brains/templates@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- Updated dependencies [[`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741)]:
+  - @brains/contracts@0.2.0-alpha.1273
+  - @brains/atproto-contracts@0.2.0-alpha.1273
+  - @brains/operation-context@0.2.0-alpha.1273
+  - @brains/site-composition@0.2.0-alpha.1273
+  - @brains/http-host@0.2.0-alpha.1273
+  - @brains/plugins@0.2.0-alpha.1273
+  - @brains/templates@0.2.0-alpha.1273
+  - @brains/image@0.2.0-alpha.1273
+  - @brains/recurring-checks@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+  - @brains/runtime-state@0.2.0-alpha.1273
+  - @brains/scheduler@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- [#2078](https://github.com/rizom-ai/brains/pull/2078) [`3238f9e`](https://github.com/rizom-ai/brains/commit/3238f9ea8195218d8c68476f7a409e9edd0ae918) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Cleanup and automatic cleanup now keep an older generated file or empty failed attempt if a saved chat or active job starts using it after review but before deletion. Private messages and job details stay private.
+- Updated dependencies []:
+  - @brains/image@0.2.0-alpha.1272
+  - @brains/plugins@0.2.0-alpha.1272
+  - @brains/recurring-checks@0.2.0-alpha.1272
+  - @brains/runtime-state@0.2.0-alpha.1272
+  - @brains/http-host@0.2.0-alpha.1272
+  - @brains/atproto-contracts@0.2.0-alpha.1272
+  - @brains/contracts@0.2.0-alpha.1272
+  - @brains/operation-context@0.2.0-alpha.1272
+  - @brains/site-composition@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+  - @brains/scheduler@0.2.0-alpha.1272
+  - @brains/templates@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- Updated dependencies [[`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a), [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/contracts@0.2.0-alpha.1271
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/atproto-contracts@0.2.0-alpha.1271
+  - @brains/operation-context@0.2.0-alpha.1271
+  - @brains/site-composition@0.2.0-alpha.1271
+  - @brains/http-host@0.2.0-alpha.1271
+  - @brains/plugins@0.2.0-alpha.1271
+  - @brains/templates@0.2.0-alpha.1271
+  - @brains/image@0.2.0-alpha.1271
+  - @brains/recurring-checks@0.2.0-alpha.1271
+  - @brains/runtime-state@0.2.0-alpha.1271
+  - @brains/scheduler@0.2.0-alpha.1271
+
 ## 0.2.0-alpha.1270
 
 ### Patch Changes

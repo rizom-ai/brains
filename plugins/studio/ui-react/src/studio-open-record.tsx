@@ -28,6 +28,7 @@ export function AskBesidePage(props: {
   ask: StudioAskState;
   open: OpenPage;
   tool?: string | undefined;
+  pageVersion?: string | undefined;
   show: (query: Record<string, string>) => void;
   revision: () => number;
   editing: () => boolean;
@@ -79,6 +80,7 @@ export function AskBesidePage(props: {
   return (
     <Suspense fallback={null}>
       <LazyAskPanel
+        pageVersion={props.pageVersion}
         presentation={presentation}
         viewLink={
           link?.from === from && (

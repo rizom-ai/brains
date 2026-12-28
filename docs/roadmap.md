@@ -108,7 +108,7 @@ Plans:
 
 ### 5. Interfaces
 
-Discord, Slack, Matrix, standalone `/ask`, native Studio Chat, the WebDAV drive, the Obsidian plugin, and the shared Chat protocol ship today. Studio and Dashboard use the consolidated React/StyleX application grammar, arranged in five fixed sections. The remaining work is product acceptance and bounded follow-up rather than another control-system migration.
+Discord, Slack, Matrix, [team rooms in Studio](../plugins/matrix-server/README.md), standalone `/ask`, native Studio Chat, the WebDAV drive, the Obsidian plugin, and the shared Chat protocol ship today. Studio and Dashboard use the consolidated React/StyleX application grammar, arranged in five fixed sections. The remaining work is product acceptance and bounded follow-up rather than another control-system migration.
 
 [Installable Studio](./capabilities/a59-installable-studio.md) has shipped on desktop, Android and iOS. It needs a connection and offers a retry page when the brain is unreachable.
 
@@ -117,7 +117,6 @@ Plans:
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
 - [entry-comments.md](./plans/entry-comments.md) — people who can read an entry comment on a passage of it, answer in the thread and resolve it, in Studio, Obsidian and Neovim; a thread is an entity of its own and stays with its passage while the entry is edited.
 - [conversational-views.md](./plans/conversational-views.md) — ask in Chat or beside a page, and the real page opens and narrows with the conversation.
-- [team-rooms.md](./plans/team-rooms.md) — Studio is where a team talks: rooms, direct messages and shared chats with the brain, on Matrix underneath, with Slack and Discord as doors into the same rooms; first the brain keeps to what everyone in a shared place may know.
 - [group-places.md](./plans/group-places.md) — one brain for an organization whose circles see different things: a group works in its own room, rights are set per group and kind of record, and nothing leaves a room unless someone moves it.
 - [whatsapp-interface.md](./plans/whatsapp-interface.md) — WhatsApp direct messages and groups through our own Baileys adapter in `@brains/chat`: unofficial, on a dedicated number.
 - [brain-web-chat-sdk-adapter.md](./plans/brain-web-chat-sdk-adapter.md) — parked strategy for deeper Chat SDK semantic alignment.

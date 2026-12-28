@@ -128,6 +128,15 @@ export function createMockJobQueue(): MockJobQueue {
 
   const jobQueueService: IJobQueueService = {
     enqueue: async (request) => recordEnqueuedJob(request),
+    async reserveUnusedArtifact(id) {
+      const active = await this.getActiveJobs();
+      return active.some(
+        (job) =>
+          job.data.includes(id) || job.data.includes(encodeURIComponent(id)),
+      )
+        ? null
+        : (): void => {};
+    },
     // The real service reports whether the job was still claimable; the fake
     // has no attempt bookkeeping, so it reports success. A settled job is
     // recorded as the real queue records it: the diagnostic beside the
