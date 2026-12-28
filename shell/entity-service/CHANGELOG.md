@@ -1,5 +1,19 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1268
+
+### Patch Changes
+
+- [#2067](https://github.com/rizom-ai/brains/pull/2067) [`1930b86`](https://github.com/rizom-ai/brains/commit/1930b868b0775ad18ef17321408e0c6e026b34d0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio → Brain → Upkeep → Cleanup, admins can compare an older attachment with a newer copy and confirm the change for one social post draft. Both files stay. Published posts and other references are untouched. If the draft or either file changes, review them again.
+- Updated dependencies [[`1930b86`](https://github.com/rizom-ai/brains/commit/1930b868b0775ad18ef17321408e0c6e026b34d0)]:
+  - @brains/contracts@0.2.0-alpha.1268
+  - @brains/operation-context@0.2.0-alpha.1268
+  - @brains/job-queue@0.2.0-alpha.1268
+  - @brains/messaging-service@0.2.0-alpha.1268
+  - @brains/assets@0.2.0-alpha.1268
+  - @brains/db@0.2.0-alpha.1268
+  - @brains/utils@0.2.0-alpha.1268
+
 ## 0.2.0-alpha.1267
 
 ### Patch Changes

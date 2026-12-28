@@ -11,6 +11,8 @@ import {
 
 /** Grouping reads page at most this many entries. */
 const PAGE_LIMIT = 100;
+/** How long the names in a refusal may be together: its message has a limit. */
+const NAMES_LENGTH = 700;
 /** Filter options carry the value as a label, so it must be one. */
 const LABEL_LENGTH = 160;
 
@@ -71,6 +73,26 @@ export async function definedProjectGrouping(
         grouping.key === key &&
         grouping.types.includes(ACTION_ITEM_ENTITY_TYPE),
     );
+}
+
+/** What to say of a project there is none of: the names there are to choose. */
+export async function unknownProject(
+  context: BoardContext,
+  grouping: string | undefined,
+  view: CardView,
+  asked: string,
+): Promise<string> {
+  const names = grouping
+    ? (await projectOptions(context, grouping, view)).map(({ value }) => value)
+    : [];
+  const listed = names.filter(
+    (_, index) => names.slice(0, index + 1).join(", ").length <= NAMES_LENGTH,
+  );
+  return `No project has the exact name "${asked.slice(0, LABEL_LENGTH)}". ${
+    listed.length
+      ? `Choose one of: ${listed.join(", ")}.`
+      : "No task here has a project."
+  }`;
 }
 
 /** Each project the caller can see, with how many action items it holds. */

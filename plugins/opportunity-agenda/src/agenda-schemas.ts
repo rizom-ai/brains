@@ -548,19 +548,19 @@ export const readInput: z.ZodObject<
   view: perspective
     .optional()
     .describe(
-      "Agenda groups open work by next step; board shows open statuses; list includes closed records and supports search and order.",
+      "The view they name: board has a column for each open status; list has every record, closed ones too, and is the only one with q, status and sort; agenda groups the open ones by what to do next. Without a name, the page's own view.",
     ),
   project: projectFilter
     .optional()
     .describe(
-      "Exact project grouping value from projectChoices, never infer from a title. Ask when ambiguous.",
+      "Only the opportunities linked to this project. A name after 'only' is most likely one: give the name as they wrote it, not as q; an unknown one is refused with the names there are. Leave out for all projects. The rows do not name their project, so never infer it from a title.",
     ),
   sort: z.literal("due").optional().describe("Due first, list only."),
   present: z
     .boolean()
     .optional()
     .describe(
-      "Set true only for an explicit request to open or change the Opportunities page in Studio Chat. Preserve the active project, lens and filters. Resolve ambiguous projects before presenting. Never for an information question.",
+      "True when they ask to open, show, see, list, narrow, widen, sort or switch opportunities ('show our opportunities', 'only River Voices', 'as a board', 'due first', 'all of them again'): Studio then shows this selection on the Opportunities page, or offers a link to it. The other fields are the whole selection: repeat every filter that stays, leave out one they drop. Then answer with the facts in a sentence, not a list, and say nothing about the page or view itself. Absent for a question about them, such as how many, which, who or when.",
     ),
   lens: lensSchema
     .optional()

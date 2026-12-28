@@ -22,23 +22,38 @@ it("discovers the real page by its live read, not a provider name or assistant t
   expect(
     chatPageTarget([page, { ...page, id: "other" }], [read]),
   ).toBeUndefined();
-  expect(chatPageTarget([page], [read, read])).toBeUndefined();
+  // It read once more: the last view is the one it answers about.
+  const board = {
+    ...read,
+    data: { pageView: { total: 9, query: { view: "board" } } },
+  };
+  expect(chatPageTarget([page], [read, board])).toEqual({
+    id: page.id,
+    query: { view: "board" },
+  });
 });
-it("cannot drop the current project, substitute a page or supply a navigation URL", () => {
-  const current = { id: page.id, query };
+it("opens the page last asked for, also when another one was read or is open", () => {
+  const tasks = { ...page, id: "fixture:tasks", presentTool: "tasks_read" };
+  const list = {
+    ...read,
+    toolName: "tasks_read",
+    data: { pageView: { total: 1, query: { view: "list" } } },
+  };
+  const opened = { id: tasks.id, query: { view: "list" } };
+  expect(chatPageTarget([page, tasks], [read, list])).toEqual(opened);
+  expect(chatPageTarget([tasks, page], [read, list])).toEqual(opened);
+  // One that failed opens nothing, and not the page before it either.
   expect(
-    chatPageTarget([page], [read], { ...current, id: "different" }),
+    chatPageTarget([page, tasks], [read, { ...list, error: "no" }]),
   ).toBeUndefined();
-  for (const target of [
-    { view: "list" },
-    { ...query, id: "another" },
-    { ...query, project: "Elsewhere" },
-  ])
-    expect(
-      chatPageTarget(
-        [page],
-        [{ ...read, data: { pageView: { query: target, total: 1 } } }],
-        current,
-      ),
-    ).toBeUndefined();
+});
+it("drops or replaces a filter when asked, but cannot supply a navigation URL", () => {
+  const asked = (target: Record<string, string>): unknown =>
+    chatPageTarget(
+      [page],
+      [{ ...read, data: { pageView: { query: target, total: 1 } } }],
+    );
+  for (const target of [{ view: "list" }, { ...query, project: "Elsewhere" }])
+    expect(asked(target)).toEqual({ id: page.id, query: target });
+  expect(asked({ ...query, id: "another" })).toBeUndefined();
 });

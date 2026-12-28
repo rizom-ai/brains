@@ -42,7 +42,7 @@ describe("reading the calendar", () => {
     );
   });
 
-  it("does not present incomplete date counts or a stale feed as current", async () => {
+  it("opens the month although a calendar could not be read, and says what is missing", async () => {
     const read = (more: boolean, stale: boolean): Promise<Listed> =>
       listingOf(
         [
@@ -59,8 +59,13 @@ describe("reading the calendar", () => {
         "Europe/Amsterdam",
         new Date("2027-03-01"),
       );
-    await expect(read(true, false)).rejects.toThrow("incomplete");
-    await expect(read(false, true)).rejects.toThrow("incomplete");
+    expect((await read(false, false)).incomplete).toBeUndefined();
+    for (const listed of [await read(true, false), await read(false, true)])
+      expect(listed).toMatchObject({
+        incomplete: true,
+        more: true,
+        pageView: { query: { month: "2027-03", view: "month" } },
+      });
   });
   it("presents the requested month only, counting occurrences before the preview limit", async () => {
     const shown = await list({

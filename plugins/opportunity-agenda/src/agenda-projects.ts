@@ -1,3 +1,4 @@
+import { SdkError } from "@brains/sdk/services";
 import { sha256Hex } from "@brains/utils/hash";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import {
@@ -118,7 +119,14 @@ export async function agendaScope(
     if (page.length < 100) break;
   }
   if (project === undefined) return { choices };
-  if (!choices.some((c) => c.value === project)) return unavailable();
+  if (!choices.some((c) => c.value === project))
+    throw new SdkError("invalid_input", {
+      publicMessage: `No active project has the exact name "${project}". ${
+        choices.length
+          ? `Choose one of: ${choices.map((c) => c.value).join("; ")}.`
+          : "There are none."
+      }`,
+    });
   const members = new Set<string>();
   let total: number | undefined;
   do {

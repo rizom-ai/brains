@@ -349,7 +349,10 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     });
     expect(await askBeside("trusted")).toBeNull();
     expect(await askBeside("trusted", "trusted")).toBeNull();
-    expect((await filteredAgenda("unknown")).ok).toBe(false);
+    const unknown = await filteredAgenda("unknown");
+    expect(unknown.ok).toBe(false);
+    // Whoever asked for a name there is none of is told which there are.
+    expect(await unknown.text()).toContain("Tender");
     expect((await filteredAgenda("")).ok).toBe(false);
     expect(
       (await filteredAgenda("Tender", "list", "&opportunity=offer")).ok,

@@ -293,14 +293,18 @@ export class StudioWorkspaceRegistry {
     id: string,
     level: UserPermissionLevel,
     query: unknown,
-  ): (StudioWorkspaceReading & { label: string }) | undefined {
+  ): (StudioWorkspaceReading & { label: string; presents?: true }) | undefined {
     const workspace = this.workspaces.get(id);
     if (!workspace?.ask) return undefined;
     const floors = [workspace.permission, workspace.ask.permission];
     return floors.every(
       (floor) => permissionRank[level] >= permissionRank[floor],
     )
-      ? { label: workspace.label, ...workspace.ask.reading(query) }
+      ? {
+          label: workspace.label,
+          ...workspace.ask.reading(query),
+          ...(workspace.ask.presentTool && { presents: true as const }),
+        }
       : undefined;
   }
 
