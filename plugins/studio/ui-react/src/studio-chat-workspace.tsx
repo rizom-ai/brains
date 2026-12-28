@@ -246,7 +246,7 @@ export function StudioChatWorkspace(
   const api = useStudioApi();
   const roomsQuery = useQuery({
     queryKey: ["studio", "rooms", principal],
-    queryFn: () => readRooms(api),
+    queryFn: () => readRooms(api.rooms),
     gcTime: 0,
     // Until a room is ready it is asked for sooner; people come and go.
     refetchInterval: ({ state }) =>
@@ -737,7 +737,8 @@ export function StudioChatWorkspace(
                   teams={teams}
                   brainName={brainName}
                   open={async (input) => {
-                    const { roomId, unreached } = await api.openRoom(input);
+                    const { roomId, unreached } =
+                      await api.rooms.openRoom(input);
                     // Listed first, or the page would say it is not theirs.
                     await roomsQuery.refetch();
                     showRoom(roomId);
@@ -760,7 +761,7 @@ export function StudioChatWorkspace(
                   )}
                   onAnswer={async (people) => {
                     const { roomId } = invitation;
-                    await api.answerRoomInvitation({ roomId, people });
+                    await api.rooms.answerRoomInvitation({ roomId, people });
                     await roomsQuery.refetch();
                     if (you.some(({ id }) => people.includes(id)))
                       showRoom(roomId);
