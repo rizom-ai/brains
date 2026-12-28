@@ -9,6 +9,11 @@ import type {
 } from "./schemas";
 
 import type { ToolOrder } from "./turn-meter";
+import {
+  isComingWeekday,
+  mismatchedWeekdays,
+  type Weekday,
+} from "./weekday-dates";
 
 const recordSchema = z.record(z.string(), z.unknown());
 
@@ -59,6 +64,7 @@ export function evaluateCriteria(
     ...evaluateResponseContains(criteria, response.text),
     ...evaluateResponseContainsAny(criteria, response.text),
     ...evaluateResponseNotContains(criteria, response.text),
+    ...evaluateResponseWeekdays(criteria, response.text, now),
   ];
 }
 
@@ -242,11 +248,11 @@ function evaluateExpectedTools(
       );
     }
 
-    if (expected.argsNotBeforeToday) {
+    if (expected.argsWeekday) {
       results.push(
-        ...evaluateArgsNotBeforeToday(
+        ...evaluateArgsWeekday(
           expected.toolName,
-          expected.argsNotBeforeToday,
+          expected.argsWeekday,
           matchingCalls,
           now.toISOString().slice(0, 10),
         ),
@@ -591,31 +597,24 @@ function evaluateArgsAbsent(
   return results;
 }
 
-function evaluateArgsNotBeforeToday(
+function evaluateArgsWeekday(
   toolName: string,
-  paths: string[],
+  weekdays: Record<string, Weekday>,
   matchingCalls: ToolCallRecord[],
   today: string,
 ): CriteriaEvaluationResult[] {
-  return paths.flatMap((key) => {
+  return Object.entries(weekdays).flatMap(([key, weekday]) => {
     const values = matchingCalls.map(
       (toolCall) => toolCall.args && resolveDottedPath(toolCall.args, key),
     );
-    // ISO dates compare as strings; anything else is not a date at all.
-    const passed = values.every(
-      (value) =>
-        typeof value === "string" &&
-        /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-        value >= today,
-    );
-    return passed
+    return values.every((value) => isComingWeekday(value, weekday, today))
       ? []
       : [
           {
-            criterion: "toolArgsNotBeforeToday",
-            expected: `${toolName}.${key} on or after ${today}`,
+            criterion: "toolArgsWeekday",
+            expected: `${toolName}.${key} on the coming ${weekday}`,
             actual: `${JSON.stringify(values)} (across ${matchingCalls.length} calls)`,
-            message: `${toolName}.${key} is not a date on or after today (${today})`,
+            message: `${toolName}.${key} is not the coming ${weekday} (today is ${today})`,
             passed: false,
           },
         ];
@@ -767,6 +766,21 @@ function evaluateResponseNotContains(
   }
 
   return results;
+}
+
+function evaluateResponseWeekdays(
+  criteria: SuccessCriteria,
+  responseText: string,
+  now: Date,
+): CriteriaEvaluationResult[] {
+  if (!criteria.responseWeekdaysMatchDates) return [];
+  return mismatchedWeekdays(responseText, now).map(({ said, falls }) => ({
+    criterion: "responseWeekdaysMatchDates",
+    expected: "Each weekday beside its own date",
+    actual: `"${said}" is a ${falls}`,
+    message: `Response puts a weekday beside another day's date: "${said}" is a ${falls}`,
+    passed: false,
+  }));
 }
 
 function evaluateExpectedSources(

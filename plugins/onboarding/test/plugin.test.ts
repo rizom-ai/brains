@@ -2,11 +2,16 @@ import { createTempDataDir } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createPlaybooksPackage, parsePlaybookBody } from "@brains/playbooks";
+import {
+  createPlaybooksPackage,
+  guideFingerprint,
+  parsePlaybookBody,
+} from "@brains/playbooks";
 import { instantiatePluginPackageDefinition } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { SYSTEM_CHANNELS } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
+import shippedGuides from "../content/shipped-guides.json";
 import onboardingPackage from "../src";
 import { onboardingPlugin } from "./onboarding-plugin";
 
@@ -184,6 +189,51 @@ describe("onboarding", () => {
 
     expect(setup?.content).toBe(existingContent);
     expect(setup?.metadata).toMatchObject({ title: "Custom Onboarding" });
+  });
+
+  it("brings an earlier onboarding nobody edited up to date", async () => {
+    const harness = await installHarness();
+    const earlier = await readFile(
+      join(import.meta.dir, "fixtures", "onboarding-earlier.txt"),
+      "utf8",
+    );
+    harness.addEntities([
+      {
+        id: "onboarding",
+        entityType: "playbook",
+        content: earlier,
+        metadata: {
+          title: "Welcome to your brain",
+          status: "active",
+          audience: "admin",
+          completionMode: "agent-confirmed",
+        },
+      },
+    ]);
+    await harness.installPlugin(onboardingPlugin({ enabled: true }));
+    await settleStartupContent(harness);
+
+    const setup = await harness.getEntityService().getEntity({
+      entityType: "playbook",
+      id: "onboarding",
+      visibilityScope: "restricted",
+      source: true,
+    });
+    expect(guideFingerprint(setup?.content ?? "")).toBe(
+      shippedGuides.onboarding.at(-1),
+    );
+  });
+
+  it("records the current onboarding among its shipped versions", async () => {
+    const bundled = await readFile(
+      join(import.meta.dir, "..", "content", "playbook", "onboarding.md"),
+      "utf8",
+    );
+    // Changed the guide? Add this fingerprint to content/shipped-guides.json,
+    // and leave the earlier ones: they are what brains still have.
+    expect(shippedGuides.onboarding.at(-1)).toBe(
+      guideFingerprint(bundled) ?? "unreadable",
+    );
   });
 
   it("registers the first web-chat onboarding starter", async () => {

@@ -15,6 +15,7 @@ import {
   serviceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { isNotFoundError } from "@brains/utils/predicates";
+import shippedGuides from "../content/shipped-guides.json";
 
 const onboardingConfigSchema: z.ZodObject<
   { enabled: z.ZodDefault<z.ZodBoolean> },
@@ -64,11 +65,12 @@ const onboardingPackage: ServicePackageDefinition<
       const { messaging } = context;
       const runtime = serviceRuntime(context);
 
-      // Import the owner's guide first. The seed never overwrites a stored guide.
+      // Import the owner's guide first. The seed never overwrites one they wrote.
       runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
         const seeded = await messaging.request(playbookSeedContract, {
           id: starter.playbookId,
           markdown: await readBundledPlaybook("onboarding.md"),
+          shipped: shippedGuides.onboarding,
         });
         if (seeded.status !== "answered") {
           throw new Error(

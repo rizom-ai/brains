@@ -2476,6 +2476,61 @@ describe("native Studio Chat workspace", () => {
     ).not.toBeNull();
   });
 
+  it("can review a refused prompt and its files after sending another message and changing conversations", async () => {
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, {
+      text: "Earlier",
+      uploads: [
+        {
+          id: "file",
+          ref: { kind: "upload", id: "file" },
+          filename: "earlier.txt",
+          mediaType: "text/plain",
+          sizeBytes: 8,
+          createdAt: "2026-09-05T12:00:00Z",
+          url: "/api/chat/uploads/file",
+          downloadUrl: "/api/chat/uploads/file?download=true",
+        },
+      ],
+    });
+    const original = store.read(key);
+    const previous = chatFetch;
+    const posts: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) !== "/api/chat" || init?.method !== "POST")
+        return previous(input, init);
+      posts.push(String(init.body));
+      if (posts.length === 1) {
+        store.update(key, { text: "Later" });
+        return new Response("Unavailable", { status: 503 });
+      }
+      return new Response('data: {"type":"finish"}\n\n', {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    };
+    const review = (): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll("button")].find(
+        (el) => el.textContent === "Review retry in composer",
+      );
+    await mountChat(store);
+    click(document.querySelector('[aria-label="Send message"]'), "Send");
+    await settle();
+    expect(store.read(key)).toEqual({ text: "Later", uploads: [] });
+    expect(review()?.disabled).toBe(true);
+    click(document.querySelector('[aria-label="Send message"]'), "Send");
+    await settle();
+    expect(posts[1]).toContain("Later");
+    expect(posts[1]).not.toContain("data-upload");
+    await mountChat(store, "conversation-2");
+    expect(review()).toBeUndefined();
+    await mountChat(store);
+    click(review(), "Review earlier request");
+    await settle();
+    expect(store.read(key)).toEqual(original);
+    expect(posts).toHaveLength(2);
+  });
+
   for (const sessionId of ["conversation-1", null]) {
     it(`keeps a rejected send in ${sessionId ?? "a new conversation"} for correction or retry`, async () => {
       const store = new StudioChatDraftStore(),

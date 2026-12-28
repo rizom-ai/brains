@@ -319,6 +319,8 @@ export interface IConversationService {
 
   /** Internal retention check for stored attachment cards and links. */
   mentionsArtifact?(id: string): Promise<boolean>;
+  /** Exclude new messages until release; null if referenced or not protected. */
+  reserveUnusedArtifact?(id: string): Promise<(() => void) | null>;
 
   // Search operations
   searchConversations(

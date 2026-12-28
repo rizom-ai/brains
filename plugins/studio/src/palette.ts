@@ -3,7 +3,10 @@ import { entityTypeLabels, type EntityDisplayLabel } from "./config";
 import type { StudioPalette, StudioPaletteItem } from "./palette-contract";
 import type { StudioContext } from "./studio-context";
 import type { StudioRequestAccess } from "./editor-contracts";
-import { ownView } from "./group-notes";
+import { entityDisplayTitle } from "./entity-display-title";
+import { ownView, readWorkEntity } from "./group-notes";
+import { getTypeCapabilities } from "./editor-access";
+import type { RecentLocations } from "./palette-contract";
 import { studioEntityPath, studioWorkspacePath } from "./studio-paths";
 import type { StudioPaletteWorkspaceAction } from "@brains/sdk/internal/service-runtime";
 
@@ -123,10 +126,31 @@ export async function paletteEntries(input: {
   context: StudioContext;
   routePath: string;
   query: string;
+  recent?: RecentLocations;
   related?: boolean;
   access: StudioRequestAccess;
   entityDisplay: Partial<Record<string, EntityDisplayLabel>> | undefined;
 }): Promise<StudioPaletteItem[]> {
+  if (input.recent) {
+    const { context, access } = input;
+    const matches = await Promise.all(
+      input.recent.map(async ({ entityType, id }) => {
+        if (!(await getTypeCapabilities(context, entityType, access)))
+          return null;
+        const work = await readWorkEntity(context, access, { entityType, id });
+        return (
+          work && {
+            id: `${entityType}:${id}`,
+            title: entityDisplayTitle(context, work.entity) ?? id,
+            sub: entityTypeLabels(entityType, input.entityDisplay?.[entityType])
+              .label,
+            href: studioEntityPath(input.routePath, entityType, id),
+          }
+        );
+      }),
+    );
+    return matches.filter((item) => item !== null);
+  }
   const query = input.query.trim();
   if (query.length < MIN_SEARCH) return [];
   const results = await input.context.entityService.search({

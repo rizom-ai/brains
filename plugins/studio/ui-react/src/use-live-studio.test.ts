@@ -54,6 +54,34 @@ describe("a change in the brain", () => {
     ]);
   });
 
+  test("note news retires the reusable layout without refreshing under an editor", async () => {
+    const client = new QueryClient();
+    const queryKey = studioKeys.schema("note");
+    let reads = 0;
+    const observer = new QueryObserver(client, {
+      queryKey,
+      staleTime: Infinity,
+      queryFn: async (): Promise<number> => ++reads,
+    });
+    const stop = observer.subscribe(() => {});
+    try {
+      await observer.refetch();
+      await readAgain(
+        client,
+        {
+          changes: [{ entityType: "note", entityId: "edited" }],
+          missed: false,
+        },
+        pages,
+      );
+      expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+      expect(reads).toBe(1);
+    } finally {
+      stop();
+      client.clear();
+    }
+  });
+
   test("an action and its notification read once, without swallowing a later edit", async () => {
     const { client } = shown();
     let reads = 0;

@@ -1418,8 +1418,8 @@ describe("the agent's Board tools", () => {
     if (!("needsConfirmation" in ask)) throw new Error("Expected one review");
     expect(ask.preview).toBe(
       [
-        "1. Pick the route — To do → Doing; owner: unassigned (unchanged); due: none → 2027-01-12",
-        "2. Print the maps — Blocked → Doing; owner: unassigned (unchanged); due: none → 2027-01-12",
+        "1. Pick the route — To do → Doing; owner: unassigned (unchanged); due: none → Tuesday 2027-01-12",
+        "2. Print the maps — Blocked → Doing; owner: unassigned (unchanged); due: none → Tuesday 2027-01-12",
       ].join("\n"),
     );
     expect(await act.handler(ask.args, alexInMatrix)).toMatchObject({
@@ -1566,7 +1566,7 @@ describe("the agent's Board tools", () => {
     const ask = await agent.handler(input, admin);
     if (!("needsConfirmation" in ask)) throw new Error("Shared without review");
     expect(JSON.stringify(ask)).toContain("Wider audience: shared");
-    expect(JSON.stringify(ask)).toContain("due 2027-01-07");
+    expect(JSON.stringify(ask)).toContain("due Thursday 2027-01-07");
     expect(JSON.stringify(ask)).toContain("Private funder");
     expect(await list.handler({}, admin)).toMatchObject({
       data: { cards: [] },

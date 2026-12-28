@@ -71,3 +71,13 @@ export function formatShortDate(iso: string): string {
   if (Number.isNaN(d.getTime())) return iso;
   return `${d.getUTCDate()} ${SHORT_MONTHS[d.getUTCMonth()]}`;
 }
+
+/**
+ * A day as "Friday 2027-01-01", for a person to check: a date that was meant
+ * for another weekday shows. Text that is no date is returned as written.
+ */
+export function dateWithWeekday(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })} ${iso}`;
+}
