@@ -638,7 +638,7 @@ describe("seeding a bundled playbook", () => {
         id: "bundled-guide",
         markdown: bundled,
       }),
-    ).toEqual({ status: "answered", data: { created: true } });
+    ).toEqual({ status: "answered", data: { created: true, updated: false } });
     const stored = await harness.getEntityService().getEntity({
       entityType: "playbook",
       id: "bundled-guide",
@@ -670,7 +670,7 @@ describe("seeding a bundled playbook", () => {
         id: "bundled-guide",
         markdown: bundled,
       }),
-    ).toEqual({ status: "answered", data: { created: false } });
+    ).toEqual({ status: "answered", data: { created: false, updated: false } });
     const stored = await harness.getEntityService().getEntity({
       entityType: "playbook",
       id: "bundled-guide",
