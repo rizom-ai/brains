@@ -78,6 +78,8 @@ interface ReviewDefinition {
   listTool: string;
   record: RecordRef["entityType"];
   progressExample: string;
+  /** What its guide asks of an answer after the review, when it is unread. */
+  followUp?: string;
 }
 
 const MAX_RECORDS = 12;

@@ -75,6 +75,8 @@ const reviews = [
     markdown: boardReview,
     progressExample:
       "Not yet. We still need to check what's blocked and decide what to tackle first.",
+    followUp:
+      "Name the task and its owner in any advice, as in “Sam asks the host for a start time”.",
     intent:
       "assess whether the team will deliver on commitments and what is at risk",
   },

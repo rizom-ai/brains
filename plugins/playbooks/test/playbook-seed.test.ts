@@ -306,6 +306,11 @@ describe("operational reviews", () => {
       const handoff = await context("admin");
       expect(handoff[0]).toContain(playbookId);
       expect(handoff[0]).not.toContain("Resolve the dependency");
+      // The guide's own text is out of sight once the review is finished: what
+      // it asks of a follow-up has to be said here.
+      expect(handoff[0]?.includes("Name the task and its owner")).toBe(
+        playbookId === "board-review",
+      );
       expect(await context("trusted")).toEqual([]);
       expect(await context("admin", "unrelated")).toEqual([]);
       expect(await context("admin", conversationId, "confirmation")).toEqual(
