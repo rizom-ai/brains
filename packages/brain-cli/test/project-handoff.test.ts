@@ -1,6 +1,11 @@
 import { z } from "@brains/utils/zod";
 import { studioPageContextContract } from "@brains/contracts";
 import { expect, it } from "bun:test";
+import { MockLanguageModelV3 } from "ai/test";
+import {
+  MockLoadAIService,
+  MockLoadTracker,
+} from "./helpers/mocked-ai-load-services";
 import { authServiceOf } from "@brains/auth-service";
 import { createTestDirectory } from "@brains/test-utils";
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
@@ -14,20 +19,72 @@ import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
 
 it("keeps exact project membership across signed-in Studio, the Board and Memory", async () => {
   const directory = await createTestDirectory();
-  const app = createFullPresetApp(
-    directory.dir,
-    fullPresetYaml +
-      `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity, calendar]\n`,
-    (config) => ({
-      ...config,
-      shellConfig: {
-        ...config.shellConfig,
-        encryptionKey: crypto.randomUUID(),
-      },
-    }),
-  );
+  // Only the language model is scripted: the Chat route, session, agent,
+  // caller resolution, tool registration and evidence reads are real.
+  let requested: Record<string, string> = {};
+  let result: string;
+  let question: string;
+  let call = 0;
+  type Reply = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
+  const model = new MockLanguageModelV3({
+    doGenerate: async ({ prompt }): Promise<Reply> => {
+      const turn = prompt.slice(prompt.map((p) => p.role).lastIndexOf("user"));
+      const tools = turn.filter((p) => p.role === "tool");
+      const usage = {
+        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+        outputTokens: { total: 1, text: 1, reasoning: 0 },
+      };
+      if (tools.length) {
+        result = JSON.stringify(tools);
+        return {
+          content: [{ type: "text", text: "Review complete." }],
+          finishReason: { unified: "stop", raw: "stop" },
+          usage,
+          warnings: [],
+        };
+      }
+      question = JSON.stringify(turn);
+      return {
+        content: [
+          {
+            type: "tool-call",
+            toolCallId: `review-${++call}`,
+            toolName: "studio_project-review",
+            input: JSON.stringify(requested),
+          },
+        ],
+        finishReason: { unified: "tool-calls", raw: "tool-calls" },
+        usage,
+        warnings: [],
+      };
+    },
+  });
+  const brain = (withModel: boolean): ReturnType<typeof createFullPresetApp> =>
+    createFullPresetApp(
+      directory.dir,
+      fullPresetYaml +
+        `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity, calendar]\n`,
+      (config) => ({
+        ...config,
+        shellConfig: {
+          ...config.shellConfig,
+          encryptionKey: crypto.randomUUID(),
+          // This test reads exact membership, not a remote vector index.
+          embedding: { enabled: false },
+        },
+      }),
+      withModel
+        ? {
+            aiService: new MockLoadAIService(new MockLoadTracker(), {
+              delayMs: 0,
+              model,
+            }),
+          }
+        : undefined,
+    );
+  await brain(false).migrate();
+  const app = brain(true);
   try {
-    await app.migrate();
     await app.initialize(
       { mode: "startup-check" },
       { migrationsCompleted: true },
@@ -59,7 +116,10 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       method = body ? "POST" : "GET",
       actor = users.get(cookie === admin ? "admin" : "trusted") ?? "",
     ): Promise<Response> => {
-      const url = new URL("/studio/api/" + path, "https://studio.test");
+      const url = new URL(
+        path.startsWith("/api/chat") ? path : "/studio/api/" + path,
+        "https://studio.test",
+      );
       const route = routes.find(
         (r) => r.fullPath === url.pathname && r.definition.method === method,
       );
@@ -306,6 +366,46 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       });
       expect(JSON.stringify(proposal)).not.toContain("Unverified promise");
       expect(reads).toBe(3);
+      const openedThread = await request(admin, "/api/chat/context-sessions", {
+        version: 1,
+        sourceId: "studio-entry",
+        itemId: `project:${project}`,
+        titleSeed: "Tender",
+      });
+      expect(openedThread.status, await openedThread.clone().text()).toBe(200);
+      const { conversationId } = z
+        .object({ conversationId: z.string() })
+        .parse(await openedThread.json());
+      for (const [mode, text, expected] of [
+        ["summary", "What is happening?", "We aim to submit on time."],
+        ["readiness", "Are we ready for the grant?", "No confirmation yet"],
+        [
+          "draft",
+          "Draft it for review.",
+          "[Needs review: No confirmation yet]",
+        ],
+      ] as const) {
+        requested = {
+          project,
+          mode,
+          ...(mode === "summary" ? {} : { opportunity: "offer" }),
+        };
+        result = "";
+        question = "";
+        const response = await request(admin, "/api/chat", {
+          id: conversationId,
+          messages: [{ role: "user", parts: [{ type: "text", text }] }],
+        });
+        const stream = await response.text();
+        expect(response.status, stream).toBe(200);
+        expect(result, stream.slice(-420)).toContain(expected);
+        expect(question).toContain(project);
+        expect(question).toContain("studio_project-review");
+        expect(stream).toContain("Review complete.");
+        expect(result).not.toContain("Wrong project");
+        expect(result).not.toContain("Unverified promise");
+      }
+      expect(reads).toBe(6);
     } finally {
       shell.generateObject = generate;
     }
