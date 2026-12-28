@@ -26,7 +26,13 @@ export interface CleanupPage {
   }[];
   protected: {
     file: CleanupFile;
-    uses: { entityType: string; id: string; title: string }[];
+    newer?: CleanupFile | undefined;
+    uses: {
+      entityType: string;
+      id: string;
+      title: string;
+      replaceTicket?: string | undefined;
+    }[];
   }[];
   more: boolean;
 }
@@ -37,12 +43,13 @@ const file = z.strictObject({
   format: z.string(),
   pages: z.number().optional(),
 });
+const ticket = z.uuid();
 const entry = z.strictObject({
   entityType: z.string(),
   id: z.string(),
   title: z.string(),
+  replaceTicket: ticket.optional(),
 });
-const ticket = z.uuid();
 export const cleanupPageSchema: z.ZodType<CleanupPage> = z.strictObject({
   copies: z.array(z.strictObject({ ticket, older: file, newer: file })),
   attempts: z.array(
@@ -54,8 +61,19 @@ export const cleanupPageSchema: z.ZodType<CleanupPage> = z.strictObject({
       retryable: z.boolean().optional(),
     }),
   ),
-  protected: z.array(z.strictObject({ file, uses: z.array(entry) })),
+  protected: z.array(
+    z.strictObject({ file, newer: file.optional(), uses: z.array(entry) }),
+  ),
   more: z.boolean(),
+});
+export const cleanupReplaceSchema: z.ZodType<{
+  action: "replace-attachment";
+  ticket: string;
+  confirmed: true;
+}> = z.strictObject({
+  action: z.literal("replace-attachment"),
+  ticket,
+  confirmed: z.literal(true),
 });
 export const cleanupRetrySchema: z.ZodType<
   | { action: "review-retry"; ticket: string }

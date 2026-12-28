@@ -433,6 +433,16 @@ export class StudioApi {
     );
   }
 
+  async replaceCleanupAttachment(ticket: string): Promise<void> {
+    z.strictObject({ status: z.literal("updated") }).parse(
+      await this.sendJson<unknown>(this.path("cleanup"), {
+        action: "replace-attachment",
+        ticket,
+        confirmed: true,
+      }),
+    );
+  }
+
   async removeCleanup(tickets: string[]): Promise<CleanupResult> {
     return cleanupResultSchema.parse(
       await this.sendJson<unknown>(this.path("cleanup"), {
