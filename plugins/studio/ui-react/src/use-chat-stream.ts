@@ -1,3 +1,4 @@
+import { presentedQuery, type PagePresentation } from "./page-presentation";
 import { useCallback, useRef, useState } from "react";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { QueryClient } from "@tanstack/react-query";
@@ -53,6 +54,7 @@ export interface ChatStreamInput {
   navigateToSession: (conversationId?: string, preserveWork?: boolean) => void;
   /** The page the conversation is about, as it stands: every question is about that. */
   viewing?: ChatViewing | undefined;
+  presentation?: PagePresentation | undefined;
 }
 
 export interface ChatStream {
@@ -117,6 +119,19 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     navigateToSession,
     viewing,
   } = input;
+  // The parent re-renders during streaming. Compare the visit, not callback
+  // identity. Leaving and returning to the same filters is a new visit too.
+  const visitKey = input.presentation
+    ? JSON.stringify([
+        sessionId,
+        input.presentation.tool,
+        input.presentation.query,
+      ])
+    : null;
+  const visit = useRef({ key: visitKey });
+  if (visit.current.key !== visitKey) visit.current = { key: visitKey };
+  const pageRef = useRef(input.presentation);
+  pageRef.current = input.presentation;
   const viewingRef = useRef(viewing);
   viewingRef.current = viewing;
   const [pendingMessages, setPendingMessages] = useState<ChatHistoryMessage[]>(
@@ -174,6 +189,10 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       const stored = queryClient.getQueryData<ChatMessagesResponse>(
         studioChatKeys.messages(conversationId),
       );
+      const startedAt = visit.current;
+      const page = pageRef.current;
+      const revision = page?.revision();
+      const results: Array<Parameters<typeof presentedQuery>[1][number]> = [];
       const controller = new AbortController();
       activeStreamRef.current = controller;
       setSending(true);
@@ -216,6 +235,8 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         for await (const event of readChatProtocolEvents(response)) {
           if (activeStreamRef.current !== controller) return accepted;
           if (event.type === "abort") stoppedByServer = true;
+          if (page && event.type === "data-tool-result")
+            results.push(event.data);
           // Capture every job before React coalesces consecutive stream events.
           if (
             event.type === "data-progress" &&
@@ -301,6 +322,15 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
             );
           }
           setStream(null);
+          if (
+            page &&
+            visit.current === startedAt &&
+            mountedRef.current &&
+            revision === page.revision()
+          ) {
+            const query = presentedQuery(page, results);
+            if (query) page.show(query);
+          }
         } catch {
           // The completed response remains visible from the optimistic state;
           // a later session visit can retry the authoritative history read.

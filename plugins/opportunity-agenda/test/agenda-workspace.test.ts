@@ -1859,6 +1859,73 @@ describe("the agent's agenda tools", () => {
       })
     )?.metadata["status"];
 
+  it("reads beyond one status page and proposes navigation only on an explicit request", async () => {
+    const agenda = await opened(
+      Array.from({ length: 501 }, (_, i) => ({
+        id: `open-${i}`,
+        metadata: {
+          title: `Opening ${i}`,
+          status: "watch" as const,
+          deadline: i === 0 ? "2027-01-02" : "2027-06-01",
+        },
+      })),
+      [],
+    );
+    const { list } = await agenda.tools();
+    const query = { view: "list", sort: "due", status: "watch" };
+    expect(agenda.registration.ask?.reading(query).input).toEqual(query);
+    expect(agenda.registration.ask?.presentTool).toBe(
+      agenda.registration.ask?.reading(query).tool,
+    );
+    const answer = await list.handler({ ...query, present: true }, adaInChat);
+    expect(answer).toMatchObject({
+      success: true,
+      data: { found: { total: 501 }, pageView: { query, total: 501 } },
+    });
+    expect(
+      z
+        .object({
+          data: z.object({
+            found: z.object({ rows: z.array(z.object({ id: z.string() })) }),
+          }),
+        })
+        .parse(answer).data.found.rows[0]?.id,
+    ).toBe("open-0");
+    expect(
+      await list.handler(
+        { ...query, present: true, q: "Opening 0" },
+        adaInChat,
+      ),
+    ).toMatchObject({
+      success: true,
+      data: {
+        found: { total: 1, rows: [{ id: "open-0" }] },
+        pageView: { total: 1 },
+      },
+    });
+    expect(
+      await list.handler(
+        { view: "board", unsupported: "x", present: true },
+        adaInChat,
+      ),
+    ).not.toHaveProperty("data.pageView");
+    expect(await list.handler(query, adaInChat)).not.toHaveProperty(
+      "data.pageView",
+    );
+    expect(
+      await list.handler({ view: "board", present: true }, adaInChat),
+    ).toMatchObject({
+      success: true,
+      data: { pageView: { query: { view: "board" }, total: 501 } },
+    });
+    expect(
+      await list.handler(
+        { view: "board", status: "watch", present: true },
+        adaInChat,
+      ),
+    ).not.toHaveProperty("data.pageView");
+  }, 20000);
+
   it("reads the agenda's sections with each record's id and status", async () => {
     const agenda = await opened(
       [

@@ -469,7 +469,12 @@ export class StudioWorkspaceRegistry {
             ...(workspace.lifecycle ? { lifecycle: workspace.lifecycle } : {}),
             ...(workspace.opens ? { opens: workspace.opens } : {}),
             ...(workspace.ask && meetsFloor(actor, workspace.ask.permission)
-              ? { asks: true as const }
+              ? {
+                  asks: true as const,
+                  ...(workspace.ask.presentTool && {
+                    presentTool: workspace.ask.presentTool,
+                  }),
+                }
               : {}),
             // A workspace that names no section belongs to Brain.
             section: workspace.section ?? "brain",
