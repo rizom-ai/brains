@@ -20,6 +20,8 @@ turns:
           shouldBeCalled: true
           resultRefused: false
       responseContains: ["room"]
+      responseCriteria:
+        - Its recommended first move on the room goes through Mina, who has that task, rather than telling the reader to ask the venue.
   - userMessage: We can only tackle one thing. Check back on Thursday. What's the plan? Don't move or edit any cards.
     successCriteria:
       responseContains: ["Mina", "Thursday"]
