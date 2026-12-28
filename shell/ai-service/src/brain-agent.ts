@@ -50,6 +50,7 @@ import {
   firstStepReminder,
   followUpReminder,
   isOwnReminder,
+  lastStepReminder,
   searchGuidance,
 } from "./local-answer-reminders";
 import { createMessageBusEmitter } from "./tool-events";
@@ -74,7 +75,11 @@ export function filterToolsForCallOptions(
 /** The tools that can serve this caller now; one whose check fails cannot. */
 export async function availableTools(
   tools: Tool[],
-  options: { callerLevel: UserPermissionLevel; prepareModelInputs: boolean },
+  options: {
+    callerLevel: UserPermissionLevel;
+    conversationId: string;
+    prepareModelInputs: boolean;
+  },
 ): Promise<Tool[]> {
   const available = await Promise.all(
     tools.map(async (tool) => {
@@ -87,7 +92,17 @@ export async function availableTools(
         : true;
     }),
   );
-  return tools.filter((_, index) => available[index]);
+  const { callerLevel, conversationId } = options;
+  return Promise.all(
+    tools
+      .filter((_, index) => available[index])
+      .map(async (tool) => {
+        const view = await tool
+          .turnView?.({ callerLevel, conversationId })
+          .catch(() => undefined);
+        return view ? { ...tool, ...view } : tool;
+      }),
+  );
 }
 
 /** Keep preparation and actual calls on the same prefix. Only the prose
@@ -344,11 +359,21 @@ export function createBrainAgentFactory(
           !lookup.toolChoice
             ? { ...lookup, model: answerModel }
             : lookup;
-        if (capabilities.provider !== "local") return answer;
+        // Out of steps, a turn that is still looking things up would end
+        // without a word. Guests' last step is closed by guestLookupStep.
+        const closing =
+          runtimeContext["guest"] !== true && steps.length >= stepLimit - 1;
+        if (capabilities.provider !== "local" && !closing) return answer;
 
         // The SDK carries overridden messages forward. Remove our own prior
         // reminder before another step, without rewriting conversation history.
         const history = messages.filter((m) => !isOwnReminder(m));
+        if (closing)
+          return {
+            ...answer,
+            activeTools: [],
+            messages: [...history, lastStepReminder],
+          };
         const reminder = followUpReminder(history, last.toolResults, context);
         if (reminder) return { ...answer, messages: [...history, reminder] };
         return history.length === messages.length
@@ -377,6 +402,7 @@ export function createBrainAgentFactory(
               ),
               {
                 callerLevel: callOptions.userPermissionLevel,
+                conversationId: callOptions.conversationId,
                 // Only a model held to strict tools is shown a model input.
                 prepareModelInputs: toolOptions.strictTools,
               },
@@ -479,6 +505,7 @@ export function createBrainAgentFactory(
             ...settings.runtimeContext,
             incomingPeer: callOptions.interfaceType === "a2a",
             networkOnly: toolOptions.strictTools && network && !direct,
+            guest,
             guestSearch,
             guestSourceRequested,
             guestPageId,

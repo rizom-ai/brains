@@ -2,6 +2,8 @@ import { expect, it } from "bun:test";
 import {
   boardPresentation,
   calendarPresentation,
+  timelineEntries,
+  mapEntries,
   selectionPage,
 } from "./library-presentations";
 const states = [
@@ -48,6 +50,25 @@ it("reads large columns independently, never inferring totals from a mixed page"
       rows: [],
     })),
   ).rejects.toThrow("changed");
+});
+it("orders supplied dates and retains missing dates without manufacturing midnight events", () => {
+  const result = timelineEntries([...rows].reverse());
+  expect(result.dated.map((r) => r.id)).toEqual(["a", "b"]);
+  expect(result.undated.map((r) => r.id)).toEqual(["c"]);
+});
+it("keeps named places without coordinates off the map and accepts zero coordinates", () => {
+  const result = mapEntries(
+    rows.map((r, i) => ({
+      ...r,
+      ...(i === 0
+        ? { place: "Pier", latitude: 0, longitude: 0 }
+        : i === 1
+          ? { place: "River" }
+          : {}),
+    })),
+  );
+  expect(result.located.map((r) => r.id)).toEqual(["a"]);
+  expect(result.unlocated.map((r) => r.id)).toEqual(["b", "c"]);
 });
 it("pages long columns independently", () => {
   const many = Array.from({ length: 120 }, (_, n) => ({

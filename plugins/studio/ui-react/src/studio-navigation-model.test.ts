@@ -4,6 +4,7 @@ import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import {
   deriveNavigationModel,
   libraryShelves,
+  menuWorkspace,
   sectionHasList,
 } from "./studio-navigation-model";
 import { studioTypeHierarchy } from "../../src/config";
@@ -82,6 +83,36 @@ describe("deriveNavigationModel", () => {
 
     expect(listed).toContain("fixture:settings");
     expect(listed).not.toContain("matrix-server:matrix");
+  });
+
+  it("lists a kind only on the page that is its list, for whoever has that page", () => {
+    const board: StudioWorkspaceInfo = {
+      ...workspace("tasks:board", "library"),
+      opens: {
+        entityType: "task",
+        queryKey: "card",
+        list: { view: "list" },
+      },
+    };
+    const types = [type("post"), type("task")];
+    const listed = (workspaces: StudioWorkspaceInfo[]): string[] =>
+      deriveNavigationModel({
+        types,
+        workspaces,
+        active: null,
+      }).libraryTypes.map((info) => info.entityType);
+    expect(listed([board])).toEqual(["post"]);
+    expect(listed([])).toEqual(["post", "task"]);
+  });
+
+  it("stays on Projects while a project's own Board or Calendar shows", () => {
+    expect(menuWorkspace("tasks:board", { projectScope: "harbor" })).toBe(
+      "studio:projects",
+    );
+    expect(menuWorkspace("tasks:board", { project: "Harbor" })).toBe(
+      "tasks:board",
+    );
+    expect(menuWorkspace(null, {})).toBeNull();
   });
 
   it("lists a contained type only inside its container", () => {
@@ -231,6 +262,23 @@ describe("deriveNavigationModel", () => {
     expect(shelves.more).toEqual([]);
   });
 
+  it("puts the Library's pages with the content they belong to", () => {
+    const model = deriveNavigationModel({
+      types: [type("note"), type("topic")],
+      active: null,
+      workspaces: [
+        workspace("studio:shared", "library"),
+        workspace("conversation-memory:memory", "library"),
+        workspace("linkedin-import:linkedin", "library"),
+      ],
+    });
+    const shelves = libraryShelves(model);
+    const ids = (list: StudioWorkspaceInfo[]): string[] =>
+      list.map(({ id }) => id);
+    expect(ids(shelves.sharedPages)).toEqual(["studio:shared"]);
+    expect(ids(shelves.contentPages)).toEqual(["linkedin-import:linkedin"]);
+    expect(ids(shelves.insightPages)).toEqual(["conversation-memory:memory"]);
+  });
   it("places each workspace in the section it names", () => {
     const model = deriveNavigationModel({
       types: [type("post")],

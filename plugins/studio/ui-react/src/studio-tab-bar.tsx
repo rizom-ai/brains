@@ -234,8 +234,7 @@ export function StudioTabBar(props: {
                 sheet?.area === "brain" ||
                 label === "Insights" ||
                 label === "Collections" ||
-                label === "More types" ||
-                label === "Library tools";
+                label === "More types";
               if (
                 label &&
                 category &&

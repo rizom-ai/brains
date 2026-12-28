@@ -1,5 +1,352 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/document@0.2.0-alpha.1274
+  - @brains/operation-context@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+  - @brains/conversation-service@0.2.0-alpha.1274
+  - @brains/entity-service@0.2.0-alpha.1274
+  - @brains/identity-service@0.2.0-alpha.1274
+  - @brains/mcp-service@0.2.0-alpha.1274
+  - @brains/messaging-service@0.2.0-alpha.1274
+  - @brains/templates@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- Updated dependencies [[`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741)]:
+  - @brains/contracts@0.2.0-alpha.1273
+  - @brains/document@0.2.0-alpha.1273
+  - @brains/operation-context@0.2.0-alpha.1273
+  - @brains/conversation-service@0.2.0-alpha.1273
+  - @brains/entity-service@0.2.0-alpha.1273
+  - @brains/identity-service@0.2.0-alpha.1273
+  - @brains/mcp-service@0.2.0-alpha.1273
+  - @brains/messaging-service@0.2.0-alpha.1273
+  - @brains/templates@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies [[`3238f9e`](https://github.com/rizom-ai/brains/commit/3238f9ea8195218d8c68476f7a409e9edd0ae918)]:
+  - @brains/entity-service@0.2.0-alpha.1272
+  - @brains/conversation-service@0.2.0-alpha.1272
+  - @brains/document@0.2.0-alpha.1272
+  - @brains/identity-service@0.2.0-alpha.1272
+  - @brains/contracts@0.2.0-alpha.1272
+  - @brains/operation-context@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+  - @brains/mcp-service@0.2.0-alpha.1272
+  - @brains/messaging-service@0.2.0-alpha.1272
+  - @brains/templates@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2064](https://github.com/rizom-ai/brains/pull/2064) [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you name a weekday, the brain now uses the right date. In the last week of December it often took "Thursday" for January 1, a Friday, and could save that as a task's deadline.
+
+  When you approve a new deadline for a task, the weekday is shown with the date, so a wrong day is easy to spot.
+
+- Updated dependencies [[`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a), [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/contracts@0.2.0-alpha.1271
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/document@0.2.0-alpha.1271
+  - @brains/operation-context@0.2.0-alpha.1271
+  - @brains/conversation-service@0.2.0-alpha.1271
+  - @brains/entity-service@0.2.0-alpha.1271
+  - @brains/identity-service@0.2.0-alpha.1271
+  - @brains/mcp-service@0.2.0-alpha.1271
+  - @brains/messaging-service@0.2.0-alpha.1271
+  - @brains/templates@0.2.0-alpha.1271
+
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- Updated dependencies [[`4f6d4ca`](https://github.com/rizom-ai/brains/commit/4f6d4ca25808d292818f755a64e71070fd103755)]:
+  - @brains/entity-service@0.2.0-alpha.1270
+  - @brains/document@0.2.0-alpha.1270
+  - @brains/identity-service@0.2.0-alpha.1270
+  - @brains/contracts@0.2.0-alpha.1270
+  - @brains/operation-context@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+  - @brains/conversation-service@0.2.0-alpha.1270
+  - @brains/mcp-service@0.2.0-alpha.1270
+  - @brains/messaging-service@0.2.0-alpha.1270
+  - @brains/templates@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- Updated dependencies [[`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20)]:
+  - @brains/contracts@0.2.0-alpha.1269
+  - @brains/document@0.2.0-alpha.1269
+  - @brains/operation-context@0.2.0-alpha.1269
+  - @brains/conversation-service@0.2.0-alpha.1269
+  - @brains/entity-service@0.2.0-alpha.1269
+  - @brains/identity-service@0.2.0-alpha.1269
+  - @brains/mcp-service@0.2.0-alpha.1269
+  - @brains/messaging-service@0.2.0-alpha.1269
+  - @brains/templates@0.2.0-alpha.1269
+  - @brains/utils@0.2.0-alpha.1269
+
+## 0.2.0-alpha.1268
+
+### Patch Changes
+
+- Updated dependencies [[`1930b86`](https://github.com/rizom-ai/brains/commit/1930b868b0775ad18ef17321408e0c6e026b34d0)]:
+  - @brains/contracts@0.2.0-alpha.1268
+  - @brains/entity-service@0.2.0-alpha.1268
+  - @brains/document@0.2.0-alpha.1268
+  - @brains/operation-context@0.2.0-alpha.1268
+  - @brains/conversation-service@0.2.0-alpha.1268
+  - @brains/identity-service@0.2.0-alpha.1268
+  - @brains/mcp-service@0.2.0-alpha.1268
+  - @brains/messaging-service@0.2.0-alpha.1268
+  - @brains/templates@0.2.0-alpha.1268
+  - @brains/utils@0.2.0-alpha.1268
+
+## 0.2.0-alpha.1267
+
+### Patch Changes
+
+- Updated dependencies [[`8c5c688`](https://github.com/rizom-ai/brains/commit/8c5c688a2675fb5bdc134175da030e0e088126f9)]:
+  - @brains/entity-service@0.2.0-alpha.1267
+  - @brains/document@0.2.0-alpha.1267
+  - @brains/identity-service@0.2.0-alpha.1267
+  - @brains/contracts@0.2.0-alpha.1267
+  - @brains/operation-context@0.2.0-alpha.1267
+  - @brains/utils@0.2.0-alpha.1267
+  - @brains/conversation-service@0.2.0-alpha.1267
+  - @brains/mcp-service@0.2.0-alpha.1267
+  - @brains/messaging-service@0.2.0-alpha.1267
+  - @brains/templates@0.2.0-alpha.1267
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- Updated dependencies [[`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226)]:
+  - @brains/contracts@0.2.0-alpha.1266
+  - @brains/utils@0.2.0-alpha.1266
+  - @brains/document@0.2.0-alpha.1266
+  - @brains/operation-context@0.2.0-alpha.1266
+  - @brains/conversation-service@0.2.0-alpha.1266
+  - @brains/entity-service@0.2.0-alpha.1266
+  - @brains/identity-service@0.2.0-alpha.1266
+  - @brains/mcp-service@0.2.0-alpha.1266
+  - @brains/messaging-service@0.2.0-alpha.1266
+  - @brains/templates@0.2.0-alpha.1266
+
+## 0.2.0-alpha.1265
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1265
+  - @brains/document@0.2.0-alpha.1265
+  - @brains/operation-context@0.2.0-alpha.1265
+  - @brains/utils@0.2.0-alpha.1265
+  - @brains/conversation-service@0.2.0-alpha.1265
+  - @brains/entity-service@0.2.0-alpha.1265
+  - @brains/identity-service@0.2.0-alpha.1265
+  - @brains/mcp-service@0.2.0-alpha.1265
+  - @brains/messaging-service@0.2.0-alpha.1265
+  - @brains/templates@0.2.0-alpha.1265
+
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1264
+  - @brains/document@0.2.0-alpha.1264
+  - @brains/operation-context@0.2.0-alpha.1264
+  - @brains/utils@0.2.0-alpha.1264
+  - @brains/conversation-service@0.2.0-alpha.1264
+  - @brains/entity-service@0.2.0-alpha.1264
+  - @brains/identity-service@0.2.0-alpha.1264
+  - @brains/mcp-service@0.2.0-alpha.1264
+  - @brains/messaging-service@0.2.0-alpha.1264
+  - @brains/templates@0.2.0-alpha.1264
+
+## 0.2.0-alpha.1263
+
+### Patch Changes
+
+- Updated dependencies [[`a9d90a1`](https://github.com/rizom-ai/brains/commit/a9d90a165e2febf39c750ad97b3cfa6ed11b0fb6)]:
+  - @brains/entity-service@0.2.0-alpha.1263
+  - @brains/document@0.2.0-alpha.1263
+  - @brains/identity-service@0.2.0-alpha.1263
+  - @brains/contracts@0.2.0-alpha.1263
+  - @brains/operation-context@0.2.0-alpha.1263
+  - @brains/utils@0.2.0-alpha.1263
+  - @brains/conversation-service@0.2.0-alpha.1263
+  - @brains/mcp-service@0.2.0-alpha.1263
+  - @brains/messaging-service@0.2.0-alpha.1263
+  - @brains/templates@0.2.0-alpha.1263
+
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1262
+  - @brains/document@0.2.0-alpha.1262
+  - @brains/operation-context@0.2.0-alpha.1262
+  - @brains/utils@0.2.0-alpha.1262
+  - @brains/conversation-service@0.2.0-alpha.1262
+  - @brains/entity-service@0.2.0-alpha.1262
+  - @brains/identity-service@0.2.0-alpha.1262
+  - @brains/mcp-service@0.2.0-alpha.1262
+  - @brains/messaging-service@0.2.0-alpha.1262
+  - @brains/templates@0.2.0-alpha.1262
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- Updated dependencies [[`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c)]:
+  - @brains/utils@0.2.0-alpha.1261
+  - @brains/contracts@0.2.0-alpha.1261
+  - @brains/document@0.2.0-alpha.1261
+  - @brains/conversation-service@0.2.0-alpha.1261
+  - @brains/entity-service@0.2.0-alpha.1261
+  - @brains/identity-service@0.2.0-alpha.1261
+  - @brains/mcp-service@0.2.0-alpha.1261
+  - @brains/messaging-service@0.2.0-alpha.1261
+  - @brains/templates@0.2.0-alpha.1261
+  - @brains/operation-context@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`6d1b323`](https://github.com/rizom-ai/brains/commit/6d1b323213868460fd4c30ad2a1dfd1bc9e36965) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A chat question that needs many lookups now always gets an answer. The brain used to stop without a word when it ran out of steps; it now keeps the last step for its reply and says what it could not do or check.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`d14bce9`](https://github.com/rizom-ai/brains/commit/d14bce93719f3e032adcbcb28f54f85411e233ae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The assistant can only advance a guide that was already open when you wrote. It used to try now and then right after starting a review, which did nothing and took an extra step.
+
+- [#2042](https://github.com/rizom-ai/brains/pull/2042) [`d04be14`](https://github.com/rizom-ai/brains/commit/d04be145429f9d96330da1282cf27b7fd048efe3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A question sent in Studio while the brain is still starting up no longer disappears. Studio now says the brain is still getting ready and lets you put the question back to send it again.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking to finish a review now gets a recommendation, even when the request also asks what is still blocking. Before a reply is sent, the brain checks that it delivers the review you asked for. If the recommendation is missing, it writes the reply once more from the records it already read, without using any tools. Questions about progress, pauses and requests for a single fact are answered as before.
+- Updated dependencies [[`d14bce9`](https://github.com/rizom-ai/brains/commit/d14bce93719f3e032adcbcb28f54f85411e233ae), [`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8)]:
+  - @brains/mcp-service@0.2.0-alpha.1260
+  - @brains/contracts@0.2.0-alpha.1260
+  - @brains/document@0.2.0-alpha.1260
+  - @brains/operation-context@0.2.0-alpha.1260
+  - @brains/conversation-service@0.2.0-alpha.1260
+  - @brains/entity-service@0.2.0-alpha.1260
+  - @brains/identity-service@0.2.0-alpha.1260
+  - @brains/messaging-service@0.2.0-alpha.1260
+  - @brains/templates@0.2.0-alpha.1260
+  - @brains/utils@0.2.0-alpha.1260
+
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1259
+  - @brains/document@0.2.0-alpha.1259
+  - @brains/operation-context@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+  - @brains/conversation-service@0.2.0-alpha.1259
+  - @brains/entity-service@0.2.0-alpha.1259
+  - @brains/identity-service@0.2.0-alpha.1259
+  - @brains/mcp-service@0.2.0-alpha.1259
+  - @brains/messaging-service@0.2.0-alpha.1259
+  - @brains/templates@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1258
+  - @brains/document@0.2.0-alpha.1258
+  - @brains/operation-context@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+  - @brains/conversation-service@0.2.0-alpha.1258
+  - @brains/entity-service@0.2.0-alpha.1258
+  - @brains/identity-service@0.2.0-alpha.1258
+  - @brains/mcp-service@0.2.0-alpha.1258
+  - @brains/messaging-service@0.2.0-alpha.1258
+  - @brains/templates@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- Updated dependencies [[`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13)]:
+  - @brains/contracts@0.2.0-alpha.1257
+  - @brains/document@0.2.0-alpha.1257
+  - @brains/operation-context@0.2.0-alpha.1257
+  - @brains/conversation-service@0.2.0-alpha.1257
+  - @brains/entity-service@0.2.0-alpha.1257
+  - @brains/identity-service@0.2.0-alpha.1257
+  - @brains/mcp-service@0.2.0-alpha.1257
+  - @brains/messaging-service@0.2.0-alpha.1257
+  - @brains/templates@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1256
+  - @brains/document@0.2.0-alpha.1256
+  - @brains/operation-context@0.2.0-alpha.1256
+  - @brains/utils@0.2.0-alpha.1256
+  - @brains/conversation-service@0.2.0-alpha.1256
+  - @brains/entity-service@0.2.0-alpha.1256
+  - @brains/identity-service@0.2.0-alpha.1256
+  - @brains/mcp-service@0.2.0-alpha.1256
+  - @brains/messaging-service@0.2.0-alpha.1256
+  - @brains/templates@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1255
+  - @brains/document@0.2.0-alpha.1255
+  - @brains/operation-context@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+  - @brains/conversation-service@0.2.0-alpha.1255
+  - @brains/entity-service@0.2.0-alpha.1255
+  - @brains/identity-service@0.2.0-alpha.1255
+  - @brains/mcp-service@0.2.0-alpha.1255
+  - @brains/messaging-service@0.2.0-alpha.1255
+  - @brains/templates@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- Updated dependencies [[`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713)]:
+  - @brains/entity-service@0.2.0-alpha.1254
+  - @brains/document@0.2.0-alpha.1254
+  - @brains/identity-service@0.2.0-alpha.1254
+  - @brains/contracts@0.2.0-alpha.1254
+  - @brains/operation-context@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+  - @brains/conversation-service@0.2.0-alpha.1254
+  - @brains/mcp-service@0.2.0-alpha.1254
+  - @brains/messaging-service@0.2.0-alpha.1254
+  - @brains/templates@0.2.0-alpha.1254
+
 ## 0.2.0-alpha.1253
 
 ### Patch Changes

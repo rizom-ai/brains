@@ -67,7 +67,7 @@ function ShareUpdate({
       set({ status, state });
     settle("sending");
     try {
-      const message = await api.shareAssignment(room.id, owner, {
+      const message = await api.rooms.shareAssignment(room.id, owner, {
         id,
         state,
         text: text.trim(),
@@ -173,7 +173,7 @@ export function RoomAssignment({
       try {
         if (!owner || studioPrincipalId() !== owner)
           throw new Error("Account changed");
-        const result = await api.roomAssignment(
+        const result = await api.rooms.roomAssignment(
           roomId,
           owner,
           action,

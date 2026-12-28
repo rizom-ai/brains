@@ -10,6 +10,25 @@ it("round-trips folder segments and explicit search scope without touching store
   expect(collectionQuery(collectionSearch(query))).toEqual(query);
 });
 
+it("retains project identity across filtering, paging and malformed links without broadening", () => {
+  const projectId = `work-${"1".repeat(64)}`;
+  const search = `?scope=collection&projectId=${projectId}&q=Budget&status=open&offset=25`;
+  const query = collectionQuery(search);
+  expect(query.projectId).toBe(projectId);
+  expect(collectionQuery(collectionSearch(query))).toEqual(query);
+  for (const link of [
+    search + "&sort=bad",
+    search + "&projectId=other",
+    search + "&scope=folder",
+    "?projectId=",
+    `?projectId=${projectId}&prefix=bad`,
+  ]) {
+    const invalid = collectionQuery(link);
+    expect(invalid.projectId).toBe("");
+    expect(collectionSearch(invalid)).toContain("projectId=");
+  }
+});
+
 it("restores normalized collection offsets from links", () => {
   expect(collectionQuery("?offset=25").offset).toBe(25);
   expect(collectionQuery("?offset=74").offset).toBe(50);

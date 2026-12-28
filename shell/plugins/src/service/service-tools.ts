@@ -64,6 +64,7 @@ export function runtimeServiceTool(
   return {
     [toolDefinition]: definition,
     ...(options?.agentRequest && { agentRequest: options.agentRequest }),
+    ...(options?.turnView && { turnView: options.turnView }),
     ...(options?.keepsToPlace && { keepsToPlace: options.keepsToPlace }),
     name,
     description: definition.description,

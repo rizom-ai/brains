@@ -15,6 +15,17 @@ export interface CleanupCopy {
   older: CleanupFile;
   newer: CleanupFile;
 }
+export interface CleanupUses {
+  file: CleanupFile;
+  newer?: CleanupFile | undefined;
+  uses: {
+    entityType: string;
+    id: string;
+    title: string;
+    replaceTicket?: string | undefined;
+  }[];
+  moreTicket?: string | undefined;
+}
 export interface CleanupPage {
   copies: CleanupCopy[];
   attempts: {
@@ -24,10 +35,7 @@ export interface CleanupPage {
     failedAt: number;
     retryable?: boolean | undefined;
   }[];
-  protected: {
-    file: CleanupFile;
-    uses: { entityType: string; id: string; title: string }[];
-  }[];
+  protected: CleanupUses[];
   more: boolean;
 }
 const file = z.strictObject({
@@ -37,12 +45,23 @@ const file = z.strictObject({
   format: z.string(),
   pages: z.number().optional(),
 });
+const ticket = z.uuid();
 const entry = z.strictObject({
   entityType: z.string(),
   id: z.string(),
   title: z.string(),
+  replaceTicket: ticket.optional(),
 });
-const ticket = z.uuid();
+export const cleanupUsesSchema: z.ZodType<CleanupUses> = z.strictObject({
+  file,
+  newer: file.optional(),
+  uses: z.array(entry),
+  moreTicket: ticket.optional(),
+});
+export const cleanupMoreSchema: z.ZodType<{
+  action: "more-uses";
+  ticket: string;
+}> = z.strictObject({ action: z.literal("more-uses"), ticket });
 export const cleanupPageSchema: z.ZodType<CleanupPage> = z.strictObject({
   copies: z.array(z.strictObject({ ticket, older: file, newer: file })),
   attempts: z.array(
@@ -54,8 +73,17 @@ export const cleanupPageSchema: z.ZodType<CleanupPage> = z.strictObject({
       retryable: z.boolean().optional(),
     }),
   ),
-  protected: z.array(z.strictObject({ file, uses: z.array(entry) })),
+  protected: z.array(cleanupUsesSchema),
   more: z.boolean(),
+});
+export const cleanupReplaceSchema: z.ZodType<{
+  action: "replace-attachment";
+  ticket: string;
+  confirmed: true;
+}> = z.strictObject({
+  action: z.literal("replace-attachment"),
+  ticket,
+  confirmed: z.literal(true),
 });
 export const cleanupRetrySchema: z.ZodType<
   | { action: "review-retry"; ticket: string }

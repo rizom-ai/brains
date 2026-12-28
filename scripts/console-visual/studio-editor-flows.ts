@@ -270,6 +270,42 @@ async function verifyWritingTools(
     throw new Error("Undo must take the writing back to what it was");
   await verifyImagePicker(page, capture);
   await verifyLinkPicker(page, capture);
+  // The selection belongs to the editor. The window shortcut must not
+  // replace its link picker with Search after CodeMirror handles the key.
+  await evaluatePage(page, () =>
+    document
+      .querySelector<HTMLElement>('.cm-content[aria-label="Writing"]')
+      ?.focus(),
+  );
+  await pressKey(page, {
+    key: "Home",
+    code: "Home",
+    windowsVirtualKeyCode: 36,
+    modifiers: 2,
+  });
+  await pressKey(page, {
+    key: "ArrowRight",
+    code: "ArrowRight",
+    windowsVirtualKeyCode: 39,
+    modifiers: 8,
+  });
+  await pressKey(page, {
+    key: "k",
+    code: "KeyK",
+    windowsVirtualKeyCode: 75,
+    modifiers: 2,
+  });
+  await waitForSelector(page, '[data-link-picker] input[aria-label="Link to"]');
+  if (
+    !(await evaluatePage(
+      page,
+      () =>
+        document.activeElement?.getAttribute("aria-label") === "Link to" &&
+        !document.querySelector("[data-studio-palette]"),
+    ))
+  )
+    throw new Error("Search took over the link shortcut");
+  await pressKey(page, ESCAPE_KEY);
 }
 
 /**

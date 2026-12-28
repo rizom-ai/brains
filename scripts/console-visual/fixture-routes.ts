@@ -61,7 +61,7 @@ export interface FixtureServerState {
   /** Refine surfaces offer Refine on the fixture collection. */
   refining: boolean;
   /**
-   * Memory surfaces list the Memory page under Home. Every other surface
+   * Memory surfaces list the Memory page under Library. Every other surface
    * shows a brain without it, so the page's arrival moved no other baseline.
    */
   remembering: boolean;
@@ -538,7 +538,15 @@ export function createFixtureRoutes(
           overview,
           administration,
           remembering: state.remembering,
-        }),
+        }).map((w) =>
+          state.showProjects && w["id"] === "action-board:board"
+            ? {
+                ...w,
+                lifecycle: context.board.lifecycle,
+                opens: context.board.opens,
+              }
+            : w,
+        ),
         ...(state.showProjects
           ? [
               {
@@ -578,7 +586,7 @@ export function createFixtureRoutes(
     ["directory-sync:sync", (): Promise<unknown> => context.syncView()],
     [
       "action-board:board",
-      (url): Promise<unknown> => context.board(workspaceQuery(url)),
+      (url): Promise<unknown> => context.board.load(workspaceQuery(url)),
     ],
     [
       "conversation-memory:memory",

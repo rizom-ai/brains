@@ -1,3 +1,4 @@
+import type { PageOrders } from "./page-reference";
 import type {
   AppendAuthAuditEventInput,
   AuthPrincipal,
@@ -95,6 +96,9 @@ export interface EditorRouteOptions {
   changes?: ChangeFeed | undefined;
   push?: (request: Request, principal: AuthPrincipal) => Promise<Response>;
   sharedChat?: SharedChatHandler | undefined;
+  libraryReader?:
+    | { handle(request: Request, owner: AuthPrincipal): Promise<Response> }
+    | undefined;
   assignments?: RoomAssignments | undefined;
   roomPreferences?: RoomPreferences | undefined;
   roomPlan?: RoomPlan | undefined;
@@ -103,6 +107,7 @@ export interface EditorRouteOptions {
   ) => Promise<AuthPrincipal | undefined>;
   getEntityDisplay: () => StudioEntityDisplayMap | undefined;
   workspaceRegistry: StudioWorkspaceRegistry;
+  pageOrders?: PageOrders | undefined;
   getGroupingDefinitions?: () => GroupingDefinitionsSnapshot;
   recordAuditEvent?:
     ((event: AppendAuthAuditEventInput) => Promise<void>) | undefined;

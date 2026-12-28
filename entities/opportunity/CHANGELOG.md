@@ -1,5 +1,206 @@
 # @brains/opportunity
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1274
+  - @brains/opportunity-pipeline@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1273
+  - @brains/opportunity-pipeline@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1272
+  - @brains/opportunity-pipeline@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- Updated dependencies [[`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/sdk@0.2.0-alpha.1271
+  - @brains/opportunity-pipeline@0.2.0-alpha.1271
+
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1270
+  - @brains/opportunity-pipeline@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1269
+  - @brains/opportunity-pipeline@0.2.0-alpha.1269
+  - @brains/utils@0.2.0-alpha.1269
+
+## 0.2.0-alpha.1268
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1268
+  - @brains/opportunity-pipeline@0.2.0-alpha.1268
+  - @brains/utils@0.2.0-alpha.1268
+
+## 0.2.0-alpha.1267
+
+### Patch Changes
+
+- [#2069](https://github.com/rizom-ai/brains/pull/2069) [`8c5c688`](https://github.com/rizom-ai/brains/commit/8c5c688a2675fb5bdc134175da030e0e088126f9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tasks also shows the next step of each opportunity you pursue, under To do, to whoever may read that opportunity; choosing it opens the opportunity. A project started from an opportunity no longer gets that step a second time as a task. Home counts a blocked task once: for whoever has an Inbox it is in the Inbox line, which now says what it holds. An entity type can declare `nextStep` to have its entries' next steps shown in Tasks, and a dashboard widget can name the Inbox source that holds what it counts with `attentionInInbox`.
+
+  The `globalShortcut` setting of a Studio workspace is gone, with the row of buttons on Home and Projects it filled; the menu leads to the same pages.
+
+- Updated dependencies [[`8c5c688`](https://github.com/rizom-ai/brains/commit/8c5c688a2675fb5bdc134175da030e0e088126f9)]:
+  - @brains/opportunity-pipeline@0.2.0-alpha.1267
+  - @brains/sdk@0.2.0-alpha.1267
+  - @brains/utils@0.2.0-alpha.1267
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- Updated dependencies [[`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226)]:
+  - @brains/utils@0.2.0-alpha.1266
+  - @brains/sdk@0.2.0-alpha.1266
+  - @brains/opportunity-pipeline@0.2.0-alpha.1266
+
+## 0.2.0-alpha.1265
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1265
+  - @brains/opportunity-pipeline@0.2.0-alpha.1265
+  - @brains/utils@0.2.0-alpha.1265
+
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1264
+  - @brains/opportunity-pipeline@0.2.0-alpha.1264
+  - @brains/utils@0.2.0-alpha.1264
+
+## 0.2.0-alpha.1263
+
+### Patch Changes
+
+- [#2062](https://github.com/rizom-ai/brains/pull/2062) [`a9d90a1`](https://github.com/rizom-ai/brains/commit/a9d90a165e2febf39c750ad97b3cfa6ed11b0fb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Calendar shows everything that has a day. Next to events you now see when cards and assignments are due, the deadlines and decision days of opportunities, and the targets of milestones, each marked when it is overdue. Choose one to open it on its own page. **Month** and **List** are two ways to see the same days, and you can show everything, only events or only deadlines. A project's Calendar shows the same for that project.
+
+  You see a deadline when you may read its entry, and a card kept for a group shows to that group only. Deadlines never go to calendars outside the brain.
+
+  A month shows whole titles where there is room, and a full day opens in place. The list can go to another month.
+
+  A plugin's type of entry can put its own dates on the Calendar with `dates`.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1263
+  - @brains/opportunity-pipeline@0.2.0-alpha.1263
+  - @brains/utils@0.2.0-alpha.1263
+
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1262
+  - @brains/opportunity-pipeline@0.2.0-alpha.1262
+  - @brains/utils@0.2.0-alpha.1262
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- Updated dependencies [[`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c)]:
+  - @brains/utils@0.2.0-alpha.1261
+  - @brains/sdk@0.2.0-alpha.1261
+  - @brains/opportunity-pipeline@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1260
+  - @brains/opportunity-pipeline@0.2.0-alpha.1260
+  - @brains/utils@0.2.0-alpha.1260
+
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1259
+  - @brains/opportunity-pipeline@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1258
+  - @brains/opportunity-pipeline@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1257
+  - @brains/opportunity-pipeline@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- Updated dependencies [[`890bbc4`](https://github.com/rizom-ai/brains/commit/890bbc4674e11f782c2632c051ac1e432201db68)]:
+  - @brains/opportunity-pipeline@0.2.0-alpha.1256
+  - @brains/sdk@0.2.0-alpha.1256
+  - @brains/utils@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1255
+  - @brains/opportunity-pipeline@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1254
+  - @brains/opportunity-pipeline@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+
 ## 0.2.0-alpha.1253
 
 ### Patch Changes

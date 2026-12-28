@@ -57,9 +57,11 @@ function boardContextFor(context: ServicePluginContext): BoardContext {
       permission,
     }): ReturnType<BoardContext["cardReach"]> => {
       const view = { visibilityScope: permissionToVisibilityScope(permission) };
-      return { view, changes: view, canUpdate: true };
+      return { view, changes: view, canUpdate: true, viewOf: () => view };
     },
     entityService: context.entityService,
+    // This brain holds nothing but tasks.
+    entries: { nextStepOf: () => undefined, titleOf: () => undefined },
     inbox: context.inbox,
     groupings: {
       ensureGroupingsCurrent: () => context.entities.ensureGroupingsCurrent(),
@@ -106,9 +108,11 @@ function boardContextFor(context: ServicePluginContext): BoardContext {
 }
 
 /** Seed action items, then read the production Board workspace. */
-export async function createBoardFixture(
-  now: number,
-): Promise<(query: Record<string, string>) => Promise<unknown>> {
+export async function createBoardFixture(now: number): Promise<{
+  load: (query: Record<string, string>) => Promise<unknown>;
+  lifecycle: unknown;
+  opens: unknown;
+}> {
   const shell = createMockShell();
   const { registered } = recordStudioWorkspaces(shell, {
     host: () => `/studio/workspaces/${BOARD_WORKSPACE_ID}`,
@@ -164,5 +168,9 @@ export async function createBoardFixture(
     visibilityScope: "restricted",
     isAnchor: false,
   };
-  return (query) => workspace.dataProvider(actor, query);
+  return {
+    load: (query) => workspace.dataProvider(actor, query),
+    lifecycle: workspace.lifecycle,
+    opens: workspace.opens,
+  };
 }

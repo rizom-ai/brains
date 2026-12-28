@@ -1,4 +1,4 @@
-import type { OperatorCaller } from "@brains/sdk/services";
+import { SdkError, type OperatorCaller } from "@brains/sdk/services";
 import type { z } from "@brains/utils/zod";
 import type { AgendaContext } from "./agenda-context";
 import {
@@ -10,8 +10,6 @@ import {
   submitAction,
   type AgendaHandlers,
 } from "./agenda-actions";
-import { permissionToVisibilityScope } from "@brains/sdk/internal/service-runtime";
-import { OPPORTUNITY } from "./agenda-schemas";
 import { agendaLoaderOf } from "./agenda-load";
 import { withAgendaProjects } from "./agenda-projects";
 import {
@@ -55,13 +53,6 @@ export async function registerOpportunityAgenda(
         opportunityAgenda.bind(bindingContext, {
           // A record links to its mail, notes and documents, whatever their type.
           listEntityTypes: () => service.getEntityTypes(),
-          loadLibrary: async ({ caller, read }) => {
-            if (!caller)
-              throw new Error("The agenda requires a signed-in member");
-            await read(OPPORTUNITY, {
-              visibilityScope: permissionToVisibilityScope(caller.permission),
-            });
-          },
           load: async ({ caller, query }) =>
             withAgendaProjects(
               context,
@@ -109,22 +100,57 @@ function agendaOf(
 } {
   const now = (): Date => deps.now?.() ?? new Date();
   const service = context.entityService;
-  const load = agendaLoaderOf(service, now);
+  const load = agendaLoaderOf(service, now, context);
   const { move, done, decideBy, reword } = agendaWritesOf(service, now);
 
-  /** The agenda as the agent reads it: its sections, without the triage walk. */
+  /**
+   * The agenda as the agent reads it: its sections, without the triage walk,
+   * and the records of any status found by words or status.
+   */
   const read = async (
     caller: OperatorCaller | null,
     input: z.output<typeof readInput>,
   ): Promise<z.input<typeof readOutput>> => {
-    const data = await load(caller, input);
+    const { present, ...asked } = input;
+    const listOnly = Boolean(input.q ?? input.status ?? input.sort);
+    // Only the list searches, so words, a status or an order mean the list. The
+    // board is asked for by name, so there it says that they do not go together.
+    const view =
+      listOnly && input.view !== "board" ? "list" : (input.view ?? "agenda");
+    if ((listOnly && view === "board") || (present && input.opportunity))
+      throw new SdkError("invalid_input", {
+        publicMessage:
+          "The board takes no q, status or sort: leave them out, or read the list. A record is not opened with present.",
+      });
+    const data = await load(caller, { ...asked, view, offset: 0 });
+    const { shown } = data;
     return {
       today: data.today,
+      ...(data.projectChoices && { projectChoices: data.projectChoices }),
+      ...(present && {
+        pageView: {
+          query: Object.fromEntries(
+            Object.entries({ ...asked, view }).filter(
+              (entry): entry is [string, string] =>
+                typeof entry[1] === "string",
+            ),
+          ),
+          total:
+            shown?.list?.total ??
+            shown?.counts.reduce((a, b) => a + b, 0) ??
+            data.actNow.rows.length +
+              data.next.total +
+              data.decide.total +
+              data.waiting.total,
+        },
+      }),
       actNow: data.actNow,
       next: data.next,
       decide: { total: data.decide.total, rows: data.decide.rows },
       waiting: { total: data.waiting.total, rows: data.waiting.rows },
-      passed: data.passed,
+      ...(shown?.list
+        ? { found: { total: shown.list.total, rows: shown.rows } }
+        : {}),
       ...(data.open?.state === "record" ? { open: data.open.record } : {}),
       themes: data.themes,
     };

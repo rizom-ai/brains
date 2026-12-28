@@ -15,10 +15,13 @@ export const monthStyles: Record<
   | "named"
   | "activeEvent"
   | "mark"
+  | "dayMark"
+  | "dateMark"
   | "time"
   | "title"
   | "more"
   | "pickedDay"
+  | "pickedOutsideDay"
   | "dots"
   | "dot"
   | "pick"
@@ -43,6 +46,10 @@ export const monthStyles: Record<
   grid: {
     display: "grid",
     gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+    // Seven 44px targets plus eight hairlines. Borrow only as much of the
+    // host's gutter as needed, never widening the agenda or other panels.
+    marginInline:
+      "clamp(var(--operator-month-bleed, 0px), (100% - 316px) / 2, 0px)",
     gap: 1,
     overflow: "hidden",
     borderRadius: 8,
@@ -83,7 +90,13 @@ export const monthStyles: Record<
   // The day whose events are listed under the grid.
   pickedDay: {
     backgroundColor: {
-      default: null,
+      default: "var(--console-bg)",
+      "@container month (max-width: 640px)": "var(--console-accent-soft)",
+    },
+  },
+  pickedOutsideDay: {
+    backgroundColor: {
+      default: "var(--console-bg-deep)",
       "@container month (max-width: 640px)": "var(--console-accent-soft)",
     },
   },
@@ -190,16 +203,8 @@ export const monthStyles: Record<
       fontSize: 14,
     },
   },
-  wholeTime: {
-    fontSize: 12,
-    "@container month (max-width: 640px)": { display: "inline" },
-  },
-  wholeTitle: {
-    overflow: "visible",
-    textOverflow: "clip",
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-  },
+  wholeTime: { marginInlineEnd: 4, fontSize: 12 },
+  wholeTitle: { display: "block", overflow: "visible" },
   event: {
     display: "flex",
     alignItems: "baseline",
@@ -266,24 +271,44 @@ export const monthStyles: Record<
     borderRadius: "50%",
     backgroundColor: "currentColor",
   },
+  // In a day's cell it stands before the first of two lines.
+  dayMark: { alignSelf: "start", marginTop: 6 },
+  // A date is a hollow square where an event is a full dot.
+  dateMark: {
+    borderRadius: 1,
+    backgroundColor: "transparent",
+    boxShadow: "inset 0 0 0 1.5px currentColor",
+  },
   time: {
-    flexShrink: 0,
+    marginInlineEnd: 2,
     fontFamily: "var(--console-mono)",
     fontSize: 11,
     color: "var(--console-text-muted)",
-    "@container month (max-width: 640px)": { display: "none" },
   },
+  // Two lines at most in a day's cell.
   title: {
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: 2,
     minWidth: 0,
     overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    overflowWrap: "anywhere",
+    lineHeight: 1.45,
     color: "var(--console-text)",
   },
   more: {
+    minHeight: 24,
     padding: "0 5px",
+    borderWidth: 0,
+    borderRadius: 4,
+    backgroundColor: "transparent",
     fontFamily: "var(--console-ui)",
     fontSize: 11,
-    color: "var(--console-text-muted)",
+    color: {
+      default: "var(--console-text-muted)",
+      ":hover": "var(--console-text)",
+    },
+    cursor: "pointer",
+    outlineOffset: 2,
   },
 });

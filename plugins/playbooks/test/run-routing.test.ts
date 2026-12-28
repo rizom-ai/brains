@@ -254,8 +254,8 @@ describe("a paused review beside another guide", () => {
       const { activeRun } = await test.start("capture");
       const items = await test.context();
       expect(items.map(({ title }) => title).sort()).toEqual([
-        "Board review",
         "Capture — state: Save it",
+        "Task review",
       ]);
       const progress = await test.harness.sendMessage("playbooks:progress", {
         conversationId: chat,
@@ -447,6 +447,27 @@ describe("a repeat review that was abandoned", () => {
       code: "invalid_input",
       error: expect.stringContaining(id),
     });
+  });
+
+  it("takes the review's own name as its last completed run", async () => {
+    const test = await fixture();
+    await test.start("board-review");
+    await test.reply();
+    const first = await test.runOf("board-review");
+    const again = async (): Promise<PlaybookStatusResponse["activeRun"]> =>
+      data(
+        await test.manage({
+          action: "start",
+          playbookId: "board-review",
+          repeatAfter: "board-review",
+        }),
+      ).activeRun;
+    const second = await again();
+    expect(second).toMatchObject({ status: "active" });
+    expect(second?.id).not.toBe(first.id);
+
+    // Sent twice, it continues the repeat rather than starting a third.
+    expect((await again())?.id).toBe(second?.id ?? "");
   });
 });
 

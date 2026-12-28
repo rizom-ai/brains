@@ -105,6 +105,7 @@
 + studio|handler|GET|/studio/api/image-details|exact|true
 + studio|handler|GET|/studio/api/image-library|exact|true
 + studio|handler|GET|/studio/api/images|exact|true
++ studio|handler|GET|/studio/api/library-context|exact|true
 + studio|handler|GET|/studio/api/members|exact|true
 + studio|handler|GET|/studio/api/palette|exact|true
 + studio|handler|GET|/studio/api/published-file|exact|true
@@ -145,6 +146,7 @@
 + studio|handler|POST|/studio/api/entities|exact|true
 + studio|handler|POST|/studio/api/form-file|exact|true
 + studio|handler|POST|/studio/api/form-trial|exact|true
++ studio|handler|POST|/studio/api/library-context|exact|true
 + studio|handler|POST|/studio/api/project-carrier|exact|true
 + studio|handler|POST|/studio/api/push|exact|true
 + studio|handler|POST|/studio/api/record-sharing|exact|true

@@ -1,5 +1,270 @@
 # @brains/playbooks
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1274
+  - @brains/action-items@0.2.0-alpha.1274
+  - @brains/content-formatters@0.2.0-alpha.1274
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/opportunity-pipeline@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- Updated dependencies [[`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741)]:
+  - @brains/contracts@0.2.0-alpha.1273
+  - @brains/sdk@0.2.0-alpha.1273
+  - @brains/action-items@0.2.0-alpha.1273
+  - @brains/content-formatters@0.2.0-alpha.1273
+  - @brains/opportunity-pipeline@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1272
+  - @brains/action-items@0.2.0-alpha.1272
+  - @brains/content-formatters@0.2.0-alpha.1272
+  - @brains/contracts@0.2.0-alpha.1272
+  - @brains/opportunity-pipeline@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2065](https://github.com/rizom-ai/brains/pull/2065) [`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that already has the Inbox, Opportunity or Task review, or the onboarding guide, now gets the improved version when it is updated and starts again. A guide you edited stays as you wrote it, and who may see a guide does not change. If someone is partway through a guide, its update waits for a later start.
+- Updated dependencies [[`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a), [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/contracts@0.2.0-alpha.1271
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/sdk@0.2.0-alpha.1271
+  - @brains/action-items@0.2.0-alpha.1271
+  - @brains/content-formatters@0.2.0-alpha.1271
+  - @brains/opportunity-pipeline@0.2.0-alpha.1271
+
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1270
+  - @brains/action-items@0.2.0-alpha.1270
+  - @brains/content-formatters@0.2.0-alpha.1270
+  - @brains/contracts@0.2.0-alpha.1270
+  - @brains/opportunity-pipeline@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- Updated dependencies [[`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20)]:
+  - @brains/contracts@0.2.0-alpha.1269
+  - @brains/sdk@0.2.0-alpha.1269
+  - @brains/action-items@0.2.0-alpha.1269
+  - @brains/content-formatters@0.2.0-alpha.1269
+  - @brains/opportunity-pipeline@0.2.0-alpha.1269
+  - @brains/utils@0.2.0-alpha.1269
+
+## 0.2.0-alpha.1268
+
+### Patch Changes
+
+- Updated dependencies [[`1930b86`](https://github.com/rizom-ai/brains/commit/1930b868b0775ad18ef17321408e0c6e026b34d0)]:
+  - @brains/contracts@0.2.0-alpha.1268
+  - @brains/sdk@0.2.0-alpha.1268
+  - @brains/action-items@0.2.0-alpha.1268
+  - @brains/content-formatters@0.2.0-alpha.1268
+  - @brains/opportunity-pipeline@0.2.0-alpha.1268
+  - @brains/utils@0.2.0-alpha.1268
+
+## 0.2.0-alpha.1267
+
+### Patch Changes
+
+- Updated dependencies [[`8c5c688`](https://github.com/rizom-ai/brains/commit/8c5c688a2675fb5bdc134175da030e0e088126f9)]:
+  - @brains/action-items@0.2.0-alpha.1267
+  - @brains/opportunity-pipeline@0.2.0-alpha.1267
+  - @brains/sdk@0.2.0-alpha.1267
+  - @brains/content-formatters@0.2.0-alpha.1267
+  - @brains/contracts@0.2.0-alpha.1267
+  - @brains/utils@0.2.0-alpha.1267
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- [#2068](https://github.com/rizom-ai/brains/pull/2068) [`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Board is now called Tasks, and what stands on it are tasks everywhere: in the menu, on projects, in search, in the Inbox and in the notices the brain posts in a channel. Searching for "board", "kanban" or "cards" still finds the page, and every link to it keeps working. The "Library tools" group is gone from the menu: Tasks, Calendar, Opportunities and Comments are under Home, Memory is with the Library's Insights, and a page a plugin adds is listed with your content under its own name. Chat's Task center is now Background work.
+- Updated dependencies [[`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226)]:
+  - @brains/action-items@0.2.0-alpha.1266
+  - @brains/contracts@0.2.0-alpha.1266
+  - @brains/utils@0.2.0-alpha.1266
+  - @brains/sdk@0.2.0-alpha.1266
+  - @brains/content-formatters@0.2.0-alpha.1266
+  - @brains/opportunity-pipeline@0.2.0-alpha.1266
+
+## 0.2.0-alpha.1265
+
+### Patch Changes
+
+- Updated dependencies [[`a3067b0`](https://github.com/rizom-ai/brains/commit/a3067b084fb57983006c3882a0e027d95fbbe4a9)]:
+  - @brains/action-items@0.2.0-alpha.1265
+  - @brains/sdk@0.2.0-alpha.1265
+  - @brains/content-formatters@0.2.0-alpha.1265
+  - @brains/contracts@0.2.0-alpha.1265
+  - @brains/opportunity-pipeline@0.2.0-alpha.1265
+  - @brains/utils@0.2.0-alpha.1265
+
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1264
+  - @brains/action-items@0.2.0-alpha.1264
+  - @brains/content-formatters@0.2.0-alpha.1264
+  - @brains/contracts@0.2.0-alpha.1264
+  - @brains/opportunity-pipeline@0.2.0-alpha.1264
+  - @brains/utils@0.2.0-alpha.1264
+
+## 0.2.0-alpha.1263
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1263
+  - @brains/action-items@0.2.0-alpha.1263
+  - @brains/content-formatters@0.2.0-alpha.1263
+  - @brains/contracts@0.2.0-alpha.1263
+  - @brains/opportunity-pipeline@0.2.0-alpha.1263
+  - @brains/utils@0.2.0-alpha.1263
+
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1262
+  - @brains/action-items@0.2.0-alpha.1262
+  - @brains/content-formatters@0.2.0-alpha.1262
+  - @brains/contracts@0.2.0-alpha.1262
+  - @brains/opportunity-pipeline@0.2.0-alpha.1262
+  - @brains/utils@0.2.0-alpha.1262
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- Updated dependencies [[`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c)]:
+  - @brains/utils@0.2.0-alpha.1261
+  - @brains/sdk@0.2.0-alpha.1261
+  - @brains/action-items@0.2.0-alpha.1261
+  - @brains/content-formatters@0.2.0-alpha.1261
+  - @brains/contracts@0.2.0-alpha.1261
+  - @brains/opportunity-pipeline@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`d14bce9`](https://github.com/rizom-ai/brains/commit/d14bce93719f3e032adcbcb28f54f85411e233ae) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The assistant can only advance a guide that was already open when you wrote. It used to try now and then right after starting a review, which did nothing and took an extra step.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`5db94fe`](https://github.com/rizom-ai/brains/commit/5db94fe053b306291cf2ce7312950d5b5ab18b22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guides follow your answers better. A step is now checked against what you asked, so a guide no longer stays open after a good answer, or moves on after one that argued for the wrong option. A guide also no longer repeats its opening question instead of replying to your answer.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`f21f08b`](https://github.com/rizom-ai/brains/commit/f21f08b862ab107abff557522d11fdbc291f9775) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Board and Inbox reviews now check what completed work actually settled before recommending a follow-up. Reviews now distinguish a request to finish from a progress check. The assistant is guided to recommend a next step without announcing completion before the reply is checked. The Board list flags cards with notes. Opening a blocker can point to completed cards from the same source without copying their notes or deadlines. Opening a Done card now distinguishes its current status from earlier descriptions of waiting, without rewriting the card.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Asking to finish a review now gets a recommendation, even when the request also asks what is still blocking. Before a reply is sent, the brain checks that it delivers the review you asked for. If the recommendation is missing, it writes the reply once more from the records it already read, without using any tools. Questions about progress, pauses and requests for a single fact are answered as before.
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`2e337f2`](https://github.com/rizom-ai/brains/commit/2e337f2e576e1b69f04287aa29424597902d706f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reviews no longer chase what a Board card has moved past. For a card in Doing, the brain suggests asking how the work is going instead of repeating what the card once waited for. For a card marked Done, it no longer questions the finished task because of the card's old description. Progress answers also stop mentioning a review's "final state".
+
+- [#2040](https://github.com/rizom-ai/brains/pull/2040) [`5db94fe`](https://github.com/rizom-ai/brains/commit/5db94fe053b306291cf2ce7312950d5b5ab18b22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Board, Inbox and Opportunity review guides are a quarter shorter and say the same thing once. Onboarding offers to remember a preference in the same reply as your finished work, instead of sometimes leaving the offer out. Brains that already have these guides keep their own copies.
+- Updated dependencies [[`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8)]:
+  - @brains/contracts@0.2.0-alpha.1260
+  - @brains/sdk@0.2.0-alpha.1260
+  - @brains/action-items@0.2.0-alpha.1260
+  - @brains/content-formatters@0.2.0-alpha.1260
+  - @brains/opportunity-pipeline@0.2.0-alpha.1260
+  - @brains/utils@0.2.0-alpha.1260
+
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1259
+  - @brains/action-items@0.2.0-alpha.1259
+  - @brains/content-formatters@0.2.0-alpha.1259
+  - @brains/contracts@0.2.0-alpha.1259
+  - @brains/opportunity-pipeline@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1258
+  - @brains/action-items@0.2.0-alpha.1258
+  - @brains/content-formatters@0.2.0-alpha.1258
+  - @brains/contracts@0.2.0-alpha.1258
+  - @brains/opportunity-pipeline@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- Updated dependencies [[`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13)]:
+  - @brains/contracts@0.2.0-alpha.1257
+  - @brains/sdk@0.2.0-alpha.1257
+  - @brains/action-items@0.2.0-alpha.1257
+  - @brains/content-formatters@0.2.0-alpha.1257
+  - @brains/opportunity-pipeline@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- Updated dependencies [[`890bbc4`](https://github.com/rizom-ai/brains/commit/890bbc4674e11f782c2632c051ac1e432201db68)]:
+  - @brains/opportunity-pipeline@0.2.0-alpha.1256
+  - @brains/sdk@0.2.0-alpha.1256
+  - @brains/action-items@0.2.0-alpha.1256
+  - @brains/content-formatters@0.2.0-alpha.1256
+  - @brains/contracts@0.2.0-alpha.1256
+  - @brains/utils@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1255
+  - @brains/action-items@0.2.0-alpha.1255
+  - @brains/content-formatters@0.2.0-alpha.1255
+  - @brains/contracts@0.2.0-alpha.1255
+  - @brains/opportunity-pipeline@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1254
+  - @brains/action-items@0.2.0-alpha.1254
+  - @brains/content-formatters@0.2.0-alpha.1254
+  - @brains/contracts@0.2.0-alpha.1254
+  - @brains/opportunity-pipeline@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+
 ## 0.2.0-alpha.1253
 
 ### Patch Changes

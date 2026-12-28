@@ -159,6 +159,7 @@ export interface RuntimeOperatorMonthItem {
   readonly day: string;
   readonly title: string;
   readonly time?: string | undefined;
+  readonly label?: string | undefined;
   readonly tone?: RuntimeOperatorTone | undefined;
   readonly link?: RuntimeOperatorLinkTarget | undefined;
   readonly target?: string | undefined;
@@ -321,8 +322,12 @@ export interface RuntimeOperatorMatrixCell<
   readonly id: string;
   readonly label: string;
   readonly tone?: RuntimeOperatorTone | undefined;
+  readonly count?: number | undefined;
   readonly empty: string;
   readonly items: readonly TItem[];
+  readonly more?:
+    | { readonly label: string; readonly target: RuntimeOperatorLinkTarget }
+    | undefined;
 }
 
 export interface RuntimeOperatorMatrixBlock<
@@ -694,6 +699,7 @@ export interface RuntimeStudioOperatorView {
   readonly facts?: readonly RuntimeStudioOperatorViewFact[] | undefined;
   readonly primaryAction?: RuntimeOperatorActionControl | undefined;
   readonly headQuery?: RuntimeOperatorQueryControl | undefined;
+  readonly viewQuery?: RuntimeOperatorQueryControl | undefined;
   readonly blocks: readonly RuntimeStudioOperatorBlock[];
 }
 
@@ -709,6 +715,7 @@ export interface RuntimeDashboardDigest {
     readonly tone?: "good" | "warn" | undefined;
   }[];
   readonly attention?: number | undefined;
+  readonly attentionInInbox?: string | undefined;
 }
 
 export interface RuntimeDashboardWidgetData {

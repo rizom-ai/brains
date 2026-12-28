@@ -9,6 +9,10 @@ import type {
   RuntimeStudioWorkspaceData,
 } from "@brains/sdk/internal/service-runtime";
 import { OperatorViewRenderer } from "@brains/operator-view-react";
+import {
+  CSS_COMPONENTS,
+  type OperatorViewComponents,
+} from "./operator-view-host";
 
 /** An open card whose words are edited where they stand. */
 function data(
@@ -72,6 +76,7 @@ interface Page {
 async function onPage(
   run: (page: Page) => Promise<void>,
   answer: () => unknown = () => ({}),
+  components?: OperatorViewComponents,
 ): Promise<void> {
   const window = new Window();
   const restoreGlobals = installDomGlobals(window, {
@@ -94,6 +99,7 @@ async function onPage(
           root.render(
             <OperatorViewRenderer
               data={view}
+              components={components}
               query={{ card }}
               onQueryChange={() => {}}
               onAction={async (action) => {
@@ -142,6 +148,23 @@ test("words are read until they are edited, then written where they stood", () =
       { id: "maps", wordsRevision: "one", text: "Four maps." },
     ]);
     expect(page.field()).toBeNull();
+  }));
+
+test("only changed forms signal unsaved work, relative to the revision opened", () =>
+  onPage(async (page) => {
+    const dirty = (): boolean => !!page.field()?.closest("form[data-unsaved]");
+    await page.show(data(maps));
+    await page.press("Edit text");
+    expect(dirty()).toBe(false);
+    await page.type("");
+    expect(dirty()).toBe(true);
+    await page.show(data({ ...maps, revision: "two", words: "Theirs." }));
+    expect(dirty()).toBe(true);
+    await page.type(maps.words);
+    expect(dirty()).toBe(false);
+    await page.type("Mine");
+    await page.press("Save");
+    expect(dirty()).toBe(false);
   }));
 
 test("Cancel leaves the words as they were", () =>
@@ -202,6 +225,32 @@ test("what is typed for one card is never carried to another", () =>
     expect(page.text()).not.toContain("Mine, half");
   }));
 
+test("a remounted form respects a pending submission and host review", async () => {
+  let state = { pending: true, disabled: false, review: "" };
+  await onPage(
+    async (page) => {
+      await page.show(data(maps, "inline"));
+      await page.press("Working…");
+      expect(page.sent).toHaveLength(0);
+      state = {
+        pending: false,
+        disabled: true,
+        review: "Check the saved version",
+      };
+      await page.show(data(maps, "inline"));
+      expect(page.text()).toContain(state.review);
+      await page.press("Save");
+      expect(page.sent).toHaveLength(0);
+      state = { pending: false, disabled: false, review: "" };
+      await page.show(data(maps, "inline"));
+      await page.press("Save");
+      expect(page.sent).toHaveLength(1);
+    },
+    () => ({}),
+    { ...CSS_COMPONENTS, formState: () => state },
+  );
+});
+
 test("a refused save keeps what was typed and says why", () =>
   onPage(
     async (page) => {
@@ -210,6 +259,7 @@ test("a refused save keeps what was typed and says why", () =>
       await page.type("Mine");
       await page.press("Save");
       expect(page.field()?.value).toBe("Mine");
+      expect(page.field()?.form?.hasAttribute("data-unsaved")).toBe(true);
       expect(page.text()).toContain("Someone else changed this text");
     },
     () => {

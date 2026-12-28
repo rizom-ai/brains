@@ -145,6 +145,26 @@ export class EntityRegistry implements IEntityRegistry {
       );
     }
 
+    const undeclaredDate = config?.dates?.find(
+      ({ field }) => declared.size > 0 && !declared.has(field),
+    );
+    if (undeclaredDate !== undefined) {
+      throw new Error(
+        `Entity type registration failed: ${type} declares the date ${undeclaredDate.field}, which its metadata schema does not`,
+      );
+    }
+
+    const stepField = config?.nextStep?.field;
+    if (
+      stepField !== undefined &&
+      declared.size > 0 &&
+      !declared.has(stepField)
+    ) {
+      throw new Error(
+        `Entity type registration failed: ${type} declares the next step ${stepField}, which its metadata schema does not`,
+      );
+    }
+
     // A markdown file's header is flat; a YAML file's may nest.
     if (
       config?.storage !== "yaml" &&

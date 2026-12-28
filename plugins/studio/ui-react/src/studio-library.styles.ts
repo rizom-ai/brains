@@ -141,7 +141,7 @@ export const libraryStyles: Record<
     letterSpacing: "-.005em",
     color: {
       default: "var(--console-text)",
-      ":is([data-studio-record]:hover *)": "var(--console-accent-dim)",
+      ":is([data-studio-record]:hover *)": "var(--console-accent-text)",
     },
     "@media (max-width: 640px)": {
       fontSize: 17,

@@ -68,6 +68,13 @@ type RegistrationHooks = Pick<
   accountSettings(): ServiceRuntimeBinding["accountSettings"];
 };
 
+/** The packages whose pages show a person what their groups were given. */
+const READS_GROUP_RECORDS: ReadonlySet<string> = new Set([
+  "webdav",
+  "action-board",
+  "calendar",
+]);
+
 /** Construct each slot's capabilities in registration order, without the shell. */
 export function bindServiceSlot<TContext extends object>(
   slot: TContext,
@@ -86,9 +93,9 @@ export function bindServiceSlot<TContext extends object>(
       return entitySharingOf(context);
     },
     groupRecords: () => {
-      if (owner.pluginId !== "webdav" && owner.pluginId !== "action-board")
+      if (!READS_GROUP_RECORDS.has(owner.pluginId))
         throw new Error(
-          "Only the drive and the Board read the records of a person's groups",
+          "Only the drive, the Board and the Calendar read the records of a person's groups",
         );
       const { keptTargets, kept, memberGroupNames } = entitySharingOf(context);
       return Object.freeze({ keptTargets, kept, memberGroupNames });

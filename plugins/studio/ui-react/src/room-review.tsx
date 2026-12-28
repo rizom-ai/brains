@@ -75,7 +75,7 @@ export function DiscussionReview({
     wait(true);
     tell("");
     try {
-      const result = await api.reviewRoom(
+      const result = await api.rooms.reviewRoom(
         owner,
         room.id,
         { kind, agenda, personal, since },
@@ -156,7 +156,7 @@ export function DiscussionReview({
           : kind === "expertise"
             ? "Suggestions reflect recent contributions, not qualifications or availability."
             : kind === "planning" || kind === "retro"
-              ? "Review proposed steps individually before adding shared cards."
+              ? "Review proposed steps individually before adding shared tasks."
               : "No posting or record creation."}
       </small>
       <Textarea

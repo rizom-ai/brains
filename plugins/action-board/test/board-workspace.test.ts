@@ -49,6 +49,7 @@ const niels: StudioWorkspaceActor = {
 
 interface Card {
   id: string;
+  title?: string;
   text: string;
   status: ActionItemStatus;
   conversationId?: string;
@@ -118,7 +119,7 @@ async function brain(cards: Card[]): Promise<ServicePluginContext> {
         // Synced files keep a blank line between frontmatter and heading.
         content: adapter
           .composeContent(
-            `Action item: ${card.text}`,
+            `Action item: ${card.title ?? card.text}`,
             card.notes
               ? `${card.text}\n\n## Notes\n\n${card.notes}`
               : card.text,
@@ -223,7 +224,7 @@ describe("the Board workspace", () => {
   it("is the team's Trusted Board", async () => {
     const registration = await registered(await brain([]));
     expect(registration.id).toBe("action-board:board");
-    expect(registration.label).toBe("Board");
+    expect(registration.label).toBe("Tasks");
     expect(registration.permission).toBe("trusted");
   });
 
@@ -427,8 +428,31 @@ describe("the Board workspace", () => {
     );
     expect(page).toContain('"forId":"never"');
     expect(page).toContain(
-      "This card is not here, or it is not yours to read.",
+      "This task is not here, or it is not yours to read.",
     );
+  });
+
+  it("a note's original form cannot append twice even if its reply was lost", async () => {
+    const registration = await registered(
+      await brain([{ id: "c", text: "Book a room", status: "open" }]),
+    );
+    const { open } = await boardDetail(registration, { card: "c" });
+    const { input } = z
+      .looseObject({
+        input: z.object({ id: z.string(), notesRevision: z.string() }),
+      })
+      .parse(open?.blocks.find(({ id }) => id === "card-note"));
+    const add = (): Promise<unknown> =>
+      Promise.resolve(
+        registration.actionHandler?.(
+          { actionId: "note", input: { ...input, text: "Booked." } },
+          niels,
+        ),
+      );
+    expect(await add()).toEqual({});
+    expect(await add()).toMatchObject({
+      status: expect.stringContaining("Check Notes"),
+    });
   });
 
   it("edits an open card's title and text where they stand", async () => {
@@ -518,9 +542,9 @@ describe("the Board workspace", () => {
       "Grace asks whether we would share our field notes.",
     );
     expect(view).toContain("Trusted readers");
-    expect(view).toContain('"submitLabel":"Create shared card"');
+    expect(view).toContain('"submitLabel":"Create shared task"');
 
-    expect(view).toContain('"label":"Track as action item"');
+    expect(view).toContain('"label":"Track as a task"');
     expect(view).toContain('"actionId":"track"');
     expect(view).toContain('"title":"Could we share your field notes?"');
     expect(view).toContain('"entityId":"req-1"');
@@ -556,7 +580,7 @@ describe("the Board workspace", () => {
         trackId: "req-1",
       }),
     );
-    expect(after).toContain("This Inbox item is on the board.");
+    expect(after).toContain("This Inbox item is in Tasks.");
     expect(after).not.toContain('"actionId":"track"');
 
     const [card] = column(await board(registration), "open");
@@ -577,13 +601,13 @@ describe("the Board workspace", () => {
   });
 
   // The board's one primary action, in the head, as every page has it.
-  it("offers New card as the board's primary action", async () => {
+  it("offers New task as the board's primary action", async () => {
     const registration = await registered(await brain([]));
     const view = JSON.stringify(await registration.dataProvider(niels, {}));
 
     expect(view).toMatch(/"primaryAction":\{"actionId":"create"/);
     expect(view).not.toContain('"id":"new-card"');
-    expect(view).toContain('"label":"New card"');
+    expect(view).toContain('"label":"New task"');
     expect(view).toContain('"presentation":"disclosure"');
   });
 
@@ -607,7 +631,8 @@ describe("the Board workspace", () => {
 
     const [card] = column(await board(registration), "open");
     expect(card?.title).toBe("Order name badges");
-    expect(card?.metadata).toContain("Board");
+    // Where it came from is said only when it came from somewhere.
+    expect(card?.metadata).toEqual(["Alex Morgan", "now"]);
     expect(card?.metadata).toContain("Alex Morgan");
     expect(card?.links ?? []).toEqual([]);
   });
@@ -663,6 +688,14 @@ describe("the Board workspace", () => {
       });
     }
     const reads = spyOn(context.entityService, "listEntities");
+    const departed = {
+      ...sam,
+      userId: "former",
+      actor: { kind: "user" as const, userId: "former" },
+    };
+    await expect(
+      registration.dataProvider(departed, { assigned: "me" }),
+    ).rejects.toThrow();
     const data = await registration.dataProvider(sam, { assigned: "me" });
     // One read per column, filtered by the member: never a page of others.
     const columnReads = reads.mock.calls.filter(
@@ -989,7 +1022,7 @@ describe("the Board workspace", () => {
         niels,
       ),
     ).toEqual({
-      status: "This card is now Doing; your move was not applied.",
+      status: "This task is now Doing; your move was not applied.",
     });
   });
 
@@ -1041,6 +1074,10 @@ describe("the Board workspace", () => {
   it("has the brain read what the page shows, at its filters", async () => {
     const { ask } = await registered(await brain([]));
     expect(ask?.permission).toBe("trusted");
+    expect(ask?.presentTool).toBe("action-board_list");
+    expect(
+      ask?.reading({ view: "list", sort: "due", assigned: "me" }).input,
+    ).toMatchObject({ view: "list", sort: "due", assigned: "me" });
     expect(ask?.reading({})).toEqual({ tool: "action-board_list", input: {} });
     expect(
       ask?.reading({ assigned: "me", project: "Harbor", trackId: "mail-1" }),
@@ -1067,7 +1104,9 @@ describe("the Board workspace", () => {
     expect(
       registration.lifecycle?.steps.find((step) => step.action === "drop")
         ?.asks,
-    ).toBe("Drop this action item? It leaves the board; the Library keeps it.");
+    ).toBe(
+      "Drop this task? It leaves the board; the list keeps it, under Dropped.",
+    );
   });
 });
 
@@ -1253,6 +1292,50 @@ describe("the agent's Board tools", () => {
     ]);
   }
 
+  it("counts the entire visible Board before limiting the Done column", async () => {
+    const context = await brain([
+      ...Array.from({ length: 23 }, (_, i) => ({
+        id: `finished-${i}`,
+        text: `Task ${i}`,
+        status: "done" as const,
+      })),
+      {
+        id: "secret",
+        text: "secret",
+        status: "done",
+        visibility: "restricted",
+      },
+    ]);
+    const { list } = await boardTools(context);
+    expect(await list.handler({ present: true }, alexInMatrix)).toMatchObject({
+      data: { pageView: { query: { view: "board" }, total: 23 } },
+    });
+    expect(await list.handler({}, alexInMatrix)).not.toHaveProperty(
+      "data.pageView",
+    );
+    // Words, a status or an order are the list's, whatever is named with them.
+    expect(
+      await list.handler({ view: "board", q: "Task 7" }, alexInMatrix),
+    ).toMatchObject({ data: { total: 1, cards: [{ id: "finished-7" }] } });
+    expect(
+      JSON.stringify(
+        await list.handler(
+          { view: "board", status: "done", present: true },
+          alexInMatrix,
+        ),
+      ),
+    ).toContain("The board takes no q, status or sort");
+    for (const input of [
+      { view: "board", status: "done" },
+      { project: "unknown" },
+      { view: "setup" },
+      { card: "finished-0" },
+      { projectScope: "missing" },
+    ])
+      expect(
+        await list.handler({ ...input, present: true }, alexInMatrix),
+      ).not.toHaveProperty("data.pageView");
+  });
   it("lists only the caller's own cards when asked for those", async () => {
     const context = await brain([]);
     const { list, act } = await boardTools(context);
@@ -1283,6 +1366,25 @@ describe("the agent's Board tools", () => {
 
     expect(await titles({})).toEqual(["Mine", "Nobody's", "Sam's"]);
     expect(await titles({ assigned: "me" })).toEqual(["Mine"]);
+    expect(
+      await list.handler(
+        { present: true, assigned: "me", sort: "due" },
+        alexInMatrix,
+      ),
+    ).toMatchObject({
+      data: {
+        pageView: {
+          total: 1,
+          query: { view: "list", assigned: "me", sort: "due" },
+        },
+      },
+    });
+    expect(
+      await list.handler(
+        { present: true, assigned: "me" },
+        { ...alexInMatrix, actor: { kind: "user", userId: "u-niels" } },
+      ),
+    ).not.toHaveProperty("data.pageView");
     // Someone who is no member has no cards, and is not given everyone's.
     expect(
       await titles(
@@ -1316,8 +1418,8 @@ describe("the agent's Board tools", () => {
     if (!("needsConfirmation" in ask)) throw new Error("Expected one review");
     expect(ask.preview).toBe(
       [
-        "1. Pick the route — To do → Doing; owner: unassigned (unchanged); due: none → 2027-01-12",
-        "2. Print the maps — Blocked → Doing; owner: unassigned (unchanged); due: none → 2027-01-12",
+        "1. Pick the route — To do → Doing; owner: unassigned (unchanged); due: none → Tuesday 2027-01-12",
+        "2. Print the maps — Blocked → Doing; owner: unassigned (unchanged); due: none → Tuesday 2027-01-12",
       ].join("\n"),
     );
     expect(await act.handler(ask.args, alexInMatrix)).toMatchObject({
@@ -1386,7 +1488,7 @@ describe("the agent's Board tools", () => {
         ),
       );
     expect(await moveTo("open")).toContain(
-      "A card can't go from Blocked to To do.",
+      "A task can't go from Blocked to To do.",
     );
     expect(await moveTo("blocked")).toContain("No change to the owner");
   });
@@ -1464,7 +1566,7 @@ describe("the agent's Board tools", () => {
     const ask = await agent.handler(input, admin);
     if (!("needsConfirmation" in ask)) throw new Error("Shared without review");
     expect(JSON.stringify(ask)).toContain("Wider audience: shared");
-    expect(JSON.stringify(ask)).toContain("due 2027-01-07");
+    expect(JSON.stringify(ask)).toContain("due Thursday 2027-01-07");
     expect(JSON.stringify(ask)).toContain("Private funder");
     expect(await list.handler({}, admin)).toMatchObject({
       data: { cards: [] },
@@ -1561,6 +1663,107 @@ describe("the agent's Board tools", () => {
       data: { cards: [{ projects: ["Harbor", "Fair"] }] },
     });
   });
+
+  it("distinguishes the completed task from its old description only while Done", async () => {
+    const text = "Still waiting for the venue to confirm step-free access.";
+    const context = await brain([
+      { id: "room", title: "Confirm access", text, status: "blocked" },
+    ]);
+    const { list, act } = await boardTools(context);
+    const items = [{ entityType: "action-item", entityId: "room" }];
+    expect(await openRoom(list)).not.toHaveProperty("statusContext");
+    await act.handler({ action: "finish", items }, alexInMatrix);
+    const done = await openRoom(list);
+    expect(done).toMatchObject({
+      status: "done",
+      statusContext: expect.stringContaining("historical"),
+      text,
+    });
+    expect(done.notes).toBeUndefined();
+    await act.handler({ action: "reopen", items }, alexInMatrix);
+    const reopened = await openRoom(list);
+    expect(reopened).toMatchObject({ status: "open", text });
+    expect(reopened).not.toHaveProperty("statusContext");
+  });
+
+  it("says that what a card in Doing waited for may be settled, until it is blocked again", async () => {
+    const text = "Needs a confirmed room number.";
+    const context = await brain([
+      { id: "room", title: "Print posters", text, status: "blocked" },
+    ]);
+    const { list, act } = await boardTools(context);
+    const items = [{ entityType: "action-item", entityId: "room" }];
+    await act.handler({ action: "start", items }, alexInMatrix);
+    expect(await openRoom(list)).toMatchObject({
+      status: "doing",
+      statusContext: expect.stringContaining("may already be settled"),
+      text,
+    });
+    await act.handler({ action: "block", items }, alexInMatrix);
+    const blocked = await openRoom(list);
+    expect(blocked).toMatchObject({ status: "blocked", text });
+    expect(blocked).not.toHaveProperty("statusContext");
+  });
+
+  it("flags notes in the list but returns their contents only on the card they belong to", async () => {
+    const context = await brain([
+      { id: "posters", text: "Need a room number", status: "blocked" },
+      {
+        id: "room",
+        text: "Confirm access",
+        status: "done",
+        notes: "- Mina — Use room 214 on the posters.",
+      },
+    ]);
+    const { list } = await boardTools(context);
+    const summary = await list.handler({}, alexInMatrix);
+    expect(summary).toMatchObject({
+      data: {
+        cards: [
+          { id: "posters" },
+          { id: "room", status: "done", hasNotes: true },
+        ],
+      },
+    });
+    expect(summary).not.toHaveProperty("data.cards.0.hasNotes");
+    expect(JSON.stringify(summary)).not.toContain("214");
+    const blocker = await list.handler({ card: "posters" }, alexInMatrix);
+    expect(JSON.stringify(blocker)).not.toContain("214");
+    expect((await openRoom(list)).notes).toContain("Use room 214");
+  });
+
+  it("points a blocked detail read only to visible Done cards with notes from its source", async () => {
+    const done = {
+      status: "done" as const,
+      text: "Confirm access",
+      notes: "- Mina — Use room 214.",
+      dueDate: "2027-01-08",
+    };
+    const context = await brain([
+      { id: "posters", text: "Need a room number", status: "blocked" },
+      { ...done, id: "room" },
+      { ...done, id: "another", conversationId: "conv-2" },
+      { ...done, id: "private", visibility: "restricted" },
+      { ...done, id: "pending", status: "doing" },
+      { ...done, id: "empty", notes: "" },
+    ]);
+    const { list } = await boardTools(context);
+    const result = await list.handler({ card: "posters" }, alexInMatrix);
+    expect(result).toHaveProperty("data.sameSourceDoneCardsWithNotes", [
+      { id: "room", title: "Confirm access" },
+    ]);
+    for (const input of [
+      {},
+      { card: "pending" },
+      { card: "missing" },
+      { card: "posters", status: "done" },
+    ]) {
+      expect(await list.handler(input, alexInMatrix)).not.toHaveProperty(
+        "data.sameSourceDoneCardsWithNotes",
+      );
+    }
+  });
+
   it("reads the cards, the members, and which member the caller is", async () => {
     const context = await brain([
       { id: "c1", text: "Book the venue", status: "open" },

@@ -287,8 +287,9 @@ export interface ServiceRuntime {
   readonly reviewArtifact: ServicePluginContext["reviewArtifact"];
   /**
    * The records kept for a signed-in person's groups, for the drive, which
-   * authenticates each request itself, and the Board, whose cards a group may
-   * keep; any other package is refused. Ask for the person a request was
+   * authenticates each request itself, the Board, whose cards a group may
+   * keep, and the Calendar, which shows when those are due; any other package
+   * is refused. Ask for the person a request was
    * resolved to, and once per request.
    */
   groupRecords(): ServiceGroupRecords;
@@ -438,7 +439,11 @@ export interface ServiceRuntime {
    * registered one through `context.endpoints`; a worker advertises none.
    */
   endpoint(endpoint: Parameters<IEndpointsNamespace["register"]>[0]): void;
-  /** Whether a plugin is installed, as the class read `context.plugins.has`. */
+  /**
+   * Whether the brain has a plugin installed, as the class read
+   * `context.plugins.has`: the same answer in a job worker, which runs no
+   * interfaces.
+   */
   hasPlugin(pluginId: string): boolean;
   /** The brain's theme stylesheet, for a page the package serves, as the class read `context.themeCSS`. */
   readonly themeCSS: string;

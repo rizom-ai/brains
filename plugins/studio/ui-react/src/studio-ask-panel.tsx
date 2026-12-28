@@ -61,6 +61,7 @@ import { studioChatKeys } from "./studio-chat-contracts";
 import { errorMessage } from "./ui-utils";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatReaders } from "./use-chat-readers";
+import type { PagePresentation } from "./page-presentation";
 import { useChatStream } from "./use-chat-stream";
 import { useChatThread } from "./use-chat-thread";
 
@@ -84,6 +85,9 @@ interface PeerTurn {
 }
 
 export interface StudioAskPanelProps {
+  presentation?: PagePresentation | undefined;
+  pageVersion?: string | undefined;
+  viewLink?: ReactNode;
   chatApiPath: string;
   draftStore: StudioChatDraftStore;
   /** What it is about: an entry, or a page with everything it shows. */
@@ -203,6 +207,26 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
 
   // A chat can be shared from Chat, so this is asked and not assumed.
   const { readers } = useChatReaders({ chatClient, sessionId });
+  const privatePage =
+    sessionId && readers && !readers.sharing && props.pageVersion
+      ? props.presentation
+      : undefined;
+  const historyKey = privatePage
+    ? JSON.stringify([sessionId, sourceId, itemId, privatePage.tool])
+    : "";
+  const trail = useRef<{ key: string; queries: Record<string, string>[] }>({
+    key: "",
+    queries: [],
+  });
+  useEffect(() => {
+    if (trail.current.key !== historyKey)
+      trail.current = { key: historyKey, queries: [] };
+    if (!privatePage) return;
+    const { queries } = trail.current;
+    if (JSON.stringify(queries.at(-1)) !== JSON.stringify(privatePage.query))
+      queries.push({ ...privatePage.query });
+    if (queries.length > 40) queries.shift();
+  }, [historyKey, privatePage]);
 
   const {
     draftStore,
@@ -245,7 +269,17 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
       if (conversationId) setSessionId(conversationId);
     },
     ...(props.subject.kind === "page" && {
-      viewing: { query: props.subject.query },
+      viewing: {
+        query: props.subject.query,
+        ...(sessionId &&
+          readers &&
+          !readers.sharing &&
+          props.pageVersion && { pageVersion: props.pageVersion }),
+      },
+      presentation:
+        sessionId && readers && !readers.sharing
+          ? props.presentation
+          : undefined,
     }),
   });
   const { visibleMessages, historyFailed, retryHistory } = useChatThread({
@@ -455,6 +489,18 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     const question = draft.trim();
     if (!question) return;
     setNotice(null);
+    if (!who && privatePage && /^go back[.!]?$/i.test(question)) {
+      const { key, queries } = trail.current;
+      const previous = queries.at(-2);
+      if (key !== historyKey || !previous) {
+        setNotice("No earlier view in this conversation.");
+        return;
+      }
+      queries.pop();
+      privatePage.show(previous);
+      setDraft("");
+      return;
+    }
     if (!who) {
       void ask(question);
       return;
@@ -743,6 +789,7 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           ))}
         </div>
       )}
+      {readers && !readers.sharing && props.viewLink}
       {readers && (
         <p {...stylex.props(s.sees)}>
           {readers.sharing

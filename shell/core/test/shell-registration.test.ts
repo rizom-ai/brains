@@ -65,6 +65,46 @@ describe("configured plugin initialization", () => {
     return pluginManager;
   }
 
+  it("answers that an interface is installed while the worker registers, though it runs none", async () => {
+    const seen: boolean[] = [];
+    const reader: Plugin = {
+      id: "reader",
+      packageName: "@test/reader",
+      version: "1.0.0",
+      type: "service",
+      register: async (shell) => {
+        seen.push(shell.hasPlugin("chat"), shell.hasPlugin("absent"));
+        return { tools: [], resources: [] };
+      },
+    };
+    const chat: Plugin = {
+      id: "chat",
+      packageName: "@test/chat",
+      version: "1.0.0",
+      type: "interface",
+      register: async (): Promise<never> => {
+        throw new Error("the worker runs no interface");
+      },
+    };
+    const shell = createMockShell({ logger: createSilentLogger() });
+    const pluginManager = PluginManager.createFresh(
+      createSilentLogger(),
+      shell.getDaemonRegistry(),
+    );
+    shell.hasPlugin = (id): boolean => pluginManager.hasPlugin(id);
+    pluginManager.setShell(shell);
+    await initializeConfiguredPlugins({
+      plugins: [reader, chat],
+      pluginManager,
+      logger: createSilentLogger(),
+      initOptions: { registrationContext: { executionOnly: true } },
+    });
+
+    expect(seen).toEqual([true, false]);
+    expect(pluginManager.hasPlugin("chat")).toBe(true);
+    expect(pluginManager.getAllPluginIds()).toEqual(["reader"]);
+  });
+
   it("fails the boot on a fatal configuration error from a plugin whose daemon is optional", async () => {
     const fatal = new FatalPluginConfigurationError(
       "failing-interface",

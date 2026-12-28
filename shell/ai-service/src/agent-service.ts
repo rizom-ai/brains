@@ -193,6 +193,7 @@ export class AgentService implements IAgentService {
       canonicalIdentityResolver: config.canonicalIdentityResolver,
       memberGroupIds: config.memberGroupIds,
       agentContextProvider: config.agentContextProvider,
+      replyDraftCheck: config.replyDraftCheck,
       uploadAttachmentResolver: config.uploadAttachmentResolver,
       guestAnswerSources: config.guestAnswerSources,
       guestAskedBefore: config.guestAskedBefore,
@@ -364,10 +365,14 @@ export class AgentService implements IAgentService {
     if (this.indexReadiness && !this.indexReadiness.isIndexReady()) {
       const text =
         "I'm still getting the knowledge base ready. Please try again in a moment.";
-      // A peer must not present this notice as a completed answer or rewrite.
+      // A peer must not present this notice as a completed answer or rewrite,
+      // and Studio would clear the question, which was never saved.
+      const failed =
+        context?.interfaceType === "a2a" ||
+        context?.interfaceType === "web-chat";
       return {
         text,
-        ...(context?.interfaceType === "a2a" && { error: text }),
+        ...(failed && { error: text }),
         usage: emptyUsage,
       };
     }

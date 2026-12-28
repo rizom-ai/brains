@@ -1,5 +1,103 @@
 # @brains/utils
 
+## 0.2.0-alpha.1274
+
+No changes in this release.
+
+## 0.2.0-alpha.1273
+
+No changes in this release.
+
+## 0.2.0-alpha.1272
+
+No changes in this release.
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2064](https://github.com/rizom-ai/brains/pull/2064) [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you name a weekday, the brain now uses the right date. In the last week of December it often took "Thursday" for January 1, a Friday, and could save that as a task's deadline.
+
+  When you approve a new deadline for a task, the weekday is shown with the date, so a wrong day is easy to spot.
+
+## 0.2.0-alpha.1270
+
+No changes in this release.
+
+## 0.2.0-alpha.1269
+
+No changes in this release.
+
+## 0.2.0-alpha.1268
+
+No changes in this release.
+
+## 0.2.0-alpha.1267
+
+No changes in this release.
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- [#2068](https://github.com/rizom-ai/brains/pull/2068) [`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Board is now called Tasks, and what stands on it are tasks everywhere: in the menu, on projects, in search, in the Inbox and in the notices the brain posts in a channel. Searching for "board", "kanban" or "cards" still finds the page, and every link to it keeps working. The "Library tools" group is gone from the menu: Tasks, Calendar, Opportunities and Comments are under Home, Memory is with the Library's Insights, and a page a plugin adds is listed with your content under its own name. Chat's Task center is now Background work.
+
+## 0.2.0-alpha.1265
+
+No changes in this release.
+
+## 0.2.0-alpha.1264
+
+No changes in this release.
+
+## 0.2.0-alpha.1263
+
+No changes in this release.
+
+## 0.2.0-alpha.1262
+
+No changes in this release.
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- [#2060](https://github.com/rizom-ai/brains/pull/2060) [`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities have one page. **Agenda**, **Board** and **List** are three ways to see it, and you can move an opportunity in all of them. The list holds every opportunity, won, lost and passed ones included. It finds one by its words, shows one status, and can put the first due on top. The Library no longer has a second, read-only list of the same opportunities, and links to it lead to this page.
+
+  The lens for investments, grants and calls, or partners and clients narrows all three, and its counts follow what you see.
+
+  Ask reads what the list is narrowed to, and the brain can now find won, lost and passed opportunities by their words or status.
+
+  The Library's map and deadline calendar of opportunities are gone. An opportunity's place shows among its facts.
+
+## 0.2.0-alpha.1260
+
+No changes in this release.
+
+## 0.2.0-alpha.1259
+
+No changes in this release.
+
+## 0.2.0-alpha.1258
+
+No changes in this release.
+
+## 0.2.0-alpha.1257
+
+No changes in this release.
+
+## 0.2.0-alpha.1256
+
+No changes in this release.
+
+## 0.2.0-alpha.1255
+
+No changes in this release.
+
+## 0.2.0-alpha.1254
+
+No changes in this release.
+
 ## 0.2.0-alpha.1253
 
 No changes in this release.

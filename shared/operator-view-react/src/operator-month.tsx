@@ -5,7 +5,15 @@ import type {
   RuntimeOperatorLaunchIntent,
   RuntimeStudioOperatorPanelBlock,
 } from "@brains/sdk/internal/service-runtime";
-import { useState, type MouseEvent, type ReactElement } from "react";
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactElement,
+} from "react";
+import { OperatorRendererHostContext } from "./operator-view-host";
 import { monthStyles as s } from "./operator-month.styles";
 import { highlightRow } from "./operator-timeline";
 import { OperatorLink } from "./operator-view-links";
@@ -50,10 +58,20 @@ const weekdayName = new Intl.DateTimeFormat("en-GB", {
 });
 const at = (day: string): Date => new Date(`${day}T00:00:00Z`);
 
+/** So many of a thing, in words; nothing when there are none. */
+function countOf(count: number, one: string): string[] {
+  if (count === 0) return [];
+  return [count === 1 ? `1 ${one}` : `${count} ${one}s`];
+}
+
 /** What a day holds, as the name of the control that chooses it. */
-function holds(count: number): string {
-  if (count === 0) return "nothing planned";
-  return count === 1 ? "1 event" : `${count} events`;
+function holds(items: readonly MonthItem[]): string {
+  const dates = items.filter(({ label }) => label !== undefined).length;
+  return (
+    [...countOf(items.length - dates, "event"), ...countOf(dates, "date")].join(
+      " and ",
+    ) || "nothing planned"
+  );
 }
 
 interface Opening {
@@ -77,11 +95,28 @@ function EventChip(
   },
 ): ReactElement {
   const { item, whole = false } = props;
-  const label = `${props.day}, ${item.time ? `${item.time} ` : ""}${item.title}`;
-  const time = item.time && (
-    <span {...stylex.props(s.time, whole && s.wholeTime)}>{item.time}</span>
+  const label = `${props.day}, ${item.time ? `${item.time} ` : ""}${item.label ? `${item.label}: ` : ""}${item.title}`;
+  // A date says what it is where an event says when it starts.
+  const lead = item.time ?? item.label;
+  const mark = (
+    <span
+      aria-hidden="true"
+      {...(item.label ? { "data-month-date": "" } : {})}
+      {...stylex.props(s.mark, !whole && s.dayMark, !!item.label && s.dateMark)}
+    />
   );
-  const mark = <span aria-hidden="true" {...stylex.props(s.mark)} />;
+  const words = (
+    <>
+      {lead && (
+        <>
+          <span {...stylex.props(s.time, whole && s.wholeTime)}>
+            {lead}
+          </span>{" "}
+        </>
+      )}
+      {item.title}
+    </>
+  );
   if (item.link) {
     return (
       <div
@@ -95,12 +130,11 @@ function EventChip(
         )}
       >
         {mark}
-        {time}
         <span
           aria-hidden="true"
           {...stylex.props(s.title, whole && s.wholeTitle)}
         >
-          {item.title}
+          {words}
         </span>
         {/* The link covers the chip; its name is read, the words above are seen. */}
         <OperatorLink
@@ -115,13 +149,10 @@ function EventChip(
       </div>
     );
   }
-  const words = (
+  const line = (
     <>
       {mark}
-      {time}
-      <span {...stylex.props(s.title, whole && s.wholeTitle)}>
-        {item.title}
-      </span>
+      <span {...stylex.props(s.title, whole && s.wholeTitle)}>{words}</span>
     </>
   );
   return item.target ? (
@@ -140,7 +171,7 @@ function EventChip(
         props.active && s.activeEvent,
       )}
     >
-      {words}
+      {line}
     </button>
   ) : (
     <div
@@ -148,7 +179,7 @@ function EventChip(
       title={label}
       {...stylex.props(s.event, whole && s.wholeEvent, toneText(item.tone))}
     >
-      {words}
+      {line}
     </div>
   );
 }
@@ -163,7 +194,20 @@ export function MonthBlock(
 ): ReactElement {
   const { block } = props;
   const [active, setActive] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  const place = useContext(OperatorRendererHostContext).components.monthPlace?.(
+    block.month,
+  );
+  const root = useRef<HTMLElement>(null);
+  const [initial] = useState(() => place?.saved);
+  const [picked, setPicked] = useState(initial?.day);
+  /** The full day shown whole in the grid, when one was asked for. */
+  const [unfolded, setUnfolded] = useState<string | null>(() => {
+    if (!initial?.event) return null;
+    const events = block.items.filter((item) => item.day === initial.day);
+    return events.slice(SHOWN).some((item) => item.id === initial.event)
+      ? initial.day
+      : null;
+  });
   const days = daysOf(block.month);
   const shown = new Set(days);
   const byDay = block.items
@@ -180,7 +224,7 @@ export function MonthBlock(
   // Until a day is picked: the one the view chose, today when the grid shows
   // it, else the month's first day with something planned, else its first day.
   const chosenDay =
-    picked ??
+    (picked && shown.has(picked) ? picked : undefined) ??
     (block.chosen !== undefined && shown.has(block.chosen)
       ? block.chosen
       : undefined) ??
@@ -191,8 +235,50 @@ export function MonthBlock(
   const chosenEvents = byDay.get(chosenDay) ?? [];
   const chosenName = dayName.format(at(chosenDay));
 
+  useLayoutEffect(() => {
+    if (
+      !initial?.event ||
+      !root.current ||
+      document.activeElement !== document.body
+    )
+      return;
+    // Only the visible copy (grid or agenda), and only the same event.
+    for (const row of root.current.querySelectorAll<HTMLElement>(
+      "[data-month-event]",
+    )) {
+      if (
+        row.dataset["monthEvent"] !== initial.event ||
+        !row.getClientRects().length
+      )
+        continue;
+      const day =
+        row.closest<HTMLElement>("[data-month-day]")?.dataset["monthDay"] ??
+        initial.day;
+      if (day === initial.day)
+        row.querySelector<HTMLElement>("a,button")?.focus();
+    }
+  }, [initial]);
+
   return (
-    <section aria-label={block.label} {...stylex.props(s.root)}>
+    <section
+      ref={root}
+      aria-label={block.label}
+      {...stylex.props(s.root)}
+      onClickCapture={(e) => {
+        if (
+          !place ||
+          !(e.target instanceof Element) ||
+          !e.target.closest("a,button")
+        )
+          return;
+        const row = e.target.closest<HTMLElement>("[data-month-event]");
+        const event = row?.dataset["monthEvent"];
+        const day =
+          row?.closest<HTMLElement>("[data-month-day]")?.dataset["monthDay"] ??
+          chosenDay;
+        if (event) place.save({ day, event });
+      }}
+    >
       <div {...stylex.props(s.grid)}>
         {WEEKDAYS.map((weekday) => (
           <div
@@ -209,6 +295,8 @@ export function MonthBlock(
           const outside = !day.startsWith(block.month);
           const today = day === block.today;
           const name = dayName.format(at(day));
+          const rest = events.length - SHOWN;
+          const whole = day === unfolded;
           return (
             <div
               key={day}
@@ -217,7 +305,8 @@ export function MonthBlock(
               {...stylex.props(
                 s.day,
                 outside && s.outsideDay,
-                day === chosenDay && s.pickedDay,
+                day === chosenDay &&
+                  (outside ? s.pickedOutsideDay : s.pickedDay),
               )}
             >
               <time
@@ -231,7 +320,7 @@ export function MonthBlock(
               {events.length > 0 && (
                 <>
                   <ul {...stylex.props(s.events)}>
-                    {events.slice(0, SHOWN).map((item) => (
+                    {(whole ? events : events.slice(0, SHOWN)).map((item) => (
                       <li key={item.id} data-month-event={item.id}>
                         <EventChip
                           item={item}
@@ -243,9 +332,18 @@ export function MonthBlock(
                         />
                       </li>
                     ))}
-                    {events.length > SHOWN && (
-                      <li {...stylex.props(s.more)}>
-                        +{events.length - SHOWN} more
+                    {rest > 0 && (
+                      <li>
+                        <button
+                          type="button"
+                          data-month-more=""
+                          aria-label={`${name}, ${whole ? "show less" : `${rest} more`}`}
+                          aria-expanded={whole}
+                          onClick={() => setUnfolded(whole ? null : day)}
+                          {...stylex.props(s.more)}
+                        >
+                          {whole ? "Show less" : `+${rest} more`}
+                        </button>
                       </li>
                     )}
                   </ul>
@@ -254,7 +352,11 @@ export function MonthBlock(
                       <span
                         key={item.id}
                         data-month-dot=""
-                        {...stylex.props(s.dot, toneText(item.tone))}
+                        {...stylex.props(
+                          s.dot,
+                          !!item.label && s.dateMark,
+                          toneText(item.tone),
+                        )}
                       />
                     ))}
                   </span>
@@ -264,9 +366,12 @@ export function MonthBlock(
               <button
                 type="button"
                 data-month-pick=""
-                aria-label={`${name}, ${holds(events.length)}`}
+                aria-label={`${name}, ${holds(events)}`}
                 aria-pressed={day === chosenDay}
-                onClick={() => setPicked(day)}
+                onClick={() => {
+                  setPicked(day);
+                  place?.save({ day });
+                }}
                 {...stylex.props(s.pick)}
               />
             </div>

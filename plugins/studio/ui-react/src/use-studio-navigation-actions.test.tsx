@@ -233,6 +233,36 @@ describe("useStudioNavigationActions", () => {
     urlQuery: true,
   };
   const inboxPath = "/studio/workspaces/unified-inbox%3Ainbox";
+  it("keeps project scope in both the request and link when a Calendar tab replaces its query", async () => {
+    const calendar = {
+      ...inbox,
+      id: "events",
+      opens: {
+        entityType: "event",
+        queryKey: "event",
+        projectCalendar: true as const,
+      },
+    };
+    const path = "/studio/workspaces/events";
+    const h = await renderActions(
+      {
+        workspaces: [calendar],
+        routeSearch: "?projectScope=river&month=2026-12",
+      },
+      path,
+    );
+    window.history.replaceState(null, "", path);
+    await act(async () =>
+      h
+        .actions()
+        .changeWorkspaceQuery(calendar.id, { view: "list" }, { view: "list" }),
+    );
+    expect(h.workspaceQueries["events"]?.query).toEqual({
+      projectScope: "river",
+      view: "list",
+    });
+    expect(h.history.location.search).toContain("projectScope=river");
+  });
   const high = { urgency: "high" };
   const selected = { ...high, selected: "email:notes" };
 
@@ -257,6 +287,44 @@ describe("useStudioNavigationActions", () => {
     expect(history.location.search).toContain("selected=email%3Asecond");
     await change(high);
     expect(history.location.href).toBe(`${inboxPath}?urgency=high`);
+    history.back();
+    expect(history.location.href).toBe("/studio/entities/note");
+  });
+
+  it("closes a card back to the Board it was opened from, in one Back step", async () => {
+    const board: StudioWorkspaceInfo = {
+      ...inbox,
+      id: "tasks:board",
+      section: "library",
+      opens: { entityType: "task", queryKey: "card", projectBoard: true },
+    };
+    const path = "/studio/workspaces/tasks%3Aboard";
+    const inHarbor = {
+      project: "Harbor",
+      projectKey: "projects",
+      projectScope: "harbor",
+    };
+    const { history, actions } = await renderActions({ workspaces: [board] });
+    history.push(
+      `${path}?project=Harbor&projectKey=projects&projectScope=harbor`,
+    );
+    window.history.replaceState(null, "", path);
+    const change = async (query: StudioWorkspaceQuery): Promise<void> => {
+      await act(async () =>
+        actions().changeWorkspaceQuery(board.id, query, query),
+      );
+    };
+    await change({ ...inHarbor, card: "one" });
+    await change({ ...inHarbor, card: "two" });
+    expect(history.length).toBe(3);
+    expect(history.location.search).toContain("card=two");
+    history.back();
+    expect(history.location.search).not.toContain("card");
+    expect(history.location.search).toContain("projectScope=harbor");
+    history.forward();
+    await change(inHarbor);
+    expect(history.location.search).not.toContain("card");
+    expect(history.location.pathname).toBe(path);
     history.back();
     expect(history.location.href).toBe("/studio/entities/note");
   });

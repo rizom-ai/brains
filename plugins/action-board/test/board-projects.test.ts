@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { EntityRegistry, EntityService } from "@brains/entity-service";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import {
   createMockShell,
   createServicePluginContext,
   recordStudioWorkspaces,
+  registerAll,
 } from "@brains/plugins/test";
 import type {
   StudioWorkspaceActor,
@@ -21,9 +22,14 @@ import {
   type ActionItemMetadata,
   type ActionItemStatus,
 } from "@brains/action-items";
+import { createBoardHandlers } from "../src/board-handlers";
 import { registerBoardWorkspace } from "../src/board-workspace";
 import { boardContextFor, createActionBoardPlugins } from "./board-plugins";
-import { createRefusingEmbeddingService } from "@brains/entity-service/test";
+import {
+  createRefusingEmbeddingService,
+  createTestEntityAdapter,
+} from "@brains/entity-service/test";
+import { baseEntitySchema } from "@brains/contracts";
 
 const NOW = new Date("2026-10-15T12:00:00.000Z");
 
@@ -42,6 +48,17 @@ interface Card {
   text: string;
   status: ActionItemStatus;
   projects?: string[];
+  dueDate?: string;
+}
+
+/** A type the Board has never heard of. */
+interface Permit {
+  id: string;
+  title: string;
+  todo?: string;
+  status?: "asked" | "granted";
+  visibility?: "restricted" | "shared";
+  projects?: string[];
 }
 
 function metadataFor(status: ActionItemStatus): ActionItemMetadata {
@@ -59,6 +76,7 @@ function contentFor(card: Card, field = "projects"): string {
   return generateMarkdown(
     {
       ...metadataFor(card.status),
+      ...(card.dueDate ? { dueDate: card.dueDate } : {}),
       ...(card.projects ? { [field]: card.projects } : {}),
     },
     `# Action item: ${card.text}\n\n${card.text}\n`,
@@ -72,6 +90,7 @@ afterEach(async () => {
 });
 
 interface Brain {
+  handlers: ReturnType<typeof createBoardHandlers>;
   service: EntityService;
   registration: StudioWorkspaceRegistration;
 }
@@ -84,6 +103,10 @@ async function brain(
     defined?: boolean;
     values?: string[];
     multiple?: boolean;
+    /** Permits, a type that declares its next step, and their projects. */
+    permits?: Permit[];
+    /** A project page for this value of the grouping. */
+    brief?: string;
   } = {},
 ): Promise<Brain> {
   const directory = await createTestDirectory();
@@ -109,6 +132,12 @@ async function brain(
     actionItemSchema,
     actionItemAdapter,
   );
+  registry.registerEntityType(
+    "permit",
+    baseEntitySchema,
+    createTestEntityAdapter("permit"),
+    { nextStep: { field: "todo", statuses: ["asked"] } },
+  );
   if (options.defined !== false)
     registry.registerGrouping({
       key,
@@ -116,8 +145,14 @@ async function brain(
       label: "Projects",
       values: options.values,
       multiple: options.multiple,
-      types: ["action-item"],
+      types: ["action-item", "permit"],
     });
+  if (options.brief)
+    registry.registerEntityType(
+      "project",
+      baseEntitySchema,
+      createTestEntityAdapter("project"),
+    );
   await service.initialize();
   close = async (): Promise<void> => {
     service.close();
@@ -130,10 +165,39 @@ async function brain(
         entityType: "action-item",
         visibility: "shared",
         content: contentFor(card, key),
-        metadata: metadataFor(card.status),
+        metadata: {
+          ...metadataFor(card.status),
+          ...(card.dueDate ? { dueDate: card.dueDate } : {}),
+        },
       },
     });
   }
+  for (const permit of options.permits ?? []) {
+    const { id, status = "asked", visibility = "shared", projects } = permit;
+    const metadata = { title: permit.title, status, todo: permit.todo };
+    await service.createEntity({
+      entity: {
+        id,
+        entityType: "permit",
+        visibility,
+        content: generateMarkdown(
+          { ...metadata, ...(projects ? { [key]: projects } : {}) },
+          "",
+        ),
+        metadata,
+      },
+    });
+  }
+  if (options.brief)
+    await service.createEntity({
+      entity: {
+        id: "brief",
+        entityType: "project",
+        visibility: "shared",
+        content: `# ${options.brief}`,
+        metadata: { grouping: key, value: options.brief, phase: "active" },
+      },
+    });
 
   const { registered } = recordStudioWorkspaces(shell);
   const boardContext = createServicePluginContext(shell, "action-board");
@@ -141,6 +205,7 @@ async function brain(
     now: () => NOW,
     visibility: "shared",
     projectGrouping: key,
+    projectPages: true,
     members: async () => [
       { id: "u-niels", name: "Niels Ward" },
       { id: "u-sam", name: "Sam Rivera" },
@@ -148,7 +213,15 @@ async function brain(
   });
   const registration = registered.at(-1);
   if (!registration) throw new Error("Board was not registered");
-  return { service, registration };
+  return {
+    service,
+    registration,
+    handlers: createBoardHandlers(boardContextFor(boardContext), {
+      projectGrouping: key,
+      visibility: "shared",
+      projectPages: true,
+    }),
+  };
 }
 
 const blockSchema = z.looseObject({ type: z.string(), id: z.string() });
@@ -205,24 +278,70 @@ const projectControlSchema = z.looseObject({
   ),
 });
 
-const rollupSchema = z.looseObject({
-  type: z.literal("card"),
-  label: z.string(),
-  blocks: z.array(z.looseObject({ type: z.string(), id: z.string() })),
+const columnSchema = z.looseObject({
+  id: z.string(),
+  count: z.number(),
+  more: z.object({ label: z.string(), target: z.unknown() }).optional(),
 });
-const countsSchema = z.looseObject({
-  type: z.literal("stats"),
-  items: z.array(
-    z.object({
-      label: z.string(),
-      value: z.number(),
-      tone: z.string().optional(),
-    }),
-  ),
+
+async function columns(
+  registration: StudioWorkspaceRegistration,
+  query?: Record<string, string>,
+): Promise<z.output<typeof columnSchema>[]> {
+  const detail = (await blocks(registration, query)).find(
+    (block) => block.id === "board-detail",
+  );
+  return z
+    .looseObject({ master: z.looseObject({ cells: z.array(columnSchema) }) })
+    .parse(detail).master.cells;
+}
+
+/** How many cards each column says it holds. */
+async function columnCounts(
+  registration: StudioWorkspaceRegistration,
+  query?: Record<string, string>,
+): Promise<Record<string, number>> {
+  return Object.fromEntries(
+    (await columns(registration, query)).map(({ id, count }) => [id, count]),
+  );
+}
+
+const listSchema = z.looseObject({
+  queryKey: z.string(),
+  master: z.looseObject({
+    type: z.literal("list"),
+    items: z.array(
+      z.looseObject({
+        id: z.string(),
+        title: z.string(),
+        badges: z.array(z.looseObject({ label: z.string() })),
+        actions: z.array(z.looseObject({ label: z.string() })),
+      }),
+    ),
+  }),
+  open: z.looseObject({ forId: z.string() }).optional(),
 });
-const blockedListSchema = z.looseObject({
-  items: z.array(z.looseObject({ title: z.string() })),
-});
+
+/** The Board read as a list. */
+async function cardList(
+  registration: StudioWorkspaceRegistration,
+  query: Record<string, string> = {},
+): Promise<z.output<typeof listSchema>> {
+  return listSchema.parse(
+    (await blocks(registration, { view: "list", ...query })).find(
+      (block) => block.id === "board-detail",
+    ),
+  );
+}
+
+async function listTitles(
+  registration: StudioWorkspaceRegistration,
+  query?: Record<string, string>,
+): Promise<string[]> {
+  return (await cardList(registration, query)).master.items.map(
+    ({ title }) => title,
+  );
+}
 
 const CARDS: Card[] = [
   { id: "a", text: "Draft the hub brief", status: "open", projects: ["Hub"] },
@@ -336,7 +455,7 @@ describe("projects on the Board", () => {
     });
     expect(await registration.dataProvider(niels, { project })).toMatchObject({
       view: {
-        primaryAction: { label: `New card in ${project}`, input: { project } },
+        primaryAction: { label: `New task in ${project}`, input: { project } },
       },
     });
     expect((await boardTitles(registration))["open"]).toHaveLength(3);
@@ -450,7 +569,7 @@ describe("projects on the Board", () => {
 
     const control = projectControlSchema.parse(
       (await blocks(registration)).find(
-        (block) => block.id === "board-projects",
+        (block) => block.id === "board-filters",
       ),
     ).controls[0];
 
@@ -460,6 +579,27 @@ describe("projects on the Board", () => {
       ["Fair", 2],
       ["Hub", 4],
     ]);
+  });
+
+  it("never opens a different project’s card or reinterprets another grouping", async () => {
+    const { registration } = await brain(CARDS);
+    const page = JSON.stringify(
+      await registration.dataProvider(niels, { project: "Hub", card: "e" }),
+    );
+    expect(page).not.toContain("Print posters");
+    expect(page).toContain("Draft the hub brief");
+    await expect(
+      registration.dataProvider(niels, {
+        project: "Hub",
+        projectKey: "projects",
+      }),
+    ).rejects.toThrow("data loader failed");
+    await expect(
+      registration.dataProvider(niels, {
+        project: "Hub",
+        projectKey: "initiatives",
+      }),
+    ).rejects.toThrow();
   });
 
   it("filters the board to a project's members", async () => {
@@ -475,56 +615,52 @@ describe("projects on the Board", () => {
     expect(all["open"]).toContain("Water the plants");
   });
 
-  it("rolls a project up into counts per column and its blocked cards", async () => {
-    const { registration } = await brain(CARDS);
-
-    const rollup = rollupSchema.parse(
-      (await blocks(registration, { project: "Hub" })).find(
-        (block) => block.id === "project-rollup",
-      ),
+  it("refuses an incomplete project instead of reporting a partial total", async () => {
+    const { service, registration } = await brain(CARDS);
+    const read = service.queryGroupingMembers.bind(service);
+    spyOn(service, "queryGroupingMembers").mockImplementation(
+      async (request) => {
+        const result = await read(request);
+        return { ...result, total: result.total + 1 };
+      },
     );
-
-    expect(rollup.label).toBe("Hub");
-    const counts = countsSchema.parse(
-      rollup.blocks.find((block) => block.id === "project-counts"),
-    );
-    expect(counts.items).toEqual([
-      { label: "To do", value: 2 },
-      { label: "Doing", value: 0 },
-      { label: "Blocked", value: 1, tone: "warn" },
-      { label: "Done", value: 1 },
-    ]);
-    const blocked = blockedListSchema.parse(
-      rollup.blocks.find((block) => block.id === "project-blocked"),
-    );
-    expect(blocked.items.map((item) => item.title)).toEqual(["Ask the city"]);
+    await expect(
+      registration.dataProvider(niels, { project: "Hub" }),
+    ).rejects.toThrow();
   });
-
-  it("counts every finished card of a project, though its column shows the latest", async () => {
+  it("counts every card of a column, though Done shows only the latest, and leads to the rest", async () => {
     const finished = Array.from({ length: 26 }, (_, index) => ({
       id: `done-${index}`,
       text: `Task ${index}`,
       status: "done" as const,
       projects: ["Hub"],
     }));
-    const { registration } = await brain(finished);
+    const { registration } = await brain([...finished, ...CARDS]);
 
-    const rollup = rollupSchema.parse(
-      (await blocks(registration, { project: "Hub" })).find(
-        (block) => block.id === "project-rollup",
-      ),
-    );
-    expect(
-      countsSchema.parse(
-        rollup.blocks.find((block) => block.id === "project-counts"),
-      ).items,
-    ).toContainEqual({ label: "Done", value: 26 });
+    expect(await columnCounts(registration)).toEqual({
+      open: 3,
+      doing: 1,
+      blocked: 1,
+      done: 27,
+    });
+    expect(await columnCounts(registration, { project: "Hub" })).toEqual({
+      open: 2,
+      doing: 0,
+      blocked: 1,
+      done: 27,
+    });
     expect(
       (await boardTitles(registration, { project: "Hub" }))["done"],
     ).toHaveLength(20);
+    const done = (await columns(registration)).at(-1);
+    expect(done?.more).toEqual({
+      label: "All 27 tasks",
+      target: { kind: "query", query: { view: "list", status: "done" } },
+    });
+    expect((await columns(registration))[0]?.more).toBeUndefined();
   });
 
-  it("rolls up the whole project while the columns show only my cards", async () => {
+  it("counts my cards where only mine are shown", async () => {
     const { registration } = await brain(CARDS);
     await registration.actionHandler?.(
       { actionId: "take", input: { id: "a", project: "Hub" } },
@@ -538,21 +674,45 @@ describe("projects on the Board", () => {
       blocked: [],
       done: [],
     });
-    const rollup = rollupSchema.parse(
-      (await blocks(registration, query)).find(
-        (block) => block.id === "project-rollup",
-      ),
+    expect(await columnCounts(registration, query)).toEqual({
+      open: 1,
+      doing: 0,
+      blocked: 0,
+      done: 0,
+    });
+    expect(await columnCounts(registration, { assigned: "me" })).toEqual({
+      open: 1,
+      doing: 0,
+      blocked: 0,
+      done: 0,
+    });
+  });
+
+  it("is a project's own tab without naming, picking or linking to that project again", async () => {
+    const { registration, handlers } = await brain(CARDS, { brief: "Hub" });
+    const within = { project: "Hub", projectKey: "projects" };
+    const read = await handlers.read(
+      {
+        actor: { id: "u-niels" },
+        ref: niels.actor,
+        permission: "trusted",
+        isAnchor: false,
+      },
+      { ...within, status: "blocked", present: true },
     );
+    expect(read.pageView?.query).toEqual({
+      ...within,
+      status: "blocked",
+      view: "list",
+    });
+    const tab = await blocks(registration, {
+      project: "Hub",
+      projectKey: "projects",
+    });
+    expect(tab.map((block) => block.id)).toEqual(["board-detail"]);
     expect(
-      countsSchema
-        .parse(rollup.blocks.find((block) => block.id === "project-counts"))
-        .items.map(({ value }) => value),
-    ).toEqual([2, 0, 1, 1]);
-    expect(
-      blockedListSchema
-        .parse(rollup.blocks.find((block) => block.id === "project-blocked"))
-        .items.map(({ title }) => title),
-    ).toEqual(["Ask the city"]);
+      (await blocks(registration, { project: "Hub" })).map(({ id }) => id),
+    ).toEqual(["board-filters", "project-page", "board-detail"]);
   });
 
   it("says nothing of when a card was finished where none is", async () => {
@@ -598,7 +758,7 @@ describe("projects on the Board", () => {
 
     const control = projectControlSchema.parse(
       (await blocks(registration)).find(
-        (block) => block.id === "board-projects",
+        (block) => block.id === "board-filters",
       ),
     ).controls[0];
     expect(control?.options.map(({ value }) => value)).toEqual(["Fair", "Hub"]);
@@ -611,17 +771,163 @@ describe("projects on the Board", () => {
   it("shows no project filter when the brain defines no project grouping", async () => {
     const { registration } = await brain(CARDS.slice(5), { defined: false });
 
-    const ids = (await blocks(registration, { project: "Hub" })).map(
-      (block) => block.id,
-    );
-    expect(ids).not.toContain("board-projects");
-    expect(ids).not.toContain("project-rollup");
-    expect(await boardTitles(registration, { project: "Hub" })).toEqual({
+    await expect(
+      registration.dataProvider(niels, { project: "Hub" }),
+    ).rejects.toThrow();
+    const ids = (await blocks(registration)).map((block) => block.id);
+    expect(ids).not.toContain("board-filters");
+    expect(ids).not.toContain("project-page");
+    expect(await boardTitles(registration)).toEqual({
       open: ["Water the plants"],
       doing: [],
       blocked: [],
       done: [],
     });
+  });
+});
+
+describe("the Board as a list", () => {
+  const LISTED: Card[] = [
+    ...CARDS,
+    { id: "g", text: "Rent a boat", status: "dropped", projects: ["Hub"] },
+  ];
+
+  it("is the same page, switched in its head, with the same moves on every card", async () => {
+    const { registration } = await brain(LISTED);
+    const view = async (query?: Record<string, string>): Promise<unknown> =>
+      registration.dataProvider(niels, query);
+    expect(await view()).toMatchObject({
+      view: {
+        viewQuery: {
+          key: "view",
+          label: "View",
+          allLabel: "Board",
+          allFirst: true,
+          options: [{ value: "list", label: "List" }],
+        },
+      },
+    });
+    expect(await view({ view: "list" })).toMatchObject({
+      view: { title: "Tasks", viewQuery: { value: "list" } },
+    });
+    const { items } = (await cardList(registration)).master;
+    expect(
+      items.find(({ id }) => id === "a")?.actions.map(({ label }) => label),
+    ).toEqual(["Start", "Block", "Mark done", "Drop"]);
+  });
+
+  it("holds every card with where it stands, the dropped ones too", async () => {
+    const { registration } = await brain(LISTED);
+    const { items } = (await cardList(registration)).master;
+    expect(
+      Object.fromEntries(
+        items.map(({ title, badges }) => [title, badges[0]?.label]),
+      ),
+    ).toEqual({
+      "Draft the hub brief": "To do",
+      "Find a venue": "To do",
+      "Ask the city": "Blocked",
+      "Pick a date": "Done",
+      "Print posters": "Doing",
+      "Water the plants": "To do",
+      "Rent a boat": "Dropped",
+    });
+  });
+
+  it.each([{}, { project: "Hub" }])(
+    "finds cards by their words and by where they stand, with %p",
+    async (within) => {
+      const { registration } = await brain(LISTED);
+      expect(
+        await listTitles(registration, { ...within, q: "HUB brief" }),
+      ).toEqual(["Draft the hub brief"]);
+      expect(
+        await listTitles(registration, { ...within, status: "dropped" }),
+      ).toEqual(["Rent a boat"]);
+      expect(
+        await listTitles(registration, {
+          ...within,
+          status: "blocked",
+          q: "boat",
+        }),
+      ).toEqual([]);
+    },
+  );
+
+  it.each([{}, { project: "Hub" }])(
+    "puts what is due first at the top when asked, what has no date last, with %p",
+    async (within) => {
+      const { registration } = await brain([
+        { id: "x", text: "Someday", status: "open", projects: ["Hub"] },
+        {
+          id: "y",
+          text: "Later",
+          status: "open",
+          projects: ["Hub"],
+          dueDate: "2026-11-20",
+        },
+        {
+          id: "z",
+          text: "Soon",
+          status: "open",
+          projects: ["Hub"],
+          dueDate: "2026-10-20",
+        },
+      ]);
+      expect(
+        await listTitles(registration, { ...within, sort: "due" }),
+      ).toEqual(["Soon", "Later", "Someday"]);
+    },
+  );
+
+  it.each([{}, { project: "Hub" }])(
+    "pages through every finished card, with %p",
+    async (within) => {
+      const { registration } = await brain(
+        Array.from({ length: 60 }, (_, index) => ({
+          id: `done-${index}`,
+          text: `Task ${index}`,
+          status: "done" as const,
+          projects: ["Hub"],
+        })),
+      );
+      const query = { ...within, status: "done" };
+      const first = await listTitles(registration, query);
+      const next = await listTitles(registration, { ...query, offset: "50" });
+      expect(first).toHaveLength(50);
+      expect(next).toHaveLength(10);
+      expect(new Set([...first, ...next]).size).toBe(60);
+      expect(
+        (await blocks(registration, { view: "list", ...query })).at(-1),
+      ).toMatchObject({
+        id: "board-pages",
+        pagination: { offset: 0, limit: 50, total: 60 },
+      });
+    },
+  );
+
+  it("keeps the project, and opens a card beside the list as the Board does", async () => {
+    const { registration } = await brain(LISTED, { brief: "Hub" });
+    const inHub = { project: "Hub", projectKey: "projects" };
+    const titles = await listTitles(registration, inHub);
+    // The project's own tab says already where a new card goes.
+    expect(await registration.dataProvider(niels, inHub)).toMatchObject({
+      view: { primaryAction: { label: "New task", input: { project: "Hub" } } },
+    });
+    expect(titles).not.toContain("Print posters");
+    expect(titles).toContain("Rent a boat");
+    expect((await cardList(registration, { card: "e" })).open?.forId).toBe("e");
+  });
+
+  it("ignores a filter it does not know instead of refusing the page", async () => {
+    const { registration } = await brain(LISTED);
+    expect(
+      await listTitles(registration, {
+        status: "archived",
+        sort: "color",
+        offset: "-3",
+      }),
+    ).toHaveLength(7);
   });
 });
 
@@ -666,12 +972,46 @@ describe("projects on the installed Board, by the caller's visibility", () => {
     });
     shell.getEntityRegistry = (): EntityRegistry => registry;
     const { registered } = recordStudioWorkspaces(shell);
-    for (const plugin of createActionBoardPlugins({
-      cardVisibility: "shared",
-    })) {
-      await plugin.register(shell);
-      await plugin.ready?.();
-    }
+    const plugins = createActionBoardPlugins({ cardVisibility: "shared" });
+    const capabilities = await registerAll(shell, plugins);
+    for (const plugin of plugins) await plugin.ready?.();
+    const tool = capabilities
+      .flatMap((c) => c.tools)
+      .find((t) => t.name === "action-board_list");
+    if (!tool) throw new Error("Missing Board read");
+    const caller = {
+      interfaceType: "web-chat",
+      actor: niels.actor,
+      userPermissionLevel: niels.userPermissionLevel,
+      displayName: "Niels Ward",
+      conversationId: "web-chat:private",
+      channelId: "private",
+    };
+    expect(
+      await tool.handler({ project: "Fair", present: true }, caller),
+    ).toMatchObject({
+      data: {
+        pageView: { query: { project: "Fair", view: "board" }, total: 2 },
+      },
+    });
+    // The key only says whose page it is. One that is made up says nothing.
+    const madeUp = { project: "Fair", projectKey: "wrong" };
+    expect(await tool.handler(madeUp, caller)).toMatchObject({
+      success: true,
+      data: { total: 2 },
+    });
+    expect(
+      await tool.handler({ ...madeUp, present: true }, caller),
+    ).toHaveProperty("data.pageView.query", { project: "Fair", view: "board" });
+    // Whoever asked for a name there is none of is told which there are.
+    expect(
+      JSON.stringify(
+        await tool.handler({ project: "Fare", present: true }, caller),
+      ),
+    ).toContain("Fair");
+    const outside = await tool.handler({ project: "Fair", card: "p4" }, caller);
+    expect(outside).toMatchObject({ success: true, data: { total: 2 } });
+    expect(outside).not.toHaveProperty("data.open");
     const registration = registered.at(-1);
     if (!registration) throw new Error("Board was not registered");
 
@@ -713,5 +1053,222 @@ describe("projects on the installed Board, by the caller's visibility", () => {
       projects: ["Fair", "Retreat"],
       titles: ["Announce the fair", "Book the tent"],
     });
+  });
+});
+
+describe("the next steps of other entries", () => {
+  const rowSchema = z.looseObject({
+    id: z.string(),
+    title: z.string(),
+    metadata: z.array(z.string()),
+    badges: z.array(z.object({ label: z.string() })).optional(),
+    link: z.unknown().optional(),
+    actions: z.array(z.unknown()).optional(),
+  });
+  const detail = z.object({
+    master: z.union([
+      z.looseObject({ type: z.literal("list"), items: z.array(rowSchema) }),
+      z.looseObject({
+        type: z.literal("matrix"),
+        cells: z.array(
+          z.looseObject({
+            id: z.string(),
+            count: z.number(),
+            items: z.array(rowSchema),
+          }),
+        ),
+      }),
+    ]),
+  });
+  /** What the page lists: under To do, or in the whole list. */
+  async function shown(
+    { registration }: Brain,
+    query: Record<string, string> = {},
+  ): Promise<{ rows: z.output<typeof rowSchema>[]; count?: number }> {
+    const block = (await blocks(registration, query)).find(
+      ({ type }) => type === "detail",
+    );
+    const { master } = detail.parse(block);
+    if (master.type === "list") return { rows: master.items };
+    const todo = master.cells.find(({ id }) => id === "open");
+    return { rows: todo?.items ?? [], count: todo?.count ?? 0 };
+  }
+  const titles = async (
+    of: Brain,
+    query?: Record<string, string>,
+  ): Promise<string[]> => (await shown(of, query)).rows.map((row) => row.title);
+
+  const harbor: Permit = {
+    id: "harbor",
+    title: "Harbor permit",
+    todo: "Send the drawings",
+    projects: ["Harbor"],
+  };
+  const cards: Card[] = [
+    { id: "a", text: "Book the choir", status: "open", projects: ["Harbor"] },
+    { id: "b", text: "Print the maps", status: "done" },
+  ];
+
+  it("includes entry next steps in the presented Tasks total, also beyond a source batch", async () => {
+    const permits = Array.from({ length: 501 }, (_, index) => ({
+      ...harbor,
+      id: `permit-${index}`,
+    }));
+    const team = await brain(cards, { permits });
+    const caller = {
+      actor: { id: "u-niels" },
+      ref: niels.actor,
+      permission: "trusted" as const,
+      isAnchor: false,
+    };
+    for (const view of ["board", "list"] as const) {
+      const result = await team.handlers.read(caller, {
+        project: "Harbor",
+        present: true,
+        view,
+      });
+      expect(result.nextSteps).toHaveLength(25);
+      expect(result.pageView?.total).toBe(502);
+      expect(result.cards).toHaveLength(1);
+    }
+    expect((await shown(team, { project: "Harbor" })).count).toBe(502);
+    // It writes every one of them, which takes a busy machine a while.
+  }, 30_000);
+  it("tell the brain which row of the page each task and step is", async () => {
+    const team = await brain(
+      [
+        { id: "a", text: "Book the choir", status: "open" },
+        { id: "b", text: "Print the maps", status: "done" },
+        {
+          id: "c",
+          text: "Order lanterns",
+          status: "open",
+          dueDate: "2026-11-20",
+        },
+        { id: "d", text: "Paint the door", status: "open" },
+      ],
+      { permits: [harbor, { ...harbor, id: "second", todo: "Ask the mayor" }] },
+    );
+    const caller = {
+      actor: { id: "u-niels" },
+      ref: niels.actor,
+      permission: "trusted" as const,
+      isAnchor: false,
+    };
+    for (const query of [
+      { view: "board" },
+      { view: "list" },
+      { view: "list", sort: "due" },
+      { view: "list", status: "open" },
+    ] as const) {
+      const { cards: read, nextSteps = [] } = await team.handlers.read(
+        caller,
+        query,
+      );
+      const todo = [
+        ...read
+          .filter(({ status }) => query.view === "list" || status === "open")
+          .map(({ row, title }) => ({ row, title })),
+        ...nextSteps.map(({ row, nextStep }) => ({ row, title: nextStep })),
+      ].sort((one, other) => (one.row ?? 0) - (other.row ?? 0));
+      expect(todo).toEqual(
+        (await titles(team, query)).map((title, index) => ({
+          row: index + 1,
+          title,
+        })),
+      );
+    }
+    // Nothing stands between the tasks here, so their own order says it.
+    const { cards: done } = await team.handlers.read(caller, {
+      status: "done",
+    });
+    expect(done.map(({ row, title }) => ({ row, title }))).toEqual([
+      { row: undefined, title: "Print the maps" },
+    ]);
+  });
+
+  it("stand in To do and lead to the entry they belong to, which is where they are done", async () => {
+    const { rows, count } = await shown(
+      await brain(cards, { permits: [harbor] }),
+    );
+    expect(count).toBe(2);
+    const step = rows.find(({ title }) => title === "Send the drawings");
+    expect(step).toMatchObject({
+      metadata: ["Permit: Harbor permit"],
+      badges: [{ label: "Harbor" }],
+      link: { entityType: "permit", id: "harbor" },
+    });
+    expect(step?.actions).toBeUndefined();
+  });
+
+  it("are only those still to do, of entries this reader may read", async () => {
+    const team = await brain(cards, {
+      permits: [
+        harbor,
+        { id: "granted", title: "Granted", todo: "Old", status: "granted" },
+        { id: "none", title: "Nothing to do" },
+        {
+          id: "secret",
+          title: "Secret",
+          todo: "Call the lawyer",
+          visibility: "restricted",
+        },
+      ],
+    });
+    expect((await titles(team)).sort()).toEqual([
+      "Book the choir",
+      "Send the drawings",
+    ]);
+  });
+
+  it("are in the list too, found by their own words or their entry's, never among finished or my own", async () => {
+    const team = await brain(cards, { permits: [harbor] });
+    const list = { view: "list" };
+    expect(await titles(team, list)).toContain("Send the drawings");
+    expect(await titles(team, { ...list, q: "drawings" })).toEqual([
+      "Send the drawings",
+    ]);
+    expect(await titles(team, { ...list, q: "harbor permit" })).toEqual([
+      "Send the drawings",
+    ]);
+    expect(await titles(team, { ...list, status: "done" })).toEqual([
+      "Print the maps",
+    ]);
+    expect(await titles(team, { assigned: "me" })).toEqual([]);
+  });
+
+  it("follow the project the page is about", async () => {
+    const team = await brain(cards, {
+      permits: [
+        harbor,
+        { ...harbor, id: "other", todo: "Ask the mayor", projects: ["Tower"] },
+      ],
+    });
+    expect((await titles(team, { project: "Harbor" })).sort()).toEqual([
+      "Book the choir",
+      "Send the drawings",
+    ]);
+  });
+
+  it("shift no card from one page of the list to the next", async () => {
+    const many = Array.from({ length: 54 }, (_, index): Card => ({
+      id: `card-${index}`,
+      text: `Task ${index}`,
+      status: "open",
+      ...(index % 2 ? { dueDate: `2026-11-${10 + (index % 18)}` } : {}),
+    }));
+    const team = await brain(many, {
+      permits: [harbor, { ...harbor, id: "second", todo: "Ask the mayor" }],
+    });
+    for (const sort of ["due", "changed"]) {
+      const list = { view: "list", sort };
+      const [first, second] = await Promise.all([
+        titles(team, list),
+        titles(team, { ...list, offset: "50" }),
+      ]);
+      expect(first).toHaveLength(50);
+      expect(second).toHaveLength(6);
+      expect(new Set([...first, ...second]).size).toBe(56);
+    }
   });
 });

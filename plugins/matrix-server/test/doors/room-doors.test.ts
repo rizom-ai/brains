@@ -38,7 +38,7 @@ describe("connecting a channel", () => {
       "mira: connected #team on Discord to this room",
     ]);
     expect(texts()).toEqual([
-      "This channel is now connected to the room Everyone. What you write here is kept in our team's brain. You can ask me to remove your messages. Notes, decisions, insights and action items made from them stay until an admin deletes them.",
+      "This channel is now connected to the room Everyone. What you write here is kept in our team's brain. You can ask me to remove your messages. Notes, decisions, insights and tasks made from them stay until an admin deletes them.",
     ]);
     expect(world.written[0]?.as).toBeUndefined();
     expect(world.members.get(DOOR)).toBe("join");

@@ -1,3 +1,5 @@
+import { SdkError } from "@brains/sdk/services";
+import { sha256Hex } from "@brains/utils/hash";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import {
   permissionToVisibilityScope,
@@ -48,6 +50,107 @@ export async function availableCards(
   return seen.size === total ? count : undefined;
 }
 
+/** Resolve the requested binding before any status counts, previews or triage. */
+export async function agendaScope(
+  context: AgendaContext,
+  caller: OperatorCaller,
+  project: string | undefined,
+): Promise<{
+  choices: { value: string; label: string }[];
+  members?: Set<string>;
+}> {
+  const runtime = context.projects;
+  const unavailable = (): never => {
+    throw new Error(
+      "Project unavailable. Choose an active project on the Opportunities page.",
+    );
+  };
+  const none = (): { choices: never[] } =>
+    project === undefined ? { choices: [] } : unavailable();
+  if (
+    !runtime ||
+    caller.permission !== "admin" ||
+    !context.entityService.getEntityTypes().includes("project")
+  )
+    return none();
+  const grouping = await runtime.key();
+  if (!grouping) return none();
+  const reads = runtime.groupingReads;
+  await reads.ensureGroupingsCurrent();
+  const group = reads
+    .getGroupings()
+    .find((g) => g.key === grouping && g.types.includes("opportunity"));
+  if (!group) return none();
+  const visibilityScope = permissionToVisibilityScope(caller.permission);
+  const choices: { value: string; label: string }[] = [];
+  const seen = new Set<string>();
+  for (;;) {
+    const page: Awaited<ReturnType<typeof context.entityService.listEntities>> =
+      await context.entityService.listEntities({
+        entityType: "project",
+        options: {
+          filter: { visibilityScope, metadata: { grouping } },
+          limit: 100,
+          offset: seen.size,
+          sortFields: [{ field: "updated", direction: "desc" }],
+        },
+      });
+    for (const { id, metadata } of page) {
+      if (seen.has(id)) return unavailable();
+      seen.add(id);
+      const value = metadata["value"],
+        title = metadata["title"];
+      if (
+        typeof value !== "string" ||
+        !value.trim() ||
+        value.length > 160 ||
+        typeof title !== "string" ||
+        metadata["phase"] === "archived" ||
+        metadata["grouping"] !== grouping ||
+        (group.values && !group.values.includes(value)) ||
+        id !== `work-${sha256Hex(JSON.stringify([grouping, value]))}`
+      )
+        continue;
+      choices.push({
+        value,
+        label: title === value ? title : `${title} · ${value}`,
+      });
+    }
+    if (page.length < 100) break;
+  }
+  if (project === undefined) return { choices };
+  if (!choices.some((c) => c.value === project))
+    throw new SdkError("invalid_input", {
+      publicMessage: `No active project has the exact name "${project}". ${
+        choices.length
+          ? `Choose one of: ${choices.map((c) => c.value).join("; ")}.`
+          : "There are none."
+      }`,
+    });
+  const members = new Set<string>();
+  let total: number | undefined;
+  do {
+    const page = await reads.queryGroupingMembers({
+      grouping,
+      value: project,
+      visibilityScope,
+      entityTypes: ["opportunity"],
+      limit: 100,
+      offset: members.size,
+      sort: "updated-desc",
+    });
+    total ??= page.total;
+    if (total !== page.total || (!page.entities.length && members.size < total))
+      return unavailable();
+    for (const { id } of page.entities) {
+      if (members.has(id)) return unavailable();
+      members.add(id);
+    }
+  } while (members.size < total);
+  if (members.size !== total) return unavailable();
+  return { choices, members };
+}
+
 /** Resolve just the displayed records. No membership or brief is inferred from a title. */
 export async function withAgendaProjects(
   context: AgendaContext,
@@ -76,10 +179,12 @@ export async function withAgendaProjects(
   >();
   const { open, triage } = data;
   const rows: Shown[] = [
-    ...data.actNow.rows,
-    ...data.next.rows,
-    ...data.decide.rows,
-    ...data.waiting.rows,
+    ...(data.shown?.rows ?? [
+      ...data.actNow.rows,
+      ...data.next.rows,
+      ...data.decide.rows,
+      ...data.waiting.rows,
+    ]),
     ...(open?.state === "record" ? [open.record] : []),
     ...(triage?.state === "record" ? [triage.record] : []),
   ];

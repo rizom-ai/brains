@@ -407,6 +407,29 @@ it("proposes a project without changing the watch record, and refuses a stale pr
   ).rejects.toMatchObject({ code: "conflict" });
 });
 
+it("proposes no task for the next step, which Tasks shows already", async () => {
+  const fixture = await brain([
+    {
+      id: "call",
+      metadata: { title: "Call", status: "watch", nextStep: "Read the terms" },
+      body: "For building open tools.",
+    },
+  ]);
+  open.push(fixture);
+  const { service, registration } = fixture;
+  const entry = await service.getEntity({
+    entityType: "opportunity",
+    id: "call",
+    visibilityScope: "restricted",
+  });
+  expect(
+    await act(registration, "propose-project", {
+      id: "call",
+      hash: entry?.contentHash,
+    }),
+  ).toMatchObject({ cards: ["Review eligibility"] });
+});
+
 it("links exact project membership, counts only unassigned open cards past page one and keeps ordinary pursuit", async () => {
   const fixture = await brain(
     [
@@ -654,6 +677,22 @@ async function section(
   return card(columns(await view(registration, query)).primary, id);
 }
 
+/** The records of the page's own list, whatever their status. */
+async function listed(
+  registration: StudioWorkspaceRegistration,
+  query: Record<string, string> = {},
+): Promise<Item[]> {
+  const shown = z
+    .object({
+      view: z.object({
+        blocks: z.array(z.looseObject({ type: z.string() })),
+      }),
+    })
+    .parse(await registration.dataProvider(ada, { view: "list", ...query }));
+  const body = shown.view.blocks.find(({ type }) => type === "detail");
+  return listSchema.parse(body?.["master"]).items;
+}
+
 async function overview(
   registration: StudioWorkspaceRegistration,
   id: string,
@@ -718,13 +757,13 @@ const record = (entityId: string): Record<string, string> => ({
 });
 
 describe("the opportunity agenda", () => {
-  it("is an admin-only workspace under Home, where the board was", async () => {
+  it("keeps the agenda admin-only under Home", async () => {
     const { registration } = await opened([]);
     expect(registration.id).toBe("opportunity-agenda:opportunities");
     expect(registration.label).toBe("Opportunities");
     expect(registration.permission).toBe("admin");
     expect(registration.section).toBe("home");
-    expect(registration.priority).toBe(15);
+    expect(registration.priority).toBe(17);
     expect(await registration.accessHandler(ada)).toBe(true);
     expect(await registration.accessHandler(sam)).toBe(false);
   });
@@ -1246,6 +1285,7 @@ describe("the opportunity agenda", () => {
       expect(registration.opens).toEqual({
         entityType: "opportunity",
         queryKey: "opportunity",
+        list: { view: "list" },
       });
       const open = await pane(registration, { opportunity: "commons-fund" });
       expect(open.record).toEqual({
@@ -1477,12 +1517,15 @@ describe("the opportunity agenda", () => {
       expect(links(reasons)).toEqual([
         {
           label: "Show the 7 passed records",
-          target: { kind: "query", query: { show: "passed" } },
+          target: {
+            kind: "query",
+            query: { view: "list", status: "passed", show: null },
+          },
         },
       ]);
-      const list = await section(registration, "passed", { show: "passed" });
-      expect(rows(list)).toHaveLength(7);
-      expect(row(rows(list), "p7").description).toBe("Not before 2027");
+      const list = await listed(registration, { status: "passed" });
+      expect(list).toHaveLength(7);
+      expect(row(list, "p7").description).toBe("Not before 2027");
     });
   });
 
@@ -1774,9 +1817,10 @@ describe("the opportunity agenda", () => {
     expect(late?.title.length).toBeLessThanOrEqual(200);
     for (const id of ["next-steps", "decide", "waiting"])
       expect(rows(await section(registration, id))).toHaveLength(1);
+    expect(await listed(registration)).toHaveLength(5);
     expect(
-      rows(await section(registration, "passed", { show: "passed" })),
-    ).toHaveLength(1);
+      await registration.dataProvider(ada, { view: "board" }),
+    ).toBeDefined();
     for (const query of [{ triage: "lead" }, { opportunity: "gone" }]) {
       const open = await pane(registration, query);
       expect(open.title).toStartWith("Payroll relief");
@@ -1814,6 +1858,80 @@ describe("the agent's agenda tools", () => {
         visibilityScope: "restricted",
       })
     )?.metadata["status"];
+
+  it("reads beyond one status page and proposes navigation only on an explicit request", async () => {
+    const agenda = await opened(
+      Array.from({ length: 501 }, (_, i) => ({
+        id: `open-${i}`,
+        metadata: {
+          title: `Opening ${i}`,
+          status: "watch" as const,
+          deadline: i === 0 ? "2027-01-02" : "2027-06-01",
+        },
+      })),
+      [],
+    );
+    const { list } = await agenda.tools();
+    // Words mean the list, whatever view the agent names with them.
+    expect(
+      await list.handler({ view: "agenda", q: "Opening 0" }, adaInChat),
+    ).toMatchObject({
+      success: true,
+      data: { found: { total: 1, rows: [{ id: "open-0" }] } },
+    });
+    const query = { view: "list", sort: "due", status: "watch" };
+    expect(agenda.registration.ask?.reading(query).input).toEqual(query);
+    expect(agenda.registration.ask?.presentTool).toBe(
+      agenda.registration.ask?.reading(query).tool,
+    );
+    const answer = await list.handler({ ...query, present: true }, adaInChat);
+    expect(answer).toMatchObject({
+      success: true,
+      data: { found: { total: 501 }, pageView: { query, total: 501 } },
+    });
+    expect(
+      z
+        .object({
+          data: z.object({
+            found: z.object({ rows: z.array(z.object({ id: z.string() })) }),
+          }),
+        })
+        .parse(answer).data.found.rows[0]?.id,
+    ).toBe("open-0");
+    expect(
+      await list.handler(
+        { ...query, present: true, q: "Opening 0" },
+        adaInChat,
+      ),
+    ).toMatchObject({
+      success: true,
+      data: {
+        found: { total: 1, rows: [{ id: "open-0" }] },
+        pageView: { total: 1 },
+      },
+    });
+    expect(
+      await list.handler(
+        { view: "board", unsupported: "x", present: true },
+        adaInChat,
+      ),
+    ).not.toHaveProperty("data.pageView");
+    expect(await list.handler(query, adaInChat)).not.toHaveProperty(
+      "data.pageView",
+    );
+    expect(
+      await list.handler({ view: "board", present: true }, adaInChat),
+    ).toMatchObject({
+      success: true,
+      data: { pageView: { query: { view: "board" }, total: 501 } },
+    });
+    expect(
+      await list.handler(
+        { view: "board", status: "watch", present: true },
+        adaInChat,
+      ),
+    ).not.toHaveProperty("data.pageView");
+  }, 20000);
 
   it("reads the agenda's sections with each record's id and status", async () => {
     const agenda = await opened(

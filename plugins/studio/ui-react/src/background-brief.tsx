@@ -20,7 +20,7 @@ const reasons: Record<Finding["reason"], string> = {
   tight: "Due within a week with a blocker or no recent change",
   late: "Past due",
   decision: "Current decision updated this week",
-  progress: "Completed card updated this week",
+  progress: "Completed task updated this week",
   milestone: "Target approaching or past",
   review: "Assignment awaiting review",
   idle: "No visible project changes in 14 days",
@@ -69,7 +69,7 @@ export function BackgroundBrief({
       if (!owner || !schedule || owner !== studioPrincipalId())
         throw new Error("Account changed");
       return (
-        (await api.roomPlan(owner, { kind: "report", id: schedule.id }))
+        (await api.rooms.roomPlan(owner, { kind: "report", id: schedule.id }))
           .report ?? null
       );
     },

@@ -27,8 +27,8 @@ describe("a first-party service's forms-engine reads and registrations", () => {
 
   it("says whether a plugin is installed, as its class read context.plugins.has", async () => {
     const shell = shellWith();
-    spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
-      id === "unified-inbox" ? "@brains/unified-inbox" : undefined,
+    spyOn(shell, "hasPlugin").mockImplementation(
+      (id) => id === "unified-inbox",
     );
     const { runtime } = await probeService(shell);
     expect(runtime.hasPlugin("unified-inbox")).toBe(true);

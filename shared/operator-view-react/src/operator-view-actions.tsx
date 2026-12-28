@@ -120,6 +120,7 @@ interface HeldForm {
   readonly target: string;
   readonly key: string;
   readonly versions: Readonly<Record<string, OperatorJsonValue>>;
+  readonly original: RuntimeOperatorActionControl;
 }
 
 export function OperatorActionButton(props: {
@@ -138,6 +139,8 @@ export function OperatorActionButton(props: {
    * menu keeps its title and every action stays a row alike.
    */
   inMenu?: boolean | undefined;
+  /** It succeeded, with nothing to read here: the change is the feedback. */
+  onDone?: (() => void) | undefined;
 }): ReactElement {
   const host = useContext(OperatorRendererHostContext);
   const components = props.components ?? host.components;
@@ -161,11 +164,12 @@ export function OperatorActionButton(props: {
   const actionKey =
     holding?.key ??
     `${props.action.actionId}:${JSON.stringify(identity ?? props.action.input)}`;
-  const hold = (): void => {
-    if (holding) return;
+  const hold = (newDraft = false): void => {
+    if (holding && !newDraft) return;
     setHeld({
       target,
       key: actionKey,
+      original: props.action,
       versions: Object.fromEntries(
         Object.entries(plainRecord(props.action.input) ?? {}).flatMap(
           ([name, value]) =>
@@ -209,7 +213,7 @@ export function OperatorActionButton(props: {
     setResult(null);
     try {
       const output = await props.onAction(invocation);
-      if (mounted.current) setHeld(null);
+      if (mounted.current && !inPlace) setHeld(null);
       if (invocation.launch) {
         const destination = launchDestination(output);
         if (!destination) {
@@ -221,6 +225,9 @@ export function OperatorActionButton(props: {
         return;
       }
       const presented = presentedActionResult(invocation, output);
+      if (mounted.current && inPlace && !presented) setHeld(null);
+      // Something to read here, where the action was taken.
+      let reported = false;
       if (
         presented &&
         !invocation.form &&
@@ -238,6 +245,7 @@ export function OperatorActionButton(props: {
             output !== null &&
             "accepted" in output &&
             output.accepted === true;
+          reported = accepted || presented !== null;
           // A returned result may describe a refusal. Let it speak for
           // itself instead of announcing success above it.
           if (accepted) setMessage("Request accepted.");
@@ -249,6 +257,7 @@ export function OperatorActionButton(props: {
       } else if (presented) {
         host.onDetachedActionResult?.(presented);
       }
+      if (!reported) props.onDone?.();
     } catch (error) {
       if (mounted.current) {
         setMessage(actionFailureMessage(error));
@@ -316,6 +325,11 @@ export function OperatorActionButton(props: {
     props.action.form?.fields.length === 1 &&
     props.action.form.fields[0]?.control === "text";
   const formStyles = stylex.props(formLayout.form, quick && formLayout.quick);
+  const external = props.action.form && components.formState?.(props.action);
+  const submitting = pending || external?.pending === true;
+  const disabled =
+    submitting || external?.disabled === true || props.action.disabled === true;
+  const hint = props.formHint ?? external?.review;
   const submit = props.action.form && (
     <Button
       xstyle={formLayout.submit}
@@ -325,10 +339,12 @@ export function OperatorActionButton(props: {
         props.subordinate === true,
         props.primary === true,
       )}
-      disabled={pending || props.action.disabled === true}
+      disabled={disabled}
     >
-      {pending
-        ? "Working…"
+      {submitting
+        ? inPlace
+          ? "Saving…"
+          : "Working…"
         : (props.action.form.submitLabel ?? props.action.label)}
     </Button>
   );
@@ -337,9 +353,41 @@ export function OperatorActionButton(props: {
       key={`${actionKey}:${completions}`}
       {...formStyles}
       data-action-form=""
-      onInput={hold}
+      inert={inPlace && pending}
+      onFocus={(event) => {
+        if (!inPlace || !event.target.matches("input, textarea, select"))
+          return;
+        event.currentTarget
+          .querySelector("[data-last-field]")
+          ?.removeAttribute("data-last-field");
+        event.target.setAttribute("data-last-field", "");
+      }}
+      onInput={(event) => {
+        // Editing after checking an uncertain append starts a new draft
+        // against the visible revision, without replacing the focused input.
+        const newDraft = !!external?.review && !inPlace;
+        if (newDraft) {
+          setMessage("");
+          setResult(null);
+        }
+        hold(newDraft);
+        if (!inPlace || !holding) return;
+        // Compare with what was opened, not a teammate's later revision.
+        const form = event.currentTarget;
+        const initial = plainRecord(holding.original.input);
+        const data = new FormData(form);
+        const changed = holding.original.form?.fields.some(
+          ({ name, control }) =>
+            control === "checkbox"
+              ? data.has(name) !== (initial?.[name] === true)
+              : data.has(name) &&
+                data.get(name) !== String(initial?.[name] ?? ""),
+        );
+        form.toggleAttribute("data-unsaved", changed);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
+        if (disabled) return;
         const input = actionFormInput(
           props.action,
           new FormData(event.currentTarget),
@@ -351,10 +399,14 @@ export function OperatorActionButton(props: {
         });
       }}
     >
-      {props.formHint && (
-        <p {...stylex.props(formLayout.feedback)}>{props.formHint}</p>
+      {hint && (
+        <p role="status" {...stylex.props(formLayout.feedback)}>
+          {hint}
+        </p>
       )}
-      <ActionFormFields action={props.action} />
+      <ActionFormFields
+        action={inPlace && holding ? holding.original : props.action}
+      />
       {props.onDiscardDraft ? (
         <div {...stylex.props(formLayout.feedback, actionLayout.group)}>
           {submit}
@@ -385,7 +437,7 @@ export function OperatorActionButton(props: {
       ) : (
         submit
       )}
-      {message && (
+      {message && !external?.review && (
         <small
           className={[
             failed ? "status status-error" : "status",
@@ -552,6 +604,7 @@ export function Actions(props: {
   menu?: boolean | undefined;
 }): ReactElement | null {
   const { Disclosure } = useContext(OperatorRendererHostContext).components;
+  const [open, setOpen] = useState(false);
   if (props.actions.length === 0) return null;
   const grouped =
     props.subordinate === true && (props.menu ?? props.actions.length > 1);
@@ -568,6 +621,7 @@ export function Actions(props: {
           onAction={props.onAction}
           subordinate={props.subordinate === true && !grouped}
           inMenu={grouped}
+          onDone={() => setOpen(false)}
         />
       ))}
     </div>
@@ -578,6 +632,8 @@ export function Actions(props: {
       triggerLabel={props.triggerLabel ?? "Options"}
       triggerVariant="link"
       className="operator-actions-options"
+      open={open}
+      onOpenChange={setOpen}
     >
       {content}
     </Disclosure>

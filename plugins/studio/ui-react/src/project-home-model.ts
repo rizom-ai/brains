@@ -3,6 +3,12 @@ import type { EntitySummary, StudioApi } from "./api";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import { studioGroupingQuerySchema } from "../../src/grouping-query";
 
+/** A field of an entry, where it holds words. */
+export function text(row: EntitySummary, key: string): string {
+  const value = row.frontmatter[key];
+  return typeof value === "string" ? value : "";
+}
+
 export function overturned(row: EntitySummary): boolean {
   return (
     (row.entityType === "decision" || row.entityType === "insight") &&
@@ -10,11 +16,28 @@ export function overturned(row: EntitySummary): boolean {
   );
 }
 
-/** Match the agenda's In and Drafting lanes. Dated opportunities come first. */
+function stated(row: EntitySummary | undefined): string {
+  const step = row?.frontmatter["nextStep"];
+  return typeof step === "string" ? step.trim() : "";
+}
+
+export interface ProjectNextStep {
+  step: string;
+  /** The opportunity it is borrowed from; none for the project's own. */
+  from?: EntitySummary;
+}
+
+/**
+ * The project's own next step, the same for everyone. Without one, the step of
+ * the nearest opportunity in the agenda's In and Drafting lanes, dated ones
+ * first, named as its source: not everyone who reads the project reads that.
+ */
 export function projectNextStep(
   brief: EntitySummary,
   rows: readonly EntitySummary[],
-): string {
+): ProjectNextStep | undefined {
+  const own = stated(brief);
+  if (own) return { step: own };
   let first: EntitySummary | undefined;
   let earliest = "";
   for (const candidate of rows) {
@@ -34,12 +57,8 @@ export function projectNextStep(
       earliest = date;
     }
   }
-  const step = first?.frontmatter["nextStep"];
-  const fallback = brief.frontmatter["nextStep"];
-  return (
-    (typeof step === "string" && step.trim()) ||
-    (typeof fallback === "string" ? fallback.trim() : "")
-  );
+  const step = stated(first);
+  return first && step ? { step, from: first } : undefined;
 }
 
 /** Read the caller's admitted pages. Never show a partial count as the total. */
@@ -77,6 +96,7 @@ export async function readBriefs(
   api: Pick<StudioApi, "fetchEntities">,
   key: string,
   signal: AbortSignal,
+  principal?: string,
 ): Promise<EntitySummary[]> {
   const rows = await allPages(signal, (offset) =>
     api.fetchEntities(
@@ -86,6 +106,7 @@ export async function readBriefs(
         offset,
         limit: 100,
       }),
+      principal ? { principal, signal } : undefined,
     ),
   );
   return rows.filter(
@@ -127,23 +148,43 @@ export function peopleOf(row: EntitySummary, field: string): string[] {
 }
 
 export type Progress = Record<
-  "take" | "todo" | "doing" | "done",
+  "take" | "todo" | "doing" | "blocked" | "done",
   EntitySummary[]
 >;
 export function projectProgress(rows: EntitySummary[]): Progress {
-  const progress: Progress = { take: [], todo: [], doing: [], done: [] };
+  const progress: Progress = {
+    take: [],
+    todo: [],
+    doing: [],
+    blocked: [],
+    done: [],
+  };
   for (const row of rows) {
     if (row.entityType !== "action-item") continue;
     const { status } = row.frontmatter;
-    if (status === "open")
-      (peopleOf(row, "assignedTo").length ? progress.todo : progress.take).push(
-        row,
-      );
-    else if (status === "doing" || status === "blocked")
-      progress.doing.push(row);
+    if (status === "open") {
+      progress.todo.push(row);
+      if (!peopleOf(row, "assignedTo").length) progress.take.push(row);
+    } else if (status === "doing" || status === "blocked")
+      progress[status].push(row);
     else if (status === "done") progress.done.push(row);
   }
   return progress;
+}
+
+/** Coordination keeps the source order of ongoing work, regardless of status. */
+export function activeCards(
+  rows: EntitySummary[],
+  progress: Progress,
+): EntitySummary[] {
+  const { take, todo, doing, blocked } = progress;
+  const unclaimed = new Set(take),
+    ongoing = new Set([...doing, ...blocked]);
+  return [
+    ...take,
+    ...todo.filter((card) => !unclaimed.has(card)),
+    ...rows.filter((card) => ongoing.has(card)),
+  ];
 }
 
 /** A step that changes who carries a project, as the server names it. */

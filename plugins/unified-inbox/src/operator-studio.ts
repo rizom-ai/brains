@@ -1,4 +1,5 @@
 import { defineEntity } from "@brains/sdk/entities";
+import { truncateText } from "@brains/utils/string-utils";
 import {
   SdkError,
   defineAction,
@@ -315,14 +316,24 @@ export const inboxWorkspace: StudioWorkspaceDefinition<
   attention: ({ data }) => {
     const { open, high } = data.snapshot.summary;
     if (open === 0) return [];
+    const holding = data.snapshot.sources.filter((source) => source.open > 0);
+    const detail = [
+      high > 0 ? `${high} ${high === 1 ? "is" : "are"} marked urgent.` : "",
+      holding
+        .map(({ source, open: count }) => `${source.displayName}: ${count}`)
+        .join(" · "),
+    ]
+      .filter(Boolean)
+      .join(" ");
     return [
       {
         id: "open",
         title: `${open} ${open === 1 ? "item" : "items"} in your inbox`,
-        ...(high > 0
-          ? { detail: `${high} ${high === 1 ? "is" : "are"} marked urgent.` }
-          : {}),
+        ...(detail ? { detail: truncateText(detail, 500) } : {}),
         severity: high > 0 ? "warn" : "info",
+        ...(holding.length > 0
+          ? { inboxSources: holding.map(({ source }) => source.sourceId) }
+          : {}),
         action: { label: "Open inbox" },
       },
     ];

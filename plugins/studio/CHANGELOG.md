@@ -1,5 +1,370 @@
 # @brains/studio
 
+## 0.2.0-alpha.1274
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1274
+  - @brains/app-ui-react@0.2.0-alpha.1274
+  - @brains/brand-rizom@0.2.0-alpha.1274
+  - @brains/console-theme@0.2.0-alpha.1274
+  - @brains/contracts@0.2.0-alpha.1274
+  - @brains/document@0.2.0-alpha.1274
+  - @brains/installable@0.2.0-alpha.1274
+  - @brains/operator-view-react@0.2.0-alpha.1274
+  - @brains/utils@0.2.0-alpha.1274
+
+## 0.2.0-alpha.1273
+
+### Patch Changes
+
+- [#2074](https://github.com/rizom-ai/brains/pull/2074) [`2d3559d`](https://github.com/rizom-ai/brains/commit/2d3559d0a48717e86dead2d70497f5e90524db01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open Tasks and Calendar alongside private Studio Chat or narrow them from Ask. Tasks counts matching cards and entry next steps before display limits. Calendar keeps deadlines distinct from events and counts each occurrence in the requested month. It opens although a calendar could not be read, and the brain then says what is missing. Asking for another page replaces the one beside the conversation. A project there is none of is refused with the names there are.
+
+- [#2074](https://github.com/rizom-ai/brains/pull/2074) [`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In private Chat and Ask, say “the first one” or “those” about the page beside it: the brain goes by the order you have on screen, and when rows moved in the meantime it names the one it takes you to mean and asks first. The page can change while you talk. Type “Go back” on its own to return to an earlier view without changing records.
+- Updated dependencies [[`01914a6`](https://github.com/rizom-ai/brains/commit/01914a6b14396b94c8421a632471cc5c2414d741)]:
+  - @brains/contracts@0.2.0-alpha.1273
+  - @brains/sdk@0.2.0-alpha.1273
+  - @brains/document@0.2.0-alpha.1273
+  - @brains/operator-view-react@0.2.0-alpha.1273
+  - @brains/app-ui-react@0.2.0-alpha.1273
+  - @brains/brand-rizom@0.2.0-alpha.1273
+  - @brains/console-theme@0.2.0-alpha.1273
+  - @brains/installable@0.2.0-alpha.1273
+  - @brains/utils@0.2.0-alpha.1273
+
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1272
+  - @brains/document@0.2.0-alpha.1272
+  - @brains/operator-view-react@0.2.0-alpha.1272
+  - @brains/app-ui-react@0.2.0-alpha.1272
+  - @brains/brand-rizom@0.2.0-alpha.1272
+  - @brains/console-theme@0.2.0-alpha.1272
+  - @brains/contracts@0.2.0-alpha.1272
+  - @brains/installable@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2077](https://github.com/rizom-ai/brains/pull/2077) [`72a4b02`](https://github.com/rizom-ai/brains/commit/72a4b0222cc3234acc1393d446c439f6153be1a2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Recent private to each signed-in tab and check access before showing titles. Preserve unconfirmed Chat requests separately from later messages. Restore writing focus after Keep editing, respect the link shortcut, and reduce repeated note layout requests. Calendar remembers the selected day on Back and fits the month, year and day controls on small phones.
+- Updated dependencies [[`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a), [`72a4b02`](https://github.com/rizom-ai/brains/commit/72a4b0222cc3234acc1393d446c439f6153be1a2), [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/contracts@0.2.0-alpha.1271
+  - @brains/operator-view-react@0.2.0-alpha.1271
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/sdk@0.2.0-alpha.1271
+  - @brains/document@0.2.0-alpha.1271
+  - @brains/app-ui-react@0.2.0-alpha.1271
+  - @brains/console-theme@0.2.0-alpha.1271
+  - @brains/brand-rizom@0.2.0-alpha.1271
+  - @brains/installable@0.2.0-alpha.1271
+
+## 0.2.0-alpha.1270
+
+### Patch Changes
+
+- [#2075](https://github.com/rizom-ai/brains/pull/2075) [`4f6d4ca`](https://github.com/rizom-ai/brains/commit/4f6d4ca25808d292818f755a64e71070fd103755) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio Cleanup, **See where used** now lets admins show more than five readable references per file. Drafts on later pages have the same attachment review as the first five. Loading more keeps earlier entries and selections in place.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1270
+  - @brains/document@0.2.0-alpha.1270
+  - @brains/operator-view-react@0.2.0-alpha.1270
+  - @brains/app-ui-react@0.2.0-alpha.1270
+  - @brains/brand-rizom@0.2.0-alpha.1270
+  - @brains/console-theme@0.2.0-alpha.1270
+  - @brains/contracts@0.2.0-alpha.1270
+  - @brains/installable@0.2.0-alpha.1270
+  - @brains/utils@0.2.0-alpha.1270
+
+## 0.2.0-alpha.1269
+
+### Patch Changes
+
+- [#2070](https://github.com/rizom-ai/brains/pull/2070) [`3774451`](https://github.com/rizom-ai/brains/commit/3774451027fc8cabd3566fc2e4bb388d7865a04a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Filter Opportunities by project and ask the brain beside the page to show a Board or a due-first List. Counts include matches beyond the first 500 per status. You can narrow the page, widen it again or switch to another project. On a narrow screen, or while you are typing on the page, Ask offers a link instead of moving it.
+
+- [#2071](https://github.com/rizom-ai/brains/pull/2071) [`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask to open Opportunities in a private Chat and keep talking in the same conversation. Changing the project or view by hand updates the next question. What you are writing on the page stays when the view changes or a refresh fails. On a phone, choose when to open the page, and return to the conversation or to all of them.
+- Updated dependencies [[`2ead0d0`](https://github.com/rizom-ai/brains/commit/2ead0d024242effe14bad40ce68f3263f81f5b20)]:
+  - @brains/contracts@0.2.0-alpha.1269
+  - @brains/sdk@0.2.0-alpha.1269
+  - @brains/document@0.2.0-alpha.1269
+  - @brains/operator-view-react@0.2.0-alpha.1269
+  - @brains/app-ui-react@0.2.0-alpha.1269
+  - @brains/brand-rizom@0.2.0-alpha.1269
+  - @brains/console-theme@0.2.0-alpha.1269
+  - @brains/installable@0.2.0-alpha.1269
+  - @brains/utils@0.2.0-alpha.1269
+
+## 0.2.0-alpha.1268
+
+### Patch Changes
+
+- [#2067](https://github.com/rizom-ai/brains/pull/2067) [`1930b86`](https://github.com/rizom-ai/brains/commit/1930b868b0775ad18ef17321408e0c6e026b34d0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - In Studio → Brain → Upkeep → Cleanup, admins can compare an older attachment with a newer copy and confirm the change for one social post draft. Both files stay. Published posts and other references are untouched. If the draft or either file changes, review them again.
+- Updated dependencies [[`1930b86`](https://github.com/rizom-ai/brains/commit/1930b868b0775ad18ef17321408e0c6e026b34d0)]:
+  - @brains/contracts@0.2.0-alpha.1268
+  - @brains/sdk@0.2.0-alpha.1268
+  - @brains/document@0.2.0-alpha.1268
+  - @brains/operator-view-react@0.2.0-alpha.1268
+  - @brains/app-ui-react@0.2.0-alpha.1268
+  - @brains/brand-rizom@0.2.0-alpha.1268
+  - @brains/console-theme@0.2.0-alpha.1268
+  - @brains/installable@0.2.0-alpha.1268
+  - @brains/utils@0.2.0-alpha.1268
+
+## 0.2.0-alpha.1267
+
+### Patch Changes
+
+- [#2069](https://github.com/rizom-ai/brains/pull/2069) [`8c5c688`](https://github.com/rizom-ai/brains/commit/8c5c688a2675fb5bdc134175da030e0e088126f9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tasks also shows the next step of each opportunity you pursue, under To do, to whoever may read that opportunity; choosing it opens the opportunity. A project started from an opportunity no longer gets that step a second time as a task. Home counts a blocked task once: for whoever has an Inbox it is in the Inbox line, which now says what it holds. An entity type can declare `nextStep` to have its entries' next steps shown in Tasks, and a dashboard widget can name the Inbox source that holds what it counts with `attentionInInbox`.
+
+  The `globalShortcut` setting of a Studio workspace is gone, with the row of buttons on Home and Projects it filled; the menu leads to the same pages.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1267
+  - @brains/document@0.2.0-alpha.1267
+  - @brains/operator-view-react@0.2.0-alpha.1267
+  - @brains/app-ui-react@0.2.0-alpha.1267
+  - @brains/brand-rizom@0.2.0-alpha.1267
+  - @brains/console-theme@0.2.0-alpha.1267
+  - @brains/contracts@0.2.0-alpha.1267
+  - @brains/installable@0.2.0-alpha.1267
+  - @brains/utils@0.2.0-alpha.1267
+
+## 0.2.0-alpha.1266
+
+### Patch Changes
+
+- [#2068](https://github.com/rizom-ai/brains/pull/2068) [`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's Board is now called Tasks, and what stands on it are tasks everywhere: in the menu, on projects, in search, in the Inbox and in the notices the brain posts in a channel. Searching for "board", "kanban" or "cards" still finds the page, and every link to it keeps working. The "Library tools" group is gone from the menu: Tasks, Calendar, Opportunities and Comments are under Home, Memory is with the Library's Insights, and a page a plugin adds is listed with your content under its own name. Chat's Task center is now Background work.
+- Updated dependencies [[`48feaed`](https://github.com/rizom-ai/brains/commit/48feaed2260a46a3cda68e48af26f0d0cb110226)]:
+  - @brains/contracts@0.2.0-alpha.1266
+  - @brains/utils@0.2.0-alpha.1266
+  - @brains/sdk@0.2.0-alpha.1266
+  - @brains/document@0.2.0-alpha.1266
+  - @brains/operator-view-react@0.2.0-alpha.1266
+  - @brains/app-ui-react@0.2.0-alpha.1266
+  - @brains/console-theme@0.2.0-alpha.1266
+  - @brains/brand-rizom@0.2.0-alpha.1266
+  - @brains/installable@0.2.0-alpha.1266
+
+## 0.2.0-alpha.1265
+
+### Patch Changes
+
+- [#2066](https://github.com/rizom-ai/brains/pull/2066) [`a3067b0`](https://github.com/rizom-ai/brains/commit/a3067b084fb57983006c3882a0e027d95fbbe4a9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Board prevents duplicate notes after an interrupted submission and checks the saved text when a reply is lost. Studio no longer offers to discard an edit while it is saving, and Keep editing restores keyboard focus and selection.
+- Updated dependencies [[`a3067b0`](https://github.com/rizom-ai/brains/commit/a3067b084fb57983006c3882a0e027d95fbbe4a9)]:
+  - @brains/operator-view-react@0.2.0-alpha.1265
+  - @brains/sdk@0.2.0-alpha.1265
+  - @brains/app-ui-react@0.2.0-alpha.1265
+  - @brains/brand-rizom@0.2.0-alpha.1265
+  - @brains/console-theme@0.2.0-alpha.1265
+  - @brains/contracts@0.2.0-alpha.1265
+  - @brains/document@0.2.0-alpha.1265
+  - @brains/installable@0.2.0-alpha.1265
+  - @brains/utils@0.2.0-alpha.1265
+
+## 0.2.0-alpha.1264
+
+### Patch Changes
+
+- [#2063](https://github.com/rizom-ai/brains/pull/2063) [`48ff4e2`](https://github.com/rizom-ai/brains/commit/48ff4e2d182b91c3a53046f107a8144536003adb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Cleanup distinguishes same-title files created seconds apart, prevents a delayed retry preview from interrupting removal, and returns keyboard focus to the button that opened a cancelled review.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1264
+  - @brains/app-ui-react@0.2.0-alpha.1264
+  - @brains/brand-rizom@0.2.0-alpha.1264
+  - @brains/console-theme@0.2.0-alpha.1264
+  - @brains/contracts@0.2.0-alpha.1264
+  - @brains/document@0.2.0-alpha.1264
+  - @brains/installable@0.2.0-alpha.1264
+  - @brains/operator-view-react@0.2.0-alpha.1264
+  - @brains/utils@0.2.0-alpha.1264
+
+## 0.2.0-alpha.1263
+
+### Patch Changes
+
+- [#2062](https://github.com/rizom-ai/brains/pull/2062) [`a9d90a1`](https://github.com/rizom-ai/brains/commit/a9d90a165e2febf39c750ad97b3cfa6ed11b0fb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Calendar shows everything that has a day. Next to events you now see when cards and assignments are due, the deadlines and decision days of opportunities, and the targets of milestones, each marked when it is overdue. Choose one to open it on its own page. **Month** and **List** are two ways to see the same days, and you can show everything, only events or only deadlines. A project's Calendar shows the same for that project.
+
+  You see a deadline when you may read its entry, and a card kept for a group shows to that group only. Deadlines never go to calendars outside the brain.
+
+  A month shows whole titles where there is room, and a full day opens in place. The list can go to another month.
+
+  A plugin's type of entry can put its own dates on the Calendar with `dates`.
+
+- Updated dependencies [[`a9d90a1`](https://github.com/rizom-ai/brains/commit/a9d90a165e2febf39c750ad97b3cfa6ed11b0fb6)]:
+  - @brains/operator-view-react@0.2.0-alpha.1263
+  - @brains/sdk@0.2.0-alpha.1263
+  - @brains/document@0.2.0-alpha.1263
+  - @brains/app-ui-react@0.2.0-alpha.1263
+  - @brains/brand-rizom@0.2.0-alpha.1263
+  - @brains/console-theme@0.2.0-alpha.1263
+  - @brains/contracts@0.2.0-alpha.1263
+  - @brains/installable@0.2.0-alpha.1263
+  - @brains/utils@0.2.0-alpha.1263
+
+## 0.2.0-alpha.1262
+
+### Patch Changes
+
+- [#2061](https://github.com/rizom-ai/brains/pull/2061) [`b1e7c22`](https://github.com/rizom-ai/brains/commit/b1e7c220d85346d9a6c0f2e2e06fc024876c1c63) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio asks before leaving unfinished card edits. Live updates preserve the writing cursor and selection in unchanged passages, and Library boards keep their column and keyboard focus. Card views avoid duplicate reads and hovered Library titles are easier to read in both climates.
+- Updated dependencies [[`b1e7c22`](https://github.com/rizom-ai/brains/commit/b1e7c220d85346d9a6c0f2e2e06fc024876c1c63)]:
+  - @brains/operator-view-react@0.2.0-alpha.1262
+  - @brains/sdk@0.2.0-alpha.1262
+  - @brains/app-ui-react@0.2.0-alpha.1262
+  - @brains/brand-rizom@0.2.0-alpha.1262
+  - @brains/console-theme@0.2.0-alpha.1262
+  - @brains/contracts@0.2.0-alpha.1262
+  - @brains/document@0.2.0-alpha.1262
+  - @brains/installable@0.2.0-alpha.1262
+  - @brains/utils@0.2.0-alpha.1262
+
+## 0.2.0-alpha.1261
+
+### Patch Changes
+
+- [#2060](https://github.com/rizom-ai/brains/pull/2060) [`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Opportunities have one page. **Agenda**, **Board** and **List** are three ways to see it, and you can move an opportunity in all of them. The list holds every opportunity, won, lost and passed ones included. It finds one by its words, shows one status, and can put the first due on top. The Library no longer has a second, read-only list of the same opportunities, and links to it lead to this page.
+
+  The lens for investments, grants and calls, or partners and clients narrows all three, and its counts follow what you see.
+
+  Ask reads what the list is narrowed to, and the brain can now find won, lost and passed opportunities by their words or status.
+
+  The Library's map and deadline calendar of opportunities are gone. An opportunity's place shows among its facts.
+
+- Updated dependencies [[`6337b44`](https://github.com/rizom-ai/brains/commit/6337b441292c78843f4bbf587b24e483fbd5178c)]:
+  - @brains/utils@0.2.0-alpha.1261
+  - @brains/sdk@0.2.0-alpha.1261
+  - @brains/contracts@0.2.0-alpha.1261
+  - @brains/document@0.2.0-alpha.1261
+  - @brains/operator-view-react@0.2.0-alpha.1261
+  - @brains/app-ui-react@0.2.0-alpha.1261
+  - @brains/console-theme@0.2.0-alpha.1261
+  - @brains/brand-rizom@0.2.0-alpha.1261
+  - @brains/installable@0.2.0-alpha.1261
+
+## 0.2.0-alpha.1260
+
+### Patch Changes
+
+- [#2058](https://github.com/rizom-ai/brains/pull/2058) [`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards have one page. **Board** and **List** are two ways to see it, and you can move a card in both. The list finds a card by its words, shows one status, dropped cards included, and can put the cards due first on top. The Library no longer has a second, read-only list of the same cards, and links to it lead to this page.
+
+  A project's Board is that same page with only the project's cards. The project's name and tabs stay in view when you open a card, and Back returns you to where you were.
+
+  Each column says how many cards it holds, for everyone or for you alone, and leads to the rest when it shows only some.
+
+  After you move a card from a list, the **Move** window closes by itself. It stays open when the move did not work, and says why.
+
+- Updated dependencies [[`78f02d9`](https://github.com/rizom-ai/brains/commit/78f02d910c3954a86c50db53ce26827e46d58dcb), [`cfeac43`](https://github.com/rizom-ai/brains/commit/cfeac436d4cf4c4d0f76afa8deccc2a80ddd81c8)]:
+  - @brains/operator-view-react@0.2.0-alpha.1260
+  - @brains/app-ui-react@0.2.0-alpha.1260
+  - @brains/contracts@0.2.0-alpha.1260
+  - @brains/sdk@0.2.0-alpha.1260
+  - @brains/document@0.2.0-alpha.1260
+  - @brains/brand-rizom@0.2.0-alpha.1260
+  - @brains/console-theme@0.2.0-alpha.1260
+  - @brains/installable@0.2.0-alpha.1260
+  - @brains/utils@0.2.0-alpha.1260
+
+## 0.2.0-alpha.1259
+
+### Patch Changes
+
+- [#2057](https://github.com/rizom-ai/brains/pull/2057) [`d672f95`](https://github.com/rizom-ai/brains/commit/d672f9591f5e48231b3bd74950600e0b6268a5b2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Cards, notes and opportunities stay in their project when their file is changed outside Studio, for example in Obsidian or on the drive. Entries that had dropped out return when the brain restarts.
+
+  A project shows its own next step to everyone. Without one, an opportunity's step still shows, with the opportunity named.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1259
+  - @brains/operator-view-react@0.2.0-alpha.1259
+  - @brains/app-ui-react@0.2.0-alpha.1259
+  - @brains/brand-rizom@0.2.0-alpha.1259
+  - @brains/console-theme@0.2.0-alpha.1259
+  - @brains/contracts@0.2.0-alpha.1259
+  - @brains/document@0.2.0-alpha.1259
+  - @brains/installable@0.2.0-alpha.1259
+  - @brains/utils@0.2.0-alpha.1259
+
+## 0.2.0-alpha.1258
+
+### Patch Changes
+
+- [#2056](https://github.com/rizom-ai/brains/pull/2056) [`82ccb25`](https://github.com/rizom-ai/brains/commit/82ccb255cbac10e6e554c8e58832b8de7c9be931) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the global Board, Calendar and Opportunity agenda from Home or Projects. Find their full workspaces in Library, with the same access rules and direct links. Plugins can offer an unfiltered shortcut with `opens.globalShortcut`.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1258
+  - @brains/operator-view-react@0.2.0-alpha.1258
+  - @brains/app-ui-react@0.2.0-alpha.1258
+  - @brains/brand-rizom@0.2.0-alpha.1258
+  - @brains/console-theme@0.2.0-alpha.1258
+  - @brains/contracts@0.2.0-alpha.1258
+  - @brains/document@0.2.0-alpha.1258
+  - @brains/installable@0.2.0-alpha.1258
+  - @brains/utils@0.2.0-alpha.1258
+
+## 0.2.0-alpha.1257
+
+### Patch Changes
+
+- [#2055](https://github.com/rizom-ai/brains/pull/2055) [`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ask in Chat about a filtered Library selection. Use its private views, ask to see the same entries on a calendar and reopen them in Library. Studio rechecks access on each turn. Selection references are account-bound, encrypted and short-lived; they cannot be shared as a team conversation.
+- Updated dependencies [[`243a4e0`](https://github.com/rizom-ai/brains/commit/243a4e0a2648ded52e107c97d03df4512b2b5a13)]:
+  - @brains/contracts@0.2.0-alpha.1257
+  - @brains/sdk@0.2.0-alpha.1257
+  - @brains/document@0.2.0-alpha.1257
+  - @brains/operator-view-react@0.2.0-alpha.1257
+  - @brains/app-ui-react@0.2.0-alpha.1257
+  - @brains/brand-rizom@0.2.0-alpha.1257
+  - @brains/console-theme@0.2.0-alpha.1257
+  - @brains/installable@0.2.0-alpha.1257
+  - @brains/utils@0.2.0-alpha.1257
+
+## 0.2.0-alpha.1256
+
+### Patch Changes
+
+- [#2054](https://github.com/rizom-ai/brains/pull/2054) [`890bbc4`](https://github.com/rizom-ai/brains/commit/890bbc4674e11f782c2632c051ac1e432201db68) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find Memory and Comments in Library. Filter opportunities by place, follow deadlines on a Timeline, or see supplied coordinates on a Map with an accessible list. Records without a deadline or coordinates stay available. Plugins can offer these views without adding actions.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1256
+  - @brains/operator-view-react@0.2.0-alpha.1256
+  - @brains/app-ui-react@0.2.0-alpha.1256
+  - @brains/brand-rizom@0.2.0-alpha.1256
+  - @brains/console-theme@0.2.0-alpha.1256
+  - @brains/contracts@0.2.0-alpha.1256
+  - @brains/document@0.2.0-alpha.1256
+  - @brains/installable@0.2.0-alpha.1256
+  - @brains/utils@0.2.0-alpha.1256
+
+## 0.2.0-alpha.1255
+
+### Patch Changes
+
+- [#2053](https://github.com/rizom-ai/brains/pull/2053) [`5b8dabe`](https://github.com/rizom-ai/brains/commit/5b8dabe3a5e315aca44851cdef7e030f232466d1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Move between a project's overview, private conversation, knowledge, Board and Calendar without losing its context. The Calendar shows only linked events. Project summaries now separate blocked work from work in progress, and show unclaimed cards as part of To do.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1255
+  - @brains/operator-view-react@0.2.0-alpha.1255
+  - @brains/app-ui-react@0.2.0-alpha.1255
+  - @brains/brand-rizom@0.2.0-alpha.1255
+  - @brains/console-theme@0.2.0-alpha.1255
+  - @brains/contracts@0.2.0-alpha.1255
+  - @brains/document@0.2.0-alpha.1255
+  - @brains/installable@0.2.0-alpha.1255
+  - @brains/utils@0.2.0-alpha.1255
+
+## 0.2.0-alpha.1254
+
+### Patch Changes
+
+- [#2052](https://github.com/rizom-ai/brains/pull/2052) [`73cd91a`](https://github.com/rizom-ai/brains/commit/73cd91a4e108e1e8e2c5cff5a6dee1029e7a0713) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Browse a project's action items and opportunities in the Library without losing the project when switching views. Open a card on its project Board to act on it, then return to the same selection. Unavailable project links no longer open an unfiltered Board.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1254
+  - @brains/document@0.2.0-alpha.1254
+  - @brains/operator-view-react@0.2.0-alpha.1254
+  - @brains/app-ui-react@0.2.0-alpha.1254
+  - @brains/brand-rizom@0.2.0-alpha.1254
+  - @brains/console-theme@0.2.0-alpha.1254
+  - @brains/contracts@0.2.0-alpha.1254
+  - @brains/installable@0.2.0-alpha.1254
+  - @brains/utils@0.2.0-alpha.1254
+
 ## 0.2.0-alpha.1253
 
 ### Patch Changes

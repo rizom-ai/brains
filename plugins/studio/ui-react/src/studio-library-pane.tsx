@@ -17,6 +17,7 @@ import { isPlainLinkClick } from "./link-click";
 import { getStudioRouterBasePath } from "./studio-router";
 import { headStyles } from "./studio-page-head.styles";
 import { libraryStyles as library } from "./studio-library.styles";
+import { AskSelection } from "./private-selection";
 import { StudioStatus } from "./studio-status";
 import {
   editorClassName as editorClass,
@@ -64,9 +65,10 @@ import type { StudioAppViewProps } from "./app-view-props";
 import type { StudioAppModel } from "./studio-app-model";
 import { PageTextsStatus } from "./section-reference";
 import { LibraryView, PresentationSwitch } from "./library-view";
+import { LibraryProjectScope } from "./library-project";
 const libraryMode = z.object({
   provider: z.string(),
-  mode: z.enum(["list", "board", "calendar"]),
+  mode: z.enum(["list", "board", "calendar", "timeline", "map"]),
 });
 
 function useLibraryPosition(
@@ -86,10 +88,47 @@ function useLibraryPosition(
         ? main
         : document.scrollingElement;
     if (!scroller) return;
-    if (place.saved) scroller.scrollTop = place.saved;
+    const focus = tabPlace(`library-focus:${entry}`, z.string().nullable());
+    const selector = "[data-row-id],[data-month-event]";
+    const identity = (row: HTMLElement): string | undefined =>
+      row.dataset["rowId"] ?? row.dataset["monthEvent"];
+    const restore = (): boolean => {
+      if (place.saved) scroller.scrollTop = place.saved;
+      if (!focus.saved) return true;
+      const row = Array.from(main.querySelectorAll<HTMLElement>(selector)).find(
+        (el) => identity(el) === focus.saved && el.getClientRects().length > 0,
+      );
+      const target = row?.matches("a,button")
+        ? row
+        : row?.querySelector<HTMLElement>("[data-row-link],a,button");
+      if (!target) return false;
+      target.focus({ preventScroll: true });
+      focus.save(null);
+      return true;
+    };
+    // A Board or Calendar arrives after the native list. Never take focus
+    // back if the reader has already started navigating elsewhere.
+    const pending = new MutationObserver(() => {
+      if (restore()) pending.disconnect();
+    });
+    if (!restore()) pending.observe(main, { subtree: true, childList: true });
+    const stop = (): void => pending.disconnect();
+    const capture = (event: Event): void => {
+      if (event.target instanceof Element) {
+        const row = event.target.closest<HTMLElement>(selector);
+        focus.save(row ? (identity(row) ?? null) : null);
+      }
+    };
+    main.addEventListener("click", capture, true);
+    document.addEventListener("keydown", stop, true);
+    document.addEventListener("pointerdown", stop, true);
     const remember = (): void => place.save(scroller.scrollTop);
     window.addEventListener("pagehide", remember);
     return (): void => {
+      stop();
+      document.removeEventListener("keydown", stop, true);
+      document.removeEventListener("pointerdown", stop, true);
+      main.removeEventListener("click", capture, true);
       window.removeEventListener("pagehide", remember);
       remember();
     };
@@ -144,17 +183,27 @@ export function StudioLibraryPane(
   const visit = historyEntry();
   const [selection, setSelection] = useState(
     () =>
-      tabPlace(visit ? `library-mode:${visit}` : undefined, libraryMode).saved,
+      tabPlace(visit ? `library-mode:${visit}` : undefined, libraryMode)
+        .saved ??
+      libraryMode.safeParse({
+        provider: provider?.id,
+        mode: new URLSearchParams(window.location.search).get("display"),
+      }).data,
   );
   const mode =
     selection &&
     selection.provider === provider?.id &&
     views &&
     !picking &&
-    (selection.mode !== "calendar" || views.calendar)
+    (selection.mode === "list" || views[selection.mode])
       ? selection.mode
       : "list";
   const listing = mode === "list";
+  const scoped = props.collectionQuery.projectId !== undefined;
+  const ready =
+    !scoped ||
+    (!props.readError &&
+      props.libraryProject?.id === props.collectionQuery.projectId);
   useLayoutEffect(() => {
     if (!visit || !selection || selection.provider !== provider?.id) return;
     tabPlace(`library-mode:${visit}`, libraryMode).save(selection);
@@ -208,7 +257,9 @@ export function StudioLibraryPane(
     >
       {props.readError && (
         <StudioStatus tone="error">
-          {entities?.length ? "Showing previously loaded entries. " : ""}
+          {entities?.length && !scoped
+            ? "Showing previously loaded entries. "
+            : ""}
           {props.readError}
           <Button type="button" variant="ghost" onClick={props.onRetryRead}>
             Retry
@@ -248,6 +299,7 @@ export function StudioLibraryPane(
               </Button>
             </>
           ) : (
+            !scoped &&
             (!systemDesign || canCreate) && (
               <StudioNewEntry
                 entryLabel={entryLabel}
@@ -280,20 +332,41 @@ export function StudioLibraryPane(
         onNavigate={props.selectFolder}
       />
       {props.pageTexts && <PageTextsStatus pageTexts={props.pageTexts} />}
+      {(scoped || (views && props.projectGrouping)) && !picking && (
+        <LibraryProjectScope view={props} />
+      )}
       {views && !picking && (
         <PresentationSwitch
           mode={mode}
-          calendar={Boolean(views.calendar)}
+          views={views}
           onChange={(next) =>
             setSelection({ provider: provider.id, mode: next })
           }
         />
       )}
+      {props.entityType &&
+        provider &&
+        views &&
+        !picking &&
+        !props.readError && (
+          <AskSelection
+            key={JSON.stringify([provider.id, props.collectionQuery, mode])}
+            workspaces={props.workspaces}
+            select={props.selectWorkspace}
+            selection={{
+              provider: provider.id,
+              entityType: props.entityType,
+              query: props.collectionQuery,
+              mode,
+            }}
+          />
+        )}
       {!entitySchema.isSingleton && (
         <StudioCollectionControls
           kind={hierarchyKind}
           query={props.collectionQuery}
           fields={entitySchema.fields}
+          places={Boolean(views?.map)}
           total={entityTotal}
           {...(listing && phonePage && { phonePage: page, collectionLabel })}
           onChange={props.onCollectionQueryChange}
@@ -317,6 +390,7 @@ export function StudioLibraryPane(
         </div>
       )}
       {!listing &&
+        ready &&
         provider?.lifecycle &&
         props.entityType &&
         !props.readError && (
@@ -341,6 +415,7 @@ export function StudioLibraryPane(
         </StudioStatus>
       )}
       {listing &&
+        ready &&
         !entityListLoading &&
         (entities ?? []).map((entity, index) => (
           <LibraryRow
@@ -365,9 +440,11 @@ export function StudioLibraryPane(
             props.collectionQuery.status ||
             props.collectionQuery.visibility !== "all"
               ? "No entries match these filters. Clear or change the filters to try again."
-              : canCreate
-                ? "Nothing here yet — start the first entry."
-                : "No entries are available in this collection."}
+              : scoped
+                ? "No entries in this project."
+                : canCreate
+                  ? "Nothing here yet — start the first entry."
+                  : "No entries are available in this collection."}
             {collectionFiltered &&
               props.collectionQuery.prefix &&
               props.collectionQuery.scope === "folder" && (
@@ -456,7 +533,6 @@ function LibraryRow(props: {
       )}
     </span>
   );
-  const open = (): void => view.openEntity(entity.id, entity.entityType);
   // A row is a link, so it opens in a new tab or copies like any other; a
   // plain click opens the entry in place.
   const href = studioEntityPath(
@@ -467,7 +543,7 @@ function LibraryRow(props: {
   const follow = (event: MouseEvent<HTMLAnchorElement>): void => {
     if (!isPlainLinkClick(event)) return;
     event.preventDefault();
-    open();
+    view.openEntity(entity.id, entity.entityType);
   };
   const time = (
     <time
@@ -568,6 +644,7 @@ function LibraryRow(props: {
         />
         <a
           href={href}
+          data-row-id={entity.id}
           data-studio-record=""
           {...stylex.props(refineStyles.open)}
           onClick={follow}
@@ -589,6 +666,7 @@ function LibraryRow(props: {
         phone && library.phoneEntry,
         props.compact && library.compact,
       )}
+      data-row-id={entity.id}
       data-studio-record=""
       onClick={follow}
     >

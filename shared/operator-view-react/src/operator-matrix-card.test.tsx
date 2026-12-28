@@ -6,6 +6,12 @@ import { Window } from "happy-dom";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { OperatorViewRenderer } from "./operator-view-renderer";
 import { CSS_COMPONENTS } from "./operator-view-host";
+import type { RuntimeStudioOperatorPanelBlock } from "@brains/sdk/internal/service-runtime";
+
+type MatrixCell = Extract<
+  RuntimeStudioOperatorPanelBlock,
+  { type: "matrix" }
+>["cells"][number];
 
 /*
  * A matrix card reads top down: its title, what it is, the date or state
@@ -39,11 +45,15 @@ describe("OperatorViewRenderer matrix cards", () => {
     await render(false);
   });
 
-  async function render(compactMatrix: boolean): Promise<void> {
+  async function render(
+    compactMatrix: boolean,
+    done: Partial<MatrixCell> = {},
+    matrixColumn?: { saved: string | null; save: (id: string | null) => void },
+  ): Promise<void> {
     await act(async () =>
       root.render(
         <OperatorViewRenderer
-          components={{ ...CSS_COMPONENTS, compactMatrix }}
+          components={{ ...CSS_COMPONENTS, compactMatrix, matrixColumn }}
           data={{
             view: {
               blocks: [
@@ -106,6 +116,7 @@ describe("OperatorViewRenderer matrix cards", () => {
                       label: "Done",
                       empty: "Nothing finished.",
                       items: [],
+                      ...done,
                     },
                   ],
                 },
@@ -114,6 +125,9 @@ describe("OperatorViewRenderer matrix cards", () => {
           }}
           onAction={async () => ({})}
           onOpenEntity={() => {}}
+          onLaunch={() => {}}
+          query={{}}
+          onQueryChange={() => {}}
         />,
       ),
     );
@@ -189,6 +203,45 @@ describe("OperatorViewRenderer matrix cards", () => {
     expect(visible()).toEqual(["Done"]);
     await act(async () => filters()[0]?.click());
     expect(visible()).toEqual(["Drafting", "Done"]);
+  });
+
+  it("restores only a present column, and lets the host remember All", async () => {
+    const chosen: (string | null)[] = [];
+    for (const saved of ["done", "gone"]) {
+      await act(async () => root.render(null));
+      await render(true, {}, { saved, save: (id) => chosen.push(id) });
+      const group = container.querySelector('[aria-label="Filter by column"]');
+      expect(group?.querySelector('[aria-pressed="true"]')?.textContent).toBe(
+        saved === "done" ? "Done0" : "All1",
+      );
+      await act(async () => group?.querySelector("button")?.click());
+    }
+    expect(chosen).toEqual([null, null]);
+  });
+
+  it("says how many a column holds where it shows fewer, and where the rest are", async () => {
+    const heading = (): string | undefined =>
+      container.querySelectorAll("[data-matrix-cell] h3")[1]?.textContent;
+    await render(false, {
+      count: 27,
+      more: {
+        label: "All 27 cards",
+        target: { kind: "query", query: { view: "list", status: "done" } },
+      },
+    });
+    expect(heading()).toBe("Done 27");
+    expect(
+      [
+        ...container.querySelectorAll(
+          "[data-matrix-cell]:last-child a, [data-matrix-cell]:last-child button",
+        ),
+      ].map((link) => link.textContent),
+    ).toEqual(["All 27 cards"]);
+    await render(true, { count: 27 });
+    expect(heading()).toBe("Done");
+    expect(
+      container.querySelector('[aria-label="Filter by column"]')?.textContent,
+    ).toBe("All28Drafting1Done27");
   });
 
   it("stacks the foot under the copy", () => {

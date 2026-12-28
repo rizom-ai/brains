@@ -1,8 +1,15 @@
 import { z } from "@brains/utils/zod";
+import { studioPageContextContract } from "@brains/contracts";
 import { expect, it } from "bun:test";
 import { authServiceOf } from "@brains/auth-service";
 import { createTestDirectory } from "@brains/test-utils";
 import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
+import {
+  CARD_LIBRARY,
+  OPPORTUNITY_LIBRARY,
+  registerCardLibrary,
+  registerOpportunityLibrary,
+} from "./helpers/entry-libraries";
 import { createFullPresetApp, fullPresetYaml } from "./helpers/full-preset-app";
 
 it("keeps exact project membership across signed-in Studio, the Board and Memory", async () => {
@@ -10,7 +17,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
   const app = createFullPresetApp(
     directory.dir,
     fullPresetYaml +
-      `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity]\n`,
+      `  action-board:\n    projectGrouping: initiatives\nadd: [action-board, opportunity, calendar]\n`,
     (config) => ({
       ...config,
       shellConfig: {
@@ -29,6 +36,8 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       service = shell.getEntityService(),
       auth = authServiceOf(shell.getAuthRegistry());
     await service.ensureGroupingsReady();
+    registerCardLibrary(shell);
+    registerOpportunityLibrary(shell);
     const routes = shell.getPluginWebRoutes();
     const users = new Map<string, string>();
     async function signIn(
@@ -48,6 +57,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       path: string,
       body?: unknown,
       method = body ? "POST" : "GET",
+      actor = users.get(cookie === admin ? "admin" : "trusted") ?? "",
     ): Promise<Response> => {
       const url = new URL("/studio/api/" + path, "https://studio.test");
       const route = routes.find(
@@ -59,6 +69,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
           method,
           headers: {
             cookie,
+            "X-Studio-Principal": actor,
             origin: url.origin,
             "content-type": "application/json",
           },
@@ -180,6 +191,103 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       (row) => row.entityType === "action-item",
     )?.id;
     if (!id) throw new Error("Missing action item");
+    // The title is another project's exact value. Even with equal titles, a
+    // brief only identifies its own binding and never grants access to rows.
+    const otherBrief = await request(admin, "entities", {
+      entityType: "project",
+      frontmatter: {
+        title: "Tender",
+        goal: "Another application",
+        phase: "active",
+        grouping: "initiatives",
+        value: "Tender",
+        visibility: "restricted",
+      },
+    });
+    expect(otherBrief.status, await otherBrief.clone().text()).toBe(201);
+    const otherId = z
+      .object({ entityId: z.string() })
+      .parse(await otherBrief.json()).entityId;
+    const otherCard = await request(admin, "workspace", {
+      id: board,
+      action: {
+        actionId: "create",
+        input: { title: "Wrong project", project: "Tender" },
+      },
+    });
+    expect(otherCard.status, await otherCard.clone().text()).toBe(200);
+    const scoped = (
+      cookie: string,
+      projectId: string,
+      extra = "",
+    ): Promise<Response> =>
+      request(
+        cookie,
+        `hierarchy?type=action-item&scope=collection&projectId=${encodeURIComponent(projectId)}${extra}`,
+      );
+    const selected = z.object({
+      project: z.object({
+        id: z.string(),
+        title: z.string(),
+        grouping: z.string(),
+        value: z.string(),
+      }),
+      total: z.number(),
+      entities: z.array(z.object({ id: z.string() })),
+    });
+    for (const path of [
+      "hierarchy?type=project&scope=collection",
+      `hierarchy?type=action-item&scope=collection&projectId=${project}`,
+    ]) {
+      const stale = await request(
+        member,
+        path,
+        undefined,
+        "GET",
+        users.get("admin"),
+      );
+      expect(stale.status).toBe(404);
+      expect(await stale.text()).not.toContain("Tender");
+    }
+    const list = selected.parse(
+      await (await scoped(member, project, "&limit=1")).json(),
+    );
+    expect(list.project).toEqual({
+      id: project,
+      title: "Tender",
+      grouping: "initiatives",
+      value,
+    });
+    expect(list.total).toBe(1);
+    expect(list.entities.map((e) => e.id)).toEqual([id]);
+    const presentation = `&libraryView=${encodeURIComponent(CARD_LIBRARY)}&presentation=board`;
+    const shown = await scoped(member, project, presentation);
+    expect(shown.status, await shown.clone().text()).toBe(200);
+    expect(await shown.json()).toMatchObject({
+      total: 1,
+      rows: [{ id, status: "open" }],
+    });
+    expect(
+      await (
+        await scoped(member, project, presentation + "&status=done")
+      ).json(),
+    ).toMatchObject({ total: 0, rows: [] });
+    expect((await scoped(member, otherId)).status).toBe(404);
+    expect((await scoped(member, otherId, presentation)).status).toBe(404);
+    expect((await scoped(member, "Tender")).status).toBe(404);
+    expect((await scoped(member, "")).status).toBe(400);
+    expect(
+      (await scoped(member, project, "&projectId=" + otherId)).status,
+    ).toBe(400);
+    expect((await scoped(member, project, "&scope=folder")).status).toBe(400);
+    const agency = await request(
+      admin,
+      `hierarchy?type=opportunity&scope=collection&projectId=${project}&libraryView=${encodeURIComponent(OPPORTUNITY_LIBRARY)}&presentation=calendar`,
+    );
+    expect(await agency.json()).toMatchObject({
+      total: 1,
+      rows: [{ id: "offer" }],
+    });
     const agenda = async (): Promise<string> => {
       const response = await request(
         admin,
@@ -189,6 +297,71 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       return response.text();
     };
     expect(await agenda()).toContain("Tender · 1 to take");
+    const filteredAgenda = async (
+      project: string,
+      view = "list",
+      extra = "",
+    ): Promise<Response> =>
+      request(
+        admin,
+        `workspace?${new URLSearchParams({ id: "opportunity-agenda:opportunities", view, project })}${extra}`,
+      );
+    for (const mode of ["list", "board", "agenda"]) {
+      expect(await (await filteredAgenda(value, mode)).text()).toContain(
+        "A differently named grant",
+      );
+      expect(await (await filteredAgenda("Tender", mode)).text()).not.toContain(
+        "A differently named grant",
+      );
+    }
+    expect(
+      (
+        await filteredAgenda(
+          "Tender",
+          "list",
+          "&project=" + encodeURIComponent(value),
+        )
+      ).ok,
+    ).toBe(false);
+    const askBeside = async (
+      role: "admin" | "trusted",
+      level = "admin",
+    ): Promise<unknown> => {
+      const user = (await auth.listUsers()).find(
+        (u) => u.userId === users.get(role),
+      );
+      if (!user) throw new Error("Missing user");
+      const response = await shell.getMessageBus().send({
+        type: studioPageContextContract.name,
+        sender: "web-chat",
+        payload: {
+          page: "opportunity-agenda:opportunities",
+          level,
+          query: { view: "board", project: value },
+          beside: { userId: user.userId, personId: user.personId },
+        },
+      });
+      return z.object({ data: z.unknown() }).parse(response).data;
+    };
+    const rendered = z
+      .object({ workspace: z.object({ pageVersion: z.string().length(64) }) })
+      .parse(await (await filteredAgenda(value, "board")).json());
+    expect(await askBeside("admin")).toMatchObject({
+      pageVersion: rendered.workspace.pageVersion,
+      order: [[{ id: "offer" }]],
+      tool: "opportunity-agenda_list",
+      input: { project: value, view: "board" },
+    });
+    expect(await askBeside("trusted")).toBeNull();
+    expect(await askBeside("trusted", "trusted")).toBeNull();
+    const unknown = await filteredAgenda("unknown");
+    expect(unknown.ok).toBe(false);
+    // Whoever asked for a name there is none of is told which there are.
+    expect(await unknown.text()).toContain("Tender");
+    expect((await filteredAgenda("")).ok).toBe(false);
+    expect(
+      (await filteredAgenda("Tender", "list", "&opportunity=offer")).ok,
+    ).toBe(false);
     const take = (cookie: string, project = value): Promise<Response> =>
       request(cookie, "workspace", {
         id: board,
@@ -208,7 +381,28 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       member,
       `workspace?${new URLSearchParams({ id: board, project: value })}`,
     );
-    expect(await filtered.text()).toContain("Review budget");
+    const forTeam = await filtered.text();
+    expect(forTeam).toContain("Review budget");
+    // The offer's next step is a task of this project, for who may read it.
+    const tasks = async (project: string): Promise<string> =>
+      (
+        await request(
+          admin,
+          `workspace?${new URLSearchParams({ id: board, project })}`,
+        )
+      ).text();
+    expect(await tasks(value)).toContain("Review the terms");
+    expect(await tasks("Tender")).not.toContain("Review the terms");
+    expect(forTeam).not.toContain("Review the terms");
+    const openBoard = (projectValue: string, card: string): Promise<Response> =>
+      request(
+        member,
+        `workspace?${new URLSearchParams({ id: board, project: projectValue, projectKey: "initiatives", card })}`,
+      );
+    const openedBoard = await openBoard(value, id);
+    expect(openedBoard.status).toBe(200);
+    expect(await openedBoard.text()).toContain("Review budget");
+    expect((await openBoard("Tender", id)).ok).toBe(false);
     const memory = await request(
       member,
       `workspace?${new URLSearchParams({ id: "conversation-memory:memory", project: value, selected: "choose" })}`,
@@ -370,6 +564,231 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         (row) => row.entityType === "action-item" && row.id !== id,
       )?.frontmatter,
     ).toMatchObject({ sourceEntityType: "decision", sourceEntityId: "choose" });
+    for (const [eventId, title, membership] of [
+      ["harbor-sound", "Harbor recording", value],
+      ["other-sound", "Other recording", "Tender"],
+    ] as const) {
+      await service.createEntityFromMarkdown({
+        input: {
+          id: eventId,
+          entityType: "event",
+          markdown: generateMarkdown(
+            {
+              title,
+              visibility: "shared",
+              start: "2027-03-15T10:00:00+01:00",
+              initiatives: [membership],
+            },
+            "Recording",
+          ),
+        },
+      });
+    }
+    const boardPage = (scope: string, chosen: string): Promise<Response> =>
+      request(
+        member,
+        `workspace?${new URLSearchParams({ id: board, projectScope: scope, project: chosen, projectKey: "initiatives" })}`,
+      );
+    expect((await boardPage(project, "Tender")).status).toBe(404);
+    expect(await (await boardPage(project, value)).json()).toMatchObject({
+      workspace: {
+        project: {
+          id: project,
+          grouping: "initiatives",
+          value,
+          title: "Tender",
+        },
+      },
+    });
+    const destinations = async (reader: typeof member): Promise<string[]> => {
+      const nav = z
+        .object({
+          workspaces: z.array(
+            z.object({ section: z.string().optional(), label: z.string() }),
+          ),
+        })
+        .parse(await (await request(reader, "types")).json());
+      return nav.workspaces
+        .filter(({ section }) => section === "home")
+        .map(({ label }) => label);
+    };
+    expect(await destinations(member)).toEqual([
+      "Home",
+      "Projects",
+      "Tasks",
+      "Calendar",
+      "Comments",
+    ]);
+    expect(await destinations(admin)).toEqual([
+      "Home",
+      "Projects",
+      "Tasks",
+      "Calendar",
+      "Opportunities",
+      "Comments",
+      "Inbox",
+    ]);
+    const calendar = (projectScope?: string): Promise<Response> =>
+      request(
+        member,
+        `workspace?${new URLSearchParams({ id: "calendar:calendar", month: "2027-03", ...(projectScope && { projectScope }) })}`,
+      );
+    const allEvents = await (await calendar()).text();
+    expect(allEvents).toContain("Harbor recording");
+    expect(allEvents).toContain("Other recording");
+    const scopedEvents = await (await calendar(project)).text();
+    expect(scopedEvents).toContain("Harbor recording");
+    expect(scopedEvents).not.toContain("Other recording");
+    expect((await calendar(otherId)).status).toBe(404);
+    // The days other entries wait for stand beside the events, for whoever
+    // may read the entry: a card's for the team, a grant's for Admins.
+    for (const [entityType, entryId, fields] of [
+      ["action-item", "harbor-budget", { origin: "board" }],
+      ["action-item", "other-budget", { origin: "board" }],
+      [
+        "opportunity",
+        "harbor-fund",
+        {
+          title: "Harbor fund",
+          kind: "grant",
+          applicant: "foundation",
+          deadline: "2027-03-19",
+        },
+      ],
+      [
+        "milestone",
+        "harbor-opening",
+        { title: "Harbor opening", target: "2027-03-26" },
+      ],
+    ] as const) {
+      const card = entityType === "action-item";
+      await service.createEntityFromMarkdown({
+        input: {
+          id: entryId,
+          entityType,
+          markdown: generateMarkdown(
+            {
+              ...fields,
+              ...(card && {
+                capturedAt: "2027-01-04T09:00:00.000Z",
+                dueDate: "2027-03-12",
+              }),
+              status: {
+                "action-item": "doing",
+                opportunity: "in",
+                milestone: "active",
+              }[entityType],
+              visibility:
+                entityType === "opportunity" ? "restricted" : "shared",
+              initiatives: [entryId === "other-budget" ? "Tender" : value],
+            },
+            card
+              ? `# Action item: ${entryId} to finish\n\nFinish it.`
+              : "Text.",
+          ),
+        },
+      });
+    }
+    const monthItems = async (
+      reader: string,
+      projectScope?: string,
+    ): Promise<string[]> => {
+      const response = await request(
+        reader,
+        `workspace?${new URLSearchParams({ id: "calendar:calendar", month: "2027-03", show: "deadlines", ...(projectScope && { projectScope }) })}`,
+      );
+      expect(response.status, await response.clone().text()).toBe(200);
+      const drawn = z
+        .object({
+          workspace: z.object({
+            data: z.object({
+              view: z.object({
+                blocks: z.tuple([
+                  z.object({
+                    master: z.object({
+                      primary: z.tuple([
+                        z.looseObject({}),
+                        z.object({
+                          items: z.array(
+                            z.object({
+                              day: z.string(),
+                              label: z.string(),
+                              title: z.string(),
+                            }),
+                          ),
+                        }),
+                      ]),
+                    }),
+                  }),
+                ]),
+              }),
+            }),
+          }),
+        })
+        .parse(await response.json());
+      return drawn.workspace.data.view.blocks[0].master.primary[1].items.map(
+        ({ day, label, title }) => `${day} ${label}: ${title}`,
+      );
+    };
+    const team = [
+      "2027-03-12 Due: harbor-budget to finish",
+      "2027-03-12 Due: other-budget to finish",
+      "2027-03-26 Milestone: Harbor opening",
+    ];
+    expect(await monthItems(member)).toEqual(team);
+    expect(await monthItems(admin)).toEqual([
+      ...team.slice(0, 2),
+      "2027-03-19 Deadline: Harbor fund",
+      ...team.slice(2),
+    ]);
+    expect(await monthItems(member, project)).toEqual([
+      "2027-03-12 Due: harbor-budget to finish",
+      "2027-03-26 Milestone: Harbor opening",
+    ]);
+    expect(await monthItems(admin, project)).toContain(
+      "2027-03-19 Deadline: Harbor fund",
+    );
+    // A previously valid URL is not a grant. Re-read the brief when reopening it.
+    const changeBrief = async (
+      patch: Record<string, string>,
+    ): Promise<void> => {
+      const current = z
+        .object({
+          entity: z.object({
+            contentHash: z.string(),
+            frontmatter: z.record(z.string(), z.unknown()),
+            body: z.string(),
+          }),
+        })
+        .parse(
+          await (
+            await request(admin, `entities?type=project&id=${project}`)
+          ).json(),
+        ).entity;
+      const changed = await request(
+        admin,
+        "entities",
+        {
+          entityType: "project",
+          id: project,
+          baseContentHash: current.contentHash,
+          body: current.body,
+          frontmatter: { ...current.frontmatter, ...patch },
+        },
+        "PUT",
+      );
+      expect(changed.status, await changed.clone().text()).toBe(200);
+    };
+    await changeBrief({ visibility: "restricted" });
+    expect((await calendar(project)).status).toBe(404);
+    expect((await scoped(member, project)).status).toBe(404);
+    expect((await scoped(member, project, presentation)).status).toBe(404);
+    expect((await scoped(admin, project, presentation)).status).toBe(200);
+    await changeBrief({ phase: "archived" });
+    expect(await askBeside("admin")).toBeNull();
+    expect((await filteredAgenda(value)).ok).toBe(false);
+    expect((await scoped(admin, project)).status).toBe(404);
+    expect((await scoped(admin, project, presentation)).status).toBe(404);
   } finally {
     await app.stop();
     await directory.cleanup();

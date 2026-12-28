@@ -184,7 +184,7 @@ describe("AuthService operation draining", () => {
       autoStartInvitationDeliveryRecovery: false,
     });
     const runtime = service["runtime"];
-    const supervisor = runtime["invitationDeliverySupervisor"];
+    const supervisor = runtime["services"]?.invitationDeliverySupervisor;
     if (!supervisor) throw new Error("Missing invitation supervisor");
     const entered = deferred();
     const release = deferred();

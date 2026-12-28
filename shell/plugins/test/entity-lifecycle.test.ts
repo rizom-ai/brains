@@ -37,6 +37,27 @@ const publication: EntityLifecycle = entityLifecycleSchema.parse({
 const actions = new Set(["queue", "remove", "retry", "publish", "reorder"]);
 
 describe("an entity lifecycle", () => {
+  it("admits read-only Library states without inventing a transition or date", () => {
+    const input = {
+      ...publication,
+      entityType: "exhibition",
+      field: "status",
+      steps: [],
+    };
+    expect(entityLifecycleSchema.safeParse(input).success).toBe(false);
+    const libraryViews = { version: 1, board: true, timeline: true };
+    expect(
+      entityLifecycleSchema.safeParse({ ...input, libraryViews }).success,
+    ).toBe(false);
+    const declared = entityLifecycleSchema.parse({
+      ...input,
+      libraryViews: {
+        ...libraryViews,
+        calendar: { field: "opening", label: "Opening" },
+      },
+    });
+    expect(lifecycleStepsFrom(declared, declared.initial)).toEqual([]);
+  });
   it("reads its status from the status field unless it names another", () => {
     expect(publication.field).toBe("status");
   });

@@ -469,7 +469,7 @@ function entityOf(kind: Kind): typeof decision | typeof insight {
 }
 
 /**
- * Memory, under Home beside the Board: what the brain's channels decided and
+ * Memory, in the Library with its other insights: what the brain's channels decided and
  * found out, read as a record. Nothing here waits for approval; the channel
  * was told when each entry was picked up.
  */
@@ -479,7 +479,7 @@ const memoryWorkspace = defineStudioWorkspace({
   description: "What your channels decided and found out.",
   priority: 16,
   permission: "trusted",
-  section: "home",
+  section: "library",
   // The agent reads Memory through conversation-memory_list.
   agent: false,
   entities: [decision, insight],

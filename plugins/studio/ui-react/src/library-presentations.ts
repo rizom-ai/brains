@@ -8,6 +8,28 @@ import {
 type Matrix = Extract<RuntimeStudioOperatorPanelBlock, { type: "matrix" }>;
 type Month = Extract<RuntimeStudioOperatorPanelBlock, { type: "month" }>;
 export const columnSize: number = libraryPageSize;
+type Dated = LibraryViewRow & { date: string };
+type Located = LibraryViewRow & { latitude: number; longitude: number };
+export function timelineEntries(rows: readonly LibraryViewRow[]): {
+  dated: Dated[];
+  undated: LibraryViewRow[];
+} {
+  const dated = rows
+    .filter((row): row is Dated => Boolean(row.date))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  return { dated, undated: rows.filter((r) => !r.date) };
+}
+export function mapEntries(rows: readonly LibraryViewRow[]): {
+  located: Located[];
+  unlocated: LibraryViewRow[];
+} {
+  const hasPoint = (row: LibraryViewRow): row is Located =>
+    row.latitude != null && row.longitude != null;
+  return {
+    located: rows.filter(hasPoint),
+    unlocated: rows.filter((row) => !hasPoint(row)),
+  };
+}
 export interface SelectionPage extends LibraryPage {
   totals: Record<string, number>;
 }
@@ -34,8 +56,8 @@ export async function selectionPage(
       throw Error("Selection changed");
     return page;
   };
-  const first = await read(mode === "calendar" ? "" : filter);
-  if (mode === "calendar" || filter || first.next === null)
+  const first = await read(mode === "board" ? filter : "");
+  if (mode !== "board" || filter || first.next === null)
     return { ...first, totals: filter ? { [filter]: first.total } : {} };
   const pages = await Promise.all(
     states.map(async ({ id }) => ({ id, page: await read(id) })),

@@ -87,7 +87,7 @@ export function TaskCenter(props: TaskCenterProps): ReactElement {
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className={chatClass("", chatLayout.disclosure)}>
-        Task center
+        Background work
       </summary>
       {open && <TaskList {...props} />}
     </details>
@@ -129,7 +129,7 @@ function TaskList({ client, visit }: TaskCenterProps): ReactElement {
           size="sm"
           onClick={() => void query.refetch()}
         >
-          Refresh tasks
+          Refresh jobs
         </Button>
       )}
       {count > 1 && !query.isError && (
@@ -141,7 +141,7 @@ function TaskList({ client, visit }: TaskCenterProps): ReactElement {
             disabled={!current}
             onClick={() => setPage(current - 1)}
           >
-            Previous tasks
+            Previous jobs
           </Button>
           <span role="status">
             {current + 1} / {count}
@@ -153,12 +153,12 @@ function TaskList({ client, visit }: TaskCenterProps): ReactElement {
             disabled={current + 1 >= count}
             onClick={() => setPage(current + 1)}
           >
-            Next tasks
+            Next jobs
           </Button>
         </div>
       )}
       {query.isError ? (
-        <p role="alert">Could not load tasks.</p>
+        <p role="alert">Could not load background work.</p>
       ) : !query.isPending && !count ? (
         <p>No tracked jobs or approvals.</p>
       ) : (
@@ -205,7 +205,7 @@ function Watch({
   return (
     <div className={chatClass("", chatLayout.actions)}>
       <span role="status">
-        Task {index + 1} ·{" "}
+        Job {index + 1} ·{" "}
         {paused
           ? "Tracking paused"
           : job.isError
@@ -287,7 +287,7 @@ function TrackedJobs({
   return (
     <details className={chatClass("", chatLayout.contextNote)}>
       <summary className={chatClass("", chatLayout.disclosure)}>
-        Background tasks · {ids.length}
+        Background work · {ids.length}
       </summary>
       <small>Pausing or dismissing tracking does not stop the job.</small>
       {ids.map((id, index) => (

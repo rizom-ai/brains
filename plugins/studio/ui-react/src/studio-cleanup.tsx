@@ -2,7 +2,9 @@
 import { Button, ConfirmDialog } from "@brains/app-ui-react";
 import {
   Fragment,
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -11,25 +13,60 @@ import {
   CLEANUP_PAGE_SIZE,
   type CleanupCopy,
   type CleanupPage,
+  type CleanupUses,
 } from "../../src/cleanup-contract";
 import { studioDocumentsPath, studioEntityPath } from "../../src/studio-paths";
+import { ApiError } from "./api";
 import { useStudioApi } from "./studio-api-context";
 import { accountClass as css } from "./studio-account.styles";
 import { cleanupStyles as s } from "./studio-cleanup.styles";
 import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
 import { headStyles } from "./studio-page-head.styles";
 
-const date = (value: string | number): string =>
-  new Date(value).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+const timestamp = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "medium",
+});
 const moment = (value: string | number): string =>
-  new Date(value).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  timestamp.format(new Date(value));
+type CleanupFile = CleanupCopy["older"];
+const fileLabel = (file: CleanupFile): string =>
+  `${file.title} · ${moment(file.created)}`;
+
+/** Two renders can even share a second. Keep the same distinguishing name
+ * from selection through results, without counting a shared replacement twice. */
+function distinguishFiles(page: CleanupPage): CleanupPage {
+  const ids = new Map<string, Set<string>>();
+  for (const file of [
+    ...page.copies.flatMap(({ older, newer }) => [older, newer]),
+    ...page.protected.flatMap(({ file, newer }) =>
+      newer ? [file, newer] : [file],
+    ),
+  ]) {
+    const label = fileLabel(file);
+    const matches = ids.get(label) ?? new Set<string>();
+    matches.add(file.id);
+    ids.set(label, matches);
+  }
+  const named = (file: CleanupFile): CleanupFile =>
+    (ids.get(fileLabel(file))?.size ?? 0) > 1
+      ? { ...file, title: `${file.title} (${file.id})` }
+      : file;
+  return {
+    ...page,
+    copies: page.copies.map(({ older, newer, ticket }) => ({
+      ticket,
+      older: named(older),
+      newer: named(newer),
+    })),
+    protected: page.protected.map(({ file, newer, ...rest }) => ({
+      ...rest,
+      file: named(file),
+      ...(newer && { newer: named(newer) }),
+    })),
+  };
+}
+
 const quantity = (n: number, one: string, many = one + "s"): string =>
   `${n} ${n === 1 ? one : many}`;
 const detail = css("", s.detail);
@@ -37,31 +74,39 @@ interface Choice {
   ticket: string;
   label: string;
 }
-interface Review {
-  items: Choice[];
-  attempt: boolean;
-}
+type Review =
+  | { kind: "copies" | "attempt"; items: Choice[] }
+  | { kind: "replace"; draft: string; copy: CleanupCopy }
+  | {
+      kind: "retry";
+      ticket: string;
+      details?: { summary: string; preview: string };
+    };
+type OpenReview = (value: Review, trigger: HTMLButtonElement) => void;
 
 function Comparison({
   copy,
   basePath,
+  replacing = false,
 }: {
   copy: CleanupCopy;
   basePath: string;
+  replacing?: boolean;
 }): ReactElement {
+  const olderLabel = replacing ? "Attached now" : "Older copy";
+  const newerLabel = replacing ? "Use instead" : "Newer copy · kept";
   return (
     <div className={css("", s.pair)}>
       {[copy.older, copy.newer].map((file) => (
         <div key={file.id}>
-          <strong>
-            {file === copy.older ? "Older copy" : "Newer copy · kept"}
-          </strong>
+          <strong>{file === copy.older ? olderLabel : newerLabel}</strong>
           <p className={detail}>
             {moment(file.created)}
             {file.pages ? ` · ${quantity(file.pages, "page")}` : ""}
           </p>
           <a
             href={studioDocumentsPath(basePath, file.id)}
+            aria-label={`Open ${fileLabel(file)}, ${file === copy.older ? "older copy" : "newer copy kept"}`}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -80,7 +125,7 @@ function Copies({
 }: {
   copies: CleanupCopy[];
   basePath: string;
-  review: (value: Review) => void;
+  review: OpenReview;
 }): ReactElement {
   const [picked, setPicked] = useState(new Set<string>());
   const [compare, setCompare] = useState<string>();
@@ -154,8 +199,7 @@ function Copies({
           const { older, newer, ticket } = copy;
           const pickedHere = picked.has(ticket);
           const show = compare === ticket;
-          const sameDay = date(older.created) === date(newer.created);
-          const showDate = sameDay ? moment : date;
+          const label = fileLabel(older);
           return (
             <Fragment key={ticket}>
               <div className={css("", s.row, pickedHere && s.selected)}>
@@ -164,7 +208,7 @@ function Copies({
                     type="checkbox"
                     className={css("", s.check)}
                     checked={pickedHere}
-                    aria-label={`Select ${older.title}, ${moment(older.created)}`}
+                    aria-label={`Select ${label}`}
                     onChange={() => {
                       const next = new Set(picked);
                       if (pickedHere) next.delete(ticket);
@@ -180,17 +224,17 @@ function Copies({
                 </label>
                 <span className={css("", s.date)}>
                   <span className={css("", s.narrow)}>Older: </span>
-                  {showDate(older.created)}
+                  {moment(older.created)}
                 </span>
                 <span className={css("", s.date, s.keep)}>
                   ✓ <span className={css("", s.narrow)}>Keep: </span>
-                  {showDate(newer.created)}
+                  {moment(newer.created)}
                 </span>
                 <div className={css("", s.compare)}>
                   <Button
                     variant="ghost"
                     aria-expanded={show}
-                    aria-label={`${show ? "Close comparison for" : "Compare"} ${older.title}`}
+                    aria-label={`${show ? "Close comparison for" : "Compare"} ${label}`}
                     onClick={() => setCompare(show ? undefined : ticket)}
                   >
                     {show ? "Close" : "Compare"}
@@ -214,14 +258,17 @@ function Copies({
           </div>
           <Button
             disabled={!checked.length}
-            onClick={() =>
-              review({
-                attempt: false,
-                items: checked.map(({ ticket, older }) => ({
-                  ticket,
-                  label: `${older.title} · ${moment(older.created)}`,
-                })),
-              })
+            onClick={(event) =>
+              review(
+                {
+                  kind: "copies",
+                  items: checked.map(({ ticket, older }) => ({
+                    ticket,
+                    label: fileLabel(older),
+                  })),
+                },
+                event.currentTarget,
+              )
             }
           >
             Review removal →
@@ -232,17 +279,160 @@ function Copies({
   );
 }
 
-function OtherTasks({
-  page,
+interface UseActions {
+  basePath: string;
+  review: OpenReview;
+  append: (ticket: string, more: CleanupUses) => void;
+  refresh: () => void;
+}
+
+function FileUses({
+  group: { file, newer, uses, moreTicket },
   basePath,
   review,
-  retry,
-}: {
-  retry: (ticket: string) => void;
-  page: CleanupPage;
-  basePath: string;
-  review: (value: Review) => void;
-}): ReactElement {
+  append,
+  refresh,
+}: UseActions & { group: CleanupUses }): ReactElement {
+  const api = useStudioApi();
+  const [state, setState] = useState<"ready" | "loading" | "failed" | "stale">(
+    "ready",
+  );
+  const pending = useRef<AbortController | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const focusNext = useRef<number | null>(null);
+  useEffect(() => (): void => pending.current?.abort(), []);
+  useEffect(() => {
+    if (focusNext.current !== null) {
+      list.current?.querySelectorAll("a")[focusNext.current]?.focus();
+      focusNext.current = null;
+    }
+  }, [uses.length]);
+  async function load(trigger: HTMLButtonElement): Promise<void> {
+    if (!moreTicket || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setState("loading");
+    try {
+      const next = await api.cleanup.moreCleanupUses(
+        moreTicket,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      if (next.uses.length && document.activeElement === trigger)
+        focusNext.current = uses.length;
+      append(moreTicket, next);
+      setState("ready");
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setState(
+          error instanceof ApiError && error.status === 409
+            ? "stale"
+            : "failed",
+        );
+    } finally {
+      pending.current = null;
+    }
+  }
+  return (
+    <div className={css("", s.item)}>
+      <strong>{fileLabel(file)}</strong>
+      {uses.length ? (
+        <ul ref={list} className={css("", s.uses)}>
+          {uses.map((entry) => {
+            const ticket = entry.replaceTicket;
+            const draft =
+              entry.title === entry.id
+                ? entry.id
+                : `${entry.title} (${entry.id})`;
+            return (
+              <li
+                key={JSON.stringify([entry.entityType, entry.id])}
+                className={css("", s.partHead)}
+              >
+                <span>
+                  <a
+                    href={studioEntityPath(
+                      basePath,
+                      entry.entityType,
+                      entry.id,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {entry.title} ↗
+                  </a>{" "}
+                  ·{" "}
+                  {ticket
+                    ? "Social post draft"
+                    : entry.entityType.replaceAll("-", " ")}
+                </span>
+                {ticket && newer && (
+                  <Button
+                    variant="outline"
+                    aria-label={`Use newer copy for ${draft}, ${fileLabel(file)}`}
+                    onClick={(event) =>
+                      review(
+                        {
+                          kind: "replace",
+                          draft,
+                          copy: { ticket, older: file, newer },
+                        },
+                        event.currentTarget,
+                      )
+                    }
+                  >
+                    Use newer copy…
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className={detail}>
+          A reference was found, but its details aren’t available here.
+        </p>
+      )}
+      {moreTicket && (
+        <div className={css("", s.moreUses)}>
+          <Button
+            variant="outline"
+            aria-label={
+              state === "stale"
+                ? "Refresh cleanup"
+                : `Show more uses of ${fileLabel(file)}`
+            }
+            aria-disabled={state === "loading"}
+            aria-busy={state === "loading"}
+            onClick={
+              state === "stale"
+                ? refresh
+                : (event): void => void load(event.currentTarget)
+            }
+          >
+            {state === "stale"
+              ? "Refresh cleanup"
+              : state === "loading"
+                ? "Loading uses…"
+                : "Show more uses"}
+          </Button>
+          {state === "failed" && (
+            <span role="alert">Couldn’t check more uses. Try again.</span>
+          )}
+          {state === "stale" && (
+            <span role="alert">This review is out of date.</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OtherTasks({
+  page,
+  review,
+  ...actions
+}: UseActions & { page: CleanupPage }): ReactElement {
   const [attempts, showAttempts] = useState(false);
   const [protectedFiles, showProtected] = useState(false);
   return (
@@ -287,7 +477,12 @@ function OtherTasks({
                       <Button
                         variant="outline"
                         aria-label={`Retry ${label}`}
-                        onClick={() => retry(a.ticket)}
+                        onClick={(event) =>
+                          review(
+                            { kind: "retry", ticket: a.ticket },
+                            event.currentTarget,
+                          )
+                        }
                       >
                         Retry
                       </Button>
@@ -295,11 +490,14 @@ function OtherTasks({
                     <Button
                       variant="outline"
                       aria-label={`Remove entry ${label}`}
-                      onClick={() =>
-                        review({
-                          attempt: true,
-                          items: [{ ticket: a.ticket, label }],
-                        })
+                      onClick={(event) =>
+                        review(
+                          {
+                            kind: "attempt",
+                            items: [{ ticket: a.ticket, label }],
+                          },
+                          event.currentTarget,
+                        )
                       }
                     >
                       Remove entry
@@ -319,8 +517,9 @@ function OtherTasks({
                 {quantity(page.protected.length, "older file")} still in use
               </h2>
               <p className={detail}>
-                We keep files that other entries or conversations may still
-                refer to.
+                {page.protected.some(({ newer }) => newer)
+                  ? "Review a newer attachment for a draft without removing either file."
+                  : "We keep files that other entries or conversations may still refer to."}
               </p>
             </div>
             <Button
@@ -332,37 +531,13 @@ function OtherTasks({
             </Button>
           </div>
           {protectedFiles &&
-            page.protected.map(({ file, uses }) => (
-              <div key={file.id} className={css("", s.item)}>
-                <strong>
-                  {file.title} · {moment(file.created)}
-                </strong>
-                {uses.length ? (
-                  <ul>
-                    {uses.map((entry) => (
-                      <li key={JSON.stringify([entry.entityType, entry.id])}>
-                        <a
-                          href={studioEntityPath(
-                            basePath,
-                            entry.entityType,
-                            entry.id,
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {entry.title} ↗
-                        </a>{" "}
-                        · {entry.entityType}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className={detail}>
-                    A reference was found, but its details aren’t available
-                    here.
-                  </p>
-                )}
-              </div>
+            page.protected.map((group) => (
+              <FileUses
+                key={group.file.id}
+                group={group}
+                review={review}
+                {...actions}
+              />
             ))}
         </section>
       )}
@@ -378,13 +553,34 @@ export default function StudioCleanup({
   const api = useStudioApi();
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
-  const [page, setPage] = useState<CleanupPage>();
+  const [data, setPage] = useState<CleanupPage>();
+  // The first editable draft (and its comparison file) may appear on a later page.
+  const page = useMemo(() => data && distinguishFiles(data), [data]);
+  function append(ticket: string, next: CleanupUses): void {
+    setPage(
+      (current) =>
+        current && {
+          ...current,
+          protected: current.protected.map((group) =>
+            group.moreTicket === ticket && group.file.id === next.file.id
+              ? {
+                  ...group,
+                  newer: group.newer ?? next.newer,
+                  uses: [...group.uses, ...next.uses],
+                  moreTicket: next.moreTicket,
+                }
+              : group,
+          ),
+        },
+    );
+  }
   const [review, setReview] = useState<Review>();
-  const [retry, setRetry] = useState<{
-    ticket: string;
-    summary: string;
-    preview: string;
-  }>();
+  const returnFocus = useRef<HTMLButtonElement | null>(null);
+  const openReview: OpenReview = (value, trigger) => {
+    if (review) return;
+    returnFocus.current = trigger;
+    setReview(value);
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [results, setResults] = useState<string[]>([]);
@@ -393,7 +589,7 @@ export default function StudioCleanup({
     const controller = new AbortController();
     setError(false);
     setPage(undefined);
-    void api.cleanupPage(offset, controller.signal).then(
+    void api.cleanup.cleanupPage(offset, controller.signal).then(
       (value) => {
         if (!controller.signal.aborted) setPage(value);
       },
@@ -404,41 +600,83 @@ export default function StudioCleanup({
     return (): void => controller.abort();
   }, [api, offset, refresh]);
   useEffect(() => {
+    if (!review) {
+      returnFocus.current?.focus();
+      returnFocus.current = null;
+    }
+  }, [review]);
+  useEffect(() => {
     if (results.length) result.current?.focus();
   }, [results]);
-  const reload = (start: number): void => {
+  const reload = useCallback((start: number): void => {
     setPage(undefined);
     setOffset(start);
     setRefresh((x) => x + 1);
-  };
-  async function retryAttempt(ticket: string, confirm = false): Promise<void> {
-    if (busy) return;
+  }, []);
+  useEffect(() => {
+    if (review?.kind !== "retry" || review.details) return;
+    // A cancelled preview must not reopen over a later review, even for the same ticket.
+    let cancelled = false;
+    void api.cleanup.reviewCleanupRetry(review.ticket).then(
+      (details) => {
+        if (!cancelled) setReview({ ...review, details });
+      },
+      () => {
+        if (cancelled) return;
+        setReview(undefined);
+        setResults([
+          "This attempt can’t be retried. Check the original notes.",
+        ]);
+        reload(0);
+      },
+    );
+    return (): void => {
+      cancelled = true;
+    };
+  }, [api, review, reload]);
+  async function retryAttempt(): Promise<void> {
+    if (review?.kind !== "retry" || !review.details || busy) return;
     setBusy(true);
     try {
-      if (!confirm) {
-        setRetry({ ticket, ...(await api.reviewCleanupRetry(ticket)) });
-        return;
-      }
-      await api.retryCleanup(ticket);
+      await api.cleanup.retryCleanup(review.ticket);
       setResults(["Retry queued. The refined note is not ready yet."]);
     } catch {
       // A lost confirmation response may mean a paid retry is already queued. Never resend it automatically.
       setResults([
-        confirm
-          ? "Couldn’t confirm whether the retry started. Check before trying again."
-          : "This attempt can’t be retried. Check the original notes.",
+        "Couldn’t confirm whether the retry started. Check before trying again.",
       ]);
     } finally {
       setBusy(false);
+      setReview(undefined);
+      reload(0);
     }
-    setRetry(undefined);
-    reload(0);
   }
-  async function remove(): Promise<void> {
-    if (!review || busy) return;
+  async function replaceAttachment(): Promise<void> {
+    if (review?.kind !== "replace" || busy) return;
     setBusy(true);
     try {
-      const response = await api.removeCleanup(
+      await api.cleanup.replaceCleanupAttachment(review.copy.ticket);
+      setResults([
+        `Updated ${review.draft} to use ${fileLabel(review.copy.newer)}. Both files were kept.`,
+      ]);
+    } catch (error) {
+      setResults([
+        error instanceof ApiError && error.status === 409
+          ? "The draft or files changed, or access expired. Review them again."
+          : "Couldn’t confirm the update. Check the draft before trying again.",
+      ]);
+    } finally {
+      setBusy(false);
+      setReview(undefined);
+      reload(0);
+    }
+  }
+  async function remove(): Promise<void> {
+    if (!review || review.kind === "retry" || review.kind === "replace" || busy)
+      return;
+    setBusy(true);
+    try {
+      const response = await api.cleanup.removeCleanup(
         review.items.map((item) => item.ticket),
       );
       setResults(
@@ -509,7 +747,7 @@ export default function StudioCleanup({
             <Copies
               copies={page.copies}
               basePath={basePath}
-              review={setReview}
+              review={openReview}
             />
           ) : (
             !page.attempts.length && (
@@ -517,7 +755,11 @@ export default function StudioCleanup({
                 <h2 className={css("", s.title)}>
                   {offset || page.more
                     ? "No items to remove on this page"
-                    : "Nothing to clean up"}
+                    : page.protected.some(
+                          (item) => item.newer ?? item.moreTicket,
+                        )
+                      ? "No files to remove"
+                      : "Nothing to clean up"}
                 </h2>
               </div>
             )
@@ -525,8 +767,9 @@ export default function StudioCleanup({
           <OtherTasks
             page={page}
             basePath={basePath}
-            review={setReview}
-            retry={(ticket) => void retryAttempt(ticket)}
+            review={openReview}
+            append={append}
+            refresh={() => reload(offset)}
           />
           {(offset > 0 || page.more) && (
             <nav aria-label="Cleanup pages" className={css("", s.bar)}>
@@ -552,44 +795,74 @@ export default function StudioCleanup({
             <p>
               We only offer older generated copies and verified empty attempts.
               We check links again before removal. Uploads, saved history and
-              submitted work stay out of this list. Cleanup never changes what a
-              draft or published post links to.
+              submitted work stay out of this list. Under See where used, you
+              can review a newer attachment for a social post draft. Updating a
+              draft keeps both files and never changes a published post.
             </p>
           </details>
         </>
       )}
-      {retry && (
+      {review?.kind === "retry" && (
         <ConfirmDialog
           mark="↻"
           title="Retry this refinement?"
           titleId="cleanup-retry"
           pending={busy}
           cancelLabel="Cancel"
-          confirmLabel="Queue retry"
-          onCancel={() => setRetry(undefined)}
-          onConfirm={() => void retryAttempt(retry.ticket, true)}
+          confirmLabel={review.details ? "Queue retry" : null}
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void retryAttempt()}
         >
-          <p>{retry.summary}</p>
-          <div className={css("", s.list)}>
-            {retry.preview.split("\n").map((line, i) => (
-              <div key={i}>{line}</div>
-            ))}
+          <div aria-live="polite">
+            {review.details ? (
+              <>
+                <p>{review.details.summary}</p>
+                <div className={css("", s.list)}>
+                  {review.details.preview.split("\n").map((line, i) => (
+                    <div key={i}>{line}</div>
+                  ))}
+                </div>
+                <p>This uses the current notes and may incur AI charges.</p>
+              </>
+            ) : (
+              <p>Checking the original request…</p>
+            )}
           </div>
-          <p>This uses the current notes and may incur AI charges.</p>
         </ConfirmDialog>
       )}
-      {review && (
+      {review?.kind === "replace" && (
+        <ConfirmDialog
+          mark="↻"
+          title="Update draft attachment?"
+          titleId="cleanup-replace"
+          pending={busy}
+          cancelLabel="Cancel"
+          confirmLabel="Update draft"
+          onCancel={() => setReview(undefined)}
+          onConfirm={() => void replaceAttachment()}
+        >
+          <p>
+            Use the newer copy in <strong>{review.draft}</strong>?
+          </p>
+          <Comparison copy={review.copy} basePath={basePath} replacing />
+          <p className={detail}>
+            Both files stay. Only this draft’s attachment changes. Nothing is
+            published.
+          </p>
+        </ConfirmDialog>
+      )}
+      {review && review.kind !== "retry" && review.kind !== "replace" && (
         <ConfirmDialog
           mark="!"
           titleId="cleanup-confirmation"
           title={
-            review.attempt
+            review.kind === "attempt"
               ? "Remove this empty entry?"
               : `Remove ${quantity(review.items.length, "older file")}?`
           }
           cancelLabel="Cancel"
           confirmLabel={
-            review.attempt
+            review.kind === "attempt"
               ? "Remove entry"
               : `Remove ${quantity(review.items.length, "file")}`
           }
@@ -599,7 +872,7 @@ export default function StudioCleanup({
           onConfirm={() => void remove()}
         >
           <p>
-            {review.attempt
+            {review.kind === "attempt"
               ? "Only the empty entry will be removed. Your source material stays."
               : "Only these older copies will be removed. The newer files and source documents stay."}
           </p>

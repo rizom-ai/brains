@@ -8,6 +8,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import { useContext, useState, type ReactElement } from "react";
 import { OperatorRendererHostContext } from "./operator-view-host";
+import { OperatorLink } from "./operator-view-links";
 import {
   actionFailureMessage,
   presentedActionResult,
@@ -17,6 +18,14 @@ import {
   dropActions,
   type RuntimeListItem,
 } from "./operator-view-list";
+
+/** How many a column holds: what it says, else what it shows. */
+function held(cell: {
+  count?: number | undefined;
+  items: readonly unknown[];
+}): number {
+  return cell.count ?? cell.items.length;
+}
 
 export function MatrixBlock(props: {
   block: Extract<RuntimeStudioOperatorPanelBlock, { type: "matrix" }>;
@@ -31,7 +40,10 @@ export function MatrixBlock(props: {
   const [failure, setFailure] = useState("");
   const compact = host.components.compactMatrix === true;
   const { cells } = props.block;
-  const [filter, setFilter] = useState<string | null>(null);
+  const { matrixColumn } = host.components;
+  const [filter, setFilter] = useState<string | null>(
+    matrixColumn?.saved ?? null,
+  );
   const filterable = compact && cells.length > 1;
   const selected =
     filterable && cells.some((cell) => cell.id === filter) ? filter : null;
@@ -62,22 +74,22 @@ export function MatrixBlock(props: {
             {
               id: null,
               label: "All",
-              count: cells.reduce(
-                (total, cell) => total + cell.items.length,
-                0,
-              ),
+              count: cells.reduce((total, cell) => total + held(cell), 0),
             },
             ...cells.map((cell) => ({
               id: cell.id,
               label: cell.label,
-              count: cell.items.length,
+              count: held(cell),
             })),
           ].map(({ id, label, count }) => (
             <button
               key={id === null ? "all" : `cell:${id}`}
               type="button"
               aria-pressed={selected === id}
-              onClick={() => setFilter(id)}
+              onClick={() => {
+                setFilter(id);
+                matrixColumn?.save(id);
+              }}
               {...stylex.props(rendererLayout.cellFilter)}
             >
               <span>{label}</span>
@@ -136,6 +148,13 @@ export function MatrixBlock(props: {
                 )}
               >
                 {cell.label}
+                {/* The filters above the columns count them already. */}
+                {cell.count !== undefined && !filterable && (
+                  <span {...stylex.props(rendererLayout.cellCount)}>
+                    {" "}
+                    {cell.count}
+                  </span>
+                )}
               </h3>
               {cell.items.length === 0 ? (
                 <p
@@ -159,6 +178,18 @@ export function MatrixBlock(props: {
                     end: (): void => setDragging(null),
                   }}
                 />
+              )}
+              {cell.more && (
+                <p {...stylex.props(rendererLayout.cellMore)}>
+                  <OperatorLink
+                    target={cell.more.target}
+                    emphasis="quiet"
+                    onOpenEntity={props.onOpenEntity}
+                    onLaunch={props.onLaunch}
+                  >
+                    {cell.more.label}
+                  </OperatorLink>
+                </p>
               )}
             </section>
           );

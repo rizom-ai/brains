@@ -11,8 +11,6 @@ interface Block {
   blocks?: Block[] | undefined;
   master?: { primary: Block[] } | undefined;
   items?: Record<string, unknown>[] | undefined;
-  defaultTab?: string | undefined;
-  tabs?: { id: string; label: string; blocks: Block[] }[] | undefined;
 }
 
 const blockSchema: z.ZodType<Block> = z.lazy(() =>
@@ -25,16 +23,6 @@ const blockSchema: z.ZodType<Block> = z.lazy(() =>
     blocks: z.array(blockSchema).optional(),
     master: z.object({ primary: z.array(blockSchema) }).optional(),
     items: z.array(z.record(z.string(), z.unknown())).optional(),
-    defaultTab: z.string().optional(),
-    tabs: z
-      .array(
-        z.object({
-          id: z.string(),
-          label: z.string(),
-          blocks: z.array(blockSchema),
-        }),
-      )
-      .optional(),
   }),
 );
 
@@ -56,31 +44,42 @@ const HOLIDAYS = [
 describe("the Calendar page", () => {
   let brain: CalendarBrain;
 
+  /** The page seen each way: as a month, as a list, and its setup. */
   async function columns(...page: Parameters<CalendarBrain["page"]>): Promise<{
     view: Record<string, unknown>;
-    tabs: Block | undefined;
     blocks: Block[];
     grid: Block | undefined;
     days: Block[];
     aside: Block[];
   }> {
-    const { view } = await brain.page(...page);
-    const tabs = z
-      .array(blockSchema)
-      .parse(view["blocks"])
-      .find(({ type }) => type === "tabs");
-    // The days stand in a block that opens an event beside them.
-    const tab = (id: string): Block[] =>
-      (
-        tabs?.tabs?.find((candidate) => candidate.id === id)?.blocks ?? []
-      ).flatMap((block) => block.master?.primary ?? [block]);
+    const [actor, query] = page;
+    const seen = async (
+      view?: string,
+    ): Promise<{ view: Record<string, unknown>; blocks: Block[] }> => {
+      const drawn = await brain.page(actor, {
+        ...query,
+        ...(view ? { view } : {}),
+      });
+      return {
+        view: drawn.view,
+        // The days stand in a block that opens an event beside them.
+        blocks: z
+          .array(blockSchema)
+          .parse(drawn.view["blocks"])
+          .flatMap((block) => block.master?.primary ?? [block]),
+      };
+    };
+    const [month, list, setup] = [
+      await seen(),
+      await seen("list"),
+      await seen("setup"),
+    ];
     return {
-      view,
-      tabs,
-      blocks: tab("month"),
-      grid: tab("month").find(({ type }) => type === "month"),
-      days: tab("list"),
-      aside: tab("setup"),
+      view: month.view,
+      blocks: month.blocks,
+      grid: month.blocks.find(({ type }) => type === "month"),
+      days: list.blocks.filter(({ type }) => type !== "links"),
+      aside: setup.blocks,
     };
   }
 
@@ -202,7 +201,7 @@ describe("the Calendar page", () => {
   it("has the brain read the month it shows", () => {
     expect(brain.asked({ month: "2027-04", view: "list" })).toEqual({
       tool: "calendar_list",
-      input: { month: "2027-04" },
+      input: { month: "2027-04", view: "list" },
     });
     expect(brain.asked({})).toEqual({
       tool: "calendar_list",
@@ -225,26 +224,35 @@ describe("the Calendar page", () => {
     });
   });
 
-  it("opens on the month, with the list and the setup behind their tabs", async () => {
+  it("is one page, seen as a month or a list, with its setup for who runs it", async () => {
     const owner = await columns();
-    expect(owner.tabs).toMatchObject({ defaultTab: "month" });
-    expect(owner.tabs?.tabs?.map(({ label }) => label)).toEqual([
-      "Month",
-      "List",
-      "Setup",
-    ]);
+    expect(owner.view["viewQuery"]).toEqual({
+      key: "view",
+      label: "View",
+      allLabel: "Month",
+      allFirst: true,
+      options: [
+        { value: "list", label: "List" },
+        { value: "setup", label: "Setup" },
+      ],
+    });
     expect(owner.blocks.map(({ type }) => type)).toEqual(["links", "month"]);
-    expect((await columns(undefined, { view: "list" })).tabs?.defaultTab).toBe(
-      "list",
-    );
+    const { view: list } = await brain.page(undefined, { view: "list" });
+    expect(list["viewQuery"]).toMatchObject({ value: "list" });
+    // The setup holds no days, so there is nothing to show or leave out.
+    const { view: setup } = await brain.page(undefined, { view: "setup" });
+    expect(setup["viewQuery"]).toMatchObject({ value: "setup" });
+    expect(setup["headQuery"]).toBeUndefined();
 
-    // Setup is for those who run the calendar.
-    const member = await columns(MEMBER_IN_STUDIO, { view: "setup" });
-    expect(member.tabs?.defaultTab).toBe("month");
-    expect(member.tabs?.tabs?.map(({ label }) => label)).toEqual([
-      "Month",
-      "List",
-    ]);
+    // Whoever does not run the calendar gets the month instead.
+    const { view: member } = await brain.page(MEMBER_IN_STUDIO, {
+      view: "setup",
+    });
+    expect(member["viewQuery"]).toMatchObject({
+      options: [{ value: "list", label: "List" }],
+    });
+    expect(member["viewQuery"]).not.toHaveProperty("value");
+    expect(JSON.stringify(member["blocks"])).toContain('"type":"month"');
   });
 
   it("shows the month asked for, with the way to the months beside it", async () => {
@@ -346,7 +354,8 @@ describe("the Calendar page", () => {
         .flatMap((day) => day.blocks?.[0]?.items ?? [])
         .map((item) => item["title"]),
     ).toEqual(["Team day"]);
-    expect(aside).toEqual([]);
+    // Its setup is the month again.
+    expect(aside.map(({ type }) => type)).toEqual(["links", "month"]);
     expect(view["primaryAction"]).toBeUndefined();
     expect(JSON.stringify(view)).not.toContain("/calendar/feed/");
     await expect(
@@ -360,7 +369,13 @@ describe("the Calendar page", () => {
 
   it("says so when nothing is planned", async () => {
     const empty = await calendarBrain();
-    const { view } = await empty.page();
-    expect(JSON.stringify(view)).toContain("Nothing is planned in March 2027.");
+    const list = async (query?: Record<string, string>): Promise<string> =>
+      JSON.stringify(
+        (await empty.page(undefined, { view: "list", ...query })).view,
+      );
+    expect(await list()).toContain("Nothing is planned in March 2027.");
+    expect(await list({ show: "deadlines" })).toContain(
+      "Nothing is due in March 2027.",
+    );
   });
 });

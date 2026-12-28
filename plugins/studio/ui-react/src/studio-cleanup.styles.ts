@@ -19,6 +19,8 @@ type Part =
   | "pair"
   | "part"
   | "partHead"
+  | "uses"
+  | "moreUses"
   | "list"
   | "summary"
   | "outcome"
@@ -149,6 +151,20 @@ export const cleanupStyles: Record<Part, stylex.StyleXStyles> = stylex.create({
     borderTopStyle: "solid",
     borderTopWidth: 1,
     paddingTop: 12,
+  },
+  uses: {
+    display: "grid",
+    gap: 12,
+    marginTop: 12,
+  },
+  moreUses: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 14,
+    color: "var(--console-text-muted)",
+    fontSize: 14,
   },
   list: {
     paddingInlineStart: 20,

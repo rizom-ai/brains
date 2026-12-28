@@ -3,13 +3,18 @@ import { z } from "@brains/utils/zod";
 export const libraryViewMode: z.ZodEnum<{
   board: "board";
   calendar: "calendar";
-}> = z.enum(["board", "calendar"]);
+  timeline: "timeline";
+  map: "map";
+}> = z.enum(["board", "calendar", "timeline", "map"]);
 export type LibraryViewMode = z.output<typeof libraryViewMode>;
 export interface LibraryViewRow {
   id: string;
   title: string;
   status: string;
   date?: string | undefined;
+  place?: string | undefined;
+  latitude?: number | undefined;
+  longitude?: number | undefined;
 }
 export const libraryPageSize = 100;
 export interface LibraryPage {
@@ -30,6 +35,9 @@ export const libraryViewResult: z.ZodType<LibraryPage> = z
           title: z.string(),
           status: z.string(),
           date: z.iso.date().optional(),
+          place: z.string().max(240).optional(),
+          latitude: z.number().min(-90).max(90).optional(),
+          longitude: z.number().min(-180).max(180).optional(),
         }),
       )
       .max(libraryPageSize),

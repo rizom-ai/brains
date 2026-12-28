@@ -34,7 +34,7 @@ export function OtherBrains({
     setBusy(true);
     setError(undefined);
     try {
-      await api.clearFromBrains({
+      await api.sharing.clearFromBrains({
         entityType: entity.entityType,
         id: entity.id,
         contentHash: entity.contentHash,

@@ -328,8 +328,13 @@ export interface OperatorMatrixCell<
   readonly id: string;
   readonly label: string;
   readonly tone?: OperatorTone | undefined;
+  /** How many it holds, when it shows fewer or to say so beside its name. */
+  readonly count?: number | undefined;
   readonly empty: string;
   readonly items: readonly OperatorMatrixItem<TAction>[];
+  /** Where the rest are, under the items shown. Studio only. */
+  readonly more?:
+    { readonly label: string; readonly target: OperatorLinkTarget } | undefined;
 }
 
 export interface OperatorMatrixBlock<
@@ -349,6 +354,8 @@ export interface OperatorMonthItem {
   readonly title: string;
   /** When on that day, as the view words it, such as `09:30`. */
   readonly time?: string | undefined;
+  /** What the day is to it, when it is a date and no event: `Due`. */
+  readonly label?: string | undefined;
   readonly tone?: OperatorTone | undefined;
   /** What choosing the event opens. */
   readonly link?: OperatorLinkTarget | undefined;
@@ -524,6 +531,11 @@ export interface OperatorView<
   readonly primaryAction?: OperatorActionControl<TAction> | undefined;
   /** One choice shown as a switch in the head, such as a period. */
   readonly headQuery?: OperatorQuerySelectControl | undefined;
+  /**
+   * How the page shows what it holds, such as Board or List: the first
+   * switch in the head.
+   */
+  readonly viewQuery?: OperatorQuerySelectControl | undefined;
   readonly blocks: readonly OperatorViewBlock<TAction>[];
 }
 

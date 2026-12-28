@@ -110,6 +110,21 @@ describe("StudioWorkspaceRegistry", () => {
     expect(registry.hasPageFor("note")).toBe(false);
   });
 
+  it("says when what a page shows can be asked to change", () => {
+    const shows = new StudioWorkspaceRegistry();
+    shows.register({
+      ...workspace("fixture:shows"),
+      ask: {
+        permission: "admin",
+        presentTool: "shows_list",
+        reading: () => ({ tool: "shows_list", input: {} }),
+      },
+    });
+    expect(shows.readingOf("fixture:shows", "admin", {})).toMatchObject({
+      presents: true,
+    });
+  });
+
   it("tells what the brain reads for a page, to who may open and read it", async () => {
     const registry = new StudioWorkspaceRegistry();
     registry.register({

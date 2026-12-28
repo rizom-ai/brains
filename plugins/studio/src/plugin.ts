@@ -53,6 +53,16 @@ import { RoomAssignments } from "./room-assignments";
 import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
 import { projectFacts } from "./project-monitor-source";
+import {
+  PageOrders,
+  pageVersion,
+  pageOrder,
+  movedSince,
+} from "./page-reference";
+import { studioLibraryContextContract } from "@brains/contracts";
+import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
+import { LibraryReader } from "./library-context-read";
+import { LibraryContexts } from "./library-context";
 import { RoomVault } from "./room-vault";
 import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
@@ -184,7 +194,9 @@ interface StudioState {
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
+  readonly libraryReader: LibraryReader | undefined;
   readonly workspaceRegistry: StudioWorkspaceRegistry;
+  readonly pageOrders: PageOrders;
   /** The activity feed and the re-homed widgets Home and History read. */
   readonly overviewRegistry: StudioOverviewRegistry;
   /** The grouping definitions as last read; none until every plugin registered. */
@@ -296,6 +308,7 @@ const studioService = defineServicePlugin(
       // The shell keeps the brain's workspaces, Studio or not; Studio serves
       // them at its URLs and keeps its own ids to itself.
       const workspaceRegistry = runtime.workspaceRegistry();
+      const pageOrders = new PageOrders();
       workspaceRegistry.mountHost({
         pluginId: "studio",
         workspaceUrl: (id, section) =>
@@ -473,16 +486,112 @@ const studioService = defineServicePlugin(
           },
         ),
       );
+      const selectionSealer = runtime.sealer("studio-library-context");
+      const libraryReader = selectionSealer
+        ? new LibraryReader(
+            new LibraryContexts(
+              new RoomVault(
+                slot.runtimeState({
+                  namespace: "library-context",
+                  schema: z.string(),
+                }),
+                selectionSealer,
+              ),
+            ),
+            context,
+            workspaceRegistry,
+            () =>
+              definitionSource?.getEffectiveSnapshot() ?? {
+                groupings: {},
+                issues: [],
+                excludedTypes: [],
+              },
+          )
+        : undefined;
+      runtime.answer(studioLibraryContextContract, async ({ request }) => {
+        if (!libraryReader) return null;
+        const owner = (await runtime.auth()?.listUsers())?.find(
+          (user) =>
+            user.userId === request.userId &&
+            user.personId === request.personId,
+        );
+        if (!owner) return null;
+        return (
+          (await libraryReader.current(owner, request.id))?.summary ?? null
+        );
+      });
       // Chat beside a page asks what the brain reads for it.
-      runtime.answer(
-        studioPageContextContract,
-        async ({ request }) =>
-          workspaceRegistry.readingOf(
-            request.page,
-            request.level,
-            request.query,
-          ) ?? null,
-      );
+      runtime.answer(studioPageContextContract, async ({ request }) => {
+        const reading = workspaceRegistry.readingOf(
+          request.page,
+          request.level,
+          request.query,
+        );
+        const owner = request.beside;
+        if (owner) {
+          const workspace = workspaceRegistry.get(request.page);
+          if (
+            !reading ||
+            !workspace ||
+            workspace.ask?.presentTool !== reading.tool
+          )
+            return null;
+          const user = (await runtime.auth()?.listUsers())?.find(
+            (u) => u.userId === owner.userId && u.personId === owner.personId,
+          );
+          if (
+            user?.status !== "active" ||
+            user.permissionLevel !== request.level ||
+            request.level === "public"
+          )
+            return null;
+          const actor = {
+            interfaceType: "studio" as const,
+            userId: user.userId,
+            displayName: user.displayName,
+            userPermissionLevel: request.level,
+            visibilityScope: permissionToVisibilityScope(request.level),
+            isAnchor: user.isAnchor,
+            actor: {
+              kind: "user" as const,
+              userId: user.userId,
+              ...(user.canonicalId && { canonicalId: user.canonicalId }),
+            },
+          };
+          // The tool name alone cannot prove that a project is still readable.
+          // Check the provider again, without copying rows into the conversation.
+          if (!(await workspace.accessHandler(actor))) return null;
+          if (
+            request.query["projectScope"] !== undefined &&
+            !workspace.opens?.projectBoard
+          )
+            return null;
+          const data = await workspace
+            .dataProvider(actor, request.query)
+            .catch(() => null);
+          if (!data || workspaceRegistry.get(request.page) !== workspace)
+            return null;
+          const seen = pageOrders.seen(request.seen);
+          if (seen)
+            return {
+              ...reading,
+              pageVersion: request.seen,
+              order: seen,
+              ...(movedSince(seen, data) && { moved: true }),
+            };
+          return {
+            ...reading,
+            pageVersion: pageVersion(
+              actor.userId,
+              request.page,
+              request.query,
+              data,
+            ),
+            order: pageOrder(data),
+          };
+        }
+        return reading ?? null;
+      });
       runtime.answer(
         studioOverviewContributionRegisterContract,
         async ({ request }) => {
@@ -550,10 +659,12 @@ const studioService = defineServicePlugin(
         context,
         push,
         sharedChat,
+        libraryReader,
         assignments,
         roomPreferences,
         roomPlan,
         workspaceRegistry,
+        pageOrders,
         overviewRegistry,
         entityDisplay,
         // Read paths offer built-in groups, such as series, beside the authored.
@@ -592,6 +703,7 @@ export function createStudioPackage(): ServicePackageDefinition<
         getContext: () => state.context,
         changes: state.changes,
         sharedChat: state.sharedChat,
+        libraryReader: state.libraryReader,
         assignments: state.assignments,
         roomPreferences: state.roomPreferences,
         roomPlan: state.roomPlan,
@@ -603,6 +715,7 @@ export function createStudioPackage(): ServicePackageDefinition<
           Promise.resolve(undefined),
         getEntityDisplay: state.entityDisplay,
         workspaceRegistry: state.workspaceRegistry,
+        pageOrders: state.pageOrders,
         getGroupingDefinitions: state.groupingDefinitions,
         recordAuditEvent: async (event) => {
           await state.context.auth()?.recordAuditEvent(event);

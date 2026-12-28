@@ -121,6 +121,55 @@ describe("deleteEntity with an expected content hash", () => {
       uses: [{ entityType: "note", id: "secret" }],
     });
   });
+  test("pages only readable uses and keeps its place when an earlier use goes away", async () => {
+    const { entityService } = ctx;
+    const removal = await retirement();
+    const request = {
+      entityType: "note",
+      id: "older-file",
+      replacementId: "newer-file",
+      visibilityScope: "public",
+    } as const;
+    for (const id of ["g", "b", "f", "a", "c", "d", "e", "z"]) {
+      await entityService.createEntity({
+        entity: {
+          ...createNoteInput(
+            { title: id, content: "older-file", tags: [] },
+            id,
+          ),
+          visibility: id === "b" || id === "z" ? "restricted" : "public",
+        },
+      });
+    }
+    const first = await entityService.reviewArtifact(
+      request,
+      async () => false,
+    );
+    if (first?.kind !== "used" || !first.nextAfter)
+      throw new Error("Expected a second page");
+    expect(first.uses.map((use) => use.id)).toEqual(["a", "c", "d", "e", "f"]);
+    expect(first.nextAfter).toEqual({ entityType: "note", id: "f" });
+    await entityService.deleteEntity({ entityType: "note", id: "a" });
+    const next = await entityService.reviewArtifact(
+      { ...request, usesAfter: first.nextAfter },
+      async () => false,
+    );
+    expect(next).toMatchObject({
+      kind: "used",
+      uses: [{ entityType: "note", id: "g" }],
+    });
+    expect(next).not.toHaveProperty("nextAfter");
+    // Exactly five visible uses: the private ones must not trigger a sixth row or continuation.
+    const exact = await entityService.reviewArtifact(
+      request,
+      async () => false,
+    );
+    if (exact?.kind !== "used") throw new Error("Expected uses");
+    expect(exact.uses).toHaveLength(5);
+    expect(exact.nextAfter).toBeUndefined();
+    expect(await entityService.deleteEntity(removal)).toBe(false);
+  });
+
   test("a replacement removed before retirement keeps the original", async () => {
     const request = await retirement();
     await ctx.entityService.deleteEntity({

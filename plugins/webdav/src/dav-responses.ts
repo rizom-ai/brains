@@ -1,4 +1,4 @@
-import type { WriteOutcome } from "./dav-saves";
+import type { WriteOutcome } from "./dav-write-outcomes";
 import type { ScratchFile } from "./dav-scratch";
 import type { DavNode } from "./dav-tree";
 import { multistatusXml, type DavResourceProps } from "./dav-xml";

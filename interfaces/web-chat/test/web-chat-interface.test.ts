@@ -1,7 +1,9 @@
 import type { AuthPrincipal } from "@brains/contracts";
+import { contextConversationId } from "../src/context-session-handler";
 import {
   agentActionContract,
   createExternalActorId,
+  studioLibraryContextContract,
   studioEntryContextContract,
   studioPageContextContract,
   studioApprovalRequested,
@@ -527,6 +529,83 @@ describe("WebChatPlugin", () => {
     });
   });
 
+  it("rechecks a private selection on each turn and stops before the agent when access is lost", async () => {
+    const agent = createSpyAgentService();
+    harness.setAgentService(agent);
+    const actor = trustedPrincipal();
+    const handoff = {
+      version: 1 as const,
+      sourceId: "studio-library",
+      itemId: crypto.randomUUID(),
+      titleSeed: "Library",
+    };
+    const id = contextConversationId(actor.personId, handoff);
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [
+          makeConversation(id, "web-chat", {
+            personId: actor.personId,
+            metadata: JSON.stringify({ contextHandoff: handoff }),
+          }),
+        ],
+        messagesByConversation: { [id]: [] },
+      }),
+    );
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const reads: unknown[] = [];
+    harness.subscribe(studioLibraryContextContract.name, async (message) => {
+      reads.push(message.payload);
+      return {
+        success: true,
+        data:
+          reads.length === 1
+            ? {
+                entityType: "exhibition",
+                total: 2,
+                undated: 1,
+                dateLabel: "Opening",
+                modes: ["list", "calendar"],
+              }
+            : null,
+      };
+    });
+    await harness.finalizeRegistration();
+    const turn = async (): Promise<Response> =>
+      requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("http://brain/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id,
+            messages: [
+              {
+                role: "user",
+                parts: [{ type: "text", text: "Show those on a calendar" }],
+              },
+            ],
+          }),
+        }),
+      );
+    const response = await turn();
+    expect(response.status).toBe(200);
+    await response.text();
+    expect(agent.chatCalls[0]?.context?.attachments).toMatchObject([
+      {
+        filename: "private-selection.md",
+        content: expect.stringContaining('"undated":1'),
+      },
+    ]);
+    expect((await turn()).status).toBe(409);
+    const expected = {
+      userId: actor.userId,
+      personId: actor.personId,
+      id: handoff.itemId,
+    };
+    expect(reads).toEqual([expected, expected]);
+    expect(agent.chatCalls).toHaveLength(1);
+  });
+
   // Chat beside an open entry reads it through Studio on every turn.
   async function entryTurn(
     entry: unknown,
@@ -669,7 +748,13 @@ describe("WebChatPlugin", () => {
   // Chat beside a page of Studio is told what to read, at the page's filters.
   async function pageTurn(
     page: unknown,
-    viewing?: { query: Record<string, string> },
+    viewing?: {
+      page?: string;
+      pageVersion?: string;
+      query: Record<string, string>;
+    },
+    ordinary = false,
+    shared = false,
   ): Promise<{
     response: Response;
     agent: ReturnType<typeof createSpyAgentService>;
@@ -681,20 +766,23 @@ describe("WebChatPlugin", () => {
       makeFixedConversationService({
         conversations: [
           makeConversation("page-context", "web-chat", {
-            metadata: JSON.stringify({
-              contextHandoff: {
-                version: 1,
-                sourceId: "studio-page",
-                itemId: "action-board:board",
-                titleSeed: "Board",
-              },
-            }),
+            ...(ordinary && { personId: trustedPrincipal().personId }),
+            metadata: ordinary
+              ? JSON.stringify(shared ? { sharedWith: { kind: "team" } } : {})
+              : JSON.stringify({
+                  contextHandoff: {
+                    version: 1,
+                    sourceId: "studio-page",
+                    itemId: "action-board:board",
+                    titleSeed: "Board",
+                  },
+                }),
           }),
         ],
         messagesByConversation: { "page-context": [] },
       }),
     );
-    const plugin = adminPlugin();
+    const plugin = ordinary ? trustedAuthPlugin() : adminPlugin();
     await harness.installPlugin(plugin);
     const asked: unknown[] = [];
     harness.subscribe(studioPageContextContract.name, async (message) => {
@@ -721,6 +809,116 @@ describe("WebChatPlugin", () => {
     return { response, agent, asked };
   }
 
+  it("reads a page beside an ordinary private conversation without a handoff", async () => {
+    const query = { project: "River + Voices", view: "board" };
+    const { response, agent, asked } = await pageTurn(
+      {
+        label: "Exhibitions",
+        tool: "fixture_read",
+        input: query,
+        pageVersion: "a".repeat(64),
+        order: [[{ id: "show-2", title: "Lamps" }, { id: "show-1" }]],
+      },
+      { page: "fixture:exhibitions", query, pageVersion: "a".repeat(64) },
+      true,
+    );
+    expect(response.status).toBe(200);
+    expect(asked).toEqual([
+      {
+        page: "fixture:exhibitions",
+        query,
+        // The one they had on screen, so that Studio can say what stood where.
+        seen: "a".repeat(64),
+        level: "trusted",
+        beside: {
+          userId: trustedPrincipal().userId,
+          personId: trustedPrincipal().personId,
+        },
+      },
+    ]);
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.stringContaining("River + Voices"),
+    });
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.stringContaining(
+        '[[{"row":1,"id":"show-2","title":"Lamps"},{"row":2,"id":"show-1"}]]',
+      ),
+    });
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.not.stringContaining("changed after they last saw it"),
+    });
+  });
+  it("asks which row they mean when rows moved after they looked", async () => {
+    const { agent } = await pageTurn(
+      {
+        label: "Shows",
+        tool: "fixture_read",
+        input: {},
+        pageVersion: "a".repeat(64),
+        order: [[{ id: "seen" }]],
+        moved: true,
+      },
+      { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
+      true,
+    );
+    const content = agent.chatCalls[0]?.context?.attachments?.[0];
+    expect(content).toMatchObject({
+      content: expect.stringContaining("before they confirm that one by name"),
+    });
+    expect(content).toMatchObject({
+      content: expect.not.stringContaining("changed after they last saw it"),
+    });
+  });
+  it("answers about a page that changed meanwhile, and says so for what is meant by position", async () => {
+    const { response, agent } = await pageTurn(
+      {
+        label: "Shows",
+        tool: "fixture_read",
+        input: {},
+        pageVersion: "b".repeat(64),
+        order: [[{ id: "different" }]],
+      },
+      { page: "fixture:shows", query: {}, pageVersion: "a".repeat(64) },
+      true,
+    );
+    expect(response.status).toBe(200);
+    const content = agent.chatCalls[0]?.context?.attachments?.[0];
+    expect(content).toMatchObject({
+      content: expect.stringContaining("changed after they last saw it"),
+    });
+    expect(content).toMatchObject({
+      content: expect.stringContaining('[[{"row":1,"id":"different"}]]'),
+    });
+  });
+  it("does not let an attached page replace an existing handoff", async () => {
+    const { response, agent } = await pageTurn(
+      { label: "Other", tool: "other", input: {} },
+      { page: "new", query: {} },
+    );
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+  it("refuses shared conversation page context before querying the provider", async () => {
+    const { response, agent, asked } = await pageTurn(
+      { label: "Shows", tool: "fixture_read", input: {} },
+      { page: "fixture:shows", query: {} },
+      true,
+      true,
+    );
+    expect(response.status).toBe(409);
+    expect(asked).toHaveLength(0);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+  it("stops a private follow-up before the agent when the open page disappears", async () => {
+    const { response, agent } = await pageTurn(
+      null,
+      { page: "withdrawn", query: {} },
+      true,
+    );
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+
   it("tells a turn about a page what to read, at the filters it stands on", async () => {
     const { response, agent, asked } = await pageTurn(
       {
@@ -745,6 +943,21 @@ describe("WebChatPlugin", () => {
       ),
     });
   });
+
+  it.each([true, undefined] as const)(
+    "says how to show another view only where the page can: %p",
+    async (presents) => {
+      const { agent } = await pageTurn({
+        label: "Shows",
+        tool: "shows_list",
+        input: { view: "list" },
+        ...(presents && { presents }),
+      });
+      const told = JSON.stringify(agent.chatCalls[0]?.context?.attachments);
+      expect(told).toContain("shows_list");
+      expect(told.includes("present:true")).toBe(presents === true);
+    },
+  );
 
   it("is about the whole page when it is asked from Chat itself", async () => {
     const { asked } = await pageTurn({
@@ -2251,6 +2464,14 @@ describe("WebChatPlugin", () => {
       );
       expect(JSON.stringify(events)).not.toContain("Private provider failure");
       expect(events.some((event) => event.type === "finish")).toBe(false);
+      // What the agent said about the failure is the person's to read.
+      if (outcome === "reported-error")
+        expect(events).toContainEqual(
+          expect.objectContaining({
+            type: "text-delta",
+            delta: "Partial response",
+          }),
+        );
     });
   }
 

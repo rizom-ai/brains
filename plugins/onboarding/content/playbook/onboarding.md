@@ -28,9 +28,7 @@ Done when:
 
 Offer an outline, a short draft or a few questions to explore. If they already know what they want, go straight to it.
 
-Retrieve the saved item and use it to make the requested result here in chat. Leave the result unsaved unless asked.
-
-After the result, offer to remember one relevant preference for next time, such as who they write for. Make it easy to decline.
+Retrieve the saved item and make the requested result here in chat. In the same reply, below the result, ask whether to remember one preference for next time, such as who they write for, and say it's optional. A result without that question is unfinished. Leave the result unsaved unless asked.
 
 Done when:
 

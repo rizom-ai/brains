@@ -1,5 +1,6 @@
 export {
   ACTION_ITEM_ENTITY_TYPE,
+  ACTION_ITEM_INBOX_SOURCE,
   CONVERSATION_SUMMARY_ENTITY_TYPE,
 } from "./constants";
 export {
@@ -41,6 +42,7 @@ export {
   applyNote,
   actionItemRevision,
   actionItemWordsHash,
+  actionItemNotesHash,
   isActionItemRevision,
   applyWords,
   isBoardOwned,

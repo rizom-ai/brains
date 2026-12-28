@@ -289,6 +289,7 @@ export {
   type AgentContextItem,
   type AgentContextResponse,
 } from "./agent-context";
+export { replyDraftContract, type ReplyDraftRequest } from "./reply-draft";
 export {
   PRECEDING_MESSAGE_INSTRUCTION,
   precedingAssistantMessage,
@@ -744,6 +745,10 @@ export {
   studioEntryAttachment,
   type StudioEntryContext,
 } from "./studio-entry-context";
+export {
+  STUDIO_LIBRARY_SOURCE,
+  studioLibraryContextContract,
+} from "./studio-library-context";
 export {
   STUDIO_PAGE_CONTEXT_SOURCE,
   studioPageContextContract,

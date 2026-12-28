@@ -43,33 +43,37 @@ When playbooks are enabled, each of these capabilities adds an admin guide. Ask 
 | ------------- | ------------------------------------------------- | ------------------------------------ |
 | Unified Inbox | I have ten minutes. What deserves my attention?   | `Start playbook inbox-review.`       |
 | Opportunities | Which opportunities are worth pursuing this week? | `Start playbook opportunity-review.` |
-| Action Board  | Are we going to deliver what we promised?         | `Start playbook board-review.`       |
+| Tasks         | Are we going to deliver what we promised?         | `Start playbook board-review.`       |
 
-The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
+The reviews use live records. Give a constraint or correct the first suggestion to shape the plan. Before a reply is sent, the brain checks that it delivers the review you asked for and rewrites it once if a recommendation is missing. Only the saved reply can complete the review. Ask “Is the review finished?” to check the recorded result. Finishing a review means the plan was delivered in chat, not that items were cleared, opportunities pursued or cards moved. Ask for those actions separately; normal permissions and approvals apply.
 
-You can interrupt a review. Ask “Who owns that card?” or “Where were we?” without asking for a recommendation. To pick up where you left off, try “I have five minutes. What should I do first?” The completion check considers the request that prompted the answer and what the assistant said just before it. A short answer to its question, such as “Two hours”, can finish the review; advice about a separate task doesn't count toward it.
+Task and Inbox reviews check each blocker against related completed cards and their notes. When you open a blocker, the Board can point to completed cards with notes from the same source. That's a lead, not proof that the work is unblocked.
 
-If several reviews are open, name the one to continue: “Finish the Board review first.” A successful start identifies the review for that turn. Otherwise a named lookup can identify it, but checking progress alone never completes it. If the target is ambiguous, neither review gets the answer.
+Moving a card to Done leaves its description intact. For example, if the team finished confirming step-free access, the old description saying “waiting for the venue” isn't a reason to chase access again. It still takes a separate confirmation to know which room number to print on the posters.
+
+You can interrupt a review. Ask “Who owns that card?” or “Where were we?” without asking for a recommendation. To pick up where you left off, try “Finish the review. What's still blocking us?” That asks for a recommendation about the remaining work, not a change to the cards. The completion check considers the request that prompted the answer and what the assistant said just before it. A short answer to its question, such as “Two hours”, can finish the review; advice about a separate task doesn't count toward it.
+
+If several reviews are open, name the one to continue: “Finish the task review first.” A successful start identifies the review for that turn. Otherwise a named lookup can identify it, but checking progress alone never completes it. If the target is ambiguous, neither review gets the answer.
 
 A paused review can wait beside another guide in the same chat. A saved record counts for the guide whose current step asks for it. If two guides wait for the same kind of record, it counts for neither: close one of them first.
 
 Start a review in a private chat. In a shared chat or a channel below admin level it refuses and says so, because its answer uses records that not everyone there may see.
 
-A follow-up question doesn't reopen a completed review. Ask “Run the Board review again” for a fresh look at live records. Chat checks the current request before repeating a review; asking to finish the existing one isn't a request to start over. A plain “Yes” to the assistant's offer to run it again is. In the same conversation, `playbook_manage` returns a `completedReview` summary on a plain `start`; to deliberately repeat it, pass `completedReview.id` as `repeatAfter` with `action: start` and the same `playbookId`.
+A follow-up question doesn't reopen a completed review. Ask “Run the task review again” for a fresh look at live records. Chat checks the current request before repeating a review; asking to finish the existing one isn't a request to start over. A plain “Yes” to the assistant's offer to run it again is. In the same conversation, `playbook_manage` returns a `completedReview` summary on a plain `start`; to deliberately repeat it, pass `completedReview.id` as `repeatAfter` with `action: start` and the same `playbookId`.
 
-On a fresh review in the same conversation, ask “What's changed since last time?” The comparison uses the last completed run of that review, not its recommendations. A repeat you closed before it finished doesn't replace it. It covers up to 12 Board cards (including Inbox Action items) or opportunities opened in the answer that finished the review. It checks status, dates and changes to card owners or notes. The assistant still reads the live records for the details. A missing item isn't proof of completion.
+On a fresh review in the same conversation, ask “What's changed since last time?” The comparison uses the last completed run of that review, not its recommendations. A repeat you closed before it finished doesn't replace it. It covers up to 12 tasks (including the Inbox’s Blocked tasks) or opportunities opened in the answer that finished the review. It checks status, dates and changes to card owners or notes. The assistant still reads the live records for the details. A missing item isn't proof of completion.
 
 Only an exact read matching the saved revision can establish a baseline. The run keeps status and dates, with fingerprints rather than names or note text for change detection. `sinceLastReview` on a fresh start includes only records still available to the caller. Earlier runs without this evidence can't establish a comparison. Other conversations, unrelated guides and ordinary status requests don't receive it.
 
 For example, after a review:
 
-- “Add a note to the room card: Call the venue after lunch.” The Inbox item and Board card are the same work. Explaining a move doesn't ask for a note.
+- “Add a note to the room card: Call the venue after lunch.” The Inbox item and the task are the same work. Explaining a move doesn't ask for a note.
 - “Pass on this grant. Poor strategic fit.” Give the reason you want kept with the decision.
 - “Assign that card to me and make it due Thursday.” Check the proposed owner and date together before approving. If the card has changed, review the latest version first.
 
-Before chat appends a Board note, the configured model separately checks the current message for an explicit request. Of the chat, this check receives only what the assistant said just before, so “Yes” to its offer counts. It receives no attachments. If it can't verify a request, it leaves the note unsaved. It doesn't replace permissions or batch approval.
+Before chat appends a note to a task, the configured model separately checks the current message for an explicit request. Of the chat, this check receives only what the assistant said just before, so “Yes” to its offer counts. It receives no attachments. If it can't verify a request, it leaves the note unsaved. It doesn't replace permissions or batch approval.
 
-These are ordinary Markdown playbooks, not scheduled jobs. After startup content is imported, only missing guides are seeded. To customize one, edit its stored `playbook/<id>.md` file. A stored guide is never overwritten or removed when capabilities change.
+These are ordinary Markdown playbooks, not scheduled jobs. After startup content is imported, missing guides are added. To customize one, edit its stored `playbook/<id>.md` file. A guide you edited is never overwritten, and no stored guide is removed when capabilities change. See [Updates to bundled guides](#updates-to-bundled-guides).
 
 A run follows the guide as it was when the run began. If you edit the guide while a run is open, that run can no longer finish. Its status says the guide changed; start the guide again to replace the run.
 
@@ -113,4 +117,12 @@ The guide choice belongs to that approval and that visit to the step. It cannot 
 
 Only the submitted record's content and visibility go to the configured judge. A missing snapshot or one over 8,000 characters leaves the step open. Describe observable facts: the person chooses which meeting, and the check evaluates what the note contains.
 
-The bundled onboarding guide is seeded only when no `onboarding` playbook exists. To adopt a newer version in an existing brain, review the diff against `plugins/onboarding/content/playbook/onboarding.md`, finish active runs, and update the stored document deliberately.
+## Updates to bundled guides
+
+A brain gets each bundled guide when it has no playbook with that id. When it starts with a newer version of the package, it checks each guide it already has:
+
+- **Nobody edited it:** the guide becomes the new version. Who may see it stays the same.
+- **Someone edited it:** it stays as it is. To adopt the new version, compare it with the file in `content/playbook/` and update the stored guide yourself.
+- **Someone is partway through it:** the update waits for a later start. A run left for a week no longer holds it back.
+
+"Nobody edited it" means that the stored guide still says what a shipped version said, whatever its layout. The fingerprints of those versions are in `content/shipped-guides.json` of the playbooks and onboarding packages. When you change a bundled guide, a test fails and shows the fingerprint to add at the end of its list. Keep the earlier ones.

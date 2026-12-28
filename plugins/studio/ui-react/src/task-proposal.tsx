@@ -43,7 +43,7 @@ export function TaskProposal({
         action.input["expectedVisibility"] !== "shared" ||
         (project && action.input["project"] !== project)
       )
-        throw new Error("Shared Board unavailable");
+        throw new Error("Tasks unavailable");
       const source = decision
         ? await api.fetchEntity("decision", decision)
         : undefined;
@@ -61,15 +61,15 @@ export function TaskProposal({
   if (!open)
     return (
       <Button size="sm" variant="outline" onClick={() => show(true)}>
-        Review as card
+        Review as task
       </Button>
     );
   if (query.isError || !query.data)
     return (
       <small role="status">
         {query.isError
-          ? "Shared Board or source unavailable. Refresh to check."
-          : "Checking Board…"}
+          ? "Tasks or source unavailable. Refresh to check."
+          : "Checking tasks…"}
       </small>
     );
   const { source, action } = query.data;
@@ -105,7 +105,7 @@ export function TaskProposal({
             request.input["expectedVisibility"] !== "shared" ||
             (project && request.input["project"] !== project)
           )
-            throw new Error("Review the card again.");
+            throw new Error("Review the task again.");
           try {
             const result = await runDeclarativeWorkspaceAction(api, {
               workspaceId: board,
@@ -123,12 +123,12 @@ export function TaskProposal({
               },
             });
             if (isRecord(result) && result["status"]) return result;
-            tell("Added to the Board.");
+            tell("Added to Tasks.");
             await invalidateAfterWorkspaceAction(cache, board);
             return result;
           } catch (error) {
             // The server may already have saved the card. Never replay an ambiguous submission.
-            tell("Check the Board before trying again.");
+            tell("Check Tasks before trying again.");
             throw error;
           }
         }}

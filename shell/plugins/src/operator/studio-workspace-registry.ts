@@ -293,14 +293,18 @@ export class StudioWorkspaceRegistry {
     id: string,
     level: UserPermissionLevel,
     query: unknown,
-  ): (StudioWorkspaceReading & { label: string }) | undefined {
+  ): (StudioWorkspaceReading & { label: string; presents?: true }) | undefined {
     const workspace = this.workspaces.get(id);
     if (!workspace?.ask) return undefined;
     const floors = [workspace.permission, workspace.ask.permission];
     return floors.every(
       (floor) => permissionRank[level] >= permissionRank[floor],
     )
-      ? { label: workspace.label, ...workspace.ask.reading(query) }
+      ? {
+          label: workspace.label,
+          ...workspace.ask.reading(query),
+          ...(workspace.ask.presentTool && { presents: true as const }),
+        }
       : undefined;
   }
 
@@ -469,7 +473,12 @@ export class StudioWorkspaceRegistry {
             ...(workspace.lifecycle ? { lifecycle: workspace.lifecycle } : {}),
             ...(workspace.opens ? { opens: workspace.opens } : {}),
             ...(workspace.ask && meetsFloor(actor, workspace.ask.permission)
-              ? { asks: true as const }
+              ? {
+                  asks: true as const,
+                  ...(workspace.ask.presentTool && {
+                    presentTool: workspace.ask.presentTool,
+                  }),
+                }
               : {}),
             // A workspace that names no section belongs to Brain.
             section: workspace.section ?? "brain",

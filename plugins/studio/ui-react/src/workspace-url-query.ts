@@ -6,14 +6,24 @@ const TRANSIENT_WORKSPACE_QUERY_KEYS = new Set(["offset", "limit"]);
 
 /** Hydrate stable URL fields only for workspaces that explicitly opt in. */
 export function initialWorkspaceUrlQuery(
-  workspace: Pick<StudioWorkspaceInfo, "urlQuery"> | undefined,
+  workspace: Pick<StudioWorkspaceInfo, "urlQuery" | "presentTool"> | undefined,
   rawSearch: string,
 ): StudioWorkspaceQuery {
   if (workspace?.urlQuery !== true) return {};
   const query: Record<string, string> = {};
-  for (const [key, value] of new URLSearchParams(rawSearch)) {
+  const params = new URLSearchParams(rawSearch);
+  for (const [key, value] of params) {
     if (!TRANSIENT_WORKSPACE_QUERY_KEYS.has(key)) query[key] = value;
   }
+  if (workspace.presentTool && params.getAll("project").length > 1)
+    query["project"] = "";
+  if (
+    params.has("projectScope") &&
+    ["projectScope", "project", "projectKey"].some(
+      (key) => params.getAll(key).length > 1,
+    )
+  )
+    query["projectScope"] = "";
   return query;
 }
 
@@ -53,24 +63,25 @@ export function isSamePath(one: string, other: string): boolean {
   return decoded(one) === decoded(other);
 }
 
-/** A message opens above its list. Switching messages stays on that one
- * step; only go back if we actually came from the requested list. */
-export function navigateInboxQuery(
+/** An item, such as a message or a card, opens above its list. Switching
+ * items stays on that one step; only go back if we actually came from the
+ * requested list. */
+export function navigateItemQuery(
   history: RouterHistory,
   pathname: string,
+  itemKey: string,
   query: StudioWorkspaceQuery,
   currentPathname: string,
 ): void {
   if (!isSamePath(currentPathname, pathname)) return;
   const { search, state } = history.location;
   const href = workspaceUrlHref(pathname, query);
-  if (query["selected"]) {
-    if (new URLSearchParams(search).has("selected"))
-      history.replace(href, state);
-    else history.push(href, { studioInboxList: `${pathname}${search}` });
+  if (query[itemKey]) {
+    if (new URLSearchParams(search).has(itemKey)) history.replace(href, state);
+    else history.push(href, { studioItemList: `${pathname}${search}` });
   } else if (
-    "studioInboxList" in state &&
-    state.studioInboxList === href &&
+    "studioItemList" in state &&
+    state.studioItemList === href &&
     history.canGoBack()
   ) {
     history.back();

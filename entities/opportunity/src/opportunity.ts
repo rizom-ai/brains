@@ -9,7 +9,9 @@ import { OPPORTUNITY_INSTRUCTIONS } from "./instructions";
 import {
   ACT_NOW_DAYS,
   dueSoon,
+  OPEN_STATUSES,
   opportunityMetadataSchema,
+  PURSUED_STATUSES,
   statusDate,
   today,
   waitingOn,
@@ -95,6 +97,17 @@ export const opportunity: EntityDefinition<
     config: {
       projectionSource: false,
       projectionSourceRole: "excluded",
+      // The one that matters now: see `statusDate`.
+      dates: [
+        { field: "deadline", label: "Deadline", statuses: [...OPEN_STATUSES] },
+        {
+          field: "decisionBy",
+          label: "Decision",
+          statuses: ["submitted"],
+        },
+      ],
+      // Until then it is a lead to judge; after, it waits on them.
+      nextStep: { field: "nextStep", statuses: [...PURSUED_STATUSES] },
       freezesReferences: {
         field: "applications",
         statuses: ["submitted", "won", "lost"],

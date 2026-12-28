@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Window } from "happy-dom";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { OperatorViewRenderer } from "./operator-view-renderer";
+import { CSS_COMPONENTS } from "./operator-view-host";
 
 const data: RuntimeStudioWorkspaceData = {
   view: {
@@ -47,6 +48,13 @@ const data: RuntimeStudioWorkspaceData = {
             title: "Planning",
             time: "13:00",
             link: { kind: "entity", entityType: "event", id: "planning-1" },
+          },
+          {
+            id: "grant",
+            day: "2027-03-18",
+            title: "Harbor Fund",
+            label: "Deadline",
+            link: { kind: "entity", entityType: "opportunity", id: "harbor" },
           },
           { id: "far", day: "2027-05-20", title: "Outside the grid" },
         ],
@@ -128,6 +136,25 @@ describe("month block", () => {
     expect(days.at(-1)).toBe("2027-01-03");
     expect(cell(html, "2026-11-30")).toContain('data-outside=""');
     expect(cell(html, "2026-12-01")).not.toContain('data-outside=""');
+  });
+
+  it("says what a date is, and does not count it as an event", () => {
+    const html = renderToStaticMarkup(
+      <OperatorViewRenderer
+        data={data}
+        onAction={async () => ({})}
+        onOpenEntity={() => {}}
+        renderHead={false}
+      />,
+    );
+    const day = cell(html, "2027-03-18");
+    expect(day).toContain("18 March, Deadline: Harbor Fund");
+    expect(day).toContain("data-month-date");
+    expect(day).toContain('aria-label="18 March, 1 date"');
+    expect(cell(html, "2027-03-17")).not.toContain("data-month-date");
+    expect(cell(html, "2027-03-17")).toContain(
+      'aria-label="17 March, 1 event"',
+    );
   });
 
   it("shows the day of the event that is open, in place of today", () => {
@@ -344,6 +371,50 @@ describe("month block in the browser", () => {
     expect(opened).toEqual(["event:planning-1"]);
   });
 
+  it("shows the whole of a full day when asked, and folds it again", async () => {
+    windowInstance = new Window({ url: "https://brain.test/studio" });
+    restoreGlobals = installDomGlobals(windowInstance, {
+      Event: windowInstance.Event,
+      MutationObserver: windowInstance.MutationObserver,
+      getComputedStyle: windowInstance.getComputedStyle.bind(windowInstance),
+      matchMedia: windowInstance.matchMedia.bind(windowInstance),
+    });
+    const container = document.createElement("div");
+    document.body.append(container);
+    const created = createRoot(container);
+    root = created;
+    await act(async () =>
+      created.render(
+        <OperatorViewRenderer
+          data={data}
+          onAction={async () => ({})}
+          onOpenEntity={() => {}}
+          renderHead={false}
+        />,
+      ),
+    );
+    const day = container.querySelector('[data-month-day="2027-03-11"]');
+    const more = (): HTMLButtonElement => {
+      const button = day?.querySelector<HTMLButtonElement>("[data-month-more]");
+      if (!button) throw new Error("No way to see the rest of the day");
+      return button;
+    };
+    const shown = (): (string | null)[] =>
+      Array.from(day?.querySelectorAll("[data-month-event]") ?? [], (item) =>
+        item.getAttribute("data-month-event"),
+      );
+    expect(more().getAttribute("aria-label")).toBe("11 March, 1 more");
+    expect(more().getAttribute("aria-expanded")).toBe("false");
+
+    await act(async () => more().click());
+    expect(shown()).toEqual(["kickoff", "retreat", "review", "dinner"]);
+    expect(more().textContent).toBe("Show less");
+    expect(more().getAttribute("aria-expanded")).toBe("true");
+
+    await act(async () => more().click());
+    expect(shown()).toEqual(["kickoff", "retreat", "review"]);
+  });
+
   it("lists every event of the day that is chosen, and opens one from there", async () => {
     windowInstance = new Window({ url: "https://brain.test/studio" });
     restoreGlobals = installDomGlobals(windowInstance, {
@@ -357,16 +428,31 @@ describe("month block in the browser", () => {
     const created = createRoot(container);
     root = created;
     const opened: string[] = [];
-    await act(async () =>
-      created.render(
-        <OperatorViewRenderer
-          data={data}
-          onAction={async () => ({})}
-          onOpenEntity={(entityType, id) => opened.push(`${entityType}:${id}`)}
-          renderHead={false}
-        />,
-      ),
-    );
+    let saved: { day: string; event?: string } | undefined;
+    const render = (key: string): Promise<void> =>
+      act(async () =>
+        created.render(
+          <OperatorViewRenderer
+            key={key}
+            components={{
+              ...CSS_COMPONENTS,
+              monthPlace: () => ({
+                saved,
+                save(value): void {
+                  saved = value;
+                },
+              }),
+            }}
+            data={data}
+            onAction={async () => ({})}
+            onOpenEntity={(entityType, id) =>
+              opened.push(`${entityType}:${id}`)
+            }
+            renderHead={false}
+          />,
+        ),
+      );
+    await render("first");
     const pick = (day: string): HTMLButtonElement => {
       const button = container.querySelector<HTMLButtonElement>(
         `[data-month-day="${day}"] button[data-month-pick]`,
@@ -400,5 +486,11 @@ describe("month block in the browser", () => {
     await act(async () => planning.click());
 
     expect(opened).toEqual(["event:planning-1"]);
+    expect(saved).toEqual({ day: "2027-03-17", event: "planning" });
+    await render("return");
+    expect(pick("2027-03-17").getAttribute("aria-pressed")).toBe("true");
+    saved = { day: "2027-05-01" };
+    await render("different month");
+    expect(pick("2027-03-10").getAttribute("aria-pressed")).toBe("true");
   });
 });

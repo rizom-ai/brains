@@ -32,13 +32,14 @@ import {
 import { type StudioWorkspaceQuery } from "./queries";
 import {
   isSamePath,
-  navigateInboxQuery,
-  replaceWorkspaceUrlQuery,
+  initialWorkspaceUrlQuery,
+  navigateItemQuery,
   workspaceUrlHref,
   workspaceUrlSearch,
 } from "./workspace-url-query";
 
 import { collectionSearch } from "./collection-url-query";
+import { IN_EDITOR } from "./own-page";
 
 import type { WorkspaceQueryState } from "./use-studio-data";
 import type { Dispatch, RefObject, SetStateAction } from "react";
@@ -59,9 +60,6 @@ export interface PendingOpenState {
   pathname: string;
   save: SaveState;
 }
-
-/** Asks for the editor where an entry has a page of its own. */
-export const IN_EDITOR = "in=editor";
 
 export interface StudioNavigationActionsInput {
   history: RouterHistory;
@@ -385,7 +383,12 @@ export function useStudioNavigationActions(
     (workspaceId: string, query: StudioWorkspaceQuery = {}): void => {
       history.push(
         workspaceId === STUDIO_CHAT_WORKSPACE_ID
-          ? studioChatWorkspacePath(studioBasePath)
+          ? studioChatWorkspacePath(
+              studioBasePath,
+              typeof query["session"] === "string"
+                ? query["session"]
+                : undefined,
+            )
           : workspaceUrlHref(
               studioWorkspacePath(studioBasePath, workspaceId),
               query,
@@ -468,6 +471,18 @@ export function useStudioNavigationActions(
       canonicalUrlQuery?: StudioWorkspaceQuery,
     ): void => {
       const workspace = workspaces.find((entry) => entry.id === workspaceId);
+      // A tab can replace its entire provider query. The surrounding project's
+      // identity is not a provider filter and must survive that replacement.
+      if (workspace?.opens?.projectCalendar) {
+        const scope = initialWorkspaceUrlQuery(workspace, routeSearch)[
+          "projectScope"
+        ];
+        if (scope !== undefined) {
+          query = { ...query, projectScope: scope };
+          if (canonicalUrlQuery)
+            canonicalUrlQuery = { ...canonicalUrlQuery, projectScope: scope };
+        }
+      }
       // Back from an entry leads to where it was opened, not to the list its
       // page happens to have.
       const { opens } = workspace ?? {};
@@ -486,13 +501,11 @@ export function useStudioNavigationActions(
       if (workspace?.urlQuery === true && canonicalUrlQuery !== undefined) {
         const pathname = studioWorkspacePath(studioBasePath, workspaceId);
         urlSearch = workspaceUrlSearch(canonicalUrlQuery);
-        const navigate =
-          workspaceId === "unified-inbox:inbox"
-            ? navigateInboxQuery
-            : replaceWorkspaceUrlQuery;
-        navigate(
+        navigateItemQuery(
           history,
           pathname,
+          // The key the pages without a kind of their own open an item by.
+          opens?.queryKey ?? "selected",
           canonicalUrlQuery,
           window.location.pathname,
         );

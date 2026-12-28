@@ -3,8 +3,8 @@ import {
   DriveAuthError,
   DriveOfflineError,
   DriveUnavailableError,
-  type DriveClient,
-} from "./drive-client";
+} from "./drive-errors";
+import type { DriveClient } from "./drive-client";
 import type { GeneratedFiles } from "./generated";
 import { bytesOf, sha256Hex } from "./hash";
 import { isSyncedType } from "./paths";

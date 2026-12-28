@@ -18,9 +18,12 @@ import {
   Annotation,
   Compartment,
   EditorState,
+  Transaction,
+  type ChangeSpec,
   type Extension,
 } from "@codemirror/state";
 import { EditorView, keymap, type ViewUpdate } from "@codemirror/view";
+import { diffChars } from "diff";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { autocompletion } from "@codemirror/autocomplete";
 import { toggleInline, type InlineMark } from "./body-formatting";
@@ -55,6 +58,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -245,19 +249,56 @@ export function createBodyEditorState(
   });
 }
 
-function replaceBodyEditorDocument(view: EditorView, value: string): void {
+/** Let CodeMirror map the selection through the edits, including when a
+ * teammate changed both sides of a passage. Bound work for large rewrites. */
+export function bodyChanges(before: string, after: string): ChangeSpec {
+  let start = 0,
+    end = 0;
+  const length = Math.min(before.length, after.length);
+  while (start < length && before[start] === after[start]) start++;
+  while (end < length - start && before.at(-1 - end) === after.at(-1 - end))
+    end++;
+  const to = before.length - end;
+  const insert = after.slice(start, after.length - end);
+  const parts =
+    start < to && insert.length
+      ? diffChars(before.slice(start, to), insert, { maxEditLength: 512 })
+      : undefined;
+  if (!parts) return { from: start, to, insert };
+  const changes: ChangeSpec[] = [];
+  let from = start;
+  for (const part of parts) {
+    if (part.added) changes.push({ from, insert: part.value });
+    else {
+      const next = from + part.value.length;
+      if (part.removed) changes.push({ from, to: next });
+      from = next;
+    }
+  }
+  return changes;
+}
+
+function replaceBodyEditorDocument(
+  view: EditorView,
+  value: string,
+  saved: boolean,
+): void {
   const current = view.state.doc.toString();
   if (current === value) return;
   view.dispatch({
-    changes: { from: 0, to: view.state.doc.length, insert: value },
-    annotations: externalDocumentSync.of(true),
-    // A different document replaces the entire file, including folded YAML.
+    changes: bodyChanges(current, value),
+    annotations: [
+      externalDocumentSync.of(true),
+      Transaction.addToHistory.of(!saved),
+    ],
+    // The saved entry includes the folded YAML too.
     filter: false,
   });
 }
 
 function CodeMirrorBodySource(props: {
   value: string;
+  saved: boolean;
   header: string;
   /** The writing drawn as it reads; otherwise the plain Markdown. */
   live: boolean;
@@ -383,11 +424,12 @@ function CodeMirrorBodySource(props: {
     };
   }, [publishSelection]);
 
-  useEffect(() => {
+  // Sync before the parent records the document for this saved revision.
+  useLayoutEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    replaceBodyEditorDocument(view, value);
-  }, [value]);
+    replaceBodyEditorDocument(view, value, props.saved);
+  }, [value, props.saved]);
 
   // After the document: marks are places in the text that is shown now.
   const { comments } = props;
@@ -688,6 +730,7 @@ export function BodyEditor(props: {
           </div>
         ) : (
           <CodeMirrorBodySource
+            saved={props.revision !== undefined}
             value={shown}
             comments={marks}
             header={mode === "write" ? header.replaceAll("\r\n", "\n") : ""}

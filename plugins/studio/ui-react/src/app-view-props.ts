@@ -16,6 +16,7 @@ import type {
   AgentTarget,
   StudioWorkspaceInfo,
   EntitySummary,
+  LibraryProject,
   EntityFolder,
   DestinationPreview,
   EntityTypeInfo,
@@ -70,6 +71,8 @@ export interface StudioAppViewProps {
   onRetryRead?: () => void;
   declarativeWorkspaceData: RuntimeStudioWorkspaceData | null;
   workspaceQuery: StudioWorkspaceQuery;
+  workspaceProject?: LibraryProject | undefined;
+  pageVersion?: string | undefined;
   entityType: string | null;
   entities: EntitySummary[] | null;
   folders: EntityFolder[];
@@ -77,6 +80,8 @@ export interface StudioAppViewProps {
   collectionTrail?: ReadonlyArray<string | null> | undefined;
   /** For a page of site texts in another language: the texts it lacks. */
   pageTexts?: PageTexts | undefined;
+  libraryProject?: LibraryProject | undefined;
+  projectGrouping?: string | undefined;
   collectionPath: string;
   selectFolder: (prefix: EntityIdPath | null) => void;
   creationDestination: {
