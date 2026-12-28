@@ -12,7 +12,7 @@ import { askStyles as s } from "./studio-ask-panel.styles";
 import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
 import { readRooms } from "./room-focus";
-import { RoomTalk } from "./studio-room";
+import { RoomTalk } from "./room-talk";
 
 type View =
   { kind: "own" } | { kind: "people" } | { kind: "room"; roomId: string };
