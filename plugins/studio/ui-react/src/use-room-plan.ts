@@ -15,7 +15,7 @@ export function useRoomPlan(): {
   const queryKey = ["studio", "room-plan", owner];
   const { data: plan } = useQuery({
     queryKey,
-    queryFn: () => api.roomPlan(owner, { kind: "read" }),
+    queryFn: () => api.rooms.roomPlan(owner, { kind: "read" }),
     enabled: owner !== "",
     retry: false,
     gcTime: 0,
@@ -26,7 +26,7 @@ export function useRoomPlan(): {
     save: async (action): Promise<boolean> => {
       if (studioPrincipalId() !== owner) return false;
       try {
-        const kept = await api.roomPlan(owner, action);
+        const kept = await api.rooms.roomPlan(owner, action);
         if (action.kind === "monitor" || action.kind === "unmonitor") {
           // This answer knows nothing of the rooms.
           await queries.invalidateQueries({ queryKey });

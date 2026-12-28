@@ -87,7 +87,7 @@ export function uploadImage(
   api: StudioApi,
   file: File,
 ): Promise<UploadFileResult> {
-  return api.uploadFile(file);
+  return api.media.uploadFile(file);
 }
 
 /** The media types the Documents page takes, by the extension of each. */
@@ -122,7 +122,7 @@ export async function uploadDocument(
     !Object.values(DOCUMENT_UPLOAD_TYPES).includes(type)
   )
     throw new Error("Documents takes PDF and EPUB files.");
-  return api.uploadFile(
+  return api.media.uploadFile(
     type === file.type ? file : new File([file], file.name, { type }),
     visibility,
   );

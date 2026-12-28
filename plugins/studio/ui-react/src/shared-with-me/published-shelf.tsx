@@ -45,13 +45,13 @@ export function PublishedShelf({
     const request = new AbortController();
     setReading(undefined);
     const load = selected
-      ? api.publishedRecord(
+      ? api.sharing.publishedRecord(
           entityType,
           selected.id,
           request.signal,
           selected.section,
         )
-      : api.publishedRecords(entityType, request.signal);
+      : api.sharing.publishedRecords(entityType, request.signal);
     void load.then(
       (result) => {
         if (!request.signal.aborted) setReading(result);
@@ -88,7 +88,11 @@ export function PublishedShelf({
             record={reading.record}
             access="Published"
             filePath={(download) =>
-              api.publishedFilePath(entityType, reading.record.id, download)
+              api.sharing.publishedFilePath(
+                entityType,
+                reading.record.id,
+                download,
+              )
             }
             open={(section) =>
               select({

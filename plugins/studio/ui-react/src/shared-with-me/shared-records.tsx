@@ -107,10 +107,10 @@ function ReadingPane({
       const { signal } = request;
       pending = true;
       const load = selected
-        ? api.sharedRecord(selected.grant, signal, selected.section)
+        ? api.sharing.sharedRecord(selected.grant, signal, selected.section)
         : initial && search
-          ? api.searchSharedRecords(search, signal)
-          : api.sharedRecords(signal);
+          ? api.sharing.searchSharedRecords(search, signal)
+          : api.sharing.sharedRecords(signal);
       void load
         .then((result) => {
           if (signal.aborted) return;
@@ -243,7 +243,7 @@ function ReadingPane({
           record={reading.record}
           access="Can read"
           filePath={(download) =>
-            api.sharedFilePath(reading.record.grantId, download)
+            api.sharing.sharedFilePath(reading.record.grantId, download)
           }
           open={(section) =>
             select({

@@ -6,7 +6,7 @@ import type {
   RoomSendInput,
 } from "@brains/contracts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { StudioApi } from "./api";
+import type { StudioRoomsApi } from "./api-rooms";
 import { searchHistory } from "./room-history";
 
 /** What a person says: the text, who it is meant for and what it answers. */
@@ -88,7 +88,7 @@ function withEdits(
 const RETRY_MS = 3_000;
 
 type RoomApi = Pick<
-  StudioApi,
+  StudioRoomsApi,
   "readRoom" | "waitForRoom" | "sendToRoom" | "sendRoomFile"
 >;
 

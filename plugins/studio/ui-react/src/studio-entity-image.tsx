@@ -32,21 +32,23 @@ export function StudioEntityImage({
     const controller = new AbortController();
     // The preview owns its object URL and releases it when no longer shown.
     let objectUrl: string | undefined;
-    void api.fetchImagePreview(imageId, controller.signal, thumbnailWidth).then(
-      (blob): void => {
-        if (controller.signal.aborted) return;
-        if (blob.type.startsWith("image/")) {
-          objectUrl = URL.createObjectURL(blob);
-        }
-        setLoaded({ api, imageId, source: objectUrl ?? null });
-      },
-      (): void => {
-        // Missing, forbidden and failed reads are unavailable, never a fallback
-        // to a different client or a previously authorized image.
-        if (!controller.signal.aborted)
-          setLoaded({ api, imageId, source: null });
-      },
-    );
+    void api.media
+      .fetchImagePreview(imageId, controller.signal, thumbnailWidth)
+      .then(
+        (blob): void => {
+          if (controller.signal.aborted) return;
+          if (blob.type.startsWith("image/")) {
+            objectUrl = URL.createObjectURL(blob);
+          }
+          setLoaded({ api, imageId, source: objectUrl ?? null });
+        },
+        (): void => {
+          // Missing, forbidden and failed reads are unavailable, never a fallback
+          // to a different client or a previously authorized image.
+          if (!controller.signal.aborted)
+            setLoaded({ api, imageId, source: null });
+        },
+      );
     return (): void => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);

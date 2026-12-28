@@ -208,7 +208,7 @@ export function RoomFilters({
                   return;
                 }
                 fail(
-                  !(await saveRoomFocus(api, room, {
+                  !(await saveRoomFocus(api.rooms, room, {
                     ...focus,
                     follow: following
                       ? ids.filter((id) => id !== lens.root)
@@ -304,7 +304,7 @@ export function RoomMessageActions({
               const mark = { target: message.id, symbol, on: !mine };
               setState("saving");
               try {
-                const id = await api.markInRoom({
+                const id = await api.rooms.markInRoom({
                   roomId: room.id,
                   sendId: crypto.randomUUID(),
                   mark,
