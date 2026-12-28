@@ -322,14 +322,14 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
             );
           }
           setStream(null);
-          if (
-            page &&
-            visit.current === startedAt &&
-            mountedRef.current &&
-            revision === page.revision()
-          ) {
+          // The page as it is now: a change the person made meanwhile wins, and
+          // the view the answer is about stays one click away.
+          const now = pageRef.current;
+          if (page && now?.tool === page.tool && mountedRef.current) {
             const query = presentedQuery(page, results);
-            if (query) page.show(query);
+            const unmoved =
+              visit.current === startedAt && revision === page.revision();
+            if (query) (unmoved ? now.show : now.offer)(query);
           }
         } catch {
           // The completed response remains visible from the optimistic state;

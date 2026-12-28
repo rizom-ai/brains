@@ -383,7 +383,7 @@ describe("canonical eval recipe ladder", () => {
         ),
       )
     ).flat();
-    expect(testCases.length).toBe(330);
+    expect(testCases.length).toBe(332);
     for (const testCase of testCases) {
       expect(
         testCase.tags?.filter(
