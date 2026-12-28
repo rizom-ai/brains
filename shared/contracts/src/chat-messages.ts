@@ -124,8 +124,12 @@ export type ChatEditing = z.output<typeof chatEditingSchema>;
  * Chat itself, the question is about the whole page.
  */
 export const chatViewingSchema: Strict<{
+  page: z.ZodOptional<z.ZodString>;
   query: typeof studioPageQuerySchema;
-}> = z.strictObject({ query: studioPageQuerySchema });
+}> = z.strictObject({
+  page: z.string().min(1).max(200).optional(),
+  query: studioPageQuerySchema,
+});
 
 export type ChatViewing = z.output<typeof chatViewingSchema>;
 

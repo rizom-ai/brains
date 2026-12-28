@@ -748,7 +748,9 @@ describe("WebChatPlugin", () => {
   // Chat beside a page of Studio is told what to read, at the page's filters.
   async function pageTurn(
     page: unknown,
-    viewing?: { query: Record<string, string> },
+    viewing?: { page?: string; query: Record<string, string> },
+    ordinary = false,
+    shared = false,
   ): Promise<{
     response: Response;
     agent: ReturnType<typeof createSpyAgentService>;
@@ -760,20 +762,23 @@ describe("WebChatPlugin", () => {
       makeFixedConversationService({
         conversations: [
           makeConversation("page-context", "web-chat", {
-            metadata: JSON.stringify({
-              contextHandoff: {
-                version: 1,
-                sourceId: "studio-page",
-                itemId: "action-board:board",
-                titleSeed: "Board",
-              },
-            }),
+            ...(ordinary && { personId: trustedPrincipal().personId }),
+            metadata: ordinary
+              ? JSON.stringify(shared ? { sharedWith: { kind: "team" } } : {})
+              : JSON.stringify({
+                  contextHandoff: {
+                    version: 1,
+                    sourceId: "studio-page",
+                    itemId: "action-board:board",
+                    titleSeed: "Board",
+                  },
+                }),
           }),
         ],
         messagesByConversation: { "page-context": [] },
       }),
     );
-    const plugin = adminPlugin();
+    const plugin = ordinary ? trustedAuthPlugin() : adminPlugin();
     await harness.installPlugin(plugin);
     const asked: unknown[] = [];
     harness.subscribe(studioPageContextContract.name, async (message) => {
@@ -799,6 +804,58 @@ describe("WebChatPlugin", () => {
     );
     return { response, agent, asked };
   }
+
+  it("reads a page beside an ordinary private conversation without a handoff", async () => {
+    const query = { project: "River + Voices", view: "board" };
+    const { response, agent, asked } = await pageTurn(
+      { label: "Exhibitions", tool: "fixture_read", input: query },
+      { page: "fixture:exhibitions", query },
+      true,
+    );
+    expect(response.status).toBe(200);
+    expect(asked).toEqual([
+      {
+        page: "fixture:exhibitions",
+        query,
+        level: "trusted",
+        beside: {
+          userId: trustedPrincipal().userId,
+          personId: trustedPrincipal().personId,
+        },
+      },
+    ]);
+    expect(agent.chatCalls[0]?.context?.attachments?.[0]).toMatchObject({
+      content: expect.stringContaining("River + Voices"),
+    });
+  });
+  it("does not let an attached page replace an existing handoff", async () => {
+    const { response, agent } = await pageTurn(
+      { label: "Other", tool: "other", input: {} },
+      { page: "new", query: {} },
+    );
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+  it("refuses shared conversation page context before querying the provider", async () => {
+    const { response, agent, asked } = await pageTurn(
+      { label: "Shows", tool: "fixture_read", input: {} },
+      { page: "fixture:shows", query: {} },
+      true,
+      true,
+    );
+    expect(response.status).toBe(409);
+    expect(asked).toHaveLength(0);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
+  it("stops a private follow-up before the agent when the open page disappears", async () => {
+    const { response, agent } = await pageTurn(
+      null,
+      { page: "withdrawn", query: {} },
+      true,
+    );
+    expect(response.status).toBe(409);
+    expect(agent.chatCalls).toHaveLength(0);
+  });
 
   it("tells a turn about a page what to read, at the filters it stands on", async () => {
     const { response, agent, asked } = await pageTurn(

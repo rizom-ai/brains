@@ -1,3 +1,4 @@
+import type { StudioWorkspaceInfo } from "./api";
 import { z } from "@brains/utils/zod";
 import { studioPageQuerySchema } from "@brains/contracts/studio-page-context";
 
@@ -48,4 +49,27 @@ export function presentedQuery(
   )
     return;
   return query;
+}
+
+export type PageResults = Parameters<typeof presentedQuery>[1];
+export interface ChatPageTarget {
+  id: string;
+  query: Record<string, string>;
+}
+
+export function chatPageTarget(
+  pages: readonly Pick<
+    StudioWorkspaceInfo,
+    "id" | "asks" | "urlQuery" | "presentTool"
+  >[],
+  results: PageResults,
+  current?: ChatPageTarget,
+): ChatPageTarget | undefined {
+  const candidates = pages.flatMap(({ id, asks, urlQuery, presentTool }) => {
+    if (!asks || !urlQuery || !presentTool || (current && current.id !== id))
+      return [];
+    const query = presentedQuery({ tool: presentTool }, results);
+    return query ? [{ id, query }] : [];
+  });
+  return candidates.length === 1 ? candidates[0] : undefined;
 }

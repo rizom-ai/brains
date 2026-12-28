@@ -944,6 +944,13 @@ export function App(): ReactElement {
       <>
         {palette}
         <LazyStudioChatWorkspace
+          pageHost={{
+            visit: new URLSearchParams(routeSearch).get("panel"),
+            perform: performDeclarativeAction,
+            openWorkspaceEntity,
+            openWorkspaceLaunch,
+            projectGrouping: navigationQuery.data?.projectGrouping,
+          }}
           libraryNavigation={libraryNavigation}
           apiPath={activeWorkspace.chatApiPath}
           canSearchEntries={principalRole() !== "public"}

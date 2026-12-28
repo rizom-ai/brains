@@ -54,6 +54,7 @@ import { RoomPreferences } from "./room-preferences";
 import { RoomPlan } from "./room-plan";
 import { projectFacts } from "./project-monitor-source";
 import { studioLibraryContextContract } from "@brains/contracts";
+import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import { LibraryReader } from "./library-context-read";
 import { LibraryContexts } from "./library-context";
 import { RoomVault } from "./room-vault";
@@ -512,15 +513,57 @@ const studioService = defineServicePlugin(
         );
       });
       // Chat beside a page asks what the brain reads for it.
-      runtime.answer(
-        studioPageContextContract,
-        async ({ request }) =>
-          workspaceRegistry.readingOf(
-            request.page,
-            request.level,
-            request.query,
-          ) ?? null,
-      );
+      runtime.answer(studioPageContextContract, async ({ request }) => {
+        const reading = workspaceRegistry.readingOf(
+          request.page,
+          request.level,
+          request.query,
+        );
+        const owner = request.beside;
+        if (owner) {
+          const workspace = workspaceRegistry.get(request.page);
+          if (
+            !reading ||
+            !workspace ||
+            workspace.ask?.presentTool !== reading.tool
+          )
+            return null;
+          const user = (await runtime.auth()?.listUsers())?.find(
+            (u) => u.userId === owner.userId && u.personId === owner.personId,
+          );
+          if (
+            user?.status !== "active" ||
+            user.permissionLevel !== request.level ||
+            request.level === "public"
+          )
+            return null;
+          const actor = {
+            interfaceType: "studio" as const,
+            userId: user.userId,
+            displayName: user.displayName,
+            userPermissionLevel: request.level,
+            visibilityScope: permissionToVisibilityScope(request.level),
+            isAnchor: user.isAnchor,
+            actor: {
+              kind: "user" as const,
+              userId: user.userId,
+              ...(user.canonicalId && { canonicalId: user.canonicalId }),
+            },
+          };
+          // The tool name alone cannot prove that a project is still readable.
+          // Check the provider again, without copying rows into the conversation.
+          if (!(await workspace.accessHandler(actor))) return null;
+          const available = await workspace
+            .dataProvider(actor, request.query)
+            .then(
+              () => true,
+              () => false,
+            );
+          if (!available || workspaceRegistry.get(request.page) !== workspace)
+            return null;
+        }
+        return reading ?? null;
+      });
       runtime.answer(
         studioOverviewContributionRegisterContract,
         async ({ request }) => {
