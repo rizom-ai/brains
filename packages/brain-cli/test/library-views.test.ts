@@ -252,6 +252,53 @@ it("keeps the Library selection across views without granting workspace or recor
     expect((await member.get(chatPath, member.userId, handoff)).status).toBe(
       409,
     );
+    // A live Studio page and an encrypted Library selection are different contexts.
+    // Even the same owner cannot replace a private Map with a broader page.
+    const page = "opportunity-agenda:opportunities",
+      query = { view: "list" };
+    const pagePath = `workspace?${new URLSearchParams({ id: page, ...query })}`;
+    const { workspace } = z
+      .object({ workspace: z.object({ pageVersion: z.string().length(64) }) })
+      .parse(await (await admin.get(pagePath)).json());
+    const messages = [
+      {
+        role: "user",
+        parts: [{ type: "text", text: "What about the first one?" }],
+      },
+    ];
+    const turnOnPage = (
+      conversationId: string,
+      version: string,
+    ): Promise<Response> =>
+      admin.get("/api/chat", admin.userId, {
+        id: conversationId,
+        viewing: { page, query, pageVersion: version },
+        messages,
+      });
+    const mixed = await turnOnPage(
+      thread.conversationId,
+      workspace.pageVersion,
+    );
+    expect(mixed.status).toBe(409);
+    expect(await mixed.text()).toContain("Page unavailable");
+    expect((await member.get(pagePath)).status).toBe(404);
+    const ask = await admin.get(chatPath, admin.userId, {
+      version: 1,
+      sourceId: "studio-page",
+      itemId: page,
+      titleSeed: "Opportunities",
+    });
+    const pageThread = z
+      .object({ conversationId: z.string() })
+      .parse(await ask.json());
+    expect(pageThread.conversationId).not.toBe(thread.conversationId);
+    const stale = await admin.get("/api/chat", admin.userId, {
+      id: pageThread.conversationId,
+      viewing: { query, pageVersion: "0".repeat(64) },
+      messages,
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.headers.get("X-Studio-Page")).toBe("changed");
     expect((await member.get(ref)).status).toBe(404);
     expect((await admin.get(ref, member.userId)).status).toBe(404);
     expect(await (await admin.get(ref)).json()).toMatchObject({
@@ -435,7 +482,16 @@ it("keeps the Library selection across views without granting workspace or recor
       expect((await admin.get(chatPath, admin.userId, handoff)).status).toBe(
         409,
       );
+      // Removing the private provider does not remove the independent workspace.
+      expect((await admin.get(pagePath)).status).toBe(200);
       registry.register(mapProvider);
+      expect(await (await admin.get(ref)).json()).toMatchObject({
+        selection: input,
+        total: 1,
+      });
+      expect(
+        await (await admin.get(chatPath, admin.userId, handoff)).json(),
+      ).toEqual(thread);
       expect(
         await read(await admin.view("opportunity", agenda.id, "map")),
       ).toEqual(points);
