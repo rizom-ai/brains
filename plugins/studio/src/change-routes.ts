@@ -42,6 +42,7 @@ export function changeRoutes({
       return jsonResponse({
         seen: news.seen,
         missed: news.missed,
+        ...(readable.includes(false) && { recheck: true }),
         changes: distinct
           .filter((_, index) => readable[index])
           .map(({ entityType, entityId }) => ({ entityType, entityId })),

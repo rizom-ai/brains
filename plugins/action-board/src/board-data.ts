@@ -102,6 +102,7 @@ const listSchema: z.ZodObject<{
 
 export const dataSchema: z.ZodObject<{
   rows: z.ZodArray<typeof rowSchema>;
+  priorities: z.ZodOptional<z.ZodArray<z.ZodString>>;
   counts: z.ZodArray<z.ZodNumber>;
   list: z.ZodOptional<typeof listSchema>;
   canTake: z.ZodBoolean;
@@ -115,6 +116,7 @@ export const dataSchema: z.ZodObject<{
   projects: z.ZodOptional<typeof projectsSchema>;
 }> = z.object({
   rows: z.array(rowSchema),
+  priorities: z.array(z.string()).optional(),
   /** How many each column holds, which may be more than it shows. */
   counts: z.array(z.number()),
   /** Present when the page shows its cards as a list. */

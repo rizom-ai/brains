@@ -12,7 +12,7 @@ async function newsFor(
   level: "public" | "trusted" | "admin" | undefined,
   tell: (feed: ChangeFeed) => void,
   keptFor: readonly EntitySharingTarget[] = [],
-): Promise<{ status: number; ids: string[] }> {
+): Promise<{ status: number; ids: string[]; recheck?: boolean }> {
   const shell = createMockShell();
   const base = await studioContextOn(shell);
   const stored: Record<string, "shared" | "restricted"> = {
@@ -83,9 +83,11 @@ async function newsFor(
   const response = await route.handler(
     new Request(`https://example.com/studio/api/changes?seen=${seen}`),
   );
-  const body: { changes?: { entityId: string }[] } = await response.json();
+  const body: { changes?: { entityId: string }[]; recheck?: boolean } =
+    await response.json();
   return {
     status: response.status,
+    ...(body.recheck && { recheck: true }),
     ids: (body.changes ?? []).map(({ entityId }) => entityId),
   };
 }
@@ -99,6 +101,7 @@ test("a person hears of the entries they can read, and of no other", async () =>
   expect(await newsFor("trusted", both)).toEqual({
     status: 200,
     ids: ["team-note"],
+    recheck: true,
   });
   expect((await newsFor("admin", both)).ids).toEqual([
     "team-note",

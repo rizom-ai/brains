@@ -32,6 +32,7 @@ function fitMessage(input: HTMLTextAreaElement): void {
 
 export function Composer(props: {
   locked: boolean;
+  lockedLabel?: string | undefined;
   awaitingApproval?: boolean;
   referenceContext?: ReferenceContext | undefined;
   onRemoveUpload: (id: string) => void;
@@ -392,7 +393,7 @@ export function Composer(props: {
           {!phone && uploadHint}
           {props.locked ? (
             <Button type="button" disabled>
-              Archiving…
+              {props.lockedLabel ?? "Archiving…"}
             </Button>
           ) : props.sending ? (
             <Button

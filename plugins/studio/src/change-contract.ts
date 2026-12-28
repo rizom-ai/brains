@@ -13,10 +13,13 @@ export interface EntryNews {
   changes: ChangedEntry[];
   /** More happened than is kept, so whoever asks reads everything again. */
   missed: boolean;
+  /** Revalidate listings without naming any entry the reader cannot see. */
+  recheck?: boolean | undefined;
 }
 
 export const entryNewsSchema: z.ZodType<EntryNews> = z.object({
   seen: z.string().min(1),
   changes: z.array(z.object({ entityType: z.string(), entityId: z.string() })),
   missed: z.boolean(),
+  recheck: z.boolean().optional(),
 });

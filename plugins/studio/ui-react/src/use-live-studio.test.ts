@@ -54,6 +54,16 @@ describe("a change in the brain", () => {
     ]);
   });
 
+  test("an access recheck refreshes collections without naming a private entry or moving the editor", async () => {
+    const { client, old } = shown();
+    await readAgain(
+      client,
+      { changes: [], missed: false, recheck: true },
+      pages,
+    );
+    expect(old()).toEqual(["entities/note"]);
+  });
+
   test("note news retires the reusable layout without refreshing under an editor", async () => {
     const client = new QueryClient();
     const queryKey = studioKeys.schema("note");

@@ -3,7 +3,9 @@ import type {
   CommentPassage,
   CommentThread,
 } from "@brains/contracts";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CommentDrafts } from "./comment-drafts";
+import { studioPrincipalId } from "./ui-utils";
 import { ApiError, type StudioApi } from "./api";
 import { markedThreads, withThread, withoutProposal } from "./comment-model";
 
@@ -31,6 +33,8 @@ export interface StudioCommentsState {
   setSelected: (passage: CommentPassage | null) => void;
   /** The passage a new comment is being written on. */
   draft: CommentPassage | null;
+  drafts: CommentDrafts;
+  sent: (passage: CommentPassage) => void;
   begin: (passage: CommentPassage) => void;
   cancel: () => void;
   /** The thread in view, in the text and beside it. */
@@ -67,6 +71,10 @@ export function useStudioComments(
   const entityId = entry?.entityId;
   const [read, setRead] = useState<Read | null>(null);
   const [away, setAway] = useState(false);
+  const principal = studioPrincipalId();
+  const drafts = useMemo(() => new CommentDrafts(), [key, principal]);
+  const current = useRef(drafts);
+  current.current = drafts;
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<CommentPassage | null>(null);
   const [draft, setDraft] = useState<CommentPassage | null>(null);
@@ -77,7 +85,9 @@ export function useStudioComments(
     setSelected(null);
     setDraft(null);
     setActive(null);
-  }, [key]);
+    setOpen(false);
+    setRead(null);
+  }, [drafts]);
 
   useEffect(() => {
     if (key === null || entityType === undefined || entityId === undefined)
@@ -85,10 +95,16 @@ export function useStudioComments(
     const controller = new AbortController();
     const { signal } = controller;
     let retry: ReturnType<typeof setTimeout> | undefined;
+    let cursor: string | undefined;
     const take = async (): Promise<boolean> => {
-      const { available, threads, proposals, me, admin } =
+      const { available, threads, proposals, me, admin, seen } =
         await api.comments.fetchComments(entityType, entityId, signal);
       if (signal.aborted) return false;
+      if (principal && principal !== me) {
+        setRead(null);
+        return false;
+      }
+      cursor = seen;
       setRead(
         available ? { key, threads, proposals, reader: { me, admin } } : null,
       );
@@ -103,14 +119,14 @@ export function useStudioComments(
         signal,
       );
       // Asked before reading, so nothing is missed between the two.
-      if (next !== seen) await take();
+      if (next !== seen && !(await take())) return;
       setAway(false);
-      return follow(next);
+      return follow(next === seen ? next : (cursor ?? next));
     };
     const keepFollowing = async (): Promise<void> => {
       try {
         // A brain that keeps no comments is not asked for news of them.
-        if (await take()) await follow();
+        if (await take()) await follow(cursor);
       } catch (error) {
         if (signal.aborted) return;
         // An entry that cannot be read, or is gone, has no comments to wait for.
@@ -128,12 +144,29 @@ export function useStudioComments(
       controller.abort();
       clearTimeout(retry);
     };
-  }, [api, key, entityType, entityId, retryMs]);
+  }, [api, key, entityType, entityId, retryMs, principal]);
 
   const act = useCallback(
     async (action: CommentAction): Promise<string | null> => {
       try {
-        const answer = await api.comments.commentAct(action);
+        if (principal !== studioPrincipalId())
+          return "Account changed. Reopen the entry.";
+        const answer = await api.comments.commentAct(action, principal);
+        if (current.current !== drafts) return null;
+        if (
+          (action.act === "open" || action.act === "answer") &&
+          (!answer ||
+            answer.entityType !== entityType ||
+            answer.entityId !== entityId ||
+            (action.act === "answer" && answer.id !== action.threadId) ||
+            (action.submissionId &&
+              !answer.remarks.some(
+                (remark) =>
+                  remark.submissionId === action.submissionId &&
+                  (!principal || remark.by === principal),
+              )))
+        )
+          return "Comment not confirmed. Check the thread before trying again.";
         setRead((now) =>
           now?.key === key
             ? {
@@ -146,17 +179,18 @@ export function useStudioComments(
         if (action.act === "accept") setActive(answer?.id ?? null);
         if (action.act === "dismiss") setActive(null);
         if (action.act === "open") {
-          setDraft(null);
           setActive(answer?.id ?? null);
         }
         return null;
       } catch (error) {
-        return error instanceof ApiError
-          ? error.message
+        if (error instanceof ApiError && error.status < 500)
+          return error.message;
+        return action.act === "open" || action.act === "answer"
+          ? "Comment not confirmed. Check the thread before trying again."
           : "Comments cannot be reached right now.";
       }
     },
-    [api, key],
+    [api, key, drafts, entityType, entityId, principal],
   );
 
   const begin = useCallback((passage: CommentPassage): void => {
@@ -166,9 +200,22 @@ export function useStudioComments(
     setActive(null);
     setOpen(true);
   }, []);
-  const cancel = useCallback((): void => setDraft(null), []);
+  const cancel = useCallback((): void => {
+    if (draft) drafts.for(draft).discard();
+    setDraft(null);
+  }, [draft, drafts]);
+  const sent = useCallback(
+    (passage: CommentPassage): void => {
+      if (current.current === drafts)
+        setDraft((previous) => (previous === passage ? null : previous));
+    },
+    [drafts],
+  );
 
-  const shown = read?.key === key ? read : null;
+  const shown =
+    read?.key === key && (!principal || principal === read.reader.me)
+      ? read
+      : null;
   const marked = useMemo(
     () => (shown ? markedThreads(shown.threads, shown.proposals, active) : []),
     [shown, active],
@@ -187,6 +234,8 @@ export function useStudioComments(
             selected,
             setSelected,
             draft,
+            drafts,
+            sent,
             begin,
             cancel,
             active,
@@ -194,6 +243,19 @@ export function useStudioComments(
             act,
           }
         : undefined,
-    [shown, marked, open, away, selected, draft, begin, cancel, active, act],
+    [
+      shown,
+      marked,
+      open,
+      away,
+      selected,
+      draft,
+      drafts,
+      sent,
+      begin,
+      cancel,
+      active,
+      act,
+    ],
   );
 }

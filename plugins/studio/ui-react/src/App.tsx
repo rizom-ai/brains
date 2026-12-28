@@ -56,6 +56,7 @@ import { StudioGroupingPage, StudioMediaPage } from "./studio-library-pages";
 import { useAskInChat } from "./use-ask-in-chat";
 import { useStudioRoute } from "./use-studio-route";
 import { LazyStudioChatWorkspace } from "./studio-chat-loader";
+import type { ChatPagePlace } from "./chat-page";
 import { StudioChatLeaveDialog } from "./studio-chat-leave-dialog";
 import {
   studioChatMessageId,
@@ -113,6 +114,7 @@ export function App(): ReactElement {
   });
   // An entry opens on the writing, or on its Markdown for someone who chose
   // that: the choice is kept in this browser.
+  const [chatPlaces] = useState(() => new Map<string, ChatPagePlace>());
   const [bodyMode, setBodyMode] = useState<BodyMode>(readPreferredBodyMode);
   const [mobilePane, setMobilePane] = useState<MobileEditorPane>("details");
   const preferredMobilePane = useRef<MobileEditorPane | null>(null);
@@ -190,6 +192,7 @@ export function App(): ReactElement {
     setBeside,
     openEntryKey,
     askRoomId,
+    requestComment,
     comments,
   } = useAskBeside({ api, editor, routeTarget, routeSearch });
   const somethingOpen = openEntryKey !== null || beside !== null;
@@ -441,6 +444,7 @@ export function App(): ReactElement {
         {palette}
         <LazyStudioChatWorkspace
           pageHost={{
+            places: chatPlaces,
             visit: new URLSearchParams(routeSearch).get("panel"),
             perform: performDeclarativeAction,
             openWorkspaceEntity,
@@ -472,7 +476,7 @@ export function App(): ReactElement {
           navigate={(href, options) => {
             // Acknowledged internal transitions keep drafts intact; work is not abandoned.
             router.history.push(href, options?.state, {
-              ignoreBlocker: options?.preserveWork === true,
+              ignoreBlocker: options?.preserveWork === true && !unsavedForm(),
             });
           }}
           selectEntityType={selectEntityType}
@@ -481,7 +485,20 @@ export function App(): ReactElement {
         {navigationBlocker.status === "blocked" && (
           <StudioChatLeaveDialog
             dirtyCanvas={chatNavigation.dirtyCanvas}
-            onStay={() => navigationBlocker.reset()}
+            dirtyForm={!!unsavedForm()}
+            onStay={() => {
+              const field =
+                unsavedForm()?.querySelector<HTMLElement>("[data-last-field]");
+              navigationBlocker.reset();
+              if (field)
+                requestAnimationFrame(() => {
+                  if (
+                    field.isConnected &&
+                    document.activeElement === document.body
+                  )
+                    field.focus();
+                });
+            }}
             onLeave={() => navigationBlocker.proceed()}
           />
         )}
@@ -651,7 +668,10 @@ export function App(): ReactElement {
         selectEntityType={selectEntityType}
         selectWorkspace={selectWorkspace}
         changeEntityPage={changeEntityPage}
-        openWorkspaceEntity={openWorkspaceEntity}
+        openWorkspaceEntity={(type, id, threadId) => {
+          requestComment(type, id, threadId);
+          openWorkspaceEntity(type, id, threadId);
+        }}
         openWorkspaceLaunch={openWorkspaceLaunch}
         performLifecycleStep={performLifecycleStep}
         performDeclarativeAction={performDeclarativeAction}

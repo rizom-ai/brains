@@ -33,6 +33,8 @@ export interface ChatPageHost extends Pick<
   "openWorkspaceEntity" | "openWorkspaceLaunch" | "projectGrouping"
 > {
   visit: string | null;
+  /** Opaque visits live with Studio, not the mounted chat or browser storage. */
+  places?: Map<string, ChatPagePlace>;
   perform: WorkspaceActions["performDeclarativeAction"];
 }
 export interface ChatPageProps extends Pick<
@@ -49,7 +51,7 @@ export interface ChatPageProps extends Pick<
     options?: { preserveWork?: boolean; state?: Record<string, unknown> },
   ) => void;
 }
-interface Place {
+export interface ChatPagePlace {
   principal: string;
   session: string;
   target: ChatPageTarget;
@@ -82,8 +84,9 @@ export function useChatPage(
   const narrow = useTabletLayout();
   const principal = studioPrincipalId();
   const host = props.pageHost;
-  const places = useRef(new Map<string, Place>());
-  const [offer, setOffer] = useState<Place & { automatic: boolean }>();
+  const [local] = useState(() => new Map<string, ChatPagePlace>());
+  const places = host?.places ?? local;
+  const [offer, setOffer] = useState<ChatPagePlace & { automatic: boolean }>();
   const [held, setHeld] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const revision = useRef(0);
@@ -97,7 +100,7 @@ export function useChatPage(
     !session.archived &&
     !session.contextHandoff;
   const visit = host?.visit;
-  const place = visit ? places.current.get(visit) : undefined;
+  const place = visit ? places.get(visit) : undefined;
   const current =
     active &&
     place?.session === props.sessionId &&
@@ -171,15 +174,15 @@ export function useChatPage(
       return;
     }
     const key = crypto.randomUUID();
-    places.current.set(key, {
+    places.set(key, {
       session: props.sessionId,
       principal,
       target,
       ...(current && visit && { previous: visit }),
     });
-    if (places.current.size > 40) {
-      const first = places.current.keys().next().value;
-      if (first) places.current.delete(first);
+    if (places.size > 40) {
+      const first = places.keys().next().value;
+      if (first) places.delete(first);
     }
     props.navigate(`${base}&panel=${key}`, { preserveWork: true });
   }
@@ -203,7 +206,7 @@ export function useChatPage(
     )
       return false;
     const { previous } = place;
-    const prior = previous ? places.current.get(previous) : undefined;
+    const prior = previous ? places.get(previous) : undefined;
     if (
       previous &&
       (prior?.principal !== principal || prior.session !== props.sessionId)

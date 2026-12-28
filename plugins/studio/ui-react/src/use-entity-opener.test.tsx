@@ -22,6 +22,7 @@ import {
   initialEditorWorkflowState,
   type EditorWorkflowAction,
 } from "./editor-workflow";
+import { studioKeys } from "./queries";
 import { createStudioQueryClient } from "./query-client";
 import type { MobileEditorPane } from "./app-view";
 import {
@@ -235,6 +236,11 @@ function createTransport(schemaGate?: Deferred): Transport {
       if (url.pathname.endsWith("/entities")) {
         const id = url.searchParams.get("id") ?? "";
         entityFetches.push(id);
+        if (id === "withdrawn" || id === "unreachable")
+          return Response.json(
+            { error: "Unavailable" },
+            { status: id === "withdrawn" ? 404 : 503 },
+          );
         const gate = holds.get(id);
         if (gate) await held(gate.promise);
         return Response.json({ entity: entity(id) });
@@ -339,6 +345,32 @@ function openedIds(dispatches: EditorWorkflowAction[]): string[] {
 }
 
 describe("useEntityOpener", () => {
+  it("withdraws denied entries and their count from cached results, but not on a temporary failure", async () => {
+    for (const id of ["withdrawn", "unreachable"]) {
+      const client = createStudioQueryClient();
+      const page = studioKeys.entityPage(
+        "note",
+        studioCollectionQuerySchema.parse({}),
+      );
+      const keep = { id: "other" };
+      const initial = { entities: [keep, { id }], total: 2 };
+      client.setQueryData(page, initial);
+      const harness = createHarness(
+        createTransport(),
+        `/studio/entities/note/${id}`,
+      );
+      await harness.render({
+        queryClient: client,
+        routeTarget: { kind: "entity", entityType: "note", id },
+      });
+      expect(harness.opener().loadError).not.toBeNull();
+      expect(client.getQueryData(page)).toEqual(
+        id === "withdrawn" ? { entities: [keep], total: 1 } : initial,
+      );
+      client.clear();
+    }
+  });
+
   it("opens the route's entity into the editor", async () => {
     const transport = createTransport();
     const harness = createHarness(transport, "/studio/entities/note/n1");
