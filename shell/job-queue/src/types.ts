@@ -442,6 +442,9 @@ export interface IJobQueueService {
    */
   getActiveJobs(types?: string[]): Promise<JobInfo[]>;
 
+  /** Exclude queue writes until release; null if in use or not protected. */
+  reserveUnusedArtifact?(id: string): Promise<(() => void) | null>;
+
   /**
    * Get recent jobs of any status, newest first
    */

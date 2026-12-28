@@ -2,12 +2,14 @@ import { matrixServerPackage } from "./plugin";
 
 export {
   createMatrixServerPackage,
-  matrixServerConfigSchema,
   matrixServerPackage,
-  type MatrixServerConfig,
-  type MatrixServerDeps,
   type MatrixServerState,
 } from "./plugin";
+export {
+  matrixServerConfigSchema,
+  type MatrixServerConfig,
+  type MatrixServerDeps,
+} from "./matrix-server-config";
 export { ensureBotAccount, type BotAccountOptions } from "./bot-account";
 export {
   HOMESERVER_CLIENT_ID,

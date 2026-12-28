@@ -199,6 +199,22 @@ describe("the dates of other entries on the calendar", () => {
         overdue: false,
       },
     ]);
+    const presented = await read({
+      month: "2027-03",
+      show: "deadlines",
+      present: true,
+    });
+    expect(presented).toMatchObject({
+      pageView: {
+        query: { month: "2027-03", show: "deadlines", view: "month" },
+        total: 1,
+      },
+      events: [],
+      dates: month.dates,
+    });
+    expect(
+      (await read({ month: "2027-03", present: true })).pageView?.total,
+    ).toBe(2);
     expect((await read({ show: "events" })).dates).toEqual([]);
     expect((await read({ show: "deadlines" })).events).toEqual([]);
     // A day by itself has its dates, and one event read alone has none.

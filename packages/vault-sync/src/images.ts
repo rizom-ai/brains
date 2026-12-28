@@ -1,4 +1,4 @@
-import { encodePath } from "./drive-client";
+import { encodePath } from "./drive-address";
 import { IMAGE_EXTENSIONS, IMAGE_FOLDER, extensionOf } from "./paths";
 
 /** A brain's note refers to an image entity: `![alt](entity://image/<id>)`. */

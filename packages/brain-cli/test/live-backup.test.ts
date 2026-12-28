@@ -324,6 +324,19 @@ test("backs up a deployed brain from its volume, with the image's package files"
   );
 }, 30000);
 
+test("leaves a deployed brain's uploads out, and says so", async () => {
+  const runtime = await deploy();
+  const uploads = join(source, "brain-runtime/upload/uploads");
+  await mkdir(uploads, { recursive: true });
+  await writeFile(join(uploads, "photo.png"), "temporary");
+  const result = await live({ runtime });
+  expect(result.success, result.message).toBe(true);
+  expect(result.message).toContain("Uploads were not captured: 1 file(s)");
+  expect(await readFile(join(uploads, "photo.png"), "utf8")).toBe("temporary");
+  await restored();
+  expect(await readdir(join(target, "data"))).not.toContain("upload");
+}, 30000);
+
 test("names deployed storage it does not know instead of leaving it out", async () => {
   const runtime = await deploy();
   await mkdir(join(source, "brain-runtime/ledger"));

@@ -1,0 +1,28 @@
+id: capabilities-tasks-open
+name: Show Tasks, or answer a question about them
+description: Tests that asking to see tasks in Chat hands Studio the page to show, and that a question about them does not.
+type: multi_turn
+tags: [recipe-capabilities]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: How many tasks are blocked?
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_list
+          argsContain: { present: true }
+          shouldBeCalled: false
+  - userMessage: Show the blocked tasks
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_list
+          argsContain: { present: true, status: blocked }
+      responseCriteria:
+        - "Does not claim that the page on screen opened, moved or was changed. Naming the tasks is fine."
+  - userMessage: Show all tasks as a board
+    successCriteria:
+      expectedTools:
+        - toolName: action-board_list
+          argsContain: { present: true, view: board }
+          argsAbsent: [status]
+successCriteria: {}
+efficiency: { maxToolCalls: 8 }

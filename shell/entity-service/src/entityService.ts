@@ -21,6 +21,7 @@ import { TextSimilarity } from "./text-similarity";
 import { EntitySerializer } from "./entity-serializer";
 import { EntityQueries } from "./entity-queries";
 import { EntityMutations } from "./entity-mutations";
+import type { ReserveUnusedArtifact } from "./entity-deletion";
 import { EntityMaintenance } from "./entity-maintenance";
 import { ProjectionStore } from "./projection-store";
 import { EntityExportStore } from "./entity-export-store";
@@ -47,6 +48,8 @@ export interface EntityServiceOptions {
   entityRegistry: IEntityRegistry;
   logger?: Logger;
   jobQueueService?: IJobQueueService;
+  /** Guarded cleanup is disabled without a chat reservation. */
+  reserveChatArtifact?: ReserveUnusedArtifact;
   messageBus?: EntityEventBus;
   mutationAdmission?: EntityMutationAdmission;
   /** Clock used for durable projection-ingress timestamps. */
@@ -228,6 +231,7 @@ export class EntityService
         entitySerializer: this.entitySerializer,
         entityQueries: this.entityQueries,
         jobQueueService: this.jobQueueService,
+        reserveChatArtifact: options.reserveChatArtifact,
         logger: this.logger,
         ...(options.messageBus && { messageBus: options.messageBus }),
         ...(options.mutationAdmission && {

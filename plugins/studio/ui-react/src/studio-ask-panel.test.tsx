@@ -78,6 +78,11 @@ const fetch: AppFetch = async (input, init) => {
           downloadUrl: `/api/chat/uploads/${UPLOAD_ID}?download=true`,
         });
   }
+  if (pathname === "/api/chat/sessions/sharing")
+    return Response.json({
+      sharing: null,
+      readers: [{ id: "ada", name: "Ada", you: true }],
+    });
   if (pathname === "/api/chat/context-sessions") {
     opened.push(JSON.parse(String(init?.body)));
     return Response.json({ conversationId: "own" });
@@ -522,7 +527,10 @@ describe("a change this brain was asked to make", () => {
 });
 
 describe("a question about a whole page", () => {
-  async function board(query: Record<string, string>): Promise<void> {
+  async function board(
+    query: Record<string, string>,
+    show?: (target: Record<string, string>) => void,
+  ): Promise<void> {
     await act(async () =>
       root.render(
         <AppFetchProvider fetch={fetch}>
@@ -532,6 +540,18 @@ describe("a question about a whole page", () => {
                 chatApiPath="/api/chat"
                 draftStore={store}
                 subject={{ kind: "page", id: "action-board:board", query }}
+                pageVersion={"a".repeat(64)}
+                presentation={
+                  show
+                    ? {
+                        tool: "action-board_list",
+                        show,
+                        query,
+                        revision: (): number => 0,
+                        offer: (): void => {},
+                      }
+                    : undefined
+                }
                 title="Board"
                 typeLabel="page"
                 draft={readOnlyDraft("")}
@@ -548,6 +568,35 @@ describe("a question about a whole page", () => {
     );
   }
 
+  it("goes back within this private Ask without invoking the agent", async () => {
+    const visits: Record<string, string>[] = [];
+    const show = (query: Record<string, string>): void => {
+      visits.push(query);
+    };
+    await board({ project: "Harbor" }, show);
+    await untilShown(
+      () => !document.querySelector("textarea")?.disabled,
+      "Ask ready",
+    );
+    await untilShown(() => queries.isFetching() === 0, "readers settled");
+    await board({ project: "Harbor", view: "list" }, show);
+    const field = document.querySelector("textarea");
+    if (!field) throw new Error("Missing composer");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        windowInstance.HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(field, "Go back");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>('[aria-label="Send message"]')
+        ?.click(),
+    );
+    expect(visits).toEqual([{ project: "Harbor" }]);
+    expect(asked).toEqual([]);
+  });
   it("goes with the filters as they are by then, in one conversation", async () => {
     await board({});
     await untilShown(
