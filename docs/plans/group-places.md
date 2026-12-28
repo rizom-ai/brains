@@ -46,5 +46,5 @@ A guest is an advisor or partner with a Public account who is in a people group.
 
 ## Related
 
-- [team-rooms.md](./team-rooms.md) — the rooms people talk in; a group's room there has the same members.
+- [Rooms](../../plugins/matrix-server/README.md#a-groups-room) — the rooms people talk in; a group's room there has the same members.
 - [Access control](../capabilities/a27-access-control.md)
