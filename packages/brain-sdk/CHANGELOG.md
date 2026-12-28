@@ -1,5 +1,17 @@
 # @brains/sdk
 
+## 0.2.0-alpha.1272
+
+### Patch Changes
+
+- Updated dependencies [[`3238f9e`](https://github.com/rizom-ai/brains/commit/3238f9ea8195218d8c68476f7a409e9edd0ae918)]:
+  - @brains/entity-service@0.2.0-alpha.1272
+  - @brains/plugins@0.2.0-alpha.1272
+  - @brains/contracts@0.2.0-alpha.1272
+  - @brains/utils@0.2.0-alpha.1272
+  - @brains/scheduler@0.2.0-alpha.1272
+  - @brains/templates@0.2.0-alpha.1272
+
 ## 0.2.0-alpha.1271
 
 ### Patch Changes
