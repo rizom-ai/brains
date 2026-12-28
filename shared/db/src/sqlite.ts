@@ -197,6 +197,35 @@ export function createSqliteClient(
 }
 
 /**
+ * Keep a read condition true across a commit in another database. Local
+ * libSQL's write transaction reserves the file (BEGIN IMMEDIATE), so the
+ * store's ordinary reader sees every earlier commit and no writer can pass
+ * it. A remote transaction can expire and a private memory DB isn't shared.
+ * Never retry the check or the other store's commit. Release in a finally.
+ */
+export async function reserveSqliteCondition(
+  client: Client,
+  url: string,
+  check: () => Promise<boolean>,
+): Promise<(() => void) | null> {
+  if (!url.startsWith("file:") || url.startsWith("file::memory:")) return null;
+  let reservation: Transaction;
+  try {
+    reservation = await client.transaction("write");
+  } catch (error) {
+    if (isContention(error)) return null;
+    throw error;
+  }
+  let keep = false;
+  try {
+    keep = await check();
+    return keep ? (): void => reservation.close() : null;
+  } finally {
+    if (!keep) reservation.close();
+  }
+}
+
+/**
  * Create a libSQL-backed drizzle database.
  *
  * Every shell service database is built this way; the per-service parts are

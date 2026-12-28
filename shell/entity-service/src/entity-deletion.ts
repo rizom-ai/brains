@@ -96,8 +96,14 @@ export async function unreferenced(
   return !mention;
 }
 
+export type ReserveUnusedArtifact = (
+  id: string,
+) => Promise<(() => void) | null>;
+
 export interface EntityDeletionDeps {
   db: EntityDB;
+  reserveChatArtifact: ReserveUnusedArtifact | undefined;
+  reserveJobArtifact: ReserveUnusedArtifact | undefined;
   entityRegistry: EntityRegistry;
   entitySerializer: EntitySerializer;
   entityQueries: EntityQueries;
@@ -117,6 +123,8 @@ export interface EntityDeletionDeps {
  */
 export class EntityDeletion {
   private readonly db: EntityDB;
+  private readonly reserveChatArtifact: ReserveUnusedArtifact | undefined;
+  private readonly reserveJobArtifact: ReserveUnusedArtifact | undefined;
   private readonly entityRegistry: EntityRegistry;
   private readonly entitySerializer: EntitySerializer;
   private readonly entityQueries: EntityQueries;
@@ -130,6 +138,8 @@ export class EntityDeletion {
 
   constructor(deps: EntityDeletionDeps) {
     this.db = deps.db;
+    this.reserveChatArtifact = deps.reserveChatArtifact;
+    this.reserveJobArtifact = deps.reserveJobArtifact;
     this.entityRegistry = deps.entityRegistry;
     this.entitySerializer = deps.entitySerializer;
     this.entityQueries = deps.entityQueries;
@@ -171,15 +181,13 @@ export class EntityDeletion {
   public async deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
     const plans: EntityDeletePlan[] = [];
     await this.planDeletes(request, plans);
-    // Automatic retirement must never cascade through other records.
-    if (
-      (request.options?.retireIfUnused ||
-        request.options?.expiredStub !== undefined ||
-        request.options?.reviewedStub !== undefined) &&
-      plans.length !== 1
-    )
-      return false;
-    if (!plans.length || !(await this.commitDelete(plans))) return false;
+    // Cleanup must never cascade through other records.
+    const cleanup =
+      request.options?.retireIfUnused !== undefined ||
+      request.options?.expiredStub !== undefined ||
+      request.options?.reviewedStub !== undefined;
+    if (!plans.length || (cleanup && plans.length !== 1)) return false;
+    if (!(await this.commitDelete(plans, cleanup))) return false;
 
     for (const { entityType, id } of plans)
       this.embeddingIndex.cancelRetry(entityType, id);
@@ -242,7 +250,10 @@ export class EntityDeletion {
    * version. A new dependent or a changed row rolls the whole cascade back. */
   private async commitDelete(
     plans: readonly EntityDeletePlan[],
+    cleanup: boolean,
   ): Promise<boolean> {
+    let releaseChat: (() => void) | null | undefined;
+    let releaseJobs: (() => void) | null | undefined;
     try {
       await this.projectionStore.withDirtyInputs(
         plans.map(({ entityType, id, stored }) =>
@@ -276,6 +287,15 @@ export class EntityDeletion {
                 .length > 0
             )
               throw new StaleEntityUpdateError();
+            // Acquire late, in one order: entity → chat → jobs. The final
+            // checks must hold through COMMIT, not just this callback, but
+            // post-commit subscribers must be free to enqueue work.
+            if (cleanup) {
+              releaseChat = await this.reserveChatArtifact?.(id);
+              if (!releaseChat) throw new StaleEntityUpdateError();
+              releaseJobs = await this.reserveJobArtifact?.(id);
+              if (!releaseJobs) throw new StaleEntityUpdateError();
+            }
             const result = await transaction
               .delete(entities)
               .where(
@@ -302,6 +322,12 @@ export class EntityDeletion {
         count: plans.length,
       });
       return false;
+    } finally {
+      try {
+        releaseJobs?.();
+      } finally {
+        releaseChat?.();
+      }
     }
     return true;
   }
