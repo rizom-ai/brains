@@ -22,6 +22,9 @@ describe("the open entry as a turn's context", () => {
       fields: [],
     });
     expect(content).toContain("studio_project-review");
+    expect(content).toContain("revise");
+    expect(content).toContain("previous private review");
+    expect(content).toContain("superseded");
     expect(content).toContain("exact opportunity");
     expect(content).toContain("never submit");
     expect(entryContextAttachment(entry).content).not.toContain(

@@ -192,6 +192,7 @@ interface StudioState {
   readonly assignments: RoomAssignments;
   readonly roomPreferences: RoomPreferences | undefined;
   readonly roomPlan: RoomPlan | undefined;
+  readonly reviewVault: RoomVault | undefined;
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
   readonly sharedChat: SharedChatHandler | undefined;
@@ -233,6 +234,16 @@ const studioService = defineServicePlugin(
         }),
       );
       const { routePath } = slot.config;
+      const reviewSealer = runtime.sealer("studio-project-review");
+      const reviewVault = reviewSealer
+        ? new RoomVault(
+            slot.runtimeState({
+              namespace: "project-review",
+              schema: z.string(),
+            }),
+            reviewSealer,
+          )
+        : undefined;
       const roomSealer = runtime.sealer("studio-room-continuity");
       const vault = roomSealer
         ? new RoomVault(
@@ -664,6 +675,7 @@ const studioService = defineServicePlugin(
         assignments,
         roomPreferences,
         roomPlan,
+        reviewVault,
         workspaceRegistry,
         pageOrders,
         overviewRegistry,
@@ -688,6 +700,7 @@ const studioService = defineServicePlugin(
           caller,
           input,
           signal,
+          context.state.reviewVault,
         ),
       ),
       connectionSetup.bind(context, async ({ input }) =>

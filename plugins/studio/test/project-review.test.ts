@@ -30,6 +30,35 @@ it("returns cited observations and a review draft, never a claim of submission",
     checkedReview("summary", sources, undefined, response, true).requirements,
   ).toEqual([]);
 });
+it("requires two distinct cited sources for a contradiction and labels outdated decisions", () => {
+  const records = [
+    ...sources,
+    {
+      entityType: "decision",
+      id: "old",
+      text: "Approved €600",
+      superseded: true,
+    },
+  ];
+  const issue = {
+    text: "Budget changed",
+    evidence: [...evidence, { source: 3, quote: "Approved €600" }],
+  };
+  const read = (issues: unknown[]): ReturnType<typeof checkedReview> =>
+    checkedReview("summary", records, undefined, { ...response, issues }, true);
+  expect(read([issue])).toMatchObject({
+    issues: [{ kind: "superseded", text: "Budget changed" }],
+  });
+  expect(() =>
+    read([{ ...issue, evidence: [...evidence, ...evidence] }]),
+  ).toThrow();
+  expect(() =>
+    read([
+      { ...issue, evidence: [...evidence, { source: 3, quote: "unseen" }] },
+    ]),
+  ).toThrow();
+});
+
 it("does not certify an empty, partial, conflicting or unsupported assessment", () => {
   const check = (
     requirements: unknown[],

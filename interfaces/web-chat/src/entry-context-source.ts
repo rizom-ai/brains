@@ -66,7 +66,9 @@ export function entryContextAttachment(
         ? [
             ...howTo(),
             "For project updates, readiness or application drafts use studio_project-review with this project id on each turn. For readiness or drafting, identify the exact opportunity from sources, asking if ambiguous. If unavailable, say so; do not substitute another project or an unrestricted search.",
+            "Use focus with distinctive terms to find older evidence. Separate superseded decisions from open contradictions, citing both sources. For what changed, use changes to compare with the previous private review. State if there is no baseline; a change in visibility does not prove creation or deletion.",
             "Cite the supplied source links, separate facts from interpretations and disclose incomplete coverage. Unverified requirements are not a pass. Draft only on request, in the conversation with gaps marked for review; never submit, send or edit the brief as part of preparing a draft.",
+            "To revise the current application, use revise with the same opportunity and the requested editorial instruction. If the revision is unavailable, say why and ask before starting over. Do not reconstruct a private draft from another thread.",
           ]
         : howTo(),
   });

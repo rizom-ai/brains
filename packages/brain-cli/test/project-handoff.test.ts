@@ -321,18 +321,31 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       schema: { parse(value: unknown): T },
     ): Promise<{ object: T }> => {
       reads++;
+      if (reads === 7) {
+        expect(prompt).toContain("Use a shorter sentence.");
+        expect(prompt).toContain("We intend to submit on time.");
+      }
       expect(prompt).not.toContain("Wrong project");
       const citations = [{ source: 1, quote: "Submit on time" }];
+      const writing =
+        prompt.includes('"mode":"revise"') ||
+        (prompt.includes('"mode":"draft"') && reads > 3);
       return {
         object: schema.parse({
           points: [{ text: "We aim to submit on time.", evidence: citations }],
           requirements: [
             {
               requirement: "Keep these terms.",
-              finding: "No confirmation yet",
-              state: "gap",
-              evidence: [],
-              draft: "Unverified promise",
+              finding: writing
+                ? "Submission goal recorded"
+                : "No confirmation yet",
+              state: writing ? "supported" : "gap",
+              evidence: writing ? citations : [],
+              draft: writing
+                ? reads === 7
+                  ? "Submit promptly."
+                  : "We intend to submit on time."
+                : "Unverified promise",
             },
           ],
         }),
@@ -379,11 +392,7 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       for (const [mode, text, expected] of [
         ["summary", "What is happening?", "We aim to submit on time."],
         ["readiness", "Are we ready for the grant?", "No confirmation yet"],
-        [
-          "draft",
-          "Draft it for review.",
-          "[Needs review: No confirmation yet]",
-        ],
+        ["draft", "Draft it for review.", "We intend to submit on time."],
       ] as const) {
         requested = {
           project,
@@ -404,8 +413,68 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         expect(stream).toContain("Review complete.");
         expect(result).not.toContain("Wrong project");
         expect(result).not.toContain("Unverified promise");
+        if (mode === "draft") expect(result).toContain("newlyVisible");
       }
       expect(reads).toBe(6);
+      requested = {
+        project,
+        mode: "revise",
+        opportunity: "offer",
+        instruction: "Use a shorter sentence.",
+      };
+      result = "";
+      const revision = await request(admin, "/api/chat", {
+        id: conversationId,
+        messages: [
+          {
+            role: "user",
+            parts: [{ type: "text", text: "Use a shorter sentence." }],
+          },
+        ],
+      });
+      expect(await revision.text()).toContain("Review complete.");
+      expect(result).toContain("Submit promptly.");
+      expect(reads).toBe(7);
+      // A fluent rewrite must not silently drop or replace a requirement.
+      const grounded = shell.generateObject;
+      shell.generateObject = async <T>(
+        _prompt: string,
+        schema: { parse(value: unknown): T },
+      ): Promise<{ object: T }> => ({
+        object: schema.parse({
+          points: [
+            {
+              text: "Orphan rewrite",
+              evidence: [{ source: 1, quote: "Submit on time" }],
+            },
+          ],
+          requirements: [],
+        }),
+      });
+      result = "";
+      const dropped = await request(admin, "/api/chat", {
+        id: conversationId,
+        messages: [
+          { role: "user", parts: [{ type: "text", text: "Shorter still." }] },
+        ],
+      });
+      await dropped.text();
+      expect(result).not.toContain("Orphan rewrite");
+      shell.generateObject = grounded;
+      requested = { project, mode: "changes" };
+      result = "";
+      const unchanged = await request(admin, "/api/chat", {
+        id: conversationId,
+        messages: [
+          {
+            role: "user",
+            parts: [{ type: "text", text: "Anything different?" }],
+          },
+        ],
+      });
+      expect(await unchanged.text()).toContain("Review complete.");
+      expect(result).toContain("No visible changes");
+      expect(reads).toBe(7);
     } finally {
       shell.generateObject = generate;
     }
@@ -993,6 +1062,50 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       const changed = await evidence("admin", "summary");
       expect(changed).toMatchObject({ success: false });
       expect(JSON.stringify(changed)).not.toContain("Outdated conclusion");
+      // A different private conversation can compare the same owner's last review,
+      // but cannot adopt the previous conversation's application draft.
+      const thread = await request(admin, "/api/chat/context-sessions", {
+        version: 1,
+        sourceId: "studio-project",
+        itemId: `${crypto.randomUUID()}:project:${project}`,
+        titleSeed: "Later check",
+      });
+      const { conversationId } = z
+        .object({ conversationId: z.string() })
+        .parse(await thread.json());
+      shell.generateObject = async <T>(
+        prompt: string,
+        schema: { parse(value: unknown): T },
+      ): Promise<{ object: T }> => {
+        expect(prompt).toContain('"change":"updated"');
+        expect(prompt).not.toContain("Submit promptly.");
+        return {
+          object: schema.parse({
+            points: [
+              {
+                text: "The updated brief calls for review.",
+                evidence: [{ source: 1, quote: "Review before submitting" }],
+              },
+            ],
+            requirements: [],
+          }),
+        };
+      };
+      requested = { project, mode: "changes" };
+      result = "";
+      const changedTurn = await request(admin, "/api/chat", {
+        id: conversationId,
+        messages: [
+          {
+            role: "user",
+            parts: [
+              { type: "text", text: "What changed since our last review?" },
+            ],
+          },
+        ],
+      });
+      expect(await changedTurn.text()).toContain("Review complete.");
+      expect(result).toContain("The updated brief calls for review.");
     } finally {
       shell.generateObject = generate;
     }
