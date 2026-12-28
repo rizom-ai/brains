@@ -365,7 +365,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
                 ),
               }
             : {}),
-          ...(retry ? { retry } : {}),
+          ...(accepted && retry ? { retry } : {}),
         });
       } finally {
         cancelFrame();
@@ -462,16 +462,10 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         // anything typed while the request was in flight.
         const key = currentDraftKey.current;
         const current = draftStore.read(key);
-        draftStore.update(key, {
-          ...(sentFromComposer && !current.text ? { text: prompt } : {}),
-          uploads: [
-            ...sentUploads.filter(
-              (upload) =>
-                !current.uploads.some((kept) => kept.id === upload.id),
-            ),
-            ...current.uploads,
-          ],
-        });
+        const refused = { text: prompt, uploads: sentUploads };
+        if (sentFromComposer && !current.text && !current.uploads.length)
+          draftStore.update(key, refused);
+        else draftStore.keepRetry(key, refused);
       }
     },
     [

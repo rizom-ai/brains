@@ -237,6 +237,8 @@ export function StudioChatWorkspace(
   });
   // Text or uploads in the composer, which restoring a failed request would replace.
   const composerHasContent = Boolean(draft) || uploads.length > 0;
+  const recovery =
+    interrupted?.retry || sending ? undefined : draftStore.retry(draftKey);
   // Anything the composer holds, including uploads still being retried.
   const draftPending = composerHasContent || uploadAttempts.length > 0;
   const principal = studioPrincipalId();
@@ -1020,14 +1022,16 @@ export function StudioChatWorkspace(
                           }
                         />
                       )}
-                      {interrupted && (
+                      {(interrupted ?? recovery) && (
                         <StudioChatInterruption
-                          interrupted={interrupted}
-                          draftPending={composerHasContent}
+                          interrupted={interrupted ?? { kind: "unconfirmed" }}
+                          recovery={recovery}
+                          draftPending={draftPending}
                           restoreBlocked={sending || uploading}
                           onRestore={(retry) => {
-                            setDraft(retry.text);
-                            setUploads([...retry.uploads]);
+                            if (recovery)
+                              draftStore.reviewRetry(draftKey, recovery);
+                            else draftStore.update(draftKey, retry);
                             focusComposer();
                           }}
                         />

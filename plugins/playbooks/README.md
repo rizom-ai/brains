@@ -73,7 +73,7 @@ For example, after a review:
 
 Before chat appends a note to a task, the configured model separately checks the current message for an explicit request. Of the chat, this check receives only what the assistant said just before, so “Yes” to its offer counts. It receives no attachments. If it can't verify a request, it leaves the note unsaved. It doesn't replace permissions or batch approval.
 
-These are ordinary Markdown playbooks, not scheduled jobs. After startup content is imported, only missing guides are seeded. To customize one, edit its stored `playbook/<id>.md` file. A stored guide is never overwritten or removed when capabilities change.
+These are ordinary Markdown playbooks, not scheduled jobs. After startup content is imported, missing guides are added. To customize one, edit its stored `playbook/<id>.md` file. A guide you edited is never overwritten, and no stored guide is removed when capabilities change. See [Updates to bundled guides](#updates-to-bundled-guides).
 
 A run follows the guide as it was when the run began. If you edit the guide while a run is open, that run can no longer finish. Its status says the guide changed; start the guide again to replace the run.
 
@@ -117,4 +117,12 @@ The guide choice belongs to that approval and that visit to the step. It cannot 
 
 Only the submitted record's content and visibility go to the configured judge. A missing snapshot or one over 8,000 characters leaves the step open. Describe observable facts: the person chooses which meeting, and the check evaluates what the note contains.
 
-The bundled onboarding guide is seeded only when no `onboarding` playbook exists. To adopt a newer version in an existing brain, review the diff against `plugins/onboarding/content/playbook/onboarding.md`, finish active runs, and update the stored document deliberately.
+## Updates to bundled guides
+
+A brain gets each bundled guide when it has no playbook with that id. When it starts with a newer version of the package, it checks each guide it already has:
+
+- **Nobody edited it:** the guide becomes the new version. Who may see it stays the same.
+- **Someone edited it:** it stays as it is. To adopt the new version, compare it with the file in `content/playbook/` and update the stored guide yourself.
+- **Someone is partway through it:** the update waits for a later start. A run left for a week no longer holds it back.
+
+"Nobody edited it" means that the stored guide still says what a shipped version said, whatever its layout. The fingerprints of those versions are in `content/shipped-guides.json` of the playbooks and onboarding packages. When you change a bundled guide, a test fails and shows the fingerprint to add at the end of its list. Keep the earlier ones.

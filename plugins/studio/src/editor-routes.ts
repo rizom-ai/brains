@@ -1,5 +1,6 @@
 import { handleRefine } from "./editor-refine";
 import { paletteEntries, paletteGroups } from "./palette";
+import { recentLocations } from "./palette-contract";
 import { studioJumpDestinations } from "./jump-destinations";
 import {
   issuerFromRequest,
@@ -408,24 +409,37 @@ export function createEditorRoutes(
         );
       },
     ),
-    // Keep the person's question out of URLs. No commands, chat turn or peer call.
+    // Keep questions and recent locations out of URLs. No commands or chat turn.
     api(
       "POST",
       "related-entries",
       { level: "trusted", sameOrigin: "json" },
       async (request, access): Promise<Response> => {
         const input = z
-          .strictObject({ query: z.string().trim().min(2).max(12_000) })
+          .union([
+            z.strictObject({ query: z.string().trim().min(2).max(12_000) }),
+            z.strictObject({
+              recent: recentLocations,
+              principal: z.string().min(1),
+            }),
+          ])
           .safeParse(await request.json().catch(() => null));
         if (!input.success)
           return jsonResponse({ error: "Invalid search query" }, 400);
-        const query = input.data.query;
+        if (
+          "principal" in input.data &&
+          input.data.principal !== access.principal.userId
+        )
+          return jsonResponse({ error: "Selection unavailable" }, 404);
+        const query = "query" in input.data ? input.data.query : "";
         try {
           const entries = await paletteEntries({
             context: getContext(),
             routePath,
             query,
-            related: true,
+            ...("recent" in input.data
+              ? { recent: input.data.recent }
+              : { related: true }),
             access,
             entityDisplay: getEntityDisplay(),
           });
@@ -547,6 +561,9 @@ export function createEditorRoutes(
       "schema",
       { level: "trusted" },
       async (request, access): Promise<Response> => {
+        const principal = request.headers.get("X-Studio-Principal");
+        if (principal !== null && principal !== access.principal.userId)
+          return jsonResponse({ error: "Selection unavailable" }, 404);
         return handleGetSchema(getContext(), request, access, options);
       },
     ),
@@ -718,17 +735,25 @@ export function createEditorRoutes(
       { level: "trusted" },
       async (request, access): Promise<Response> => {
         const context = getContext();
-        return handleGetEntities(context, request, access, (type, entities) =>
-          collectionMemberCounts(
-            {
-              context,
-              access,
-              entityDisplay: getEntityDisplay(),
-              getDefinitions: options.getGroupingDefinitions,
-            },
-            type,
-            entities,
-          ),
+        const principal = request.headers.get("X-Studio-Principal");
+        if (principal !== null && principal !== access.principal.userId)
+          return jsonResponse({ error: "Selection unavailable" }, 404);
+        return handleGetEntities(
+          context,
+          request,
+          access,
+          (type, entities) =>
+            collectionMemberCounts(
+              {
+                context,
+                access,
+                entityDisplay: getEntityDisplay(),
+                getDefinitions: options.getGroupingDefinitions,
+              },
+              type,
+              entities,
+            ),
+          options.defaultNoteVisibility,
         );
       },
     ),

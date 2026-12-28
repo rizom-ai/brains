@@ -86,6 +86,7 @@ function PanelBlock(
     case "month":
       return (
         <MonthBlock
+          key={props.block.month}
           block={props.block}
           onOpenEntity={props.onOpenEntity}
           onLaunch={props.onLaunch}

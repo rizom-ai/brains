@@ -26,6 +26,24 @@ export function historyEntry(): string | undefined {
     : undefined;
 }
 
+interface MonthSelection {
+  day: string;
+  event?: string | undefined;
+}
+const monthSelection: z.ZodType<MonthSelection> = z.strictObject({
+  day: z.iso.date(),
+  event: z.string().min(1).max(512).optional(),
+});
+export function calendarPlace(
+  month: string,
+): ReturnType<typeof tabPlace<MonthSelection>> {
+  const entry = historyEntry();
+  return tabPlace(
+    entry ? `calendar:${entry}:${month}` : undefined,
+    monthSelection,
+  );
+}
+
 export function boardColumn(
   provider: string,
 ): ReturnType<typeof tabPlace<string | null>> {

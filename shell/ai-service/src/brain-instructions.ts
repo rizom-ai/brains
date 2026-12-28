@@ -40,13 +40,53 @@ export function conversationMemorySection(context: string): string {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** A UTC day as "Saturday 2026-10-31". */
-function datedWeekday(day: Date): string {
-  const weekday = day.toLocaleDateString("en-US", {
-    weekday: "long",
+function weekdayOf(day: Date): string {
+  return day.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+}
+
+/** A UTC day as "October 31, 2026 (2026-10-31)": as a reply writes it, and as
+ * a tool takes it. */
+function writtenDate(day: Date): string {
+  const written = day.toLocaleDateString("en-US", {
+    dateStyle: "long",
     timeZone: "UTC",
   });
-  return `${weekday} ${day.toISOString().slice(0, 10)}`;
+  return `${written} (${day.toISOString().slice(0, 10)})`;
+}
+
+/**
+ * Today, and each weekday's coming date. Without them the model dates
+ * "Friday" or "next week" from its training. Told only to look forward, it
+ * still read "by Friday" on a Saturday as the day before. Given only the
+ * dates, it put January 1 on last year's weekday, in replies and in what it
+ * saved: hence each date written both ways, and first what the new year moves.
+ */
+function dateInstructions(now: Date): string {
+  const week = Array.from(
+    { length: 7 },
+    (_, offset) => new Date(now.getTime() + offset * DAY_MS),
+  );
+  return [
+    `Today is ${weekdayOf(now)}, ${writtenDate(now)}, UTC.`,
+    newYearInstruction(now),
+    'Resolve relative dates ("Friday", "next week") from it.',
+    'A bare weekday ("Friday", "by Friday") is its next date on or after today, never a past one.',
+    ...week.map((day) => `${weekdayOf(day)} means ${writtenDate(day)}.`),
+    "When you name a weekday with its date, copy the pair from this list; do not work it out.",
+  ].join(" ");
+}
+
+/** The coming January 1's weekday, against the one the model remembers. */
+function newYearInstruction(now: Date): string {
+  const yesterday = new Date(now.getTime() - DAY_MS);
+  const year = yesterday.getUTCFullYear();
+  const last = new Date(Date.UTC(year, 0, 1));
+  const next = new Date(Date.UTC(year + 1, 0, 1));
+  const shift = (next.getUTCDay() - last.getUTCDay() + 7) % 7;
+  const before = new Date(next.getTime() - shift * DAY_MS);
+  const day = (date: Date): string =>
+    date.toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+  return `Weekdays shift every year. January 1 was a ${weekdayOf(last)} in ${year}, but ${day(next)} is a ${weekdayOf(next)} and the ${weekdayOf(last)} before it is ${day(before)}.`;
 }
 
 /**
@@ -120,13 +160,6 @@ export function buildInstructions(
   const anchorContext = isAnchor
     ? "The current caller is the brain's configured Anchor identity. This identity fact does not grant Admin permission; authorization comes only from the permission level above."
     : "The current caller is not the brain's configured Anchor identity. This is a definitive account-relationship fact for the current request, not an unknown or unverified state. Their permission level must not be treated as proof that they are the Anchor, owner, or profile person.";
-  // Without it the model dates "Friday" or "next week" from its training.
-  // Told only to look forward, it still read "by Friday" on a Saturday as the
-  // day before, so each weekday gets its date rather than the arithmetic.
-  const week = Array.from({ length: 7 }, (_, offset) =>
-    datedWeekday(new Date(now.getTime() + offset * DAY_MS)),
-  );
-  const today = `Today is ${week[0]} (UTC). Resolve relative dates ("Friday", "next week") from it. A bare weekday ("Friday", "by Friday") is its next date on or after today, never a past one: ${week.join(", ")}.`;
   // Visitors must answer from the site's public content, even for general questions.
   const memberLookup =
     userPermissionLevel === "public"
@@ -136,7 +169,7 @@ export function buildInstructions(
 ## Current User
 ${permissionContext}
 ${anchorContext}
-${[today, memberLookup, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
+${[dateInstructions(now), memberLookup, placeContext, groupInstructions(sharedPlace), unseenContext].filter(Boolean).join("\n\n")}`;
 
   let profileSection = "";
   if (profile) {
