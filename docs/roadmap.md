@@ -114,11 +114,12 @@ Discord, Slack, Matrix, [team rooms in Studio](../plugins/matrix-server/README.m
 
 Conversational views have shipped: ask in Chat or beside Opportunities, Tasks or the Calendar, and the real page opens and narrows with the conversation. The private Library selection stays beside it. Its conversation survives a reload, cannot be shared and also covers Map and Timeline, which a page beside Chat does not. Retire it only once those have an equal.
 
+Project reviews have shipped: ask in private Chat how a project stands, whether it is ready for a fund, for a draft application, or what changed. See [Studio](./studio.md).
+
 Plans:
 
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
 - [entry-comments.md](./plans/entry-comments.md) — people who can read an entry comment on a passage of it, answer in the thread and resolve it, in Studio, Obsidian and Neovim; a thread is an entity of its own and stays with its passage while the entry is edited.
-- [project-understanding.md](./plans/project-understanding.md) — explain a project from its sources, check requirements and draft an application for review.
 - [group-places.md](./plans/group-places.md) — one brain for an organization whose circles see different things: a group works in its own room, rights are set per group and kind of record, and nothing leaves a room unless someone moves it.
 - [whatsapp-interface.md](./plans/whatsapp-interface.md) — WhatsApp direct messages and groups through our own Baileys adapter in `@brains/chat`: unofficial, on a dedicated number.
 - [brain-web-chat-sdk-adapter.md](./plans/brain-web-chat-sdk-adapter.md) — parked strategy for deeper Chat SDK semantic alignment.
