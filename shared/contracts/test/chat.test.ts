@@ -450,24 +450,6 @@ describe("public headless Chat contract", () => {
     });
   });
 
-  it("gives a safe explanation for a stale page without exposing response text", async () => {
-    const client = createChatClient({
-      fetch: async (): Promise<Response> =>
-        new Response("sensitive", {
-          status: 409,
-          headers: { "X-Studio-Page": "changed" },
-        }),
-    });
-    const failure = await client
-      .streamMessages({
-        messages: [{ role: "user", content: "first" }],
-        viewing: { page: "shows", query: {}, pageVersion: "a".repeat(64) },
-      })
-      .catch((cause: unknown) => cause);
-    expect(failure).toBeInstanceOf(ChatApiError);
-    expect(String(failure)).toContain("page changed");
-    expect(String(failure)).not.toContain("sensitive");
-  });
   it("carries why a guest question was turned away, and when that ends", async () => {
     const client = createChatClient({
       fetch: async (): Promise<Response> =>

@@ -1,4 +1,4 @@
-import type { OperatorCaller } from "@brains/sdk/services";
+import { SdkError, type OperatorCaller } from "@brains/sdk/services";
 import type { z } from "@brains/utils/zod";
 import type { AgendaContext } from "./agenda-context";
 import {
@@ -113,11 +113,15 @@ function agendaOf(
   ): Promise<z.input<typeof readOutput>> => {
     const { present, ...asked } = input;
     const listOnly = Boolean(input.q ?? input.status ?? input.sort);
-    const view = input.view ?? (listOnly ? "list" : "agenda");
-    if ((listOnly && view !== "list") || (present && input.opportunity))
-      throw new Error(
-        "Choose List for search, status or due order. Open a record separately.",
-      );
+    // Only the list searches, so words, a status or an order mean the list. The
+    // board is asked for by name, so there it says that they do not go together.
+    const view =
+      listOnly && input.view !== "board" ? "list" : (input.view ?? "agenda");
+    if ((listOnly && view === "board") || (present && input.opportunity))
+      throw new SdkError("invalid_input", {
+        publicMessage:
+          "The board takes no q, status or sort: leave them out, or read the list. A record is not opened with present.",
+      });
     const data = await load(caller, { ...asked, view, offset: 0 });
     const { shown } = data;
     return {

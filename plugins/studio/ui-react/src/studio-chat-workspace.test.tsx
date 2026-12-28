@@ -166,20 +166,98 @@ async function mountChat(
   await settle();
 }
 
-it("opens a plugin page in the original chat, keeps filters out of history, and hides a withdrawn read", async () => {
+const shows: { next: Record<string, string> } = { next: {} };
+/** A page of a plugin beside a private chat, as Chat hosts it. */
+function PageProbe(): ReactElement {
+  const id = "visiting:shows";
+  const [listed, setListed] = useState(false);
+  const [visit, setVisit] = useState<string | null>(null);
+  const page = useChatPage(
+    {
+      sessionId: "same",
+      studioBasePath: "/studio",
+      handoff: null,
+      types: [],
+      workspaces: [
+        {
+          id,
+          pluginId: "visiting",
+          label: "Shows",
+          rendererName: "DeclarativeOperatorWorkspace",
+          priority: 1,
+          permission: "trusted",
+          section: "library",
+          entityTypes: [],
+          asks: true,
+          urlQuery: true,
+          presentTool: "visiting_list",
+        },
+      ],
+      pageHost: {
+        visit,
+        perform: async () => undefined,
+        openWorkspaceEntity: () => {},
+        openWorkspaceLaunch: () => {},
+      },
+      navigate: (href) => {
+        navigations.push(href);
+        setVisit(new URL(href, "http://brain.test").searchParams.get("panel"));
+      },
+      selectWorkspace: () => {},
+    },
+    {
+      id: "same",
+      title: "Conversation",
+      lastActiveAt: "2026-07-10T12:04:00.000Z",
+    },
+    true,
+    listed,
+  );
+  return (
+    <div>
+      <button
+        onClick={() =>
+          page.onPageRead?.("same", [
+            {
+              toolName: "visiting_list",
+              args: { present: true },
+              data: {
+                pageView: { query: shows.next, total: 1 },
+              },
+            },
+          ])
+        }
+      >
+        Show
+      </button>
+      <button onClick={() => setListed(true)}>Conversations</button>
+      <button onClick={() => page.goBack()}>Go back</button>
+      <small>{page.viewing?.pageVersion}</small>
+      <div id="beside">{page.page}</div>
+      {!page.hidesList && <nav>The conversations</nav>}
+      {page.notice}
+      <output>
+        {page.blocked ? "Blocked" : page.viewing?.query["project"]}
+      </output>
+    </div>
+  );
+}
+
+it("opens a plugin page in the original chat, keeps it through a hiccup, keeps filters out of history, and hides a withdrawn read", async () => {
   document.body.setAttribute("data-studio-root", "");
   document.body.setAttribute("data-studio-principal-id", "reader");
   queryClient = createStudioQueryClient();
-  let denied = false;
+  let refused: number | undefined;
   let version = "a";
   const paths: string[] = [];
   const id = "visiting:shows";
+  shows.next = { project: "River Voices" };
   const api = new StudioApi({
     basePath: "/studio",
     fetch: async (input): Promise<Response> => {
       paths.push(String(input));
-      return denied
-        ? Response.json({ error: "Unavailable" }, { status: 404 })
+      return refused
+        ? Response.json({ error: "Unavailable" }, { status: refused })
         : Response.json({
             workspace: {
               id,
@@ -190,84 +268,11 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
           });
     },
   });
-  function Probe(): ReactElement {
-    const [visit, setVisit] = useState<string | null>(null);
-    const page = useChatPage(
-      {
-        sessionId: "same",
-        studioBasePath: "/studio",
-        handoff: null,
-        types: [],
-        workspaces: [
-          {
-            id,
-            pluginId: "visiting",
-            label: "Shows",
-            rendererName: "DeclarativeOperatorWorkspace",
-            priority: 1,
-            permission: "trusted",
-            section: "library",
-            entityTypes: [],
-            asks: true,
-            urlQuery: true,
-            presentTool: "visiting_list",
-          },
-        ],
-        pageHost: {
-          visit,
-          perform: async () => undefined,
-          openWorkspaceEntity: () => {},
-          openWorkspaceLaunch: () => {},
-        },
-        navigate: (href) => {
-          navigations.push(href);
-          setVisit(
-            new URL(href, "http://brain.test").searchParams.get("panel"),
-          );
-        },
-        selectWorkspace: () => {},
-      },
-      {
-        id: "same",
-        title: "Conversation",
-        lastActiveAt: "2026-07-10T12:04:00.000Z",
-      },
-      true,
-    );
-    return (
-      <div>
-        <button
-          onClick={() =>
-            page.onPageRead?.("same", [
-              {
-                toolName: "visiting_list",
-                args: { present: true },
-                data: {
-                  pageView: { query: { project: "River Voices" }, total: 1 },
-                },
-              },
-            ])
-          }
-        >
-          Show
-        </button>
-        <button id="previous" onClick={() => page.goBack()}>
-          Previous
-        </button>
-        <small>{page.viewing?.pageVersion}</small>
-        {page.page}
-        {page.notice}
-        <output>
-          {page.blocked ? "Blocked" : page.viewing?.query["project"]}
-        </output>
-      </div>
-    );
-  }
   await act(async () =>
     root.render(
       <QueryClientProvider client={queryClient}>
         <StudioApiProvider api={api}>
-          <Probe />
+          <PageProbe />
         </StudioApiProvider>
       </QueryClientProvider>,
     ),
@@ -280,32 +285,29 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
   expect(navigations[0]).toStartWith("/chat?session=same&panel=");
   expect(navigations[0]).not.toContain("River");
   expect(paths[0]).toContain("project=River+Voices");
-  expect(document.querySelector("small")?.textContent).toBe("a".repeat(64));
-  await act(async () => click(document.querySelector("button"), "show again"));
-  await untilShown(
-    () => document.body.textContent.includes("Only river shows"),
-    "second visit",
-  );
-  await act(async () => click(document.getElementById("previous"), "return"));
-  expect(navigations.at(-1)).toBe(navigations[0]);
-  await untilShown(
-    () => document.body.textContent.includes("Only river shows"),
-    "first visit",
-  );
   expect(document.querySelector("output")?.textContent).toBe("River Voices");
+  expect(document.querySelector("small")?.textContent).toBe("a".repeat(64));
+  // A page is live: what others or the brain change on it stops no question.
   version = "b";
   await act(async () => queryClient.getQueryCache().onFocus());
   await untilShown(
-    () => document.body.textContent.includes("Check the new order"),
-    "a changed page",
+    () => document.querySelector("small")?.textContent === "b".repeat(64),
+    "the changed page",
   );
-  expect(document.querySelector("output")?.textContent).toBe("Blocked");
-  const checked = Array.from(document.querySelectorAll("button")).find(
-    (button) => button.textContent === "Use updated page",
-  );
-  await act(async () => click(checked ?? null, "accept changed page"));
   expect(document.querySelector("output")?.textContent).toBe("River Voices");
-  denied = true;
+  // One read that fails takes nothing off the page: words may be typed there.
+  refused = 503;
+  const shown = document.querySelector("section");
+  expect(shown).not.toBeNull();
+  await act(async () => queryClient.getQueryCache().onFocus());
+  await untilShown(
+    () =>
+      document.body.textContent.includes("Showing previously loaded content"),
+    "the failed refresh",
+  );
+  expect(document.querySelector("section")).toBe(shown);
+  expect(document.querySelector("output")?.textContent).toBe("River Voices");
+  refused = 404;
   await act(async () => queryClient.getQueryCache().onFocus());
   await untilShown(
     () => document.body.textContent.includes("Page unavailable"),
@@ -313,6 +315,79 @@ it("opens a plugin page in the original chat, keeps filters out of history, and 
   );
   expect(document.body.textContent).not.toContain("Only river shows");
   expect(document.querySelector("output")?.textContent).toBe("Blocked");
+});
+
+it("never moves the page over words being written on it, and lists the conversations on a phone", async () => {
+  document.body.setAttribute("data-studio-root", "");
+  document.body.setAttribute("data-studio-principal-id", "reader");
+  queryClient = createStudioQueryClient();
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (): Promise<Response> =>
+      Response.json({
+        workspace: {
+          id: "visiting:shows",
+          rendererName: "DeclarativeOperatorWorkspace",
+          data: { view: { title: "Shows here", blocks: [] } },
+        },
+      }),
+  });
+  const press = (name: string): Promise<void> =>
+    act(async () =>
+      click(
+        [...document.querySelectorAll("button")].find(
+          (item) => item.textContent === name,
+        ),
+        name,
+      ),
+    );
+  const mounted = act(async () =>
+    root.render(
+      <QueryClientProvider client={queryClient}>
+        <StudioApiProvider api={api}>
+          <PageProbe />
+        </StudioApiProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  await mounted;
+  shows.next = { project: "River Voices" };
+  await press("Show");
+  await untilShown(
+    () => document.body.textContent.includes("Shows here"),
+    "the page",
+  );
+  // An open record is no filter, and every filter may go.
+  const words = document.createElement("textarea");
+  document.querySelector("#beside [role=region]")?.append(words);
+  shows.next = { view: "board" };
+  await press("Show");
+  expect(navigations).toHaveLength(1);
+  await press("Open Shows view");
+  expect(navigations).toHaveLength(1);
+  expect(document.body.textContent).toContain("Save or close your text");
+  words.remove();
+  await press("Open Shows view");
+  expect(navigations).toHaveLength(2);
+  await untilShown(
+    () => document.querySelector("section") !== null,
+    "the board",
+  );
+  expect(document.querySelector("nav")).toBeNull();
+  await press("Go back");
+  expect(navigations.at(-1)).toBe(navigations[0]);
+  await untilShown(
+    () => document.querySelector("section") !== null,
+    "the view before it",
+  );
+
+  await act(async () =>
+    windowInstance.happyDOM.setWindowSize({ width: 390, height: 844 }),
+  );
+  await press("Conversations");
+  expect(document.querySelector("nav")?.textContent).toBe("The conversations");
+  // Listed over the page, not instead of it: what stands there is kept.
+  expect(document.querySelector("section")).not.toBeNull();
 });
 
 it("drops a private preview when the provider disappears while the tab is away", async () => {

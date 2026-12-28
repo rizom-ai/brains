@@ -32,7 +32,9 @@ Don't include superseded notes, decisions, insights or submitted applications. T
 
 ## Implementation
 
-The server issues single-use review tickets that expire after ten minutes. Retry is limited to the original user’s recent Studio note refinements with a verifiable stored request and readable, current sources. Other failures do not provide enough information for safe replay. The generation command asks for fresh approval and checks the failed entry again.
+**See where used** lists five readable entries at a time for each file. **Show more uses** resumes after the last entry by ID and type. The server rechecks the admin, access and both file versions on each page. Only readable entries determine whether another page is available. A continuation can be retried but cannot authorize a change.
+
+The server issues single-use action tickets that expire after ten minutes. Retry is limited to the original user’s recent Studio note refinements with a verifiable stored request and readable, current sources. Other failures do not provide enough information for safe replay. The generation command asks for fresh approval and checks the failed entry again.
 
 The entity transaction guards against new record references, edits and dependent records. Saved chats and queued jobs use separate stores: Cleanup checks both again before deletion, but a new chat attachment or job created between that check and the entity commit can still race it.
 

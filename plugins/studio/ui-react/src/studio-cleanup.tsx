@@ -4,6 +4,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
@@ -12,6 +13,7 @@ import {
   CLEANUP_PAGE_SIZE,
   type CleanupCopy,
   type CleanupPage,
+  type CleanupUses,
 } from "../../src/cleanup-contract";
 import { studioDocumentsPath, studioEntityPath } from "../../src/studio-paths";
 import { ApiError } from "./api";
@@ -57,10 +59,10 @@ function distinguishFiles(page: CleanupPage): CleanupPage {
       older: named(older),
       newer: named(newer),
     })),
-    protected: page.protected.map(({ file, newer, uses }) => ({
+    protected: page.protected.map(({ file, newer, ...rest }) => ({
+      ...rest,
       file: named(file),
       ...(newer && { newer: named(newer) }),
-      uses,
     })),
   };
 }
@@ -277,15 +279,157 @@ function Copies({
   );
 }
 
-function OtherTasks({
-  page,
-  basePath,
-  review,
-}: {
-  page: CleanupPage;
+interface UseActions {
   basePath: string;
   review: OpenReview;
-}): ReactElement {
+  append: (ticket: string, more: CleanupUses) => void;
+  refresh: () => void;
+}
+
+function FileUses({
+  group: { file, newer, uses, moreTicket },
+  basePath,
+  review,
+  append,
+  refresh,
+}: UseActions & { group: CleanupUses }): ReactElement {
+  const api = useStudioApi();
+  const [state, setState] = useState<"ready" | "loading" | "failed" | "stale">(
+    "ready",
+  );
+  const pending = useRef<AbortController | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const focusNext = useRef<number | null>(null);
+  useEffect(() => (): void => pending.current?.abort(), []);
+  useEffect(() => {
+    if (focusNext.current !== null) {
+      list.current?.querySelectorAll("a")[focusNext.current]?.focus();
+      focusNext.current = null;
+    }
+  }, [uses.length]);
+  async function load(trigger: HTMLButtonElement): Promise<void> {
+    if (!moreTicket || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setState("loading");
+    try {
+      const next = await api.moreCleanupUses(moreTicket, controller.signal);
+      if (controller.signal.aborted) return;
+      if (next.uses.length && document.activeElement === trigger)
+        focusNext.current = uses.length;
+      append(moreTicket, next);
+      setState("ready");
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setState(
+          error instanceof ApiError && error.status === 409
+            ? "stale"
+            : "failed",
+        );
+    } finally {
+      pending.current = null;
+    }
+  }
+  return (
+    <div className={css("", s.item)}>
+      <strong>{fileLabel(file)}</strong>
+      {uses.length ? (
+        <ul ref={list} className={css("", s.uses)}>
+          {uses.map((entry) => {
+            const ticket = entry.replaceTicket;
+            const draft =
+              entry.title === entry.id
+                ? entry.id
+                : `${entry.title} (${entry.id})`;
+            return (
+              <li
+                key={JSON.stringify([entry.entityType, entry.id])}
+                className={css("", s.partHead)}
+              >
+                <span>
+                  <a
+                    href={studioEntityPath(
+                      basePath,
+                      entry.entityType,
+                      entry.id,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {entry.title} ↗
+                  </a>{" "}
+                  ·{" "}
+                  {ticket
+                    ? "Social post draft"
+                    : entry.entityType.replaceAll("-", " ")}
+                </span>
+                {ticket && newer && (
+                  <Button
+                    variant="outline"
+                    aria-label={`Use newer copy for ${draft}, ${fileLabel(file)}`}
+                    onClick={(event) =>
+                      review(
+                        {
+                          kind: "replace",
+                          draft,
+                          copy: { ticket, older: file, newer },
+                        },
+                        event.currentTarget,
+                      )
+                    }
+                  >
+                    Use newer copy…
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className={detail}>
+          A reference was found, but its details aren’t available here.
+        </p>
+      )}
+      {moreTicket && (
+        <div className={css("", s.moreUses)}>
+          <Button
+            variant="outline"
+            aria-label={
+              state === "stale"
+                ? "Refresh cleanup"
+                : `Show more uses of ${fileLabel(file)}`
+            }
+            aria-disabled={state === "loading"}
+            aria-busy={state === "loading"}
+            onClick={
+              state === "stale"
+                ? refresh
+                : (event): void => void load(event.currentTarget)
+            }
+          >
+            {state === "stale"
+              ? "Refresh cleanup"
+              : state === "loading"
+                ? "Loading uses…"
+                : "Show more uses"}
+          </Button>
+          {state === "failed" && (
+            <span role="alert">Couldn’t check more uses. Try again.</span>
+          )}
+          {state === "stale" && (
+            <span role="alert">This review is out of date.</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OtherTasks({
+  page,
+  review,
+  ...actions
+}: UseActions & { page: CleanupPage }): ReactElement {
   const [attempts, showAttempts] = useState(false);
   const [protectedFiles, showProtected] = useState(false);
   return (
@@ -384,68 +528,13 @@ function OtherTasks({
             </Button>
           </div>
           {protectedFiles &&
-            page.protected.map(({ file, newer, uses }) => (
-              <div key={file.id} className={css("", s.item)}>
-                <strong>{fileLabel(file)}</strong>
-                {uses.length ? (
-                  <ul className={css("", s.uses)}>
-                    {uses.map((entry) => {
-                      const ticket = entry.replaceTicket;
-                      const draft =
-                        entry.title === entry.id
-                          ? entry.id
-                          : `${entry.title} (${entry.id})`;
-                      return (
-                        <li
-                          key={JSON.stringify([entry.entityType, entry.id])}
-                          className={css("", s.partHead)}
-                        >
-                          <span>
-                            <a
-                              href={studioEntityPath(
-                                basePath,
-                                entry.entityType,
-                                entry.id,
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              {entry.title} ↗
-                            </a>{" "}
-                            ·{" "}
-                            {ticket
-                              ? "Social post draft"
-                              : entry.entityType.replaceAll("-", " ")}
-                          </span>
-                          {ticket && newer && (
-                            <Button
-                              variant="outline"
-                              aria-label={`Use newer copy for ${draft}, ${fileLabel(file)}`}
-                              onClick={(event) =>
-                                review(
-                                  {
-                                    kind: "replace",
-                                    draft,
-                                    copy: { ticket, older: file, newer },
-                                  },
-                                  event.currentTarget,
-                                )
-                              }
-                            >
-                              Use newer copy…
-                            </Button>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className={detail}>
-                    A reference was found, but its details aren’t available
-                    here.
-                  </p>
-                )}
-              </div>
+            page.protected.map((group) => (
+              <FileUses
+                key={group.file.id}
+                group={group}
+                review={review}
+                {...actions}
+              />
             ))}
         </section>
       )}
@@ -461,7 +550,27 @@ export default function StudioCleanup({
   const api = useStudioApi();
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
-  const [page, setPage] = useState<CleanupPage>();
+  const [data, setPage] = useState<CleanupPage>();
+  // The first editable draft (and its comparison file) may appear on a later page.
+  const page = useMemo(() => data && distinguishFiles(data), [data]);
+  function append(ticket: string, next: CleanupUses): void {
+    setPage(
+      (current) =>
+        current && {
+          ...current,
+          protected: current.protected.map((group) =>
+            group.moreTicket === ticket && group.file.id === next.file.id
+              ? {
+                  ...group,
+                  newer: group.newer ?? next.newer,
+                  uses: [...group.uses, ...next.uses],
+                  moreTicket: next.moreTicket,
+                }
+              : group,
+          ),
+        },
+    );
+  }
   const [review, setReview] = useState<Review>();
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const openReview: OpenReview = (value, trigger) => {
@@ -479,7 +588,7 @@ export default function StudioCleanup({
     setPage(undefined);
     void api.cleanupPage(offset, controller.signal).then(
       (value) => {
-        if (!controller.signal.aborted) setPage(distinguishFiles(value));
+        if (!controller.signal.aborted) setPage(value);
       },
       () => {
         if (!controller.signal.aborted) setError(true);
@@ -643,14 +752,22 @@ export default function StudioCleanup({
                 <h2 className={css("", s.title)}>
                   {offset || page.more
                     ? "No items to remove on this page"
-                    : page.protected.some((item) => item.newer)
+                    : page.protected.some(
+                          (item) => item.newer ?? item.moreTicket,
+                        )
                       ? "No files to remove"
                       : "Nothing to clean up"}
                 </h2>
               </div>
             )
           )}
-          <OtherTasks page={page} basePath={basePath} review={openReview} />
+          <OtherTasks
+            page={page}
+            basePath={basePath}
+            review={openReview}
+            append={append}
+            refresh={() => reload(offset)}
+          />
           {(offset > 0 || page.more) && (
             <nav aria-label="Cleanup pages" className={css("", s.bar)}>
               <Button
