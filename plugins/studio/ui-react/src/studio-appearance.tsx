@@ -51,7 +51,8 @@ function PublicImages({
   const [offset, setOffset] = useState(0);
   const { data, isError } = useQuery({
     queryKey: ["studio", "image-library", "public", offset, limit],
-    queryFn: () => api.fetchImageLibrary({ offset, limit, publicOnly: true }),
+    queryFn: () =>
+      api.media.fetchImageLibrary({ offset, limit, publicOnly: true }),
   });
   if (isError) return <p role="alert">Could not load public images.</p>;
   if (!data) return <p role="status">Loading public images…</p>;

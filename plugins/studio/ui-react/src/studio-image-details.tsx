@@ -68,7 +68,7 @@ export function StudioImageDetails(props: {
       // Changed since it was shown: show the latest, so a second delete is
       // of the version the person now sees.
       if (error instanceof ApiError && error.status === 409)
-        await api.fetchImageDetails(details.id).then(
+        await api.media.fetchImageDetails(details.id).then(
           (latest) => {
             setDetails(latest);
             setTitle(latest.title);
@@ -89,7 +89,7 @@ export function StudioImageDetails(props: {
     setStatus(undefined);
     setReview(undefined);
     setShared(undefined);
-    void api.fetchImageDetails(props.imageId).then(
+    void api.media.fetchImageDetails(props.imageId).then(
       (loaded) => {
         if (!current) return;
         setDetails(loaded);
@@ -113,14 +113,14 @@ export function StudioImageDetails(props: {
     setReview(undefined);
     const audience = acknowledgement ?? details.audience;
     try {
-      await api.saveImageDetails({
+      await api.media.saveImageDetails({
         id: details.id,
         title,
         alt,
         baseContentHash: details.contentHash,
         ...(audience && { audience }),
       });
-      const reloaded = await api.fetchImageDetails(details.id);
+      const reloaded = await api.media.fetchImageDetails(details.id);
       setDetails(reloaded);
       setShared(undefined);
       setStatus({ tone: "good", text: "Image details saved." });
@@ -150,7 +150,7 @@ export function StudioImageDetails(props: {
   // Who may read it changed, which is a newer version of it.
   const reload = (): void => {
     if (!details) return;
-    void api.fetchImageDetails(details.id).then(
+    void api.media.fetchImageDetails(details.id).then(
       (latest) => {
         setDetails(latest);
         setShared(undefined);

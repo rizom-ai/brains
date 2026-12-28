@@ -69,7 +69,7 @@ export function BackgroundBrief({
       if (!owner || !schedule || owner !== studioPrincipalId())
         throw new Error("Account changed");
       return (
-        (await api.roomPlan(owner, { kind: "report", id: schedule.id }))
+        (await api.rooms.roomPlan(owner, { kind: "report", id: schedule.id }))
           .report ?? null
       );
     },

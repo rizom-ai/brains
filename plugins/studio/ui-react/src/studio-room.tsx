@@ -49,7 +49,7 @@ export function StudioRoom(props: {
   const readers = useQuery({
     queryKey: ["studio", "room-readers", about?.entityType, about?.entityId],
     queryFn: () =>
-      about ? api.roomReaders(about) : { people: [], brainReads: true },
+      about ? api.rooms.roomReaders(about) : { people: [], brainReads: true },
     enabled: isPeopleOpen && about !== undefined,
   });
   const togglePeople = (): void =>
@@ -155,7 +155,7 @@ export function StudioRoom(props: {
             onChanged={props.onChanged}
             allowed={about ? (readers.data?.people ?? []) : props.team}
             onAdd={async (added) => {
-              const { unreached } = await api.addToRoom({
+              const { unreached } = await api.rooms.addToRoom({
                 roomId: room.id,
                 ...added,
               });
@@ -163,11 +163,11 @@ export function StudioRoom(props: {
               return unreached;
             }}
             onWithdraw={async (teamId) => {
-              await api.withdrawInvitation({ roomId: room.id, teamId });
+              await api.rooms.withdrawInvitation({ roomId: room.id, teamId });
               await props.onChanged();
             }}
             onLeave={async (withTeam) => {
-              await api.leaveRoom({
+              await api.rooms.leaveRoom({
                 roomId: room.id,
                 ...(withTeam && { withTeam }),
               });

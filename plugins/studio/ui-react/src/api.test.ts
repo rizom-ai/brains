@@ -6,8 +6,8 @@ import {
   StudioApi,
   audienceAcknowledgement,
   audienceField,
-  studioApiPath,
 } from "./api";
+import { studioApiPath } from "./api-request";
 import { z } from "@brains/utils/zod";
 
 describe("grouping usage transport", () => {
@@ -174,14 +174,14 @@ describe("JSON writes", () => {
     const writes: Array<() => Promise<unknown>> = [
       (): Promise<unknown> => api.runWorkspaceAction("w", { kind: "x" }),
       (): Promise<unknown> =>
-        api.saveImageDetails({
+        api.media.saveImageDetails({
           id: "a",
           title: "t",
           alt: "",
           baseContentHash: hash,
         }),
       (): Promise<unknown> =>
-        api.saveDocumentDetails({
+        api.media.saveDocumentDetails({
           id: "a",
           title: "t",
           description: "",
@@ -189,14 +189,18 @@ describe("JSON writes", () => {
         }),
       (): Promise<unknown> => api.resolveConflict("c", "apply"),
       (): Promise<unknown> =>
-        api.manageRecordSharing({
+        api.sharing.manageRecordSharing({
           ...entry,
           contentHash: hash,
           action: "prepare",
         }),
-      (): Promise<unknown> => api.sharedChat({ action: "history" }, signal),
       (): Promise<unknown> =>
-        api.searchSharedRecords({ query: "q", mode: "keyword" }, signal),
+        api.sharing.sharedChat({ action: "history" }, signal),
+      (): Promise<unknown> =>
+        api.sharing.searchSharedRecords(
+          { query: "q", mode: "keyword" },
+          signal,
+        ),
       (): Promise<unknown> => api.updateEntity({ ...entry, frontmatter: {} }),
       (): Promise<unknown> =>
         api.saveTranslation({ ...entry, language: "nl", texts: {} }),
@@ -287,10 +291,10 @@ describe("JSON writes", () => {
     }).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
     const handBuilt = sources.filter(
       (file) =>
-        file !== "api.ts" &&
+        file !== "api-request.ts" &&
         /Content-Type/i.test(readFileSync(join(import.meta.dir, file), "utf8")),
     );
-    expect(sources).toContain("api.ts");
+    expect(sources).toContain("api-request.ts");
     expect(handBuilt).toEqual([]);
   });
 });
