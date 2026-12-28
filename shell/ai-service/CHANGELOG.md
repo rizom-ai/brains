@@ -1,5 +1,25 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1271
+
+### Patch Changes
+
+- [#2064](https://github.com/rizom-ai/brains/pull/2064) [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When you name a weekday, the brain now uses the right date. In the last week of December it often took "Thursday" for January 1, a Friday, and could save that as a task's deadline.
+
+  When you approve a new deadline for a task, the weekday is shown with the date, so a wrong day is easy to spot.
+
+- Updated dependencies [[`5fab596`](https://github.com/rizom-ai/brains/commit/5fab596504979290360ac4f17f8cc21118beea8a), [`38fb9c8`](https://github.com/rizom-ai/brains/commit/38fb9c871d0f5462c6da10dfaee828c4bce47cb3)]:
+  - @brains/contracts@0.2.0-alpha.1271
+  - @brains/utils@0.2.0-alpha.1271
+  - @brains/document@0.2.0-alpha.1271
+  - @brains/operation-context@0.2.0-alpha.1271
+  - @brains/conversation-service@0.2.0-alpha.1271
+  - @brains/entity-service@0.2.0-alpha.1271
+  - @brains/identity-service@0.2.0-alpha.1271
+  - @brains/mcp-service@0.2.0-alpha.1271
+  - @brains/messaging-service@0.2.0-alpha.1271
+  - @brains/templates@0.2.0-alpha.1271
+
 ## 0.2.0-alpha.1270
 
 ### Patch Changes
