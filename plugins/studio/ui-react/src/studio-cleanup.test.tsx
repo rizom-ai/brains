@@ -197,6 +197,67 @@ it("distinguishes rapid renders through comparison, review and mixed results", a
   ]);
 });
 
+it("compares both attachments and updates only the selected draft after confirmation", async () => {
+  const ticket = crypto.randomUUID();
+  const file = {
+    id: "v1",
+    title: "Report",
+    format: "PDF",
+    created: "2026-01-01T10:00:00Z",
+  };
+  const newer = { ...file, id: "v2", created: "2026-01-01T10:00:01Z" };
+  const sent: unknown[] = [];
+  await render(async (_, init) => {
+    if (init?.method === "POST") {
+      sent.push(JSON.parse(String(init.body)));
+      return Response.json({ status: "updated" });
+    }
+    return Response.json({
+      copies: [],
+      attempts: [],
+      more: false,
+      protected: [
+        {
+          file,
+          newer,
+          uses: [
+            { entityType: "social-post", id: "live", title: "Published" },
+            {
+              entityType: "social-post",
+              id: "launch",
+              title: "Launch",
+              replaceTicket: ticket,
+            },
+          ],
+        },
+      ],
+    });
+  });
+  await click(button("See where used"));
+  expect(
+    container.querySelectorAll('[aria-label^="Use newer copy"]').length,
+  ).toBe(1);
+  const trigger = button("Use newer copy");
+  await click(trigger);
+  const dialog = document.querySelector('[role="alertdialog"]');
+  expect(dialog?.textContent).toContain("Launch (launch)");
+  expect(dialog?.textContent).toContain("Both files stay");
+  expect(
+    [...document.querySelectorAll('[role="alertdialog"] a')].map((a) =>
+      a.getAttribute("href"),
+    ),
+  ).toEqual(["/studio/documents?id=v1", "/studio/documents?id=v2"]);
+  await click(button("Cancel"));
+  await expectFocusAfterClose(trigger);
+  expect(sent).toEqual([]);
+  await click(trigger);
+  await click(button("Update draft"));
+  expect(sent).toEqual([
+    { action: "replace-attachment", ticket, confirmed: true },
+  ]);
+  expect(container.textContent).toContain("Updated Launch (launch)");
+});
+
 it("keeps retry and removal exclusive and ignores a cancelled preview that arrives late", async () => {
   const ticket = crypto.randomUUID();
   const pending = Promise.withResolvers<Response>();

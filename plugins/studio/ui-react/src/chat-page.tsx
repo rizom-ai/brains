@@ -22,6 +22,8 @@ import { useStudioApi } from "./studio-api-context";
 import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
 import { declarativeStudioPageHead } from "./studio-page-head";
 import { StudioWorkspacePane } from "./studio-workspace-pane";
+import { ApiError } from "./api";
+import { isWithdrawn, readErrorMessage } from "./read-error";
 import { studioPrincipalId } from "./ui-utils";
 import { useTabletLayout } from "./use-phone-layout";
 import type { WorkspaceActions } from "./use-workspace-actions";
@@ -58,10 +60,13 @@ export function useChatPage(
   props: ChatPageProps,
   session: ChatSession | undefined,
   privateChat: boolean,
+  conversationsOpen: boolean,
 ): {
   page: ReactElement | null;
   notice: ReactElement | null;
   showPage: boolean;
+  /** The page takes the place of the conversations, unless a phone lists them. */
+  hidesList: boolean;
   hideThread: boolean;
   blocked: boolean;
   viewing: { page: string; query: Record<string, string> } | undefined;
@@ -73,6 +78,7 @@ export function useChatPage(
   const host = props.pageHost;
   const places = useRef(new Map<string, Place>());
   const [offer, setOffer] = useState<Place & { automatic: boolean }>();
+  const [held, setHeld] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const revision = useRef(0);
   const frame = useRef<HTMLDivElement>(null);
@@ -119,17 +125,17 @@ export function useChatPage(
         !principal ||
         principal !== studioPrincipalId()
       )
-        throw new Error("Page unavailable");
+        throw new ApiError(403, "Page unavailable");
       const result = await api.fetchWorkspace(provider.id, current.query, {
         signal,
         principal,
       });
       if (result.id !== provider.id || principal !== studioPrincipalId())
-        throw new Error("Page changed");
+        throw new ApiError(403, "Page changed");
       return result.data;
     },
   });
-  const data = read.isError ? undefined : read.data;
+  const data = isWithdrawn(read.error) ? undefined : read.data;
   const visible = !!current && !!provider;
   const blocked = !!visit && (!visible || !data);
   const here = useRef({ session: props.sessionId, visit, eligible, active });
@@ -182,19 +188,21 @@ export function useChatPage(
       principal !== studioPrincipalId() ||
       !here.current.eligible ||
       here.current.session !== id ||
-      here.current.visit !== visit ||
-      started !== revision.current ||
       (!here.current.active && props.sessionId !== null)
     )
       return;
     const target = chatPageTarget(props.workspaces, results, current);
     if (!target) return;
-    if (narrow || !active || editing())
+    // What the person did on the page meanwhile wins; the view is offered then.
+    const unmoved =
+      here.current.visit === visit && started === revision.current;
+    setHeld(false);
+    if (!unmoved || narrow || !active || editing())
       setOffer({
         target,
         principal,
         session: id,
-        automatic: !narrow && !active,
+        automatic: unmoved && !narrow && !active,
       });
     else move(target);
   };
@@ -216,18 +224,32 @@ export function useChatPage(
   }, [proposed, offer, narrow, visit]);
   const button =
     proposed && offer ? (
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => move(offer.target)}
-      >
-        Open {proposed.label}
-      </Button>
+      <>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            const writing = editing();
+            setHeld(writing);
+            if (!writing) move(offer.target);
+          }}
+        >
+          Open {proposed.label}
+          {visible ? " view" : ""}
+        </Button>
+        {held && (
+          <p role="status">Save or close your text on the page first.</p>
+        )}
+      </>
     ) : null;
+  const listed = narrow && conversationsOpen;
   const page =
     visible && host ? (
       <div
-        {...stylex.props(styles.page, narrow && showChat && styles.hidden)}
+        {...stylex.props(
+          styles.page,
+          narrow && (showChat || listed) && styles.hidden,
+        )}
         role="region"
         aria-label={provider.label}
         ref={frame}
@@ -256,7 +278,8 @@ export function useChatPage(
               key={provider.id}
               besideChat
               activeWorkspaceId={provider.id}
-              workspaceError={null}
+              workspaceError={read.error ? readErrorMessage(read.error) : null}
+              onRetryRead={() => void read.refetch()}
               declarativeWorkspaceData={data}
               workspaceQuery={current.query}
               model={{
@@ -300,7 +323,8 @@ export function useChatPage(
     page,
     notice,
     showPage: visible,
-    hideThread: visible && narrow && !showChat,
+    hidesList: visible && !listed,
+    hideThread: visible && narrow && (listed || !showChat),
     blocked,
     viewing: current ? { page: current.id, query: current.query } : undefined,
     onPageRead:

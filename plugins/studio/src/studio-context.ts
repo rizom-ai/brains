@@ -68,6 +68,10 @@ export interface PostOrigin {
 }
 type PostOrigins = Pick<IRuntimeStateStore<PostOrigin>, "get" | "set">;
 
+export type ArtifactReview = NonNullable<
+  Awaited<ReturnType<ServiceRuntime["reviewArtifact"]>>
+>;
+
 /**
  * What Studio's editor, workspaces and jump destinations read, write and
  * ask through, as its class did through its context, built from its
@@ -98,6 +102,7 @@ export interface StudioContext {
   readonly readiness: ServiceRuntime["readiness"];
   readonly capacity: ServiceRuntime["capacity"];
   readonly reviewArtifact: ServiceRuntime["reviewArtifact"];
+  readonly getEntityWriteSnapshot: ServiceRuntime["entityMutations"]["getEntityWriteSnapshot"];
   readonly recentRefinements: () => ReturnType<
     ServiceRuntime["jobs"]["getRecentJobs"]
   >;
@@ -170,6 +175,8 @@ export function studioContextOf(
     readiness: () => runtime.readiness(),
     capacity: () => runtime.capacity(),
     reviewArtifact: (request) => runtime.reviewArtifact(request),
+    getEntityWriteSnapshot: (request) =>
+      runtime.entityMutations.getEntityWriteSnapshot(request),
     recentRefinements: () =>
       runtime.jobs.getRecentJobs(["refined-note:generation"], 100),
     channelDescriptors: () => runtime.channelDescriptors(),

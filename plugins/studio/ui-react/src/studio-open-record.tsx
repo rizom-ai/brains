@@ -61,6 +61,8 @@ export function AskBesidePage(props: {
               if (narrow || separate) setLink({ from, target, separate });
               else props.show(target);
             },
+            offer: (target: Record<string, string>): void =>
+              setLink({ from, target, separate: props.editing() }),
             revision: props.revision,
           }
         : undefined,

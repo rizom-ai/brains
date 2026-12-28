@@ -7,6 +7,8 @@ export interface PagePresentation {
   revision: () => number;
   query: Readonly<Record<string, string>>;
   show: (query: Record<string, string>) => void;
+  /** The page changed while the brain read, so the view is a link, not a move. */
+  offer: (query: Record<string, string>) => void;
 }
 const receipt = z.object({
   pageView: z.strictObject({
@@ -15,9 +17,14 @@ const receipt = z.object({
   }),
 });
 
-/** A single live turn only. Neither history nor assistant text can navigate. */
+/**
+ * The view the brain read for the page: its whole selection, also where it
+ * leaves out or replaces a filter, since that is what the answer describes. A
+ * read it had to correct counts once, as corrected. A single live turn only:
+ * neither history nor assistant text can navigate.
+ */
 export function presentedQuery(
-  page: Pick<PagePresentation, "tool" | "query">,
+  page: Pick<PagePresentation, "tool">,
   results: readonly {
     toolName: string;
     args?: Record<string, unknown> | undefined;
@@ -25,11 +32,10 @@ export function presentedQuery(
     data?: unknown;
   }[],
 ): Record<string, string> | undefined {
-  const requested = results.filter(
-    (r) => r.toolName === page.tool && r.args?.["present"] === true,
-  );
-  const result = requested[0];
-  if (!result || requested.length !== 1 || results.some((r) => r.error)) return;
+  const result = results
+    .filter((r) => r.toolName === page.tool && r.args?.["present"] === true)
+    .at(-1);
+  if (!result || result.error) return;
   const query = receipt.safeParse(result.data).data?.pageView.query;
   if (
     !query ||
@@ -42,14 +48,6 @@ export function presentedQuery(
     )
   )
     return;
-  // A presentation may narrow the selection, not silently remove a filter.
-  for (const [key, value] of Object.entries(page.query)) {
-    if (
-      !["view", "sort", "offset", "limit"].includes(key) &&
-      query[key] !== value
-    )
-      return;
-  }
   return query;
 }
 
@@ -70,10 +68,7 @@ export function chatPageTarget(
   const candidates = pages.flatMap(({ id, asks, urlQuery, presentTool }) => {
     if (!asks || !urlQuery || !presentTool || (current && current.id !== id))
       return [];
-    const query = presentedQuery(
-      { tool: presentTool, query: current?.query ?? {} },
-      results,
-    );
+    const query = presentedQuery({ tool: presentTool }, results);
     return query ? [{ id, query }] : [];
   });
   return candidates.length === 1 ? candidates[0] : undefined;
