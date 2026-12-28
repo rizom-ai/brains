@@ -730,11 +730,33 @@ export class JobQueueRepository {
     return this.deleteInChunks(expired, total);
   }
 
+  /** Inspect payloads without loading the queue or exposing job details. */
+  public async activeJobMentions(id: string): Promise<boolean> {
+    const [match] = await this.db
+      .select({ id: jobQueue.id })
+      .from(jobQueue)
+      .where(
+        and(
+          this.activeStatus(),
+          or(
+            sql`instr(${jobQueue.data}, ${id}) > 0`,
+            sql`instr(${jobQueue.data}, ${encodeURIComponent(id)}) > 0`,
+          ),
+        ),
+      )
+      .limit(1);
+    return match !== undefined;
+  }
+
+  private activeStatus(): SQL {
+    return inArray(jobQueue.status, [
+      JOB_STATUS.PENDING,
+      JOB_STATUS.PROCESSING,
+    ]);
+  }
+
   public async getActiveJobs(types?: string[]): Promise<JobInfo[]> {
-    const activeStatusFilter = or(
-      eq(jobQueue.status, JOB_STATUS.PENDING),
-      eq(jobQueue.status, JOB_STATUS.PROCESSING),
-    );
+    const activeStatusFilter = this.activeStatus();
 
     const whereClause =
       types && types.length > 0

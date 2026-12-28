@@ -11,6 +11,7 @@ import {
   applySqlitePragmas,
   createSqliteClient,
   createSqliteDatabase,
+  reserveSqliteCondition,
   resolveAuthToken,
   type SqliteConnection,
 } from "../src/sqlite";
@@ -138,6 +139,56 @@ describe("createSqliteClient", () => {
       }
       expect(await committedIds(connection.url)).toEqual([1, 2, 3]);
     });
+  });
+});
+
+describe("reserveSqliteCondition", () => {
+  it("excludes another writer during and after the check, until release", async () => {
+    await withConnections(
+      async ({ client, url }, contender) => {
+        const insert = (): Promise<libsql.ResultSet> =>
+          contender.client.execute("INSERT INTO probe VALUES (1)");
+        const release = await reserveSqliteCondition(client, url, async () => {
+          await expect(insert()).rejects.toMatchObject({ code: "SQLITE_BUSY" });
+          return true;
+        });
+        if (!release) throw new Error("Expected a reservation");
+        try {
+          await expect(insert()).rejects.toMatchObject({ code: "SQLITE_BUSY" });
+        } finally {
+          release();
+        }
+        await insert();
+        expect(await committedIds(url)).toEqual([1]);
+      },
+      { contentionRetryBudgetMs: 0 },
+    );
+  });
+
+  it("unlocks on rejection or error and declines a remote or private store", async () => {
+    await withConnections(
+      async ({ client, url }, contender) => {
+        expect(
+          await reserveSqliteCondition(client, url, async () => false),
+        ).toBeNull();
+        await expect(
+          reserveSqliteCondition(client, url, async () => {
+            throw new Error("unverified");
+          }),
+        ).rejects.toThrow("unverified");
+        for (const unsupported of [
+          "file::memory:",
+          "libsql://example.invalid",
+        ]) {
+          expect(
+            await reserveSqliteCondition(client, unsupported, async () => true),
+          ).toBeNull();
+        }
+        await contender.client.execute("INSERT INTO probe VALUES (2)");
+        expect(await committedIds(url)).toEqual([2]);
+      },
+      { contentionRetryBudgetMs: 0 },
+    );
   });
 });
 
