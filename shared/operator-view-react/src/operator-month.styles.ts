@@ -46,6 +46,10 @@ export const monthStyles: Record<
   grid: {
     display: "grid",
     gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+    // Seven 44px targets plus eight hairlines. Borrow only as much of the
+    // host's gutter as needed, never widening the agenda or other panels.
+    marginInline:
+      "clamp(var(--operator-month-bleed, 0px), (100% - 316px) / 2, 0px)",
     gap: 1,
     overflow: "hidden",
     borderRadius: 8,

@@ -130,6 +130,7 @@ export async function imageJobs(
     entityRegistry: registry,
     logger,
     jobQueueService: createMockShell().getJobQueueService(),
+    reserveChatArtifact: async () => (): void => {},
     embeddingsEnabled: false,
     embeddingService: {
       identity: { model: "test:none", dimensions: 1536, promptRevision: 0 },

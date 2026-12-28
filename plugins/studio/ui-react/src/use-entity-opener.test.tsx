@@ -71,6 +71,7 @@ function entity(id: string): EntityDetail {
 interface Transport {
   api: StudioApi;
   entityFetches: string[];
+  schemaFetches: string[];
   /** Hold an entity response until released. */
   hold: (id: string) => Deferred;
 }
@@ -214,12 +215,14 @@ it("starts a new entry from the starter its route names, filed under the starter
 
 function createTransport(schemaGate?: Deferred): Transport {
   const entityFetches: string[] = [];
+  const schemaFetches: string[] = [];
   const holds = new Map<string, Deferred>();
   const api = new StudioApi({
     basePath: "/studio",
     fetch: watch(async (input): Promise<Response> => {
       const url = new URL(String(input), "http://brain.test");
       if (url.pathname.endsWith("/schema")) {
+        schemaFetches.push(url.searchParams.get("id") ?? "type");
         if (schemaGate) await held(schemaGate.promise);
         return Response.json({
           entityType: "note",
@@ -242,6 +245,7 @@ function createTransport(schemaGate?: Deferred): Transport {
   return {
     api,
     entityFetches,
+    schemaFetches,
     hold: (id): Deferred => {
       const gate = deferred();
       holds.set(id, gate);
@@ -346,6 +350,37 @@ describe("useEntityOpener", () => {
     expect(transport.entityFetches).toEqual(["n1"]);
     expect(openedIds(harness.dispatches)).toEqual(["n1"]);
     expect(harness.opener().loadError).toBeNull();
+  });
+
+  it("reuses only a signed-in reader's common note layout, not entries, creation defaults or individual fields", async () => {
+    const shell = document.createElement("div");
+    shell.dataset["studioRoot"] = "";
+    shell.dataset["studioPrincipalId"] = "first";
+    document.body.append(shell);
+    const transport = createTransport();
+    const harness = createHarness(transport, "/studio/entities/note/n1");
+    const open = (fieldsPerEntry = false): Promise<void> =>
+      harness.render({
+        routeTarget: { kind: "entity", entityType: "note", id: "n1" },
+        activeType: { ...noteType, fieldsPerEntry },
+      });
+    await open();
+    await harness.render();
+    await open();
+    expect(transport.schemaFetches).toEqual(["type"]);
+    expect(transport.entityFetches).toEqual(["n1", "n1"]);
+    shell.dataset["studioPrincipalId"] = "second";
+    await open();
+    await harness.render({ createMode: true });
+    await open(true);
+    await open(true);
+    expect(transport.schemaFetches).toEqual([
+      "type",
+      "type",
+      "type",
+      "n1",
+      "n1",
+    ]);
   });
 
   it("reads an entry alongside its schema but waits for both to open", async () => {

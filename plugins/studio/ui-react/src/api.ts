@@ -11,6 +11,7 @@ import {
 import type { StudioMember } from "../../src/editor-contracts";
 import {
   studioPaletteSchema,
+  type RecentLocations,
   type StudioPalette,
 } from "../../src/palette-contract";
 import type {
@@ -507,10 +508,12 @@ export class StudioApi {
   async fetchSchema(
     entityType: string,
     entryId?: string | null,
+    principal?: string,
   ): Promise<TypeSchema> {
     const entry = entryId ? `&id=${encodeURIComponent(entryId)}` : "";
     return this.requestJson<TypeSchema>(
       this.path(`schema?type=${encodeURIComponent(entityType)}${entry}`),
+      principal ? { headers: { "X-Studio-Principal": principal } } : undefined,
     );
   }
 
@@ -705,11 +708,16 @@ export class StudioApi {
     return this.path(`document?id=${encodeURIComponent(id)}&download=1`);
   }
 
-  async fetchEntity(entityType: string, id: string): Promise<EntityDetail> {
+  async fetchEntity(
+    entityType: string,
+    id: string,
+    principal?: string,
+  ): Promise<EntityDetail> {
     const { entity } = await this.requestJson<{ entity: EntityDetail }>(
       this.path(
         `entities?type=${encodeURIComponent(entityType)}&id=${encodeURIComponent(id)}`,
       ),
+      principal ? { headers: { "X-Studio-Principal": principal } } : undefined,
     );
     return entity;
   }
@@ -985,6 +993,18 @@ export class StudioApi {
       this.path("members"),
     );
     return members;
+  }
+
+  async fetchRecentEntries(
+    principal: string,
+    recent: RecentLocations,
+  ): Promise<StudioPalette> {
+    return studioPaletteSchema.parse(
+      await this.sendJson<unknown>(this.path("related-entries"), {
+        principal,
+        recent,
+      }),
+    );
   }
 
   /** A separate lookup, not a new chat message or a search in the URL. */

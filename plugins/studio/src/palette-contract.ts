@@ -1,5 +1,16 @@
 import { z } from "@brains/utils/zod";
 
+/** Recent locations are hints only, never titles, links or proof of access. */
+export type RecentLocations = { entityType: string; id: string }[];
+export const recentLocations: z.ZodType<RecentLocations> = z
+  .array(
+    z.strictObject({
+      entityType: z.string().min(1).max(100),
+      id: z.string().min(1).max(400),
+    }),
+  )
+  .max(5);
+
 /** One door in the ⌘K palette: a page or an entry the caller may open. */
 export interface StudioPaletteItem {
   id: string;

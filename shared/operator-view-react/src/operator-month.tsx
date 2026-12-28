@@ -5,7 +5,15 @@ import type {
   RuntimeOperatorLaunchIntent,
   RuntimeStudioOperatorPanelBlock,
 } from "@brains/sdk/internal/service-runtime";
-import { useState, type MouseEvent, type ReactElement } from "react";
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactElement,
+} from "react";
+import { OperatorRendererHostContext } from "./operator-view-host";
 import { monthStyles as s } from "./operator-month.styles";
 import { highlightRow } from "./operator-timeline";
 import { OperatorLink } from "./operator-view-links";
@@ -186,9 +194,20 @@ export function MonthBlock(
 ): ReactElement {
   const { block } = props;
   const [active, setActive] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  const place = useContext(OperatorRendererHostContext).components.monthPlace?.(
+    block.month,
+  );
+  const root = useRef<HTMLElement>(null);
+  const [initial] = useState(() => place?.saved);
+  const [picked, setPicked] = useState(initial?.day);
   /** The full day shown whole in the grid, when one was asked for. */
-  const [unfolded, setUnfolded] = useState<string | null>(null);
+  const [unfolded, setUnfolded] = useState<string | null>(() => {
+    if (!initial?.event) return null;
+    const events = block.items.filter((item) => item.day === initial.day);
+    return events.slice(SHOWN).some((item) => item.id === initial.event)
+      ? initial.day
+      : null;
+  });
   const days = daysOf(block.month);
   const shown = new Set(days);
   const byDay = block.items
@@ -205,7 +224,7 @@ export function MonthBlock(
   // Until a day is picked: the one the view chose, today when the grid shows
   // it, else the month's first day with something planned, else its first day.
   const chosenDay =
-    picked ??
+    (picked && shown.has(picked) ? picked : undefined) ??
     (block.chosen !== undefined && shown.has(block.chosen)
       ? block.chosen
       : undefined) ??
@@ -216,8 +235,50 @@ export function MonthBlock(
   const chosenEvents = byDay.get(chosenDay) ?? [];
   const chosenName = dayName.format(at(chosenDay));
 
+  useLayoutEffect(() => {
+    if (
+      !initial?.event ||
+      !root.current ||
+      document.activeElement !== document.body
+    )
+      return;
+    // Only the visible copy (grid or agenda), and only the same event.
+    for (const row of root.current.querySelectorAll<HTMLElement>(
+      "[data-month-event]",
+    )) {
+      if (
+        row.dataset["monthEvent"] !== initial.event ||
+        !row.getClientRects().length
+      )
+        continue;
+      const day =
+        row.closest<HTMLElement>("[data-month-day]")?.dataset["monthDay"] ??
+        initial.day;
+      if (day === initial.day)
+        row.querySelector<HTMLElement>("a,button")?.focus();
+    }
+  }, [initial]);
+
   return (
-    <section aria-label={block.label} {...stylex.props(s.root)}>
+    <section
+      ref={root}
+      aria-label={block.label}
+      {...stylex.props(s.root)}
+      onClickCapture={(e) => {
+        if (
+          !place ||
+          !(e.target instanceof Element) ||
+          !e.target.closest("a,button")
+        )
+          return;
+        const row = e.target.closest<HTMLElement>("[data-month-event]");
+        const event = row?.dataset["monthEvent"];
+        const day =
+          row?.closest<HTMLElement>("[data-month-day]")?.dataset["monthDay"] ??
+          chosenDay;
+        if (event) place.save({ day, event });
+      }}
+    >
       <div {...stylex.props(s.grid)}>
         {WEEKDAYS.map((weekday) => (
           <div
@@ -307,7 +368,10 @@ export function MonthBlock(
                 data-month-pick=""
                 aria-label={`${name}, ${holds(events)}`}
                 aria-pressed={day === chosenDay}
-                onClick={() => setPicked(day)}
+                onClick={() => {
+                  setPicked(day);
+                  place?.save({ day });
+                }}
                 {...stylex.props(s.pick)}
               />
             </div>

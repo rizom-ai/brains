@@ -21,7 +21,7 @@ import { usePhoneLayout } from "./use-phone-layout";
 import { ForYou } from "./for-you";
 import { studioPrincipalId } from "./ui-utils";
 import { phoneInbox } from "./studio-inbox";
-import { boardColumn } from "./tab-places";
+import { boardColumn, calendarPlace } from "./tab-places";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
@@ -346,6 +346,14 @@ export function StudioWorkspacePane(
         )}
         <StudioPageHead
           model={declarativeHead}
+          barTitle={
+            calendar
+              ? declarativeHead.title.replace(
+                  /^([A-Za-z]{3})[a-z]+ (\d{4})$/,
+                  "$1 $2",
+                )
+              : undefined
+          }
           barMode={declarativeHead.primaryAction ? "labelled" : undefined}
           {...(detail
             ? {
@@ -452,6 +460,7 @@ export function StudioWorkspacePane(
           components={{
             ...STUDIO_OPERATOR_COMPONENTS,
             compactMatrix: compactBoard,
+            monthPlace: calendar ? calendarPlace : undefined,
             matrixColumn:
               activeWorkspaceId === "action-board:board"
                 ? boardColumn(activeWorkspaceId)

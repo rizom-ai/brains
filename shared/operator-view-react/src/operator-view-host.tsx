@@ -87,6 +87,13 @@ export interface OperatorViewComponents {
   readonly density: "compact" | "comfortable";
   /** A narrow matrix can show one cell at a time, with compact card actions. */
   readonly compactMatrix?: boolean;
+  /** Selection and return target for this visit to a month. */
+  readonly monthPlace?:
+    | ((month: string) => {
+        saved: { day: string; event?: string | undefined } | undefined;
+        save: (value: { day: string; event?: string }) => void;
+      })
+    | undefined;
   /** Optional host memory for the column of a single compact matrix. */
   readonly matrixColumn?:
     | {

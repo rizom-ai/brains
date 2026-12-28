@@ -4,7 +4,7 @@ import {
   guestConversationOwnershipSchema,
 } from "@brains/contracts/chat";
 import { consultationInterfaceType } from "@brains/contracts";
-import { applySqlitePragmas } from "@brains/db";
+import { applySqlitePragmas, reserveSqliteCondition } from "@brains/db";
 import { createConversationDatabase } from "./database";
 import type { ConversationDB } from "./database";
 import { coerceConversationMetadata } from "./metadata";
@@ -566,6 +566,15 @@ export class ConversationService implements IConversationService {
       )
       .limit(1);
     return mention !== undefined;
+  }
+
+  async reserveUnusedArtifact(id: string): Promise<(() => void) | null> {
+    if (!this.dbClient || !this.dbUrl) return null;
+    return reserveSqliteCondition(
+      this.dbClient,
+      this.dbUrl,
+      async () => !(await this.mentionsArtifact(id)),
+    );
   }
 
   async searchConversations(
