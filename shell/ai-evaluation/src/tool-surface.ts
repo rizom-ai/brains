@@ -193,7 +193,10 @@ function toEntry({ pluginId, tool }: RegisteredToolView): ToolSurfaceEntry {
     pluginId,
     descriptionBytes: byteLength(tool.description),
     schemaBytes: byteLength(
-      JSON.stringify(z.toJSONSchema(z.object(tool.inputSchema))),
+      // What a caller sends: a transform's result has no JSON schema.
+      JSON.stringify(
+        z.toJSONSchema(z.object(tool.inputSchema), { io: "input" }),
+      ),
     ),
   };
 }

@@ -31,6 +31,23 @@ const emptySurfaces: ToolSurfaceReportInput = {
 };
 
 describe("tool surface report", () => {
+  it("sizes a tool whose input is transformed, by what a caller sends", () => {
+    const trimmed: Tool = {
+      ...tool("transforming"),
+      inputSchema: { query: z.string().transform((query) => query.trim()) },
+    };
+    const report = createToolSurfaceReport({
+      ...emptySurfaces,
+      internalTools: [
+        { pluginId: "a", tool: trimmed },
+        { pluginId: "b", tool: tool("plain") },
+      ],
+    });
+    const [plain, transforming] = report.internalTools;
+    expect(transforming?.schemaBytes).toBeGreaterThan(0);
+    expect(transforming?.schemaBytes).toBe(plain?.schemaBytes ?? 0);
+  });
+
   it("keeps internal, agent, protocol, and CLI surfaces distinct", () => {
     const report = createToolSurfaceReport({
       internalTools: [
