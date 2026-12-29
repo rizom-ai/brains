@@ -6,6 +6,7 @@ import {
   type ReadDefinition,
 } from "@brains/sdk/services";
 import { z } from "@brains/utils/zod";
+import { publicationMachine } from "../publication-machine";
 import { publicationPipelineSnapshotSchema } from "../pipeline-snapshot";
 
 export type PublishingTargetSchema = z.ZodObject<{
@@ -67,6 +68,15 @@ const publishResultSchema: PublishResultSchema = z.union([
 ]);
 export type PublishResult = z.output<typeof publishResultSchema>;
 
+/** A step an operator takes, as the publication's own machine has it. */
+function operatorStep(
+  action: "queue" | "remove" | "retry" | "publish",
+  label: string,
+): EntityLifecycleInput["steps"][number] {
+  const { from, to } = publicationMachine.steps[action];
+  return { action, label, from: [...from], to };
+}
+
 /**
  * A publishable entry's way out. Studio draws it on the entry, and the shell
  * refuses a step its status does not allow before the action runs, for
@@ -81,21 +91,10 @@ export const PUBLICATION_LIFECYCLE: EntityLifecycleInput = {
     { id: "failed", label: "Failed", tone: "error", aside: true },
   ],
   steps: [
-    { action: "queue", label: "Add to queue", from: ["draft"], to: "queued" },
-    {
-      action: "remove",
-      label: "Remove from queue",
-      from: ["queued"],
-      to: "draft",
-    },
-    { action: "retry", label: "Retry", from: ["failed"], to: "queued" },
-    {
-      action: "publish",
-      label: "Publish now",
-      from: ["draft", "queued", "failed"],
-      to: "published",
-      primary: true,
-    },
+    operatorStep("queue", "Add to queue"),
+    operatorStep("remove", "Remove from queue"),
+    operatorStep("retry", "Retry"),
+    { ...operatorStep("publish", "Publish now"), primary: true },
   ],
 };
 

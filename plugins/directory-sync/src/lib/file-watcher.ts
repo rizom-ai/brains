@@ -2,6 +2,10 @@ import type { FSWatcher } from "chokidar";
 import chokidar from "chokidar";
 import type { Logger } from "@brains/utils/logger";
 import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import {
   Cause,
   Effect,
   Exit,
@@ -10,6 +14,7 @@ import {
   withOptionalClock,
 } from "@brains/utils/effect";
 import type { Clock } from "@brains/utils/effect";
+import { deferred } from "@brains/utils/deferred";
 import { isErrnoException } from "@brains/utils/predicates";
 import { fileDigest } from "./fs-utils";
 import { isImageFile } from "./image-file-utils";
@@ -93,10 +98,36 @@ export interface FileWatcherOptions {
 }
 
 /**
+ * A watcher runs once: it can be started again only while it never got going,
+ * and a stopped one stays stopped. Batches of changes are processed beside
+ * this, several at a time.
+ */
+export const fileWatcherMachine: StateMachine<
+  WatcherState["state"],
+  "start" | "ready" | "startFailed" | "stop"
+> = defineStateMachine({
+  name: "file watcher",
+  initial: ["idle"],
+  states: ["idle", "starting", "watching", "stopped"],
+  steps: {
+    start: { from: ["idle"], to: "starting" },
+    ready: { from: ["starting"], to: "watching" },
+    startFailed: { from: ["starting"], to: "idle" },
+    stop: { from: ["idle", "starting", "watching"], to: "stopped" },
+  },
+});
+
+type WatcherState =
+  | { state: "idle" }
+  | { state: "starting" | "watching"; watcher: FSWatcher }
+  /** Stopping, or done with it: `done` says when. */
+  | { state: "stopped"; done: Promise<void> };
+
+/**
  * Handles file watching functionality for directory sync
  */
 export class FileWatcher {
-  private watcher?: FSWatcher | undefined;
+  private current: WatcherState = { state: "idle" };
   private watchCallback?: ((event: string, path: string) => void) | undefined;
   private pendingChanges = new Map<string, string>();
   private ownWrites = new Map<
@@ -109,8 +140,6 @@ export class FileWatcher {
   private readonly delayedBatches: FiberMap.FiberMap<string, void, never>;
   private readonly clock: Clock.Clock | undefined;
   private readonly activeCallbacks = new Set<Promise<void>>();
-  private stopPromise: Promise<void> | null = null;
-  private stopping = false;
   private readonly syncPath: string;
   private readonly watchInterval: number;
   private readonly logger: Logger;
@@ -133,11 +162,11 @@ export class FileWatcher {
   }
 
   async start(): Promise<void> {
-    if (this.watcher) {
+    if (this.isWatching()) {
       this.logger.debug("Already watching directory");
       return;
     }
-    if (this.stopping) {
+    if (!fileWatcherMachine.can(this.current.state, "start")) {
       throw new Error("Cannot restart a stopped file watcher");
     }
 
@@ -157,7 +186,7 @@ export class FileWatcher {
         pollInterval: 100,
       },
     });
-    this.watcher = watcher;
+    this.current = { state: "starting", watcher };
 
     watcher
       .on("add", (path) => void this.handleFileChange("add", path))
@@ -171,8 +200,12 @@ export class FileWatcher {
 
     try {
       await this.awaitReady(watcher);
+      // It may have been stopped meanwhile, and stays so.
+      if (fileWatcherMachine.can(this.current.state, "ready"))
+        this.current = { state: "watching", watcher };
     } catch (error) {
-      this.watcher = undefined;
+      if (fileWatcherMachine.can(this.current.state, "startFailed"))
+        this.current = { state: "idle" };
       try {
         await watcher.close();
       } catch {
@@ -183,15 +216,16 @@ export class FileWatcher {
   }
 
   stop(): Promise<void> {
-    this.stopping = true;
-    this.stopPromise ??= this.stopWatcher();
-    return this.stopPromise;
+    if (this.current.state === "stopped") return this.current.done;
+    const watcher =
+      this.current.state === "idle" ? undefined : this.current.watcher;
+    const stopped = deferred();
+    this.current = { state: "stopped", done: stopped.promise };
+    this.stopWatcher(watcher).then(stopped.resolve, stopped.reject);
+    return stopped.promise;
   }
 
-  private async stopWatcher(): Promise<void> {
-    const watcher = this.watcher;
-    this.watcher = undefined;
-
+  private async stopWatcher(watcher: FSWatcher | undefined): Promise<void> {
     const closeDelay = this.closeDelayScope();
     this.pendingChanges.clear();
     this.ownWrites.clear();
@@ -228,9 +262,7 @@ export class FileWatcher {
   setCallback(callback: (event: string, path: string) => void): void {
     this.watchCallback = callback;
 
-    if (this.watcher) {
-      this.watcher.on("all", callback);
-    }
+    if ("watcher" in this.current) this.current.watcher.on("all", callback);
   }
 
   /**
@@ -329,7 +361,10 @@ export class FileWatcher {
   }
 
   private async handleFileChange(event: string, path: string): Promise<void> {
-    if (this.stopping || !shouldProcessPath(path, this.syncPath)) {
+    if (
+      this.current.state === "stopped" ||
+      !shouldProcessPath(path, this.syncPath)
+    ) {
       return;
     }
 
@@ -406,7 +441,7 @@ export class FileWatcher {
   }
 
   private startPendingProcessing(): void {
-    if (this.stopping) return;
+    if (this.current.state === "stopped") return;
 
     const callback = this.processPendingChanges();
     this.activeCallbacks.add(callback);
@@ -424,7 +459,7 @@ export class FileWatcher {
   }
 
   isWatching(): boolean {
-    return !!this.watcher;
+    return "watcher" in this.current;
   }
 
   getPendingChangesCount(): number {

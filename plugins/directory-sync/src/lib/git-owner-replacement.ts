@@ -1,6 +1,9 @@
 import type { Logger } from "@brains/utils/logger";
 import { getErrorMessage } from "@brains/utils/error";
-import type { DirectorySyncScheduler } from "./directory-sync-runtime";
+import type {
+  DirectorySyncRuntime,
+  DirectorySyncScheduler,
+} from "./directory-sync-runtime";
 
 /**
  * What a role does when the broker underneath it is replaced.
@@ -42,18 +45,29 @@ export function createOwnerRecoveryReplay<
   };
 }
 
-export interface OwnerReplacementOptions {
+/** How often a serving role asks whether its owner still admits changes. */
+const ADMISSION_CHECK_INTERVAL_MS = 5_000;
+
+export interface OwnerRecoveryOptions {
   logger: Logger;
   scheduler: DirectorySyncScheduler;
   replay: () => Promise<unknown>;
 }
 
-export function createOwnerReplacementHandler(
-  options: OwnerReplacementOptions,
-): (brokerId: string) => void {
+export interface OwnerRecovery {
+  replaced(brokerId: string): void;
+  /** The owner is the same one, and holds changes until it is reconciled. */
+  admissionClosed(): void;
+}
+
+export function createOwnerRecovery(
+  options: OwnerRecoveryOptions,
+): OwnerRecovery {
   let consecutiveFailures = 0;
+  let recovering = false;
 
   const scheduleReplay = (delayMs: number): void => {
+    recovering = true;
     options.scheduler.scheduleTrailing(
       "git-owner-replacement",
       delayMs,
@@ -61,9 +75,10 @@ export function createOwnerReplacementHandler(
         try {
           await options.replay();
           consecutiveFailures = 0;
+          recovering = false;
         } catch (error) {
           consecutiveFailures += 1;
-          options.logger.error("Reconciling a replaced Git broker failed", {
+          options.logger.error("Reconciling with the Git broker failed", {
             error: getErrorMessage(error),
             consecutiveFailures,
           });
@@ -79,15 +94,42 @@ export function createOwnerReplacementHandler(
     );
   };
 
-  return (brokerId: string): void => {
-    options.logger.warn(
-      "Git broker was replaced; reconciling from the checkout",
-      { brokerId },
-    );
-    // Scheduled rather than awaited: this is reported from inside the
-    // operation that reattached, so replaying here would re-enter a client
-    // that is still mid-call. The keyed trailing schedule also collapses a
-    // burst of reports for one replacement into one replay.
-    scheduleReplay(0);
+  return {
+    replaced(brokerId): void {
+      options.logger.warn(
+        "Git broker was replaced; reconciling from the checkout",
+        { brokerId },
+      );
+      // Scheduled rather than awaited: this is reported from inside the
+      // operation that reattached, so replaying here would re-enter a client
+      // that is still mid-call. The keyed trailing schedule also collapses a
+      // burst of reports for one replacement into one replay.
+      scheduleReplay(0);
+    },
+    admissionClosed(): void {
+      // One already under way retries at its own pace until it succeeds.
+      if (recovering) return;
+      options.logger.warn(
+        "Git broker holds changes; reconciling from the checkout",
+      );
+      scheduleReplay(0);
+    },
   };
+}
+
+/**
+ * Notice an owner that stopped admitting changes while it kept answering, as
+ * one does that could not write its journal. Whichever process asked for the
+ * work met the failure, so the serving role, which alone can reconcile, asks.
+ */
+export function watchAdmission(options: {
+  runtime: Pick<DirectorySyncRuntime, "schedulePeriodic">;
+  client: OwnerRecoveryClient;
+  recovery: OwnerRecovery;
+}): void {
+  options.runtime.schedulePeriodic(ADMISSION_CHECK_INTERVAL_MS, async () => {
+    // One that cannot be reached is reported by the connection itself.
+    const admits = await options.client.admitsMutations().catch(() => true);
+    if (!admits) options.recovery.admissionClosed();
+  });
 }

@@ -1,3 +1,4 @@
+import { queueTurnMachine, type QueueTurn } from "./queue-turn-machine";
 import {
   SYSTEM_PUBLISH_AUTH_CONTEXT,
   type PublishAuthContext,
@@ -20,11 +21,24 @@ export interface QueueEntry {
   publishAt?: string;
 }
 
+/** An entry whose failure its entity does not say yet. */
+export interface UnrecordedFailure {
+  entityType: string;
+  entityId: string;
+  error: string;
+}
+
+/** An entry's place in its queue, and where it is with its turn. */
+interface QueuePlace {
+  entry: QueueEntry;
+  turn: QueueTurn;
+}
+
 export class QueueManager {
   // Map of entityType -> the in-memory execution projection. Durable queue
   // intent lives on entities and recoverable ordering lives in runtimeState;
   // PublicationQueueService reconciles both into this map at startup.
-  private queues: Map<string, QueueEntry[]> = new Map();
+  private queues: Map<string, QueuePlace[]> = new Map();
 
   public static createFresh(): QueueManager {
     return new QueueManager();
@@ -48,9 +62,9 @@ export class QueueManager {
     const queue = this.getOrCreateQueue(entityType);
 
     // Check if already in queue
-    const existing = queue.find((entry) => entry.entityId === entityId);
+    const existing = this.placeOf(entityType, entityId);
     if (existing) {
-      return { position: existing.position };
+      return { position: existing.entry.position };
     }
 
     const position = queue.length + 1;
@@ -63,7 +77,7 @@ export class QueueManager {
       ...(publishAt && { publishAt }),
     };
 
-    queue.push(entry);
+    queue.push({ entry, turn: { state: "waiting" } });
     return { position };
   }
 
@@ -74,13 +88,73 @@ export class QueueManager {
     const queue = this.queues.get(entityType);
     if (!queue) return;
 
-    const index = queue.findIndex((entry) => entry.entityId === entityId);
+    const index = queue.findIndex(({ entry }) => entry.entityId === entityId);
     if (index === -1) return;
 
     queue.splice(index, 1);
 
     // Recalculate positions
     this.recalculatePositions(queue);
+  }
+
+  /** Whether the entry is in the queue with its turn still to come. */
+  public isWaiting(entityType: string, entityId: string): boolean {
+    return this.placeOf(entityType, entityId)?.turn.state === "waiting";
+  }
+
+  /**
+   * Start an entry's turn, which keeps its place. The turn's id, or none
+   * when the entry is not waiting for one.
+   */
+  public takeTurn(entityType: string, entityId: string): symbol | undefined {
+    const place = this.placeOf(entityType, entityId);
+    if (!place || !queueTurnMachine.can(place.turn.state, "take"))
+      return undefined;
+    const id = Symbol(entityId);
+    place.turn = { state: "publishing", id };
+    return id;
+  }
+
+  /** The turn did not come to publishing: the entry waits for another. */
+  public giveTurnBack(entityType: string, entityId: string, id: symbol): void {
+    const place = this.placeInTurn(entityType, entityId, id);
+    if (place && queueTurnMachine.can(place.turn.state, "giveBack"))
+      place.turn = { state: "waiting" };
+  }
+
+  /**
+   * The turn is over, and its entry leaves the queue. One queued anew since
+   * the turn began stays, as does one whose failure is still to be recorded.
+   */
+  public async endTurn(
+    entityType: string,
+    entityId: string,
+    id: symbol,
+  ): Promise<void> {
+    if (this.placeInTurn(entityType, entityId, id))
+      await this.remove(entityType, entityId);
+  }
+
+  /** The entry failed and its entity could not be marked so. */
+  public failTurn(entityType: string, entityId: string, error: string): void {
+    const place = this.placeOf(entityType, entityId);
+    if (place && queueTurnMachine.can(place.turn.state, "fail"))
+      place.turn = { state: "failed", error };
+  }
+
+  /** The entries that failed and are not marked so yet. */
+  public unrecordedFailures(): UnrecordedFailure[] {
+    return [...this.queues.values()].flat().flatMap(({ entry, turn }) =>
+      turn.state === "failed"
+        ? [
+            {
+              entityType: entry.entityType,
+              entityId: entry.entityId,
+              error: turn.error,
+            },
+          ]
+        : [],
+    );
   }
 
   /**
@@ -95,19 +169,19 @@ export class QueueManager {
     if (!queue) return;
 
     const currentIndex = queue.findIndex(
-      (entry) => entry.entityId === entityId,
+      ({ entry }) => entry.entityId === entityId,
     );
     if (currentIndex === -1) return;
 
     // Remove from current position
-    const [entry] = queue.splice(currentIndex, 1);
-    if (!entry) return;
+    const [place] = queue.splice(currentIndex, 1);
+    if (!place) return;
 
     // Clamp new position to valid range (1-based to 0-based index)
     const targetIndex = Math.max(0, Math.min(newPosition - 1, queue.length));
 
     // Insert at new position
-    queue.splice(targetIndex, 0, entry);
+    queue.splice(targetIndex, 0, place);
 
     // Recalculate positions
     this.recalculatePositions(queue);
@@ -117,9 +191,7 @@ export class QueueManager {
    * List all entries in a queue
    */
   public async list(entityType: string): Promise<QueueEntry[]> {
-    const queue = this.queues.get(entityType);
-    if (!queue) return [];
-    return [...queue];
+    return (this.queues.get(entityType) ?? []).map(({ entry }) => entry);
   }
 
   /**
@@ -129,23 +201,23 @@ export class QueueManager {
     entityType: string,
     now: Date = new Date(),
   ): Promise<QueueEntry | null> {
-    const queue = this.queues.get(entityType);
-    if (!queue) return null;
+    return this.ready(entityType, now)[0] ?? null;
+  }
+
+  /** The entries of a type that may have their turn now, in queue order. */
+  public ready(entityType: string, now: Date = new Date()): QueueEntry[] {
     // An entry with a time of its own waits for it; until then the type's
     // turn passes it over.
-    return (
-      queue.find(
-        (entry) =>
-          entry.publishAt === undefined ||
-          Date.parse(entry.publishAt) <= now.getTime(),
-      ) ?? null
+    return waiting(this.queues.get(entityType) ?? []).filter(
+      (entry) =>
+        entry.publishAt === undefined ||
+        Date.parse(entry.publishAt) <= now.getTime(),
     );
   }
 
   /** Entries whose chosen time has come, earliest first. */
   public async due(now: Date = new Date()): Promise<QueueEntry[]> {
-    return [...this.queues.values()]
-      .flat()
+    return waiting([...this.queues.values()].flat())
       .filter(
         (entry) =>
           entry.publishAt !== undefined &&
@@ -160,12 +232,10 @@ export class QueueManager {
     entityId: string,
     publishAt: string | undefined,
   ): void {
-    const queue = this.queues.get(entityType) ?? [];
-    const at = queue.findIndex((entry) => entry.entityId === entityId);
-    const entry = queue[at];
-    if (!entry) return;
-    const { publishAt: _old, ...rest } = entry;
-    queue[at] = publishAt === undefined ? rest : { ...rest, publishAt };
+    const place = this.placeOf(entityType, entityId);
+    if (!place) return;
+    const { publishAt: _old, ...rest } = place.entry;
+    place.entry = publishAt === undefined ? rest : { ...rest, publishAt };
   }
 
   /**
@@ -175,7 +245,7 @@ export class QueueManager {
     let oldest: QueueEntry | null = null;
 
     for (const queue of this.queues.values()) {
-      const first = queue[0];
+      const first = queue[0]?.entry;
       if (!first) continue;
 
       if (!oldest || first.queuedAt < oldest.queuedAt) {
@@ -193,11 +263,11 @@ export class QueueManager {
     const queue = this.queues.get(entityType);
     if (!queue || queue.length === 0) return null;
 
-    const entry = queue.shift() ?? null;
-    if (entry) {
+    const place = queue.shift();
+    if (place) {
       this.recalculatePositions(queue);
     }
-    return entry;
+    return place?.entry ?? null;
   }
 
   /** Replace the in-memory execution projection from durable queue records. */
@@ -210,7 +280,10 @@ export class QueueManager {
     );
     for (const entry of sorted) {
       const queue = this.getOrCreateQueue(entry.entityType);
-      queue.push({ ...entry, authContext: { ...entry.authContext } });
+      queue.push({
+        entry: { ...entry, authContext: { ...entry.authContext } },
+        turn: { state: "waiting" },
+      });
     }
     for (const queue of this.queues.values()) {
       this.recalculatePositions(queue);
@@ -240,7 +313,7 @@ export class QueueManager {
   /**
    * Get or create a queue for an entity type
    */
-  private getOrCreateQueue(entityType: string): QueueEntry[] {
+  private getOrCreateQueue(entityType: string): QueuePlace[] {
     let queue = this.queues.get(entityType);
     if (!queue) {
       queue = [];
@@ -249,12 +322,40 @@ export class QueueManager {
     return queue;
   }
 
+  private placeOf(
+    entityType: string,
+    entityId: string,
+  ): QueuePlace | undefined {
+    return this.queues
+      .get(entityType)
+      ?.find(({ entry }) => entry.entityId === entityId);
+  }
+
+  /** The entry's place, while the turn `id` names is the one under way. */
+  private placeInTurn(
+    entityType: string,
+    entityId: string,
+    id: symbol,
+  ): QueuePlace | undefined {
+    const place = this.placeOf(entityType, entityId);
+    return place?.turn.state === "publishing" && place.turn.id === id
+      ? place
+      : undefined;
+  }
+
   /**
    * Recalculate positions after queue modification
    */
-  private recalculatePositions(queue: QueueEntry[]): void {
-    queue.forEach((entry, index) => {
+  private recalculatePositions(queue: QueuePlace[]): void {
+    queue.forEach(({ entry }, index) => {
       entry.position = index + 1;
     });
   }
+}
+
+/** The entries of these places whose turn may come. */
+function waiting(places: QueuePlace[]): QueueEntry[] {
+  return places
+    .filter(({ turn }) => queueTurnMachine.can(turn.state, "take"))
+    .map(({ entry }) => entry);
 }

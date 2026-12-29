@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import type { SimpleGit } from "simple-git";
 import { ATOMIC_WRITE_EXCLUDE_PATTERN } from "../atomic-write";
 import type { Logger } from "@brains/utils/logger";
+import { repositoryReached } from "../checkout-state";
 import { checkoutGitBranch } from "../git-branch";
 import { prepareGitRepository } from "./git-repository";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
@@ -92,6 +93,7 @@ export async function initializeGitRepository(
 
   if (prepared.adopted) {
     await commitGitChanges(git, logger, KEEP_BRAIN_COMMIT);
+    await repositoryReached(dataDir);
     // The commit is what keeps the brain's content; a push that fails now is
     // made again by the next commit-and-push, and shows as commits ahead.
     try {
