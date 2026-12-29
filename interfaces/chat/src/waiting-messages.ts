@@ -7,6 +7,12 @@ import { z } from "@brains/utils/zod";
 import type { QueueEntry, StateAdapter } from "chat";
 import { parseChatPlatform } from "./chat-platform";
 import type { ChatPlatform } from "./types";
+import {
+  queuedMessageMachine,
+  waitingRecordMachine,
+  waitingRecordState,
+  type QueuedMessageState,
+} from "./waiting-message-machine";
 
 /** What a sender reads when their waiting message is left out. */
 export const LEFT_OUT_NOTICE =
@@ -168,7 +174,7 @@ interface Mark {
   reacted: Promise<WaitingMessage | undefined>;
   /** Whether the record is on disk, where another instance can see it. */
   kept: boolean;
-  over: boolean;
+  state: QueuedMessageState;
 }
 
 /**
@@ -461,11 +467,11 @@ export class WaitingMessages implements ChatQueue {
       record: Promise.resolve(undefined),
       reacted: Promise.resolve(undefined),
       kept: false,
-      over: false,
+      state: "waiting",
     };
     mark.record = this.record(key, message, mark);
     mark.reacted = mark.record.then(async (record) =>
-      record && !mark.over ? this.react(key, record) : undefined,
+      record && mark.state === "waiting" ? this.react(key, record) : undefined,
     );
     this.marks.set(key, mark);
     this.track(mark.reacted);
@@ -501,7 +507,11 @@ export class WaitingMessages implements ChatQueue {
   ): Promise<WaitingMessage | undefined> {
     return this.attempt("mark a waiting message", record, async () => {
       const reactionId = await this.deps.actions.addReaction(record);
-      if (reactionId === undefined) return record;
+      if (
+        reactionId === undefined ||
+        !waitingRecordMachine.can(waitingRecordState(record), "mark")
+      )
+        return record;
       const marked: WaitingMessage = { ...record, reactionId };
       await this.deps.stores.waiting.compareAndSet(key, record, marked);
       return marked;
@@ -509,7 +519,7 @@ export class WaitingMessages implements ChatQueue {
   }
 
   private pickUp(message: QueuedMessage): void {
-    this.settle(message, async (key, record, mark) => {
+    this.settle(message, "pick-up", async (key, record, mark) => {
       await this.forget(key, record);
       const marked = await mark.reacted;
       if (marked) await this.clearReaction(marked);
@@ -517,7 +527,7 @@ export class WaitingMessages implements ChatQueue {
   }
 
   private leaveOut(message: QueuedMessage): void {
-    this.settle(message, async (key, record, mark) => {
+    this.settle(message, "leave-out", async (key, record, mark) => {
       const marked = await mark.reacted;
       const current = marked ?? record;
       const mine =
@@ -530,12 +540,14 @@ export class WaitingMessages implements ChatQueue {
   /** Ends a message's wait, in the background: a turn never waits for it. */
   private settle(
     message: QueuedMessage,
+    end: "pick-up" | "leave-out",
     finish: (key: string, record: WaitingMessage, mark: Mark) => Promise<void>,
   ): void {
     const key = this.keyOf(message);
     const mark = key ? this.marks.get(key) : undefined;
-    if (!key || !mark) return;
-    mark.over = true;
+    const ended = mark && queuedMessageMachine.next(mark.state, end);
+    if (!key || !ended) return;
+    mark.state = ended;
     this.track(
       mark.record
         .then((record) => (record ? finish(key, record, mark) : undefined))
@@ -558,12 +570,16 @@ export class WaitingMessages implements ChatQueue {
     record: WaitingMessage,
     owner: string,
   ): Promise<boolean | undefined> {
-    return this.attempt("take on a notice", record, () =>
-      this.deps.stores.waiting.compareAndSet(key, record, {
-        ...record,
-        owner,
-        answering: true,
-      }),
+    return this.attempt(
+      "take on a notice",
+      record,
+      async () =>
+        waitingRecordMachine.can(waitingRecordState(record), "answer") &&
+        this.deps.stores.waiting.compareAndSet(key, record, {
+          ...record,
+          owner,
+          answering: true,
+        }),
     );
   }
 

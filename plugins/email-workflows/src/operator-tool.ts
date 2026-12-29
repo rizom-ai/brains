@@ -14,7 +14,7 @@ import {
 export function createEmailTriageListTool(
   operator: MailTriageOperatorService,
 ): Tool<ListToolOutput<MailTriageListResult>> {
-  return createAdminListTool({
+  const tool = createAdminListTool({
     name: "email_triage_list",
     description:
       "List safe derived email-workflows items with combined category, priority, status, reply, bulk, and automated filters; bulk mail (newsletters and other list mail) is listed only with bulk: true, and automated mail (notices a machine sent) only with automated: true",
@@ -28,4 +28,6 @@ export function createEmailTriageListTool(
     },
     list: (filter) => operator.list(filter),
   });
+  // The agent reads new mail in the Inbox and the rest with system_list.
+  return { ...tool, agentTool: false };
 }
