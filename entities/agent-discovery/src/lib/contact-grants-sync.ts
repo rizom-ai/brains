@@ -99,8 +99,9 @@ async function endGrantsWithoutContact(
 
 /**
  * End what a peer was granted with its contact, whoever deletes, archives,
- * readdresses it or sets it back to discovered: a tool, a file edit, an expired card. Whatever went while
- * the brain was not listening is caught up once startup content is in place.
+ * readdresses it or sets it back to discovered: a tool, a file edit, an
+ * expired card. Whatever went while the brain was not listening is caught up
+ * once startup content is in place.
  *
  * A change is judged for the peers it names alone, since the startup import
  * may still have to bring the others' contacts back.

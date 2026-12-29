@@ -1,9 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import type { AgentNamespace, AgentResponse } from "@brains/plugins";
-import { handleJsonRpc, handleStreamMessage } from "../src/jsonrpc-handler";
+import {
+  handleJsonRpc,
+  handleStreamMessage,
+  type JsonRpcHandlerContext,
+} from "../src/jsonrpc-handler";
+import type { PublicAskHold } from "../src/public-asks";
 import { TaskManager } from "../src/task-manager";
 import { A2ATurnSupervisor } from "../src/turn-supervisor";
 import { deferred, type Deferred } from "@brains/utils/deferred";
+import { waitUntil } from "@brains/test-utils";
 
 const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
 
@@ -213,5 +219,98 @@ describe("A2A lifecycle characterization", () => {
       "canceled",
     );
     await turnSupervisor.close();
+  });
+
+  describe("what a stopped public turn counts", () => {
+    const HOLD: PublicAskHold = {
+      day: "2026-10-09",
+      caller: "peer.example",
+      tokens: 1_000,
+    };
+    const message = {
+      kind: "message" as const,
+      messageId: "message-1",
+      role: "user" as const,
+      parts: [{ kind: "text", text: "Hello" }],
+    };
+
+    /** Open a public task by one of both paths, and stop it by asking for `method`. */
+    async function stopTurn(
+      path: "polling" | "streaming",
+      method: "tasks/get" | "tasks/cancel",
+      taskManager: TaskManager,
+    ): Promise<{ state: string | undefined; settled: number[] }> {
+      const turnSupervisor = new A2ATurnSupervisor();
+      const started = deferred();
+      const settled: number[] = [];
+      const context: JsonRpcHandlerContext = {
+        taskManager,
+        turnSupervisor,
+        agentService: {
+          // A turn that ends without an answer as soon as it is aborted.
+          chat: (_message, _conversationId, _context, signal) =>
+            new Promise<AgentResponse>((_resolve, reject) => {
+              signal?.addEventListener("abort", () => reject(signal.reason));
+              started.resolve();
+            }),
+        },
+        callerPermissionLevel: "public",
+        callerDomain: HOLD.caller,
+        publicAsks: {
+          admit: async () => ({ ok: true, hold: HOLD }),
+          count: async () => ({ ok: true }),
+          settle: async (_hold, tokens) => {
+            settled.push(tokens);
+          },
+        },
+      };
+
+      const open = async (): Promise<string> => {
+        if (path === "streaming") {
+          const streamed = await handleStreamMessage(1, message, context);
+          if ("error" in streamed) throw new Error(streamed.error.message);
+          return streamed.taskId;
+        }
+        const sent = await handleJsonRpc(
+          {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "message/send",
+            params: { message },
+          },
+          context,
+        );
+        if (sent.error) throw new Error(sent.error.message);
+        return sent.result.id;
+      };
+      const id = await open();
+      await started.promise;
+
+      const stopped = await handleJsonRpc(
+        { jsonrpc: "2.0", id: 2, method, params: { id } },
+        context,
+      );
+      await waitUntil(() => settled.length > 0, "the hold to be settled");
+      await turnSupervisor.close();
+      return { state: stopped.result?.status.state, settled };
+    }
+
+    it.each(["polling", "streaming"] as const)(
+      "counts the whole hold of a %s turn that ran out of time",
+      async (path) => {
+        expect(
+          await stopTurn(path, "tasks/get", new TaskManager(60_000, 0)),
+        ).toEqual({ state: "failed", settled: [HOLD.tokens] });
+      },
+    );
+
+    it.each(["polling", "streaming"] as const)(
+      "releases the hold of a %s turn its caller cancels",
+      async (path) => {
+        expect(await stopTurn(path, "tasks/cancel", new TaskManager())).toEqual(
+          { state: "canceled", settled: [0] },
+        );
+      },
+    );
   });
 });

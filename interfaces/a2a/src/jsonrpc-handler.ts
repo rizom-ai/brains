@@ -207,17 +207,33 @@ async function admitPublicCaller(
   return context.publicAsks.admit(context.callerDomain ?? null);
 }
 
+/** Why a turn was stopped that ran past the time a task gets. */
+class TurnTimeoutError extends Error {
+  constructor() {
+    super("A2A task timed out");
+    this.name = "TurnTimeoutError";
+  }
+}
+
 /**
  * Settle an admitted turn's hold to the tokens its answer used, or release
- * it when the turn ended without an answer.
+ * it when the turn ended without an answer: it failed, or its caller canceled
+ * it or went away. A turn stopped for running out of time counts at least its
+ * whole hold: it worked all that time, and what it used is not known.
  */
 async function settlePublicCaller(
   context: JsonRpcHandlerContext,
   hold: PublicAskHold | undefined,
   agentResponse: AgentResponse | undefined,
+  signal?: AbortSignal,
 ): Promise<void> {
   if (!hold || !context.publicAsks) return;
-  await context.publicAsks.settle(hold, agentResponse?.usage.totalTokens ?? 0);
+  const used = agentResponse?.usage.totalTokens ?? 0;
+  const timedOut = signal?.reason instanceof TurnTimeoutError;
+  await context.publicAsks.settle(
+    hold,
+    timedOut ? Math.max(hold.tokens, used) : used,
+  );
 }
 
 const BUSY_MESSAGE =
@@ -238,7 +254,7 @@ function openTask(
       callerDomain: context.callerDomain ?? null,
       ...(messageId ? { messageId } : {}),
       onTimeout: (taskId) => {
-        context.turnSupervisor.cancel(taskId, new Error("A2A task timed out"));
+        context.turnSupervisor.cancel(taskId, new TurnTimeoutError());
       },
     });
   } catch (error) {
@@ -401,13 +417,14 @@ function processInBackground(
         if (!isStopped(taskId, signal, context.taskManager))
           endTask(taskId, agentResponse, context);
         settled = true;
-        await settlePublicCaller(context, hold, agentResponse);
+        await settlePublicCaller(context, hold, agentResponse, signal);
       } catch (error) {
         if (signal.aborted) return;
         failTask(taskId, error, context);
       } finally {
-        // A turn that ends without an answer releases what it held.
-        if (!settled) await settlePublicCaller(context, hold, undefined);
+        // The turn ended without an answer.
+        if (!settled)
+          await settlePublicCaller(context, hold, undefined, signal);
       }
     },
     {
@@ -584,7 +601,7 @@ export async function handleStreamMessage(
             );
             if (isStopped(taskId, signal, context.taskManager)) {
               settled = true;
-              await settlePublicCaller(context, hold, agentResponse);
+              await settlePublicCaller(context, hold, agentResponse, signal);
               return;
             }
             const artifact = endTask(taskId, agentResponse, context);
@@ -596,7 +613,7 @@ export async function handleStreamMessage(
               send(statusEvent(ended.task, true));
             }
             settled = true;
-            await settlePublicCaller(context, hold, agentResponse);
+            await settlePublicCaller(context, hold, agentResponse, signal);
           } catch (error) {
             if (signal.aborted) return;
             failTask(taskId, error, context);
@@ -606,8 +623,9 @@ export async function handleStreamMessage(
             }
           } finally {
             finish();
-            // A turn that ends without an answer releases what it held.
-            if (!settled) await settlePublicCaller(context, hold, undefined);
+            // The turn ended without an answer.
+            if (!settled)
+              await settlePublicCaller(context, hold, undefined, signal);
           }
         },
         {

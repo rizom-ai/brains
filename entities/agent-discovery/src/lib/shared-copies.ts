@@ -21,6 +21,15 @@ import {
   sharedCopyMetadataSchema,
   type SharedCopyMetadata,
 } from "../schemas/shared-copy";
+import type { AgentContext } from "./agent-context";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import {
+  writeOnCurrent,
+  type WriteOnCurrentOutcome,
+} from "@brains/utils/write-on-current";
 
 /**
  * This brain's copy of a peer's entity. An admin takes it, again after it
@@ -41,15 +50,6 @@ export const sharedCopyMachine: StateMachine<
     drop: { from: ["active", "withdrawn"], to: "none" },
   },
 });
-import type { AgentContext } from "./agent-context";
-import {
-  defineStateMachine,
-  type StateMachine,
-} from "@brains/utils/state-machine";
-import {
-  writeOnCurrent,
-  type WriteOnCurrentOutcome,
-} from "@brains/utils/write-on-current";
 
 /** The entity a copy is taken from: the brain it is on, its type and its id there. */
 export type SharedCopySource = EntryAddress & { brain: string };
