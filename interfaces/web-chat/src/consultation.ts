@@ -13,6 +13,10 @@ import type {
   InterfaceRuntime,
 } from "@brains/sdk/internal/interface-runtime";
 import { sha256Hex } from "@brains/utils/hash";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import type {
   ConsultationRequest,
@@ -30,13 +34,52 @@ interface Review {
   expiresAt: number;
   peers: Peers;
 }
+type OfferState = "offered" | "preparing" | "reviewing" | "confirmed";
+type OfferStep = "prepare" | "present" | "withdraw" | "cancel" | "confirm";
+
+/**
+ * One question's offer to ask other brains. Confirming is final: whatever
+ * becomes of the send, the question is not sent again. An offer that expires
+ * is dropped wherever it stands.
+ */
+export const consultationMachine: StateMachine<OfferState, OfferStep> =
+  defineStateMachine({
+    name: "consultation",
+    initial: ["offered"],
+    states: ["offered", "preparing", "reviewing", "confirmed"],
+    steps: {
+      /** A review that lapsed undecided makes room for another. */
+      prepare: { from: ["offered", "reviewing"], to: "preparing" },
+      present: { from: ["preparing"], to: "reviewing" },
+      /** No review came of it. */
+      withdraw: { from: ["preparing"], to: "offered" },
+      cancel: { from: ["reviewing"], to: "offered" },
+      confirm: { from: ["reviewing"], to: "confirmed" },
+    },
+  });
+
+type OfferStage =
+  | { state: Exclude<OfferState, "reviewing"> }
+  | { state: "reviewing"; review: Review };
 interface Offer {
   digest: string;
   expiresAt: number;
-  candidates?: Promise<Peers>;
-  reviewing?: boolean;
+  candidates?: Promise<Peers | undefined>;
   attempts: number;
-  review?: Review;
+  stage: OfferStage;
+}
+
+/** Takes a step that ends in no review; false where it may not be taken. */
+function step(offer: Offer, taken: Exclude<OfferStep, "present">): boolean {
+  const state = consultationMachine.next(offer.stage.state, taken);
+  if (state === undefined || state === "reviewing") return false;
+  offer.stage = { state };
+  return true;
+}
+
+/** The review waiting for a decision, if one is. */
+function reviewOf({ stage }: Offer): Review | undefined {
+  return stage.state === "reviewing" ? stage.review : undefined;
 }
 const resultSchema = z.object({
   answers: z
@@ -150,14 +193,34 @@ export class Consultations {
       digest: sha256Hex(question.trim()),
       expiresAt: now + 10 * 60_000,
       attempts: 0,
+      stage: { state: "offered" },
     });
   }
 
-  private async peers(question: string): Promise<Peers> {
+  /** Looked up once for an offer; a lookup that failed is no answer. */
+  private candidates(
+    offer: Offer,
+    question: string,
+  ): Promise<Peers | undefined> {
+    offer.candidates ??= this.peers(question).then(
+      (peers) => {
+        if (!peers) delete offer.candidates;
+        return peers;
+      },
+      (error: unknown) => {
+        delete offer.candidates;
+        throw error;
+      },
+    );
+    return offer.candidates;
+  }
+
+  /** Undefined when nobody could tell. */
+  private async peers(question: string): Promise<Peers | undefined> {
     const result = await this.runtime.request(consultationPeersContract, {
       question,
     });
-    if (result.status !== "answered") return [];
+    if (result.status !== "answered") return undefined;
     return result.data.brains.map(({ domain, name }) => ({
       domain,
       name: name.trim().slice(0, 120) || domain,
@@ -182,9 +245,9 @@ export class Consultations {
     if (input.action === "decide")
       return signedIn ? this.decide(request, input, user, offer) : unavailable;
     if (offer.digest !== sha256Hex(input.question)) return unavailable;
-    const peers = await (offer.candidates ??= this.peers(input.question));
+    const peers = await this.candidates(offer, input.question);
     if (
-      !peers.length ||
+      !peers?.length ||
       this.offers.get(id) !== offer ||
       offer.expiresAt <= this.now()
     )
@@ -192,12 +255,11 @@ export class Consultations {
     if (input.action === "offer" || !signedIn)
       return { state: "offer", peers, signedIn };
     if (
-      offer.reviewing ||
       offer.attempts >= 3 ||
-      (offer.review && offer.review.expiresAt > this.now())
+      (reviewOf(offer)?.expiresAt ?? 0) > this.now() ||
+      !step(offer, "prepare")
     )
       return unavailable;
-    offer.reviewing = true;
     offer.attempts++;
     try {
       request.signal.throwIfAborted();
@@ -233,6 +295,7 @@ export class Consultations {
       if (
         this.offers.get(id) !== offer ||
         offer.expiresAt <= this.now() ||
+        !consultationMachine.can(offer.stage.state, "present") ||
         !pending ||
         response.pendingConfirmations?.length !== 1 ||
         pending.toolName !== "network_ask" ||
@@ -245,14 +308,17 @@ export class Consultations {
       const expiresAt = Math.min(offer.expiresAt, this.now() + 120_000);
       // Additional continuity check only: resolveSession remains authoritative.
       // Reject changed browser credentials even for a new login of the same user.
-      offer.review = {
-        id: channel,
-        approvalId: pending.id,
-        userId: user.userId,
-        personId: user.personId,
-        sessionBinding: sha256Hex(request.headers.get("cookie") ?? ""),
-        expiresAt,
-        peers,
+      offer.stage = {
+        state: "reviewing",
+        review: {
+          id: channel,
+          approvalId: pending.id,
+          userId: user.userId,
+          personId: user.personId,
+          sessionBinding: sha256Hex(request.headers.get("cookie") ?? ""),
+          expiresAt,
+          peers,
+        },
       };
       return {
         state: "review",
@@ -263,7 +329,7 @@ export class Consultations {
         expiresAt,
       };
     } finally {
-      offer.reviewing = false;
+      step(offer, "withdraw");
     }
   }
 
@@ -273,7 +339,7 @@ export class Consultations {
     user: AuthPrincipal,
     offer: Offer,
   ): Promise<ConsultationResponse> {
-    const review = offer.review;
+    const review = reviewOf(offer);
     if (
       review?.approvalId !== input.approvalId ||
       review.userId !== user.userId ||
@@ -289,14 +355,14 @@ export class Consultations {
       channel.channelId !== review.id ||
       channel.personId !== user.personId ||
       this.offers.get(input.id) !== offer ||
-      review !== offer.review ||
+      review !== reviewOf(offer) ||
       review.expiresAt <= this.now()
     )
       return { state: "unavailable" };
     // Consume before yielding. A lost acknowledgement is never permission
     // to resubmit, and two concurrent decisions cannot both reach the agent.
     request.signal.throwIfAborted();
-    delete offer.review;
+    step(offer, input.confirmed ? "confirm" : "cancel");
     if (input.confirmed) this.forget(input.id);
     const response = await this.runtime.agent.confirmPendingAction(
       review.id,

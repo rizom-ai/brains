@@ -10,6 +10,10 @@ import {
   type GuestIssuanceLimits,
 } from "./guest-policy";
 import { sha256Hex } from "@brains/utils/hash";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 
 type Strict<S extends z.ZodRawShape> = z.ZodObject<S, z.core.$strict>;
 const integer = z.number().int().nonnegative();
@@ -52,6 +56,25 @@ export const guestIssuanceStateSchema: Strict<{
 });
 export type GuestIssuanceState = z.output<typeof guestIssuanceStateSchema>;
 type Slot = z.output<typeof slotSchema>;
+
+/**
+ * A visitor credential's slot in the ledger. An expired slot whose write was
+ * never acknowledged stays pending: it holds its place, since the write may
+ * still land. A slot is removed once its deletion is acknowledged.
+ */
+export const guestCredentialMachine: StateMachine<
+  Slot["state"],
+  "issue" | "delete"
+> = defineStateMachine({
+  name: "guest credential",
+  initial: ["pending"],
+  states: ["pending", "issued", "deleting"],
+  steps: {
+    issue: { from: ["pending"], to: "issued" },
+    /** Again while deleting: a deletion that failed is tried again. */
+    delete: { from: ["issued", "deleting"], to: "deleting" },
+  },
+});
 export type GuestIssuanceTicket = Pick<
   Slot,
   "id" | "createdAt" | "expiresAt"
@@ -156,10 +179,12 @@ export class GuestIssuance {
   async confirm(ticket: GuestIssuanceTicket): Promise<boolean> {
     return this.mutate((state) => {
       const slot = state.slots[ticket.key];
-      if (slot?.id !== ticket.id || slot.state !== "pending") return null;
+      if (slot?.id !== ticket.id) return null;
+      const issued = guestCredentialMachine.next(slot.state, "issue");
+      if (!issued) return null;
       return {
         ...state,
-        slots: { ...state.slots, [ticket.key]: { ...slot, state: "issued" } },
+        slots: { ...state.slots, [ticket.key]: { ...slot, state: issued } },
       };
     });
   }
@@ -190,13 +215,14 @@ export class GuestIssuance {
       if (
         slot?.id !== ticket.id ||
         slot.createdAt !== ticket.createdAt ||
-        slot.expiresAt !== ticket.expiresAt ||
-        slot.state === "pending"
+        slot.expiresAt !== ticket.expiresAt
       )
         return null;
+      const deleting = guestCredentialMachine.next(slot.state, "delete");
+      if (!deleting) return null;
       return {
         ...state,
-        slots: { ...state.slots, [ticket.key]: { ...slot, state: "deleting" } },
+        slots: { ...state.slots, [ticket.key]: { ...slot, state: deleting } },
       };
     });
   }
