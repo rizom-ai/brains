@@ -11,7 +11,11 @@ import {
   type EmbeddingDB,
 } from "./db/embedding-db";
 import { finishPortfolioIndexMove } from "./db/portfolio-index-move";
-import { acquireDatabaseLease, type HeldDatabaseLease } from "./database-lease";
+import {
+  acquireDatabaseLease,
+  type DatabaseLeaseConflictError,
+  type HeldDatabaseLease,
+} from "./database-lease";
 import type { EmbeddingIdentity } from "./embedding-types";
 import type { EntityDbConfig } from "./types";
 
@@ -30,6 +34,7 @@ export class EntityDatabases {
   private readonly searchDbClient: Client;
   private readonly embeddingDbClient: Client;
   private readonly logger: Logger;
+  private readonly onLeaseLost: (conflict: DatabaseLeaseConflictError) => void;
   /** This process's lease on a local database file, held while it runs. */
   private databaseLease: HeldDatabaseLease | undefined;
 
@@ -37,8 +42,15 @@ export class EntityDatabases {
     dbConfig: EntityDbConfig,
     embeddingDbConfig: EntityDbConfig,
     logger: Logger,
+    onLeaseLost?: (conflict: DatabaseLeaseConflictError) => void,
   ) {
     this.logger = logger;
+    this.onLeaseLost =
+      onLeaseLost ??
+      ((conflict): void =>
+        logger.error("Lost the entity database lease", {
+          error: conflict.message,
+        }));
     const { db, client, url } = createEntityDatabase(dbConfig);
     this.db = db;
     this.dbClient = client;
@@ -151,6 +163,7 @@ export class EntityDatabases {
           this.logger.warn("Could not renew the entity database lease", {
             error: getErrorMessage(problem),
           }),
+        onLost: this.onLeaseLost,
       });
     }
     try {

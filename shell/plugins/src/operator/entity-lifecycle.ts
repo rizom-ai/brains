@@ -5,7 +5,10 @@
  * state machine to refuse a step the entry's current state does not allow.
  */
 
-import { createMachine, type AnyStateMachine } from "xstate";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 
 const stateIdSchema: z.ZodString = z
@@ -160,25 +163,23 @@ export type EntityLifecycleInput = z.input<typeof entityLifecycleSchema>;
 export type EntityLifecycleState = z.output<typeof entityLifecycleStateSchema>;
 export type EntityLifecycleStep = z.output<typeof entityLifecycleStepSchema>;
 
-const machines = new WeakMap<EntityLifecycle, AnyStateMachine>();
+const machines = new WeakMap<EntityLifecycle, StateMachine<string, string>>();
 
-/** The declaration as a machine: each step is an event its states answer. */
-function machineOf(lifecycle: EntityLifecycle): AnyStateMachine {
+/**
+ * The declaration as a machine. Its steps go by their place in the
+ * declaration: one action may take a step from each of several states.
+ */
+function machineOf(lifecycle: EntityLifecycle): StateMachine<string, string> {
   const known = machines.get(lifecycle);
   if (known) return known;
-  const machine = createMachine({
-    initial: lifecycle.initial,
-    states: Object.fromEntries(
-      lifecycle.states.map((state) => [
-        state.id,
-        {
-          on: Object.fromEntries(
-            lifecycle.steps
-              .filter((step) => step.from.includes(state.id))
-              .map((step) => [step.action, { target: step.to }]),
-          ),
-        },
-      ]),
+  const states = lifecycle.states.map((state) => state.id);
+  const machine = defineStateMachine<string, string>({
+    name: "entry",
+    // An entry can be written or imported in any of its states.
+    initial: states,
+    states,
+    steps: Object.fromEntries(
+      lifecycle.steps.map(({ from, to }, index) => [index, { from, to }]),
     ),
   });
   machines.set(lifecycle, machine);
@@ -191,12 +192,14 @@ export function lifecycleStepAllowed(
   state: string,
   action: string,
 ): boolean {
-  if (!lifecycle.states.some((candidate) => candidate.id === state)) {
-    return false;
-  }
-  return machineOf(lifecycle)
-    .resolveState({ value: state, context: undefined })
-    .can({ type: action });
+  const machine = machineOf(lifecycle);
+  return (
+    machine.is(state) &&
+    lifecycle.steps.some(
+      (step, index) =>
+        step.action === action && machine.can(state, String(index)),
+    )
+  );
 }
 
 /** The steps open to an entry in `state`, in their declared order. */

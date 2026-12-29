@@ -7,10 +7,8 @@ import {
   postPendingNotices,
   type ChannelNoticeDeps,
 } from "../../../src/lib/channel-pickup/notice";
-import {
-  channelBookmarks,
-  type ChannelNotice,
-} from "../../../src/lib/channel-pickup/pickup";
+import type { ChannelNotice } from "../../../src/lib/channel-pickup/bookmark";
+import { channelBookmarks } from "../../../src/lib/channel-pickup/pickup";
 
 const ROOM = "discord-discord:guild-1:1466";
 const NOW = new Date("2026-10-23T10:00:00.000Z");

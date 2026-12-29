@@ -1,3 +1,7 @@
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import type { DeviceDatabase } from "./device-database";
 import { decodeKey, encodeKey, encodeOptionalKey } from "./key-encoding";
 import { StoreSchema, type IndexSchema, type KeyPath } from "./store-schema";
@@ -173,6 +177,31 @@ interface Operation {
   run: () => unknown;
 }
 
+export type StoreTransactionState =
+  "waiting" | "running" | "committing" | "aborting" | "ended";
+
+/**
+ * A transaction waits for its turn. What was asked of it before it commits
+ * still runs; nothing does once it aborts.
+ */
+export const storeTransactionMachine: StateMachine<
+  StoreTransactionState,
+  "begin" | "commit" | "abort" | "end"
+> = defineStateMachine({
+  name: "store transaction",
+  initial: ["waiting"],
+  states: ["waiting", "running", "committing", "aborting", "ended"],
+  steps: {
+    begin: { from: ["waiting"], to: "running" },
+    commit: { from: ["waiting", "running"], to: "committing" },
+    abort: {
+      from: ["waiting", "running", "committing", "aborting"],
+      to: "aborting",
+    },
+    end: { from: ["running", "committing", "aborting"], to: "ended" },
+  },
+});
+
 export class StoreTransaction {
   onabort: Handler = null;
   oncomplete: Handler = null;
@@ -182,8 +211,7 @@ export class StoreTransaction {
   readonly mode: string;
   private readonly scope: readonly string[];
   private readonly operations: Operation[] = [];
-  private state: "waiting" | "running" | "committing" | "aborting" | "ended" =
-    "waiting";
+  private state: StoreTransactionState = "waiting";
   private readonly onEnd: ((completed: boolean) => void) | undefined;
 
   constructor(
@@ -208,16 +236,16 @@ export class StoreTransaction {
   }
 
   commit(): void {
-    if (this.state === "waiting" || this.state === "running") {
-      this.state = "committing";
-    }
+    this.state =
+      storeTransactionMachine.next(this.state, "commit") ?? this.state;
   }
 
   abort(): void {
-    if (this.state === "ended") {
+    const aborting = storeTransactionMachine.next(this.state, "abort");
+    if (!aborting) {
       throw new DOMException("The transaction ended", "InvalidStateError");
     }
-    this.state = "aborting";
+    this.state = aborting;
   }
 
   /** Queue an operation; a cursor reuses its request for each step. */
@@ -245,14 +273,16 @@ export class StoreTransaction {
   }
 
   begin(): void {
-    if (this.state === "waiting") this.state = "running";
+    // One that was committed or aborted while it waited stays that.
+    this.state =
+      storeTransactionMachine.next(this.state, "begin") ?? this.state;
     if (this.mode !== "readonly") {
       const started = attempt(() =>
         this.db.device.run("SAVEPOINT idb_transaction"),
       );
       if (!started.done) {
         this.error = started.error;
-        this.state = "aborting";
+        this.abort();
       }
     }
     this.later();
@@ -272,14 +302,14 @@ export class StoreTransaction {
       operation.request.succeed(outcome.value);
     } else {
       this.error = outcome.error;
-      this.state = "aborting";
+      this.abort();
       operation.request.fail(outcome.error);
     }
     this.later();
   }
 
   private end(finished: boolean): void {
-    this.state = "ended";
+    this.state = storeTransactionMachine.take(this.state, "end");
     const completed = this.release(finished);
     for (const { request } of this.operations.splice(0)) {
       request.fail(new DOMException("The transaction ended", "AbortError"));

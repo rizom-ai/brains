@@ -2,6 +2,7 @@ import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "@brains/utils/zod";
 import { AWAITING_REPOSITORY } from "./local-checkout";
+import { checkoutState } from "./checkout-state";
 import { pathExists } from "./fs-utils";
 
 const repository = z
@@ -88,13 +89,14 @@ export const bindingName = "rizom-owner-git.json";
  */
 async function isLocalHistory(gitDir: string): Promise<boolean> {
   if (!(await pathExists(join(gitDir, AWAITING_REPOSITORY)))) return false;
-  if (await pathExists(join(gitDir, bindingName))) return false;
   const config = await readFile(join(gitDir, "config"), "utf8");
   return !/^\s*\[remote\b/m.test(config);
 }
 
-/** Only a checkout this broker created for this exact repository may be reused.
- * No marker (including an operator's existing clone) is not permission to adopt it. */
+/** Only a checkout this broker created for this exact repository may be reused,
+ * or one it was still attaching, which has transferred nothing yet and is
+ * finished as if it were not there. No marker (including an operator's
+ * existing clone) is not permission to adopt it. */
 export async function checkoutTarget(
   dir: string,
 ): Promise<OwnerGitTarget | null> {
@@ -105,8 +107,13 @@ export async function checkoutTarget(
   });
   if (!info) return null;
   if (info.isDirectory()) {
-    if (await isLocalHistory(path)) return null;
     const file = join(path, bindingName);
+    if (
+      !(await pathExists(file)) &&
+      ((await checkoutState(dir)) === "attaching" ||
+        (await isLocalHistory(path)))
+    )
+      return null;
     if ((await lstat(file)).isFile())
       return target.parse(JSON.parse(await readFile(file, "utf8")));
   }

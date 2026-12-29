@@ -9,7 +9,7 @@ import { FOUNDATION_STYLESHEET_PATH } from "./styles";
 
 /**
  * The Foundation's home, rizom.ai's homepage, told as a story beside its
- * drawing (see ./organism): the opening, the case, what a Brain is, the writing,
+ * drawing (see ./organism): the opening, what a Brain is, the mission, the events,
  * the mission, events, why a foundation, the founding supporters and the board; the
  * layout closes it with the newsletter (see ../site-layout). Each
  * chapter is authored from one zod schema; its words live in the brain as
@@ -22,19 +22,35 @@ const doorSchema = z.object({ label: z.string(), href: z.string() });
 
 const ACCENT = "text-accent";
 
+function Doors({
+  doors,
+}: {
+  doors: z.infer<typeof doorSchema>[];
+}): JSX.Element {
+  return (
+    <p className="doors-in">
+      {doors.map((door) => (
+        <a key={door.href + door.label} href={door.href}>
+          {door.label}
+        </a>
+      ))}
+    </p>
+  );
+}
+
 /* ============ the opening ============ */
 
 const openingSchema = z.object({
   headline: z.string(),
   lede: z.string(),
-  door: doorSchema,
+  doors: z.array(doorSchema).default([]),
 });
 
-/** The two halves of the name's promise, each in one bracket of the mark. */
+/** The two halves of the promise, each in one bracket of the mark. */
 function Opening({
   headline,
   lede,
-  door,
+  doors,
 }: z.infer<typeof openingSchema>): JSX.Element {
   const title = emphasize(headline);
   // Only bookend a two-part title. No assumptions about its words or language.
@@ -57,45 +73,7 @@ function Opening({
         )}
       </h1>
       <p className="lede">{lede}</p>
-      <p className="doors-in">
-        <a href={door.href}>{door.label}</a>
-      </p>
-    </section>
-  );
-}
-
-/* ============ the case ============ */
-
-const heroSchema = z.object({
-  eyebrow: z.string(),
-  headline: z.string(),
-  lede: z.string(),
-  body: z.array(z.string()).default([]),
-  doors: z.array(doorSchema).default([]),
-});
-
-function Hero({
-  eyebrow,
-  headline,
-  lede,
-  body,
-  doors,
-}: z.infer<typeof heroSchema>): JSX.Element {
-  return (
-    <section id="foundation-hero" className="chapter">
-      <p className="eyebrow">{eyebrow}</p>
-      <h1>{renderHighlightedText(headline, ACCENT)}</h1>
-      <p className="lede">{lede}</p>
-      {body.map((paragraph) => (
-        <p key={paragraph}>{paragraph}</p>
-      ))}
-      <p className="doors-in">
-        {doors.map((door) => (
-          <a key={door.href + door.label} href={door.href}>
-            {door.label}
-          </a>
-        ))}
-      </p>
+      <Doors doors={doors} />
     </section>
   );
 }
@@ -138,13 +116,7 @@ function Brain({
           <a href={example.source.href}>{example.source.label}</a>
         </p>
       </figure>
-      <p className="doors-in">
-        {doors.map((door) => (
-          <a key={door.href + door.label} href={door.href}>
-            {door.label}
-          </a>
-        ))}
-      </p>
+      <Doors doors={doors} />
     </section>
   );
 }
@@ -182,15 +154,21 @@ function Events({
 const missionSchema = z.object({
   claim: z.string(),
   body: z.array(z.string()).default([]),
+  doors: z.array(doorSchema).default([]),
 });
 
-function Mission({ claim, body }: z.infer<typeof missionSchema>): JSX.Element {
+function Mission({
+  claim,
+  body,
+  doors,
+}: z.infer<typeof missionSchema>): JSX.Element {
   return (
     <section id="mission" className="chapter" data-title="Mission">
       <p className="pull">{renderHighlightedText(claim, ACCENT)}</p>
       {body.map((paragraph) => (
         <p key={paragraph}>{paragraph}</p>
       ))}
+      {doors.length > 0 && <Doors doors={doors} />}
     </section>
   );
 }
@@ -354,14 +332,10 @@ function Follow({
 }
 
 export const foundationSections: SiteSectionGroup = sectionGroup("foundation", {
-  opening: defineSection(openingSchema, Opening, {
+  intro: defineSection(openingSchema, Opening, {
     title: "Opening",
     description:
-      "The homepage's first screen: the two-part headline and one line",
-  }),
-  hero: defineSection(heroSchema, Hero, {
-    title: "The case",
-    description: "The case, the lede and the doors",
+      "The homepage's first screen: the two-part headline, what the Foundation makes, and the doors",
   }),
   brain: defineSection(brainSchema, Brain, {
     title: "What a Brain is",
@@ -369,7 +343,7 @@ export const foundationSections: SiteSectionGroup = sectionGroup("foundation", {
   }),
   mission: defineSection(missionSchema, Mission, {
     title: "Mission",
-    description: "The mission, as a chapter of its own",
+    description: "The mission, and the doors to the argument and the hubs",
   }),
   events: defineSection(eventsSchema, Events, {
     title: "Events",

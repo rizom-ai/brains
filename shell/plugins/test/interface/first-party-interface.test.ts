@@ -417,7 +417,7 @@ describe("withMessageTransport", () => {
     runtime().messages.startProcessingInput("room");
     await publish(jobDone);
     expect(sent).toEqual([]);
-    runtime().messages.endProcessingInput();
+    runtime().messages.endProcessingInput("room");
 
     expect(sent).toEqual([
       { channelId: "room", message: "✅ **file operations** completed" },
@@ -1506,7 +1506,7 @@ describe("a message transport that renders and edits", () => {
       { cards: [], pendingConfirmations: [] },
       "conv-1",
     );
-    runtime().messages.endProcessingInput();
+    runtime().messages.endProcessingInput("room");
 
     expect(recorded.statuses).toEqual([
       { tool: "system_search", state: "completed" },

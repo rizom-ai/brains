@@ -48,12 +48,11 @@ describe("@rizom/site-rizom-ai", () => {
       false,
     );
     expect(home?.sections?.map((s) => s.template)).toEqual([
-      "foundation:opening",
-      "foundation:hero",
+      "foundation:intro",
       "foundation:brain",
-      "rizom:foundation-writing",
       "foundation:mission",
       "foundation:events",
+      "rizom:foundation-writing",
       "foundation:why",
       "foundation:support",
       "foundation:board",

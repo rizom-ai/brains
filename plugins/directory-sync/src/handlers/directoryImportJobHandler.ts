@@ -72,7 +72,10 @@ export class DirectoryImportJobHandler {
             quarantined: result.quarantined,
             duration: Date.now() - startTime,
           });
-          await this.operationStatus?.addImportResult(result);
+          await this.operationStatus?.addImportResult(result, {
+            paths: data.paths,
+            batchId: data.projectionBatch?.rootJobId,
+          });
 
           return result;
         } catch (error) {

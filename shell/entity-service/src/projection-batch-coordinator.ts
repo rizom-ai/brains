@@ -27,6 +27,12 @@ import {
   type SettleDurableBulkMutationChildInput,
 } from "./projection-batch-contracts";
 import {
+  HELD_BATCH_STATUSES,
+  projectionBatchChildMachine,
+  projectionBatchMachine,
+  projectionBatchState,
+} from "./projection-machines";
+import {
   projectionAdmissionState,
   projectionBatchChildren,
   projectionBatches,
@@ -75,6 +81,17 @@ interface ProjectionBatchCoordinatorOptions {
     transaction: EntityTransaction,
     fallback: number,
   ) => Promise<number>;
+}
+
+/**
+ * Whether a batch short of its jobs will get no more: its enqueue failed, or
+ * has been silent for so long that its process is gone.
+ */
+function hasAllItsJobs(batch: ProjectionBatch, now: number): boolean {
+  return (
+    projectionBatchState(batch) === "draining" ||
+    now - batch.openedAt >= DURABLE_ROOT_PARTIAL_TIMEOUT_MS
+  );
 }
 
 /** Owns durable and callback projection-batch admission and recovery. */
@@ -172,7 +189,7 @@ export class ProjectionBatchCoordinator {
       const batch = existing[0];
       if (batch) {
         if (
-          (batch.status === "preparing" || batch.status === "open") &&
+          projectionBatchMachine.can(projectionBatchState(batch), "open") &&
           batch.rootJobId === parsed.rootJobId &&
           batch.expectedChildren === parsed.expectedChildren
         ) {
@@ -199,7 +216,6 @@ export class ProjectionBatchCoordinator {
         ownerToken: createId(),
         rootJobId: parsed.rootJobId,
         expectedChildren: parsed.expectedChildren,
-        enqueueComplete: 0,
         enqueueFailed: 0,
         openedAt: now,
         lastProgressAt: now,
@@ -223,14 +239,13 @@ export class ProjectionBatchCoordinator {
         .update(projectionBatches)
         .set({
           status: "open",
-          enqueueComplete: 1,
           lastProgressAt: now,
           leaseExpiresAt: null,
         })
         .where(
           and(
             eq(projectionBatches.operationId, parsedOperationId),
-            inArray(projectionBatches.status, ["preparing", "open"]),
+            inArray(projectionBatches.status, HELD_BATCH_STATUSES),
           ),
         ),
     );
@@ -250,7 +265,6 @@ export class ProjectionBatchCoordinator {
       this.db
         .update(projectionBatches)
         .set({
-          enqueueComplete: 1,
           enqueueFailed: 1,
           lastProgressAt: now,
           leaseExpiresAt: null,
@@ -258,7 +272,7 @@ export class ProjectionBatchCoordinator {
         .where(
           and(
             eq(projectionBatches.operationId, parsedOperationId),
-            inArray(projectionBatches.status, ["preparing", "open"]),
+            inArray(projectionBatches.status, HELD_BATCH_STATUSES),
           ),
         ),
     );
@@ -295,17 +309,25 @@ export class ProjectionBatchCoordinator {
         )
         .limit(1);
       const batch = batches[0];
-      if (!batch || batch.status === "closed" || batch.status === "abandoned") {
+      if (
+        !batch ||
+        !projectionBatchMachine.can(projectionBatchState(batch), "close")
+      ) {
         return false;
       }
+      const { from, to } =
+        projectionBatchChildMachine.steps[
+          parsed.outcome === "completed" ? "complete" : "fail"
+        ];
       const updated = await transaction
         .update(projectionBatchChildren)
-        .set({ status: parsed.outcome, terminalAt: now })
+        .set({ status: to, terminalAt: now })
         .where(
           and(
             eq(projectionBatchChildren.batchId, batch.id),
             eq(projectionBatchChildren.childKey, parsed.childKey),
             eq(projectionBatchChildren.jobId, parsed.jobId),
+            inArray(projectionBatchChildren.status, from),
           ),
         )
         .returning({ childKey: projectionBatchChildren.childKey });
@@ -404,7 +426,7 @@ export class ProjectionBatchCoordinator {
       .where(
         and(
           eq(projectionBatches.ownerKind, "job-root"),
-          inArray(projectionBatches.status, ["preparing", "open"]),
+          inArray(projectionBatches.status, HELD_BATCH_STATUSES),
         ),
       );
     let releasedDurableRoots = 0;
@@ -420,12 +442,10 @@ export class ProjectionBatchCoordinator {
           job.terminalAt <= now - DURABLE_ROOT_RECOVERY_GRACE_MS,
       );
       const completeRoot = jobs.length >= batch.expectedChildren;
-      const provablyPartial =
-        now - batch.openedAt >= DURABLE_ROOT_PARTIAL_TIMEOUT_MS;
       if (
         hasActiveJob ||
         !terminalRecoveryReady ||
-        (!completeRoot && !provablyPartial)
+        (!completeRoot && !hasAllItsJobs(batch, now))
       ) {
         continue;
       }
@@ -491,7 +511,10 @@ export class ProjectionBatchCoordinator {
         .where(eq(projectionBatches.id, batchId))
         .limit(1);
       const batch = batches[0];
-      if (!batch || (batch.status !== "open" && batch.status !== "preparing")) {
+      if (
+        !batch ||
+        !projectionBatchMachine.can(projectionBatchState(batch), "abandon")
+      ) {
         return false;
       }
       for (const job of jobs) {
@@ -535,7 +558,7 @@ export class ProjectionBatchCoordinator {
       const provablyPartial =
         !active &&
         jobs.length < batch.expectedChildren &&
-        now - batch.openedAt >= DURABLE_ROOT_PARTIAL_TIMEOUT_MS;
+        hasAllItsJobs(batch, now);
       if (!completeRoot && !provablyPartial) return false;
 
       const abandoned =
@@ -578,7 +601,12 @@ export class ProjectionBatchCoordinator {
             ? transition.terminalAt
             : null,
       })
-      .where(eq(projectionBatches.id, batch.id));
+      .where(
+        and(
+          eq(projectionBatches.id, batch.id),
+          inArray(projectionBatches.status, HELD_BATCH_STATUSES),
+        ),
+      );
   }
 
   public async getProjectionBatchDiagnostics(): Promise<ProjectionBatchDiagnostics> {
@@ -594,10 +622,13 @@ export class ProjectionBatchCoordinator {
       })
       .from(projectionBatches)
       .where(
-        inArray(projectionBatches.status, ["preparing", "open", "abandoned"]),
+        inArray(projectionBatches.status, [
+          ...HELD_BATCH_STATUSES,
+          "abandoned",
+        ]),
       );
-    const active = rows.filter(
-      (row) => row.status === "preparing" || row.status === "open",
+    const active = rows.filter((row) =>
+      HELD_BATCH_STATUSES.includes(row.status),
     );
     return {
       preparing: rows.filter((row) => row.status === "preparing").length,
@@ -662,7 +693,6 @@ export class ProjectionBatchCoordinator {
             ownerToken: createId(),
             rootJobId: input.rootJobId,
             expectedChildren: input.expectedChildren,
-            enqueueComplete: 1,
             enqueueFailed: 0,
             openedAt: now,
             lastProgressAt: now,
@@ -671,7 +701,8 @@ export class ProjectionBatchCoordinator {
         batch = inserted[0];
       }
       if (
-        (batch?.status !== "preparing" && batch?.status !== "open") ||
+        !batch ||
+        !HELD_BATCH_STATUSES.includes(batch.status) ||
         batch.ownerKind !== "job-root" ||
         batch.rootJobId !== input.rootJobId ||
         batch.expectedChildren !== input.expectedChildren
@@ -694,9 +725,7 @@ export class ProjectionBatchCoordinator {
       const existingChild = existingChildren[0];
       if (
         existingChild &&
-        (existingChild.status === "completed" ||
-          existingChild.status === "failed" ||
-          existingChild.status === "missing")
+        !projectionBatchChildMachine.can(existingChild.status, "start")
       ) {
         throw new ProjectionBatchFencedError(
           `Durable projection batch child "${input.childKey}" is terminal`,
@@ -757,7 +786,6 @@ export class ProjectionBatchCoordinator {
         ownerKind: "callback",
         ownerToken: scope.ownerToken,
         expectedChildren: 0,
-        enqueueComplete: 1,
         enqueueFailed: 0,
         openedAt: now,
         lastProgressAt: now,
@@ -877,7 +905,7 @@ export class ProjectionBatchCoordinator {
     const active = await this.db
       .select({ id: projectionBatches.id })
       .from(projectionBatches)
-      .where(inArray(projectionBatches.status, ["preparing", "open"]))
+      .where(inArray(projectionBatches.status, HELD_BATCH_STATUSES))
       .limit(1);
     return active.length > 0;
   }
@@ -888,7 +916,7 @@ export class ProjectionBatchCoordinator {
     const active = await transaction
       .select({ id: projectionBatches.id })
       .from(projectionBatches)
-      .where(inArray(projectionBatches.status, ["preparing", "open"]))
+      .where(inArray(projectionBatches.status, HELD_BATCH_STATUSES))
       .limit(1);
     return active.length > 0;
   }

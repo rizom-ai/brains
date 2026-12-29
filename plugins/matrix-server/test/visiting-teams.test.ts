@@ -3,6 +3,7 @@ import {
   ROOM_NOTE_MARK,
   type Room,
   type RoomDoorPlate,
+  type RoomInvitation,
   type RoomPerson,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
@@ -33,12 +34,19 @@ class Federation {
   readonly rooms = new Map<string, HeldRoom>();
   readonly said: string[] = [];
   readonly away = new Set<string>();
+  /** A brain that stopped: from this request on, it asks nothing any more. */
+  stopsAt: ((matrixUserId: string, path: string) => boolean) | undefined;
   /** Accounts nobody can invite. */
   readonly shut = new Set<string>();
   now = 0;
 
   as(id: string): ActingAccount {
     const request: ActingAccount["request"] = async (method, path, body) => {
+      if (this.stopsAt?.(id, path)) {
+        const server = id.split(":")[1] ?? "";
+        this.stopsAt = (other): boolean => other.endsWith(`:${server}`);
+        throw new Error("the brain stopped here");
+      }
       if (path.startsWith("/sync")) return this.invitesOf(id);
       if (path === "/createRoom") {
         const { name, invite } = createSchema.parse(body);
@@ -157,6 +165,7 @@ class Side {
   /** Those the brain cannot act for. */
   readonly elsewhere = new Set<string>();
   readonly left = new Map<string, LeftRoom>();
+  readonly accepted = new Map<string, RoomInvitation>();
   readonly visiting: VisitingTeams;
   readonly rooms: TeamRooms;
   readonly people: TeamPerson[];
@@ -206,6 +215,16 @@ class Side {
       teams: (): ReadonlyMap<string, string> => this.teams,
       actAs,
       devices,
+      accepted: {
+        get: async (roomId): Promise<RoomInvitation | null> =>
+          this.accepted.get(roomId) ?? null,
+        set: async (roomId, value): Promise<void> =>
+          void this.accepted.set(roomId, value),
+        delete: async (roomId): Promise<boolean> =>
+          this.accepted.delete(roomId),
+        list: async (): Promise<{ key: string; value: RoomInvitation }[]> =>
+          [...this.accepted].map(([key, value]) => ({ key, value })),
+      },
       left: {
         get: async (roomId): Promise<LeftRoom | null> =>
           this.left.get(roomId) ?? null,
@@ -373,6 +392,52 @@ describe("a room with another team", () => {
     net.shut.add(LENA);
     await expect(accept(roomId, [LENA])).rejects.toThrow("Nobody");
     expect(net.inRoom(roomId)).not.toContain("@_brain:alder.test");
+  });
+
+  it("can still be answered when the brain stopped before anyone came in", async () => {
+    const { roomId } = await invite();
+    net.stopsAt = (_, path): boolean => path.endsWith("/members");
+    await expect(accept(roomId, [LENA])).rejects.toThrow();
+    expect(net.inRoom(roomId)).toContain("@_brain:alder.test");
+    expect(net.inRoom(roomId)).not.toContain(LENA);
+
+    net.stopsAt = undefined;
+    net.now += 60_000;
+    expect(await alder.visiting.invitations()).toEqual([
+      {
+        roomId,
+        name: "Lantern night",
+        from: "Mara Quist",
+        team: { id: JUNIPER, name: "Harbor Studio" },
+      },
+    ]);
+    await accept(roomId, [LENA]);
+    expect(net.inRoom(roomId)).toContain(LENA);
+    expect(alder.accepted.size).toBe(0);
+    net.now += 60_000;
+    expect(await alder.visiting.invitations()).toEqual([]);
+  });
+
+  it("can be declined when the brain stopped before anyone came in", async () => {
+    const { roomId } = await invite();
+    net.stopsAt = (_, path): boolean => path.endsWith("/members");
+    await expect(accept(roomId, [LENA])).rejects.toThrow();
+    net.stopsAt = undefined;
+    await accept(roomId, []);
+    expect(net.inRoom(roomId).join()).not.toContain("alder");
+    expect(alder.accepted.size).toBe(0);
+    net.now += 60_000;
+    expect(await alder.visiting.invitations()).toEqual([]);
+  });
+
+  it("is no question any more when the brain stopped after someone came in", async () => {
+    const { roomId } = await invite();
+    const [invitation] = await alder.visiting.invitations();
+    await accept(roomId, [LENA]);
+    if (invitation) alder.accepted.set(roomId, invitation);
+    net.now += 60_000;
+    expect(await alder.visiting.invitations()).toEqual([]);
+    expect(alder.accepted.size).toBe(0);
   });
 
   it("is there later for whoever could not come in at once", async () => {

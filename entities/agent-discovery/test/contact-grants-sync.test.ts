@@ -244,15 +244,51 @@ describe("this brain's approval to contact a peer follows its contact", () => {
     expect(await isApproved("peer.example")).toBe(false);
   });
 
-  it("stands through every other change, whatever the status claims", async () => {
+  it("ends when the contact is edited back to discovered, and does not return with the status", async () => {
     const { save, approve, isApproved } = await brain();
     await save("peer.example", "approved");
     await approve("peer.example");
 
     await save("peer.example", "discovered");
+    expect(await isApproved("peer.example")).toBe(false);
+
+    await save("peer.example", "approved");
+    expect(await isApproved("peer.example")).toBe(false);
+  });
+
+  it("stands while its entry is still to show it", async () => {
+    const { save, approve, isApproved } = await brain();
+    await save("peer.example", "discovered");
+    await approve("peer.example");
+
+    // A card refresh lands between the approval and the entry that shows it.
+    await save("peer.example", "discovered");
+    await save("peer.example", "approved");
+
+    expect(await isApproved("peer.example")).toBe(true);
+  });
+
+  it("stands through every other change", async () => {
+    const { save, approve, isApproved } = await brain();
+    await save("peer.example", "approved");
+    await approve("peer.example");
+
     await save("peer.example", "approved", "https://elsewhere.example/a2a");
 
     expect(await isApproved("peer.example")).toBe(true);
+  });
+
+  it("ends at startup when the contact was edited back to discovered meanwhile", async () => {
+    const { save, approve, isApproved, settle } = await brain();
+    await save("kept.example", "approved");
+    await save("edited.example", "discovered");
+    await approve("kept.example");
+    await approve("edited.example");
+
+    await settle();
+
+    expect(await isApproved("kept.example")).toBe(true);
+    expect(await isApproved("edited.example")).toBe(false);
   });
 
   it("is not judged before the startup import has brought its contact back", async () => {

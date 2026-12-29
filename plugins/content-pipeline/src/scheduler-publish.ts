@@ -6,7 +6,7 @@ import { getErrorMessage } from "@brains/utils/error";
  */
 
 import type { SchedulerMessagePublisher } from "./types/scheduler";
-import type { QueueEntry } from "./queue-manager";
+import type { QueueEntry, UnrecordedFailure } from "./queue-manager";
 import type { RetryTracker } from "./retry-tracker";
 import {
   PUBLISH_FAILED,
@@ -35,6 +35,12 @@ export interface PublishDeps {
 }
 
 /**
+ * How an entry's turn went: it is over, or another publish of the entry is
+ * under way and its outcome decides whether the entry gets another turn.
+ */
+export type TurnOutcome = "ended" | "under-way";
+
+/**
  * Execute publishing for a queued entry through the shared publish executor.
  */
 export async function executeWithProvider(
@@ -48,7 +54,7 @@ export async function executeWithProvider(
     | "onFailed"
     | "logger"
   >,
-): Promise<void> {
+): Promise<TurnOutcome> {
   if (!deps.publishExecutor) {
     deps.onFailed?.({
       entityType: entry.entityType,
@@ -57,25 +63,8 @@ export async function executeWithProvider(
       retryCount: 0,
       willRetry: false,
     });
-    return;
+    return "ended";
   }
-
-  await executeWithPublishExecutor(entry, deps);
-}
-
-async function executeWithPublishExecutor(
-  entry: QueueEntry,
-  deps: Pick<
-    PublishDeps,
-    | "publishExecutor"
-    | "retryTracker"
-    | "messageBus"
-    | "onPublish"
-    | "onFailed"
-    | "logger"
-  >,
-): Promise<void> {
-  if (!deps.publishExecutor) return;
 
   try {
     const publishResult = await deps.publishExecutor.publishQueued({
@@ -83,8 +72,9 @@ async function executeWithPublishExecutor(
       id: entry.entityId,
     });
 
-    // No longer queued: its entry is dropped, and nothing is announced.
-    if ("skipped" in publishResult) return;
+    // No longer queued, or already being published: nothing is announced.
+    if ("skipped" in publishResult)
+      return publishResult.because === "under-way" ? "under-way" : "ended";
 
     if ("error" in publishResult) {
       await announceFailed(deps, {
@@ -94,7 +84,10 @@ async function executeWithPublishExecutor(
         retryCount: 0,
         willRetry: false,
       });
-      return;
+      // Failed now, its interrupted attempt has nothing left to hold back.
+      if (publishResult.error === PUBLISH_INTERRUPTED)
+        await settleInterruptedPublishes(deps);
+      return "ended";
     }
 
     sendPublishCompleted(
@@ -103,6 +96,7 @@ async function executeWithPublishExecutor(
       publishResult.result,
       deps,
     );
+    return "ended";
   } catch (error) {
     const errorMessage = getErrorMessage(error);
 
@@ -117,9 +111,8 @@ async function executeWithPublishExecutor(
       entityId: entry.entityId,
       error: errorMessage,
     });
-    // A throw fails the entry as a returned error does: its queue entry is
-    // gone already, so unannounced it would stay queued and publish again,
-    // unasked, when the brain next starts.
+    // A throw fails the entry as a returned error does: unannounced, it
+    // would stay queued and publish again, unasked.
     await announceFailed(deps, {
       entityType: entry.entityType,
       entityId: entry.entityId,
@@ -127,7 +120,20 @@ async function executeWithPublishExecutor(
       retryCount: retryInfo?.retryCount ?? 1,
       willRetry: false,
     });
+    return "ended";
   }
+}
+
+/** Fail again each entry whose failure could not be recorded before. */
+export async function announceUnrecordedFailures(
+  failures: UnrecordedFailure[],
+  deps: Pick<PublishDeps, "messageBus" | "onFailed">,
+): Promise<void> {
+  await Promise.all(
+    failures.map((failure) =>
+      announceFailed(deps, { ...failure, retryCount: 0, willRetry: false }),
+    ),
+  );
 }
 
 /**
@@ -137,16 +143,13 @@ async function executeWithPublishExecutor(
 export async function settleInterruptedPublishes(
   deps: Pick<PublishDeps, "publishExecutor" | "messageBus" | "onFailed">,
 ): Promise<void> {
-  const interrupted = (await deps.publishExecutor?.settleInterrupted?.()) ?? [];
-  await Promise.all(
-    interrupted.map((attempt) =>
-      announceFailed(deps, {
-        ...attempt,
-        error: PUBLISH_INTERRUPTED,
-        retryCount: 0,
-        willRetry: false,
-      }),
-    ),
+  await deps.publishExecutor?.settleInterrupted?.((entry) =>
+    announceFailed(deps, {
+      ...entry,
+      error: PUBLISH_INTERRUPTED,
+      retryCount: 0,
+      willRetry: false,
+    }),
   );
 }
 

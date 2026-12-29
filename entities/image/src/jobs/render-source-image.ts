@@ -113,17 +113,13 @@ export function renderSourceImageJob(
           attachmentType: data.attachmentType,
         });
         if (!attachment) {
-          return JobResult.failure(
-            new Error(
-              `No attachment provider found for ${data.sourceEntityType}/${data.attachmentType}`,
-            ),
+          throw new Error(
+            `No attachment provider found for ${data.sourceEntityType}/${data.attachmentType}`,
           );
         }
         if (attachment.type !== "image") {
-          return JobResult.failure(
-            new Error(
-              `Attachment provider returned ${attachment.type}; expected image`,
-            ),
+          throw new Error(
+            `Attachment provider returned ${attachment.type}; expected image`,
           );
         }
 
@@ -162,6 +158,7 @@ export function renderSourceImageJob(
         runtime.logger.error("Source image render job failed", {
           error: getErrorMessage(error),
         });
+        // Once saved, the image is good whatever a later step ran into.
         await failPendingImage(
           entities,
           runtime.assets,

@@ -139,13 +139,10 @@ function memoryStore(): BrainChatStore {
   let row: BrainChatState | null = null;
   return {
     get: async () => row,
-    claim: async (expected, value): Promise<boolean> => {
+    swap: async (expected, value): Promise<boolean> => {
       if (JSON.stringify(row) !== JSON.stringify(expected)) return false;
       row = value;
       return true;
-    },
-    set: async (value): Promise<void> => {
-      row = value;
     },
   };
 }
@@ -269,6 +266,26 @@ describe("a person's ready-made chat with their brain", () => {
     expect(outcomes.sort()).toEqual(["busy", "done"]);
     expect(server.created).toHaveLength(1);
   });
+});
+
+it("a chat with the brain is not made twice when the one making it took too long", async () => {
+  const server = homeserver();
+  const store = memoryStore();
+  const stalled: typeof server = {
+    ...server,
+    request: async (method, path, body, allowed): Promise<unknown> => {
+      const answer = await server.request(method, path, body, allowed);
+      // Another brain counts this one as stopped, and goes ahead.
+      if (path === "/joined_rooms")
+        expect(await open(server, store, 2 * MINUTE)).toBe("done");
+      return answer;
+    },
+  };
+
+  expect(await open(stalled, store)).toBe("busy");
+  expect(server.created).toHaveLength(1);
+  expect(await open(server, store, 3 * MINUTE)).toBe("done");
+  expect(server.created).toHaveLength(1);
 });
 
 describe("a chat the bot already invited the person to", () => {

@@ -2,7 +2,11 @@ import type {
   EntityJobHandleContext,
   EntityDefinition,
 } from "@brains/sdk/entities";
-import type { EntityRuntimeAssets } from "@brains/sdk/internal/entity-runtime";
+import {
+  generationMachine,
+  generationState,
+  type EntityRuntimeAssets,
+} from "@brains/sdk/internal/entity-runtime";
 import type {
   imageMetadataSchema,
   ImageMetadata,
@@ -57,8 +61,8 @@ export async function saveStagedImage(
 
 /**
  * Mark a pending image failed, keeping it so the failure can be seen and
- * retried; an image that is not there is left alone. It is read as stored,
- * so no bytes are loaded and none are written back.
+ * retried; one that is not there, or that has its bytes, is left alone. It
+ * is read as stored, so no bytes are loaded and none are written back.
  */
 export async function failPendingImage(
   entities: ImageEntities,
@@ -69,6 +73,9 @@ export async function failPendingImage(
 ): Promise<void> {
   const existing = await assets.getStored(image, id);
   if (!existing) return;
+  const state = generationState(existing);
+  const step = state === "failed" ? "failAgain" : "fail";
+  if (!generationMachine.can(state, step)) return;
   await entities.update(image, existing, {
     metadata: {
       ...existing.metadata,

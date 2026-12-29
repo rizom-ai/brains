@@ -85,7 +85,7 @@ const ANY_MESSAGE_PATTERN = /[\s\S]+/;
 interface ChatTurnHost {
   context: ChatHost;
   startProcessingInput: (channelId: string) => void;
-  endProcessingInput: () => void;
+  endProcessingInput: (channelId: string) => void;
   extractCaptureableUrls: (
     content: string,
     blockedDomains: string[],
@@ -571,7 +571,7 @@ export class ChatTurnController {
       await this.postTurnError(input.thread, input.channelId);
     } finally {
       endTurn();
-      this.deps.host.endProcessingInput();
+      this.deps.host.endProcessingInput(input.channelId);
       await this.stopTyping(input.thread);
     }
   }

@@ -159,7 +159,10 @@ describe("two publishes of one entry that overlap", () => {
     const queued = await executor.publishQueued(target);
     pipeline.finish(1);
 
-    expect(queued).toEqual({ skipped: `${POST}:post-1 is being published` });
+    expect(queued).toEqual({
+      skipped: `${POST}:post-1 is being published`,
+      because: "under-way",
+    });
     expect(await direct).toMatchObject({ result: { id: "remote-1" } });
     expect(pipeline.sent).toHaveLength(1);
   });
@@ -194,6 +197,7 @@ describe("two publishes of one entry that overlap", () => {
 
     expect(await turn).toEqual({
       skipped: `${POST}:post-1 is draft, not queued`,
+      because: "not-queued",
     });
     expect(pipeline.sent).toHaveLength(0);
   });
@@ -227,7 +231,11 @@ describe("a process that stopped while it prepared a publish", () => {
     // No sign of life for longer than a publish under way is held for.
     pipeline.advance(LEASE_MS + 1);
     const other = pipeline.process();
-    expect(await other.settleInterrupted()).toEqual([]);
+    const failed: unknown[] = [];
+    await other.settleInterrupted(async (entry) => {
+      failed.push(entry);
+    });
+    expect(failed).toEqual([]);
     const taking = other.publish(target);
     await waitUntil(() => pipeline.prepared() === 2, "the other prepares");
     pipeline.finish(2);

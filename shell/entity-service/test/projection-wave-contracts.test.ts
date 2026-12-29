@@ -7,8 +7,8 @@ import {
   parseWaveTimestamp,
   ruleReportEffect,
   supersessionEffect,
-  type ProjectionWaveStatus,
 } from "../src/projection-wave-contracts";
+import type { ProjectionWaveStatus } from "../src/projection-machines";
 
 const everyStatus: ProjectionWaveStatus[] = [
   "running",

@@ -27,6 +27,7 @@ import { ProjectionStore } from "./projection-store";
 import { EntityExportStore } from "./entity-export-store";
 import { SqliteAssetRepository } from "./sqlite-asset-repository";
 import { ContentResolver } from "./lib/content-resolver";
+import type { DatabaseLeaseConflictError } from "./database-lease";
 import { EntityDatabases } from "./entity-databases";
 import { projectionStoragePolicy } from "./projection-storage-policy";
 import { declaredPublishGates } from "./entity-read-policy";
@@ -58,6 +59,11 @@ export interface EntityServiceOptions {
   /** Embedding database config. Embeddings are stored in a dedicated
    *  database file, separate from entities. */
   embeddingDbConfig: EntityDbConfig;
+  /**
+   * Offline maintenance holds the entity database, after this process stalled
+   * long enough for its lease to lapse. The caller must stop using it.
+   */
+  onDatabaseLeaseLost?: (conflict: DatabaseLeaseConflictError) => void;
 }
 
 /**
@@ -142,6 +148,7 @@ export class EntityService
       options.dbConfig,
       options.embeddingDbConfig,
       this.logger,
+      options.onDatabaseLeaseLost,
     );
     this.db = this.databases.db;
     this.embeddingDb = this.databases.embeddingDb;
@@ -308,6 +315,10 @@ export class EntityService
         entitySerializer: this.entitySerializer,
         entityQueries: this.entityQueries,
         jobQueueService: this.jobQueueService,
+        getEntity: (request): Promise<BaseEntity | null> =>
+          this.getEntity(request),
+        updateEntity: (request): ReturnType<EntityService["updateEntity"]> =>
+          this.updateEntity(request),
         deleteEntity: (request): Promise<boolean> => this.deleteEntity(request),
       });
 

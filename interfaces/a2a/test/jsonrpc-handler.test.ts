@@ -6,7 +6,12 @@ import {
   handleStreamMessage,
   type JsonRpcResponse,
 } from "../src/jsonrpc-handler";
-import type { PublicAskAllowance, PublicAskHold } from "../src/public-asks";
+import type {
+  PublicAskAdmission,
+  PublicAskAllowance,
+  PublicAskCount,
+  PublicAskHold,
+} from "../src/public-asks";
 import type { AgentNamespace, AgentResponse } from "@brains/plugins";
 import type { Task } from "@a2a-js/sdk";
 import { createMockLogger, waitUntil } from "@brains/test-utils";
@@ -381,7 +386,7 @@ describe("JSON-RPC Handler", () => {
 
     it("answers busy, and admits no one, while the task store is full of tasks in flight", async () => {
       const full = new TaskManager(60 * 60 * 1000, 5 * 60 * 1000, 1);
-      full.updateState(full.createTask("held").task.id, "working");
+      full.take(full.createTask("held").task.id, "start");
       let admits = 0;
       const response = await handleJsonRpc(
         rpcRequest("message/send", userMessage("Hello")),
@@ -480,7 +485,7 @@ describe("JSON-RPC Handler", () => {
           callerPermissionLevel: "public",
           publicAsks: {
             admit: async () => {
-              full.updateState(full.createTask("held").task.id, "working");
+              full.take(full.createTask("held").task.id, "start");
               return { ok: true, hold: HOLD };
             },
             count: async () => ({ ok: true }),
@@ -1271,6 +1276,68 @@ describe("JSON-RPC Handler", () => {
 
       expect(expectSuccess(second).id).toBe(expectSuccess(first).id);
       expect(calls).toBe(1);
+    });
+
+    it("answers one message once when it is delivered twice at the same time", async () => {
+      const admitted: string[] = [];
+      const asked: string[] = [];
+      const context = {
+        taskManager,
+        turnSupervisor,
+        agentService: createCustomAgentService({
+          chat: async (message: string): Promise<AgentResponse> => {
+            asked.push(message);
+            return OK_RESPONSE;
+          },
+        }),
+        callerPermissionLevel: "public" as const,
+        callerDomain: "jo.example",
+        publicAsks: {
+          admit: async (caller: string | null): Promise<PublicAskAdmission> => {
+            await Bun.sleep(1);
+            admitted.push(caller ?? "");
+            return { ok: true, hold: HOLD };
+          },
+          count: async (): Promise<PublicAskCount> => ({ ok: true }),
+          settle: async (): Promise<void> => {},
+        },
+      };
+      const request = rpcRequest("message/send", userMessage("Hello"));
+      const [first, second] = await Promise.all([
+        handleJsonRpc(request, context),
+        handleJsonRpc(request, context),
+      ]);
+
+      expect(expectSuccess(second).id).toBe(expectSuccess(first).id);
+      expect(admitted).toEqual(["jo.example"]);
+      expect(asked).toEqual(["Hello"]);
+    });
+
+    it("takes a message again once its first delivery was refused", async () => {
+      const refusals = ["Ask again shortly."];
+      const context = {
+        taskManager,
+        turnSupervisor,
+        agentService,
+        callerPermissionLevel: "public" as const,
+        callerDomain: "jo.example",
+        publicAsks: {
+          admit: async (): Promise<PublicAskAdmission> => {
+            const reason = refusals.shift();
+            return reason === undefined
+              ? { ok: true, hold: HOLD }
+              : { ok: false, reason };
+          },
+          count: async (): Promise<PublicAskCount> => ({ ok: true }),
+          settle: async (): Promise<void> => {},
+        },
+      };
+      const request = rpcRequest("message/send", userMessage("Hello"));
+      const refused = expectSuccess(await handleJsonRpc(request, context));
+      expect(refused.status.state).toBe("failed");
+      const taken = expectSuccess(await handleJsonRpc(request, context));
+      expect(taken.id).not.toBe(refused.id);
+      await waitForTaskState(taskManager, taken.id, "completed");
     });
 
     it("should not dedupe repeated anonymous message ids", async () => {

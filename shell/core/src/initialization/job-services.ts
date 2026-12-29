@@ -62,13 +62,23 @@ export interface JobServiceOptions {
 
 export function createFatalJobWorkerHandler(
   logger: Logger,
+  exitProcess?: (code: number) => void,
+): (reason: string) => void {
+  return createFatalHandler(
+    logger,
+    "Job queue worker requires process restart",
+    exitProcess,
+  );
+}
+
+/** Log why this process cannot go on and end it; its supervisor restarts it. */
+export function createFatalHandler(
+  logger: Logger,
+  message: string,
   exitProcess: (code: number) => void = (code) => process.exit(code),
 ): (reason: string) => void {
   return (reason): void => {
-    logger.error("Job queue worker requires process restart", {
-      reason,
-      exitCode: 1,
-    });
+    logger.error(message, { reason, exitCode: 1 });
     exitProcess(1);
   };
 }

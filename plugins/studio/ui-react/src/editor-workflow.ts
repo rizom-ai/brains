@@ -19,6 +19,7 @@ export type SaveState =
   | {
       kind: "error";
       message: string;
+      unconfirmed?: boolean;
       acknowledgement?: string;
       issues?: ValidationIssue[];
       /** The language versions the save could not write, and why. */
@@ -114,6 +115,7 @@ export type EditorWorkflowAction =
   /** Unsaved edits kept in this browser, brought back over the open entry. */
   | {
       type: "draftRestored";
+      unconfirmed?: boolean;
       inboxId?: string;
       needsReview?: boolean;
       writtenFrom?: string[] | undefined;
@@ -255,6 +257,18 @@ export function entryChanged(state: EditorWorkflowState): boolean {
       JSON.stringify(state.draft) !==
         JSON.stringify(state.mode.entity.frontmatter))
   );
+}
+
+export function unconfirmedSave(
+  creating: boolean,
+): Extract<SaveState, { kind: "error" }> {
+  return {
+    kind: "error",
+    unconfirmed: true,
+    message: creating
+      ? "Check Library before trying again."
+      : "Check the saved entry before trying again.",
+  };
 }
 
 const reviewDraft: SaveState = {
@@ -464,7 +478,11 @@ export function editorWorkflowReducer(
               writtenFrom: withBrains(state.writtenFrom, action.writtenFrom),
             }),
             ...(action.needsReview && { needsReview: true }),
-            save: action.needsReview ? reviewDraft : { kind: "idle" },
+            save: action.needsReview
+              ? reviewDraft
+              : action.unconfirmed
+                ? unconfirmedSave(state.mode.kind === "create")
+                : { kind: "idle" },
           };
     case "compoundFieldStateChanged":
       return state.mode.kind === "browse"

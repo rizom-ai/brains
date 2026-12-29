@@ -8,6 +8,7 @@ import { studioPrincipalId } from "./ui-utils";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useCallback,
+  useEffect,
   useMemo,
   useReducer,
   useRef,
@@ -47,7 +48,7 @@ import { useGroupingSuggestions } from "./use-grouping-suggestions";
 import { collectionSearch } from "./collection-url-query";
 import { useStudioData, type WorkspaceQueryState } from "./use-studio-data";
 import { useStudioNavigationActions } from "./use-studio-navigation-actions";
-import { useEntityOpener } from "./use-entity-opener";
+import { useEntityOpener, withdraw } from "./use-entity-opener";
 import { useEditorActions } from "./use-editor-actions";
 import { useStudioRouteEffects } from "./use-studio-route-effects";
 import { useWorkspaceActions } from "./use-workspace-actions";
@@ -158,6 +159,7 @@ export function App(): ReactElement {
     deleting,
     declarativeWorkspaceData,
     storedEntity,
+    entryWithdrawn,
   } = useStudioData({
     api,
     // Route effects switch the active pane after render. Never send a new
@@ -282,6 +284,24 @@ export function App(): ReactElement {
     setFieldAssistState,
   });
 
+  useEffect(() => {
+    if (
+      !entryWithdrawn ||
+      mode.kind !== "edit" ||
+      mode.entity.entityType !== entityType
+    )
+      return;
+    // Close all entry surfaces, including the comment and Ask panels. Never
+    // expose the local copy until the same account can open the entry again.
+    draftRecovery.flush?.();
+    supersedeOpen();
+    withdraw(queryClient, entityType, mode.entity.id);
+    setAskOpen(false);
+    setFieldAssistState({ kind: "idle" });
+    dispatchEditor({ type: "collectionChanged" });
+    setLoadError("This entry is no longer available.");
+  }, [entryWithdrawn, mode, entityType]);
+
   useStudioRouteEffects({
     history: router.history,
     studioBasePath,
@@ -384,6 +404,10 @@ export function App(): ReactElement {
     // Re-run an unsuccessful open, but never replace an already-open draft.
     if (mode.kind === "browse") retryOpen();
   };
+  if (entryWithdrawn)
+    return (
+      <StudioAppStatus message="This entry is no longer available." error />
+    );
   if (visibleLoadError && !types) {
     return (
       <StudioAppStatus message={visibleLoadError} error onRetry={retryRead} />

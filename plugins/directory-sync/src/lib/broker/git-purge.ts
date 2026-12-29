@@ -10,7 +10,7 @@ import { buildGitCredentialEnv } from "./git-credentials";
 import { runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
 import { pathExists } from "../fs-utils";
-import { markHistoryRewritten } from "./git-first-contact";
+import { markHistoryRewritten } from "../checkout-state";
 
 /**
  * Taking deleted files out of a branch's whole history.

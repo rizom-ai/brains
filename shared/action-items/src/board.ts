@@ -1,4 +1,8 @@
 import { computeContentHash, digestJson } from "@brains/utils/hash";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { ENTITY_SYSTEM_FIELDS } from "@brains/sdk/internal/entity-runtime";
 import {
   generateMarkdown,
@@ -146,6 +150,29 @@ export function isBoardOwned(entity: ActionItemEntity): boolean {
   return (
     projected !== undefined && actionItemBodyHash(entity.content) !== projected
   );
+}
+
+/** Whose a card a finder wrote is, until the finder withdraws it. */
+export type CardOwnership = "finder" | "board" | "withdrawn";
+
+export const cardOwnershipMachine: StateMachine<
+  CardOwnership,
+  "revise" | "withdraw" | "touch"
+> = defineStateMachine({
+  name: "found card",
+  initial: ["finder"],
+  states: ["finder", "board", "withdrawn"],
+  steps: {
+    revise: { from: ["finder"], to: "finder" },
+    withdraw: { from: ["finder"], to: "withdrawn" },
+    /** Anyone but the finder changed it; it never goes back. */
+    touch: { from: ["finder", "board"], to: "board" },
+  },
+});
+
+/** Whose a stored card is. */
+export function cardOwnership(entity: ActionItemEntity): CardOwnership {
+  return isBoardOwned(entity) ? "board" : "finder";
 }
 
 /** Set status; the body and every other field stay as stored. */

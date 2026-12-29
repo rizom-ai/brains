@@ -268,7 +268,7 @@ A post marked **published** is published in the Brain. Check the destination, th
 | `post`        | `generating`, `draft`, `queued`, `published`, `failed` |
 | `deck`        | `generating`, `draft`, `queued`, `published`, `failed` |
 | `case-study`  | `generating`, `draft`, `published`, `failed`           |
-| `link`        | `pending`, `draft`, `published`                        |
+| `link`        | `pending`, `failed`, `draft`, `published`              |
 | `social-post` | `generating`, `draft`, `queued`, `published`, `failed` |
 | `newsletter`  | `generating`, `draft`, `queued`, `published`, `failed` |
 | `wish`        | `new`, `planned`, `in-progress`, `done`, `declined`    |

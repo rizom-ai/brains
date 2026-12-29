@@ -1,6 +1,19 @@
-import { and, asc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { computeContentHash } from "@brains/utils/hash";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import type { EntityDB } from "./db";
 import { entityRevision } from "./entity-revision";
@@ -9,10 +22,47 @@ import { entities, type Entity } from "./schema/entities";
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 50;
+/** How long a queue has to take a new placeholder's job. */
+const ORPHAN_AFTER_MS = 60 * 60 * 1000;
 const failureSchema = z.object({
   revision: z.string(),
   failedAt: z.number().int().positive(),
 });
+
+export type GenerationStubState = "none" | "allocated" | "failed" | "removed";
+
+export type GenerationStubStep = "allocate" | "fail" | "clear" | "remove";
+
+/**
+ * An entry made to hold a generation before there is one. Its state is its
+ * private marker, read by `generationStubState`, and an entry with a marker is
+ * one nothing else has written to.
+ */
+export const generationStubMachine: StateMachine<
+  GenerationStubState,
+  GenerationStubStep
+> = defineStateMachine({
+  name: "generation stub",
+  initial: ["none"],
+  states: ["none", "allocated", "failed", "removed"],
+  steps: {
+    allocate: { from: ["none"], to: "allocated" },
+    fail: { from: ["allocated"], to: "failed" },
+    /** Anything else was written to the entry, so it is an entry like others. */
+    clear: { from: ["none", "allocated", "failed"], to: "none" },
+    /** Only an untouched failure goes, once expired or reviewed. */
+    remove: { from: ["failed"], to: "removed" },
+  },
+});
+
+export function generationStubState(
+  marker: string | null,
+): GenerationStubState {
+  if (marker === null) return "none";
+  return failureSchema.safeParse(JSON.parse(marker)).success
+    ? "failed"
+    : "allocated";
+}
 
 /** Even a marked generation may carry authored text or a file. Never expire those. */
 function placeholder(
@@ -64,7 +114,7 @@ export function allocatedStub(write: EntityWriteGuard): string | null {
 export function untouchedStub({
   generationStub,
 }: Pick<Entity, "generationStub">): boolean {
-  return generationStub !== null;
+  return generationStubState(generationStub) !== "none";
 }
 
 /** A real failure is eligible only if the original allocation is still untouched.
@@ -95,6 +145,7 @@ export function verifiedFailure(
   const marker = row.generationStub;
   if (
     !marker ||
+    !generationStubMachine.can(generationStubState(marker), "remove") ||
     row.groups !== null ||
     row.sharingKey !== null ||
     row.metadata["status"] !== "failed"
@@ -128,6 +179,22 @@ export async function canRemoveStub(
     ? row.generationStub === guard.expiredStub &&
         failure.failedAt <= Date.now() - RETENTION_MS
     : failure.proof === guard.reviewedStub;
+}
+
+/** Placeholders allocated long enough ago that a job should be on its way. */
+export async function waitingStubs(
+  db: EntityDB,
+): Promise<Array<Pick<Entity, "entityType" | "id">>> {
+  return db
+    .select({ entityType: entities.entityType, id: entities.id })
+    .from(entities)
+    .where(
+      and(
+        isNotNull(entities.generationStub),
+        sql`json_extract(${entities.generationStub}, '$.failedAt') IS NULL`,
+        lte(entities.created, Date.now() - ORPHAN_AFTER_MS),
+      ),
+    );
 }
 
 /** Cycle through bounded pages so referenced failures cannot starve later ones. */

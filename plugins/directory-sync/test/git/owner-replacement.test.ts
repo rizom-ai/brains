@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { createSilentLogger } from "@brains/test-utils";
 import {
   createOwnerRecoveryReplay,
-  createOwnerReplacementHandler,
+  createOwnerRecovery,
 } from "../../src/lib/git-owner-replacement";
 
 /**
@@ -61,11 +61,11 @@ describe("replaced git owner", () => {
     const replay = mock(async () => {});
     const runtime = scheduler();
 
-    createOwnerReplacementHandler({
+    createOwnerRecovery({
       logger: createSilentLogger(),
       scheduler: { scheduleTrailing: runtime.scheduleTrailing },
       replay,
-    })("broker-2");
+    }).replaced("broker-2");
 
     // Scheduled, not awaited: this is reported from inside the operation that
     // reattached, so replaying there would re-enter a client mid-call.
@@ -79,7 +79,7 @@ describe("replaced git owner", () => {
   it("collapses a burst of replacements into one replay", async () => {
     const replay = mock(async () => {});
     const runtime = scheduler();
-    const handler = createOwnerReplacementHandler({
+    const recovery = createOwnerRecovery({
       logger: createSilentLogger(),
       scheduler: { scheduleTrailing: runtime.scheduleTrailing },
       replay,
@@ -87,8 +87,8 @@ describe("replaced git owner", () => {
 
     // Every client method that reattaches reports it. Replaying once per
     // report would queue the same delta repeatedly.
-    handler("broker-2");
-    handler("broker-2");
+    recovery.replaced("broker-2");
+    recovery.replaced("broker-2");
     expect(runtime.scheduleTrailing.mock.calls.map((call) => call[0])).toEqual([
       "git-owner-replacement",
       "git-owner-replacement",
@@ -103,7 +103,7 @@ describe("replaced git owner", () => {
     const logger = createSilentLogger();
     const error = mock(() => {});
     let attempts = 0;
-    createOwnerReplacementHandler({
+    createOwnerRecovery({
       logger: Object.assign(Object.create(logger), { error }),
       scheduler: { scheduleTrailing: runtime.scheduleTrailing },
       replay: async () => {
@@ -112,7 +112,7 @@ describe("replaced git owner", () => {
           throw new Error("the replacement is not ready either");
         }
       },
-    })("broker-2");
+    }).replaced("broker-2");
 
     await runtime.run();
     expect(error).toHaveBeenCalledTimes(1);

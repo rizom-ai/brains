@@ -134,10 +134,13 @@ export function useStudioRouteEffects(input: StudioRouteEffectsInput): void {
     history,
   ]);
 
+  // Refreshed navigation counts must not dismiss an entry denial.
+  useEffect(() => {
+    setLoadError(null);
+  }, [routePathname, routeSearch, setLoadError]);
+
   useEffect(() => {
     if (!types) return;
-    setLoadError(null);
-
     if (routeTarget.kind === "not-found") {
       supersedeOpen();
       setLoadError(`Studio route not found: ${routeTarget.pathname}`);

@@ -1,7 +1,8 @@
 import { SdkError, type SdkErrorCode } from "@brains/contracts";
-import { and, eq, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { ACTIVE_JOB_STATES } from "./job-machine";
 import { jobQueue } from "./schema/job-queue";
-import { JOB_STATUS } from "./schemas";
+import type { JobStatusType } from "./schemas";
 
 /** A code's public form, stored as the JSON a raw statement writes. */
 export function publicFailure(code: SdkErrorCode): string {
@@ -13,22 +14,19 @@ export function nextRuntimeUpdatedAt(now: number): SQL<number> {
   return sql<number>`max(${now}, coalesce((select max(${jobQueue.runtimeUpdatedAt}) from ${jobQueue}), 0) + 1)`;
 }
 
+/**
+ * The condition on every write to a claimed job: it is in one of the states
+ * the write's step is taken from, and the attempt still owns it. Without an
+ * attempt, no attempt may own it. A pending job never has one.
+ */
 export function attemptWriteGuard(
   jobId: string,
   attemptId?: string,
+  from: readonly JobStatusType[] = ACTIVE_JOB_STATES,
 ): SQL | undefined {
-  return attemptId
-    ? and(
-        eq(jobQueue.id, jobId),
-        eq(jobQueue.status, JOB_STATUS.PROCESSING),
-        eq(jobQueue.attemptId, attemptId),
-      )
-    : and(
-        eq(jobQueue.id, jobId),
-        isNull(jobQueue.attemptId),
-        or(
-          eq(jobQueue.status, JOB_STATUS.PENDING),
-          eq(jobQueue.status, JOB_STATUS.PROCESSING),
-        ),
-      );
+  return and(
+    eq(jobQueue.id, jobId),
+    inArray(jobQueue.status, [...from]),
+    attemptId ? eq(jobQueue.attemptId, attemptId) : isNull(jobQueue.attemptId),
+  );
 }
