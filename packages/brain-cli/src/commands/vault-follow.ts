@@ -18,6 +18,7 @@ import {
 } from "@brains/vault-sync/folder";
 import { getErrorMessage } from "@brains/utils/error";
 import type { CommandResult } from "../lib/command-result";
+import { followMachine, type Following } from "./vault-follow-state";
 import type { VaultDeps, VaultIo } from "./vault-io";
 import {
   DELETE_QUESTION,
@@ -108,32 +109,30 @@ export async function follow(
   const stopping = (): boolean => deps.signal?.aborted === true;
 
   io.out(`Following ${brain}. Stop with Ctrl+C.`);
-  deps.io.events?.state("in-step");
 
-  const ended: { result?: CommandResult; done?: () => void } = {};
-  const over = new Promise<void>((resolveOver) => {
-    ended.done = resolveOver;
-  });
-  const end = (result: CommandResult): void => {
-    if (ended.result) return;
-    ended.result = result;
-    ended.done?.();
+  let current: Following = { state: "in-step" };
+  /** How it stands now: work can change it between two looks. */
+  const standing = (): Following => current;
+  const enter = (next: Following): void => {
+    if (current.state === "retrying") clearTimeout(current.timer);
+    current = next;
   };
-  /** Whether following goes on: work can end it between two looks. */
-  const following = (): boolean => ended.result === undefined;
+  const tellState = (): void => deps.io.events?.state(current.state);
+  tellState();
+
+  const { promise: over, resolve: ended } = Promise.withResolvers<void>();
+  const end = (result: CommandResult): void => {
+    if (!followMachine.can(current.state, "stop")) return;
+    enter({ state: "stopped", result });
+    ended();
+  };
+  /** Whether following goes on. */
+  const following = (): boolean => standing().state !== "stopped";
 
   let queue: Promise<void> = Promise.resolve();
   let lastFull = Date.now();
-  /** Why the brain could not be synced with, told once until it answers again. */
-  let away: SyncReport["status"] | undefined;
-  /** When the brain was away, the next compare that asks whether it is back. */
-  let awayWait = AWAY_FIRST_MS;
-  let awayNext = 0;
-  /** Whether the compare for the watcher reaching the brain again was made. */
-  let askedOnReach = false;
   /** The last failure told, so one that repeats is told once. */
   let lastFailure: string | undefined;
-  let retry: ReturnType<typeof setTimeout> | undefined;
   const decided = new Set<string>(
     running.decided ? [decisionId(running.decided)] : [],
   );
@@ -151,7 +150,7 @@ export async function follow(
     void io.confirm(DELETE_QUESTION, deps.signal).then((yes) => {
       asking = false;
       for (const line of held.splice(0)) deps.io.out(line);
-      if (ended.result) return;
+      if (!following()) return;
       if (!yes) {
         io.out(DELETIONS_DECLINED);
         return;
@@ -167,38 +166,43 @@ export async function follow(
 
   /** A full compare in a minute, once, for a sync that could not be made now. */
   const retryLater = (): void => {
-    if (retry !== undefined) return;
-    retry = setTimeout(() => {
-      retry = undefined;
+    if (!followMachine.can(current.state, "failed")) return;
+    if (current.state === "retrying" && current.timer !== undefined) return;
+    const timer = setTimeout(() => {
+      enter({ state: "retrying" });
       full();
     }, RETRY_FAILED_MS);
+    enter({ state: "retrying", timer });
   };
 
-  const wentAway = (report: SyncReport, message: string): void => {
-    if (away === undefined) {
-      awayWait = AWAY_FIRST_MS;
-      askedOnReach = false;
-    } else {
-      awayWait = Math.min(awayWait * 2, AWAY_LONGEST_MS);
-    }
-    awayNext = Date.now() + awayWait;
-    if (away !== report.status) io.out(message);
-    away = report.status;
-    deps.io.events?.state("away");
+  const wentAway = (why: SyncReport["status"], message: string): void => {
+    if (!followMachine.can(current.state, "leftAlone")) return;
+    const before = current.state === "away" ? current : undefined;
+    const wait = before
+      ? Math.min(before.wait * 2, AWAY_LONGEST_MS)
+      : AWAY_FIRST_MS;
+    if (before?.why !== why) io.out(message);
+    enter({
+      state: "away",
+      why,
+      wait,
+      next: Date.now() + wait,
+      askedOnReach: before?.askedOnReach ?? false,
+    });
   };
 
-  const handle = (report: SyncReport): void => {
+  const handle = (report: SyncReport, whole: boolean): void => {
     // A request stopped by Ctrl+C is not the brain being away.
     if (stopping()) return;
     if (report.status === "no-drive") {
       wentAway(
-        report,
+        report.status,
         `${brain} does not show its drive for now. It is asked again shortly.`,
       );
       return;
     }
     if (report.status === "offline" || report.status === "unavailable") {
-      wentAway(report, stopped(report, brain)?.message ?? "");
+      wentAway(report.status, stopped(report, brain)?.message ?? "");
       return;
     }
     const failed = stopped(report, brain);
@@ -206,11 +210,14 @@ export async function follow(
       end(failed);
       return;
     }
-    if (away !== undefined) {
+    if (followMachine.can(current.state, "answered")) {
       io.out(`${brain} answers again.`);
-      away = undefined;
+      enter({ state: "retrying" });
       // Saved while it was away: up now, unless this was everything compared.
-      if (report.scope !== undefined) full();
+      if (!whole) full();
+    }
+    if (whole && followMachine.can(current.state, "compared")) {
+      enter({ state: "in-step" });
     }
     lastFailure = undefined;
     // An editor has the moves in the report itself.
@@ -228,17 +235,22 @@ export async function follow(
     running.relay.conflicts?.();
   };
 
-  /** Run engine work after the work before it, and tell what came of it. */
-  const run = (work: () => Promise<SyncReport | void>): Promise<void> => {
+  /**
+   * Run engine work after the work before it, and tell what came of it.
+   * `whole` says it compares everything.
+   */
+  const run = (
+    work: () => Promise<SyncReport | void>,
+    whole: boolean = false,
+  ): Promise<void> => {
     queue = queue.then(async () => {
-      if (ended.result) return;
+      if (!following()) return;
+      deps.io.events?.state("syncing");
+      const before = standing();
       try {
-        deps.io.events?.state("syncing");
         const report = await work();
-        if (report) handle(report);
-        if (away === undefined && following()) {
-          deps.io.events?.state("in-step");
-        }
+        // A failure while it ran may be of something it had already compared.
+        if (report) handle(report, whole && standing() === before);
       } catch (error) {
         if (stopping()) return;
         // One file that cannot be read, or a brain that answered with an
@@ -247,10 +259,10 @@ export async function follow(
         if (message !== lastFailure) {
           io.out(`A sync failed (${message}). It is tried again in a minute.`);
         }
-        deps.io.events?.state("retrying");
         lastFailure = message;
         retryLater();
       }
+      if (following()) tellState();
     });
     return queue;
   };
@@ -259,7 +271,7 @@ export async function follow(
     lastFull = Date.now();
     // Watching again, should the watcher have given up on the brain.
     follower.follow(key);
-    void run(() => engine.sync());
+    void run(() => engine.sync(), true);
   };
 
   const follower = new ChangeFollower({
@@ -306,7 +318,7 @@ export async function follow(
     end(needs(`${folder} is gone. Stopped following ${brain}.`));
 
   const settle = async (path: string): Promise<void> => {
-    if (ended.result) return;
+    if (!following()) return;
     if (!(await rootThere())) {
       gone();
       return;
@@ -331,6 +343,11 @@ export async function follow(
     compareSoon();
   };
 
+  /** A change that could not be looked at: compared again in a minute. */
+  const missed = (): void => {
+    retryLater();
+    if (following()) tellState();
+  };
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const later = (path: string): void => {
     const previous = timers.get(path);
@@ -344,7 +361,7 @@ export async function follow(
           io.out(
             `A change in ${path} could not be looked at (${getErrorMessage(error)}). It is compared again in a minute.`,
           );
-          retryLater();
+          missed();
         });
       }, BUSY_MS + 500),
     );
@@ -364,13 +381,13 @@ export async function follow(
   const every = setInterval(() => {
     const now = Date.now();
     const watching = follower.state();
-    if (away !== undefined) {
+    if (current.state === "away") {
       // Away: asked again once the watcher reaches the brain, then more
       // slowly each time while it still cannot be synced with.
-      const reached = watching === "watching" && !askedOnReach;
-      if (reached || now >= awayNext) {
-        askedOnReach ||= reached;
-        awayNext = now + awayWait;
+      const reached = watching === "watching" && !current.askedOnReach;
+      if (reached || now >= current.next) {
+        current.askedOnReach ||= reached;
+        current.next = now + current.wait;
         full();
       }
       return;
@@ -383,7 +400,7 @@ export async function follow(
     const waiting = timers.get(path);
     if (waiting !== undefined) clearTimeout(waiting);
     timers.delete(path);
-    settle(path).catch(() => retryLater());
+    settle(path).catch(missed);
   };
   running.relay.sync = full;
   /** Tell an editor the conflicts waiting for a choice. */
@@ -466,13 +483,13 @@ export async function follow(
   clearInterval(every);
   for (const timer of timers.values()) clearTimeout(timer);
   if (gathered !== undefined) clearTimeout(gathered);
-  if (retry !== undefined) clearTimeout(retry);
   deps.signal?.removeEventListener("abort", stop);
   // The sync that is running finishes, or ends with its stopped request.
   await queue;
   asking = false;
   for (const line of held.splice(0)) deps.io.out(line);
-  deps.io.events?.state("stopped");
+  tellState();
   deps.io.out("Stopped.");
-  return ended.result ?? { success: true };
+  const last = standing();
+  return last.state === "stopped" ? last.result : { success: true };
 }

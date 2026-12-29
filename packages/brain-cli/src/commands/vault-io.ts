@@ -15,6 +15,7 @@ import type {
   SyncReport,
 } from "@brains/vault-sync";
 import type { VaultLogin } from "../lib/vault-credentials";
+import type { FollowState } from "./vault-follow-state";
 
 /** How `brain vault` talks to the person: a terminal, or nothing to ask. */
 export interface VaultIo {
@@ -36,13 +37,7 @@ export interface VaultIo {
 }
 
 /** Where a run of `brain vault` is, as an editor shows it. */
-export type VaultState =
-  | "syncing"
-  | "in-step"
-  | "away"
-  /** A sync failed, other than for the brain being away: tried again soon. */
-  | "retrying"
-  | "stopped";
+export type VaultState = FollowState | "syncing";
 
 /** What an editor is told besides text. */
 export interface VaultEvents {

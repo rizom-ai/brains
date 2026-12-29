@@ -79,7 +79,14 @@ const PROTOCOL_ACTION = "rizom-brain";
 /** How long after a delete or a rename the brain is told: a run of them makes one sync. */
 const SYNC_SOON_MS = 1_000;
 
-const STATUS_TEXT: Record<SyncReport["status"], string> = {
+/** What the status bar says: how the last sync ended, or that one runs. */
+type ShownStatus =
+  SyncReport["status"] | "not-connected" | "syncing" | "failed";
+
+const STATUS_TEXT: Record<ShownStatus, string> = {
+  "not-connected": "Brain: not connected",
+  syncing: "Brain: syncing…",
+  failed: "Brain: sync failed",
   synced: "Brain: synced",
   "first-sync": "Brain: waiting to start",
   offline: "Brain: offline",
@@ -115,7 +122,7 @@ export default class RizomBrainPlugin extends Plugin {
   private marksTimer: number | undefined;
   /** How many conflicts wait for the person to choose a version. */
   private conflicts = 0;
-  private status: SyncReport["status"] | "not-connected" = "not-connected";
+  private status: ShownStatus = "not-connected";
   private saveTimers = new Map<string, number>();
   /** The deletes Obsidian was asked to make: the person's own. */
   private readonly personDeletes = new PersonDeletes();
@@ -568,11 +575,10 @@ export default class RizomBrainPlugin extends Plugin {
     const engine = this.getEngine();
     if (!engine) {
       this.follower.follow("");
-      this.status = "not-connected";
-      this.renderStatus();
+      this.showStatus("not-connected");
       return;
     }
-    this.renderStatus("Brain: syncing…");
+    this.showStatus("syncing");
     this.lastFullSync = Date.now();
     // Watching starts before the compare, so a change made while it runs is
     // told afterwards instead of missed.
@@ -588,7 +594,7 @@ export default class RizomBrainPlugin extends Plugin {
     try {
       this.show(await this.serially(work));
     } catch (error) {
-      this.renderStatus("Brain: sync failed");
+      this.showStatus("failed");
       new Notice(
         `Rizom Brain could not sync: ${getErrorMessage(error)} It tries again at the next sync.`,
         10_000,
@@ -681,19 +687,21 @@ export default class RizomBrainPlugin extends Plugin {
     }
   }
 
-  private renderStatus(override?: string): void {
+  private showStatus(status: ShownStatus): void {
+    this.status = status;
+    this.renderStatus();
+  }
+
+  private renderStatus(): void {
     if (!this.statusEl) return;
     const attention = this.issues.length;
     const conflicts = this.conflicts;
     const text =
-      override ??
-      (this.status === "not-connected"
-        ? "Brain: not connected"
-        : this.status === "synced" && conflicts > 0
-          ? `Brain: ${conflicts} conflict${conflicts === 1 ? "" : "s"} to settle`
-          : this.status === "synced" && attention > 0
-            ? `Brain: ${attention} file${attention === 1 ? "" : "s"} need attention`
-            : STATUS_TEXT[this.status]);
+      this.status === "synced" && conflicts > 0
+        ? `Brain: ${conflicts} conflict${conflicts === 1 ? "" : "s"} to settle`
+        : this.status === "synced" && attention > 0
+          ? `Brain: ${attention} file${attention === 1 ? "" : "s"} need attention`
+          : STATUS_TEXT[this.status];
     this.statusEl.setText(text);
     this.statusEl.setAttr(
       "aria-label",
