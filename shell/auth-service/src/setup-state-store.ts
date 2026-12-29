@@ -77,7 +77,6 @@ export interface TargetedSetupStatePersistence extends SetupStatePersistence {
     token: string,
     passkey: AddPasskeyInput,
   ): Promise<boolean>;
-  consumeTargetedSetupTokensForUser(userId: string): Promise<number>;
 }
 
 export function setupTokenId(token: string): string {
@@ -259,15 +258,6 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
       await registerPasskeyIn(tx, new AuthIdentityStore(db), passkey);
       return true;
     });
-  }
-
-  async consumeTargetedSetupTokensForUser(userId: string): Promise<number> {
-    const consumed = await consumeSetupTokens(
-      this.database.db,
-      eq(setupTokens.targetUserId, userId),
-      Math.floor(Date.now() / 1000),
-    );
-    return consumed.length;
   }
 
   async clearSetupState(): Promise<void> {

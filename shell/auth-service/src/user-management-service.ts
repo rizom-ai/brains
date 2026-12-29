@@ -1,11 +1,13 @@
 import type { AuthMutationContext } from "@brains/contracts";
 import type { AuthorizationCodePersistence } from "./auth-code-store";
-import type { AuthAuditStore } from "./audit-store";
+import { eq } from "drizzle-orm";
+import { AuthAuditStore } from "./audit-store";
 import { auditActor } from "./mutation-context";
 import type { RefreshTokenPersistence } from "./refresh-token-store";
 import type { AuthRuntimeWriter } from "./runtime-db";
-import type { AuthUser } from "./runtime-schema";
+import { setupTokens, type AuthUser } from "./runtime-schema";
 import type { AuthSessionPersistence } from "./session-store";
+import { consumeSetupTokens } from "./setup-token";
 import type {
   AuthUserRole,
   AuthUserStatus,
@@ -21,7 +23,6 @@ export interface AuthUserManagementServiceOptions {
   authCodes: Pick<AuthorizationCodePersistence, "revokeCodesForSubject">;
   /** Ends what they started with another brain and have not finished. */
   endPendingBrainSignIns(userId: string): void;
-  consumeTargetedSetupTokensForUser(userId: string): Promise<number>;
   onUserDeleted?(userId: string): void;
 }
 
@@ -41,9 +42,6 @@ export class AuthUserManagementService {
     "revokeCodesForSubject"
   >;
   private readonly endPendingBrainSignIns: (userId: string) => void;
-  private readonly consumeTargetedSetupTokensForUser: (
-    userId: string,
-  ) => Promise<number>;
   private readonly onUserDeleted: ((userId: string) => void) | undefined;
 
   constructor(options: AuthUserManagementServiceOptions) {
@@ -53,8 +51,6 @@ export class AuthUserManagementService {
     this.refreshTokens = options.refreshTokens;
     this.authCodes = options.authCodes;
     this.endPendingBrainSignIns = options.endPendingBrainSignIns;
-    this.consumeTargetedSetupTokensForUser =
-      options.consumeTargetedSetupTokensForUser;
     this.onUserDeleted = options.onUserDeleted;
   }
 
@@ -78,19 +74,21 @@ export class AuthUserManagementService {
     role: AuthUserRole,
     context: AuthMutationContext = {},
   ): Promise<AuthUser> {
-    const current = await this.users.getUser(userId);
-    const updated = await this.users.updateUserRole(userId, role);
-    if (current && current.role !== updated.role) {
-      await this.revokeGrants(userId);
-      await this.audit.append({
-        ...auditActor(context),
-        action: "auth.user.role_updated",
-        targetType: "user",
-        targetId: userId,
-        metadata: { from: current.role, to: updated.role },
-      });
-    }
-    return updated;
+    return this.users.updateUserRole(
+      userId,
+      role,
+      async (tx, before, after) => {
+        if (before.role === after.role) return;
+        await this.endAccess(userId, tx);
+        await new AuthAuditStore(tx).append({
+          ...auditActor(context),
+          action: "auth.user.role_updated",
+          targetType: "user",
+          targetId: userId,
+          metadata: { from: before.role, to: after.role },
+        });
+      },
+    );
   }
 
   async updateStatus(
@@ -98,27 +96,34 @@ export class AuthUserManagementService {
     status: AuthUserStatus,
     context: AuthMutationContext = {},
   ): Promise<AuthUser> {
-    const current = await this.users.getUser(userId);
-    const updated = await this.users.updateUserStatus(userId, status);
-    if (current && current.status !== updated.status) {
-      const consumedSetupTokens =
-        updated.status === "suspended"
-          ? await this.consumeTargetedSetupTokensForUser(userId)
-          : 0;
-      await this.revokeGrants(userId);
-      await this.audit.append({
-        ...auditActor(context),
-        action: "auth.user.status_updated",
-        targetType: "user",
-        targetId: userId,
-        metadata: {
-          from: current.status,
-          to: updated.status,
-          ...(consumedSetupTokens > 0 ? { consumedSetupTokens } : {}),
-        },
-      });
-    }
-    return updated;
+    return this.users.updateUserStatus(
+      userId,
+      status,
+      async (tx, before, after) => {
+        const consumedSetupTokens =
+          after.status === "suspended"
+            ? await consumeSetupTokens(
+                tx,
+                eq(setupTokens.targetUserId, userId),
+                Math.floor(Date.now() / 1000),
+              )
+            : [];
+        await this.endAccess(userId, tx);
+        await new AuthAuditStore(tx).append({
+          ...auditActor(context),
+          action: "auth.user.status_updated",
+          targetType: "user",
+          targetId: userId,
+          metadata: {
+            from: before.status,
+            to: after.status,
+            ...(consumedSetupTokens.length > 0
+              ? { consumedSetupTokens: consumedSetupTokens.length }
+              : {}),
+          },
+        });
+      },
+    );
   }
 
   async deleteSuspendedUser(
