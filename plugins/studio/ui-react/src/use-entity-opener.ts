@@ -32,7 +32,7 @@ import type { EntityPage, EntityTypeInfo, StudioApi } from "./api";
 import type { PendingOpenState } from "./use-studio-navigation-actions";
 
 /** A denied detail must not linger as a previously loaded search result. */
-function withdraw(client: QueryClient, type: string, id: string): void {
+export function withdraw(client: QueryClient, type: string, id: string): void {
   const queryKey = studioKeys.entities(type);
   void client.cancelQueries({ queryKey });
   client.setQueriesData<EntityPage>({ queryKey }, (page) => {

@@ -7,6 +7,10 @@ const places = z.array(z.tuple([z.string(), z.unknown()])).max(32);
 const storageKey = (owner: string): string => `studio.places:${owner}`;
 let leaving: string | undefined;
 
+export function signingOut(owner: string): boolean {
+  return owner === leaving;
+}
+
 export function clearTabPlaces(owner: string): void {
   // Logout submits a form. Do not put the current screen back on pagehide.
   leaving = owner;
