@@ -1,4 +1,5 @@
-import { useState, type ReactElement } from "react";
+import type { ReplyReview } from "../../src/selected-reply";
+import { useRef, useState, type ReactElement } from "react";
 import { Button } from "@brains/app-ui-react";
 import type { ChatCanvas } from "@brains/contracts/chat";
 import { studioRoomPath } from "../../src/chat-workspace";
@@ -72,23 +73,124 @@ export function ProjectFollowup({
         </>
       )}
       {replies.map((r) => (
-        <a
-          key={r.id}
-          className={chatClass("", chatLayout.expandPreview)}
-          href={studioRoomPath(r.roomId, r.id)}
+        <span
+          key={JSON.stringify([studioPrincipalId(), session, r.roomId, r.id])}
         >
-          Reply to your request ·{" "}
-          {new Date(r.at).toLocaleString(undefined, {
-            dateStyle: "medium",
-            timeStyle: "short",
-          })}
-        </a>
+          <a
+            className={chatClass("", chatLayout.expandPreview)}
+            href={studioRoomPath(r.roomId, r.id)}
+          >
+            Reply to your request ·{" "}
+            {new Date(r.at).toLocaleString(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </a>
+          <UseReply session={session} roomId={r.roomId} messageId={r.id} />
+        </span>
       ))}
       {notice && <span role="status">{notice}</span>}
     </div>
   );
 }
 
+function UseReply({
+  session,
+  roomId,
+  messageId,
+}: {
+  session: string;
+  roomId: string;
+  messageId: string;
+}): ReactElement {
+  const api = useStudioApi();
+  const [confirm, show] = useState(false);
+  const [result, set] = useState<ReplyReview>();
+  const [state, tell] = useState("");
+  const lock = useRef(false);
+  const owner = studioPrincipalId();
+  async function useOne(): Promise<void> {
+    if (!confirm || lock.current || !owner || owner !== studioPrincipalId())
+      return;
+    lock.current = true;
+    tell("Checking this reply…");
+    try {
+      const read = await api.rooms.useReply(owner, {
+        kind: "use-reply",
+        roomId,
+        session,
+        messageId,
+      });
+      if (owner !== studioPrincipalId()) return;
+      set(read);
+      tell(
+        read.statements.length
+          ? "Reported, not verified. No project or draft changed."
+          : "No relevant statement found.",
+      );
+    } catch {
+      // Transport errors can contain private reply text; show only the operation outcome.
+      tell("Could not check this reply. Nothing was saved.");
+    } finally {
+      lock.current = false;
+      show(false);
+    }
+  }
+  return (
+    <span>
+      {!result && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={lock.current}
+          onClick={() => (confirm ? void useOne() : show(true))}
+        >
+          {confirm ? "Confirm this message" : "Use this reply"}
+        </Button>
+      )}
+      {confirm && (
+        <>
+          Let the brain read only this message in this private Chat and check
+          the answer against any linked requirements? No other messages will be
+          included.{" "}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={lock.current}
+            onClick={() => show(false)}
+          >
+            Cancel
+          </Button>
+        </>
+      )}
+      <span role="status">{state}</span>
+      {result?.requirements?.map((r) => (
+        <span key={r}>Check evidence for: {r}</span>
+      ))}
+      {result?.statements.map((s) => (
+        <span key={s.quote}>
+          {" "}
+          {s.kind}: “{s.quote}”
+        </span>
+      ))}
+      {result && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            set(undefined);
+            tell("");
+          }}
+        >
+          Dismiss
+        </Button>
+      )}
+    </span>
+  );
+}
 export function ApplicationCheck({
   sources,
 }: {

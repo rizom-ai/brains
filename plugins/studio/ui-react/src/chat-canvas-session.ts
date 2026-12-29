@@ -97,7 +97,9 @@ export class CanvasSession {
     });
   };
   edit = (
-    patch: Partial<Pick<ChatCanvas, "body" | "cursor" | "folded">>,
+    patch: Partial<
+      Pick<ChatCanvas, "body" | "cursor" | "folded" | "application">
+    >,
   ): void => {
     const doc = this.state.document;
     if (!doc || this.closing) return;

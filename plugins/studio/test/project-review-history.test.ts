@@ -94,6 +94,52 @@ it("keeps comparisons private and draft revisions bound to the unchanged sources
   expect((await reviewHistory(vault, identity, versions, 105)).changes).toEqual(
     { updated: 0, newlyVisible: 0, noLongerVisible: 0 },
   );
+  const baseline = await reviewHistory(vault, identity, versions, 106);
+  const target = "opportunity:call";
+  await baseline.save(undefined, { target, sections: [section] });
+  const refreshed = await reviewHistory(vault, identity, { a: "v2" }, 107);
+  const gap = { ...section, state: "gap" as const };
+  expect(refreshed.transitions(target, [gap])).toEqual([
+    { requirement: "Budget", from: "supported", to: "gap" },
+  ]);
+  expect(refreshed.transitions("event:call", [gap])).toBeNull();
+  expect(
+    (
+      await reviewHistory(
+        vault,
+        { ...identity, conversationId: "other" },
+        versions,
+        108,
+      )
+    ).transitions(target, [gap]),
+  ).toBeNull();
+  expect(await refreshed.save(undefined, { target, sections: [gap] })).toBe(
+    true,
+  );
+  expect(
+    await baseline.save({ opportunity: "call", sections: [section] }),
+  ).toBe(false);
+  const compare = await reviewHistory(vault, identity, versions, 109);
+  await compare.save(undefined, {
+    target,
+    sections: [{ ...section, dependencies: ["a"] }],
+  });
+  const changedPrice = await reviewHistory(
+    vault,
+    identity,
+    { ...versions, a: "v3" },
+    110,
+  );
+  expect(
+    changedPrice.transitions(target, [{ ...section, dependencies: ["a"] }]),
+  ).toEqual([
+    {
+      requirement: "Budget",
+      from: "supported",
+      to: "supported",
+      evidenceChanged: true,
+    },
+  ]);
   const expired = await reviewHistory(vault, identity, versions, 100000000);
   expect(expired.changes).toBeNull();
   expect(() => expired.revise("call")).toThrow();

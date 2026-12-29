@@ -18,6 +18,8 @@ import { ApplicationCheck } from "./project-followup";
 import { useQueryClient } from "@tanstack/react-query";
 import { audienceField, type EntityDetail, type EntityTypeInfo } from "./api";
 import { visibleFieldValues } from "./entity-fields";
+import { saveApplication } from "./save-application";
+import { studioPrincipalId } from "./ui-utils";
 import { saveEntity } from "./mutations";
 import { studioKeys } from "./queries";
 import { useStudioApi } from "./studio-api-context";
@@ -90,6 +92,7 @@ export function EntryActions({
 }
 
 interface EditorProps {
+  canSaveApplication?: boolean;
   messages: ChatHistoryMessage[];
   settled: boolean;
   canvas: CanvasSession;
@@ -138,11 +141,16 @@ export function DocumentEditor({
       messages={messages}
       settled={settled}
       review={review}
+      canSaveApplication={
+        !!type.capabilities.canUpdate &&
+        types.some((t) => t.entityType === "note" && t.capabilities.canCreate)
+      }
       {...document}
     />
   );
 }
 function Editor({
+  canSaveApplication,
   canvas,
   entry,
   answer,
@@ -174,6 +182,65 @@ function Editor({
   const [error, setError] = useState("");
   const { entityType, id } = entry;
   const changed = body !== current.body;
+  const [approval, approve] = useState<typeof draft>();
+  const [receipt, report] = useState("");
+  const saving = useRef(false);
+  const copy = async (): Promise<void> => {
+    if (!draft.application || saving.current || approval !== draft) return;
+    saving.current = true;
+    setBusy(true);
+    setError("");
+    const owner = studioPrincipalId();
+    const valid = (): boolean =>
+      owner === studioPrincipalId() &&
+      !canvas.snapshot().conflict &&
+      canvas.snapshot().document?.draft === draft;
+    try {
+      if (!owner || !(await canvas.flush(true)) || !valid())
+        throw new Error("Stale canvas");
+      const sources = draft.application;
+      const records = await Promise.all(
+        sources.map((s) => api.fetchEntity(s.entityType, s.id, owner)),
+      );
+      const call = records.find(
+        (r) => r.entityType === "opportunity" && r.id === id,
+      );
+      if (
+        call?.contentHash !== draft.baseContentHash ||
+        records.some((r, i) => r.updated !== sources[i]?.updated)
+      )
+        throw new Error("Changed sources");
+      const schema = await api.fetchSchema("opportunity", id, owner);
+      const slug = `application-${crypto.randomUUID()}`;
+      const outcome = await saveApplication(
+        api,
+        call,
+        visibleFieldValues(schema.fields, call.frontmatter),
+        body,
+        slug,
+        valid,
+      );
+      if (outcome === "blocked") throw new Error("Unavailable");
+      report(
+        outcome === "linked"
+          ? `Saved and linked note/${slug}. Nothing submitted.`
+          : outcome === "unlinked"
+            ? `Saved note/${slug}. Link unconfirmed. Check the opportunity before editing.`
+            : `Save unconfirmed. Check note/${slug} in Library before saving another copy.`,
+      );
+      void cache.invalidateQueries({ queryKey: studioKeys.entities("note") });
+      void cache.invalidateQueries({
+        queryKey: studioKeys.entity(entityType, id),
+      });
+    } catch {
+      // Only preflight failures throw; the write helper reports uncertain receipts separately.
+      setError("Check your access, sources and canvas. No copy was started.");
+      saving.current = false;
+    } finally {
+      approve(undefined);
+      setBusy(false);
+    }
+  };
   const [selection, setSelection] = useState<ReturnType<typeof canvasRange>>();
   useLayoutEffect(() => {
     const input = field.current;
@@ -595,6 +662,14 @@ function Editor({
               {error}
             </p>
           )}
+          {receipt && <p role="status">{receipt}</p>}
+          {approval === draft && !discard && (
+            <p>
+              Save this text as a restricted Library note visible to
+              administrators and link it to {title}? This leaves private Chat.
+              Nothing will be submitted.
+            </p>
+          )}
           <div className={chatClass("", chatLayout.actions)}>
             {discard ? (
               <>
@@ -636,6 +711,32 @@ function Editor({
                 >
                   Keep beside chat
                 </Button>
+                {draft.application &&
+                  canSaveApplication &&
+                  !receipt &&
+                  entry.frontmatter["visibility"] === "restricted" && (
+                    <Button
+                      type="button"
+                      disabled={busy || !!conflict || outdated || !body.trim()}
+                      onClick={() =>
+                        approval === draft ? void copy() : approve(draft)
+                      }
+                    >
+                      {approval === draft
+                        ? "Create note and link"
+                        : "Save application"}
+                    </Button>
+                  )}
+                {approval === draft && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => approve(undefined)}
+                  >
+                    Cancel save
+                  </Button>
+                )}
                 {!draft.application && (
                   <Button
                     type="button"

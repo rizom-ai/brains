@@ -14,6 +14,7 @@ import {
   roomReadersContract,
   roomSeenContract,
   roomSendContract,
+  selectedReplyContract,
   roomsListContract,
   roomWaitContract,
   roomWithdrawContract,
@@ -122,6 +123,9 @@ export function answerRooms(input: AnswerRoomsInput): void {
   runtime.answer(roomMarkContract, async ({ request }) => ({
     messageId: await rooms.mark(request),
   }));
+  runtime.answer(selectedReplyContract, ({ request }) =>
+    rooms.selectedReply(request),
+  );
   runtime.answer(roomSendContract, async ({ request }) => ({
     messageId: await rooms.send(request),
   }));

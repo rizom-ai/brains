@@ -13,7 +13,9 @@ export function ApplicationChanges({
   opportunity,
   requirements,
   owner,
+  fresh,
 }: {
+  fresh?: ChatCanvas["application"];
   canvas: CanvasSession;
   project: string;
   opportunity: string;
@@ -49,7 +51,22 @@ export function ApplicationChanges({
     setReview(undefined);
     busy(true);
     try {
-      const sources = base.application ?? [];
+      const sources = fresh ?? base.application ?? [];
+      // A reassessment cannot silently drop an inaccessible reference or change its target.
+      if (
+        fresh &&
+        base.application?.some(
+          (old) =>
+            !fresh.some(
+              (ref) =>
+                ref.entityType === old.entityType &&
+                ref.id === old.id &&
+                (old.entityType !== "opportunity" ||
+                  old.updated === ref.updated),
+            ),
+        )
+      )
+        throw new Error("Source no longer covered");
       const current = await Promise.all(
         sources.map((s) => api.fetchEntity(s.entityType, s.id, owner)),
       );
@@ -67,7 +84,12 @@ export function ApplicationChanges({
         );
         return;
       }
-      canvas.edit({ body, folded: false, cursor: 0 });
+      canvas.edit({
+        body,
+        folded: false,
+        cursor: 0,
+        ...(fresh && { application: fresh }),
+      });
       tell("Accepted changes applied to your private draft.");
     } catch {
       // Any unavailable source or failed sync blocks the entire replacement.

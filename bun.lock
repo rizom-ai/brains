@@ -1854,6 +1854,7 @@
         "@brains/document": "workspace:*",
         "@brains/installable": "workspace:*",
         "@brains/operator-view-react": "workspace:*",
+        "@brains/project-evidence": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
         "@codemirror/autocomplete": "^6.20.3",
@@ -2347,6 +2348,20 @@
         "@types/react": "^19.2.17",
         "bun-types": "^1.5.0",
         "react-dom": "^19.2.7",
+        "typescript": "^7.1.2",
+      },
+    },
+    "shared/project-evidence": {
+      "name": "@brains/project-evidence",
+      "version": "0.2.0-alpha.1282",
+      "dependencies": {
+        "@brains/contracts": "workspace:*",
+        "@brains/utils": "workspace:*",
+      },
+      "devDependencies": {
+        "@brains/typescript-config": "workspace:*",
+        "@types/bun": "^1.5.0",
+        "bun-types": "^1.5.0",
         "typescript": "^7.1.2",
       },
     },
@@ -3510,6 +3525,8 @@
     "@brains/portfolio": ["@brains/portfolio@workspace:entities/portfolio"],
 
     "@brains/profile": ["@brains/profile@workspace:plugins/profile"],
+
+    "@brains/project-evidence": ["@brains/project-evidence@workspace:shared/project-evidence"],
 
     "@brains/prompt": ["@brains/prompt@workspace:entities/prompt"],
 

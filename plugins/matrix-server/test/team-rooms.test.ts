@@ -189,6 +189,30 @@ it("checks joined direct recipients again before a reviewed request can leave", 
     (await rooms.list("ada")).rooms.find((r) => r.id === id)?.directRecipient,
   ).toBe(BOB);
   expect(await rooms.send(message)).toBe("$sent");
+  const pick = {
+    userId: "ada",
+    roomId: id,
+    recipient: BOB,
+    receipt: "$sent",
+    messageId: "$reply",
+  };
+  page = [
+    said(
+      "$reply",
+      {
+        msgtype: "m.text",
+        body: "> Previous private text\n\nThe budget is 700.",
+        "m.relates_to": { "m.in_reply_to": { event_id: "$sent" } },
+      },
+      { sender: BOB },
+    ),
+  ];
+  const before = asked.length;
+  expect(await rooms.selectedReply(pick)).toEqual({
+    text: "The budget is 700.",
+  });
+  expect(asked).toHaveLength(before);
+  expect(await rooms.selectedReply({ ...pick, receipt: "$other" })).toBeNull();
   listed = [
     {
       id,
@@ -200,6 +224,7 @@ it("checks joined direct recipients again before a reviewed request can leave", 
     },
   ];
   await expect(rooms.send(message)).rejects.toThrow("not open");
+  expect(await rooms.selectedReply(pick)).toBeNull();
   listed = [
     {
       id,

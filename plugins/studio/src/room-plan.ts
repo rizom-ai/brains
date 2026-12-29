@@ -32,6 +32,7 @@ import {
   proposal,
   destination,
   linkedReplies,
+  type ReplySelection,
   type Proposal,
   type RequestAction,
 } from "./chat-request";
@@ -156,7 +157,7 @@ function visible(plan: Plan, rooms: Room[]): PlanView {
       daily,
       weekly,
       expires,
-      ready: morning?.at,
+      ready: plan.follow ? undefined : morning?.at,
       ...(plan.follow && {
         session: plan.follow.refs.session,
         changed: plan.follow.changed,
@@ -200,6 +201,39 @@ export class RoomPlan {
       },
     };
   }
+  private async questions(
+    owner: Owner,
+  ): Promise<{ key: string; token: string | null; requests: Proposal[] }> {
+    const key = this.vault.key("requests", scope(owner));
+    const { data, token } = await this.vault.read(
+      key,
+      proposal.array().max(20),
+    );
+    return {
+      key,
+      token,
+      requests: (data ?? []).filter((p) => p.expires > Date.now()),
+    };
+  }
+  async selected(
+    owner: Owner,
+    rooms: Room[],
+    choice: ReplySelection,
+  ): Promise<Proposal | null> {
+    if (!(await this.privateChat?.(owner, choice.session))) return null;
+    const { requests } = await this.questions(owner);
+    const matches = requests.filter(
+      (p) =>
+        p.session === choice.session &&
+        p.roomId === choice.roomId &&
+        p.claimed &&
+        p.messageId &&
+        linkedReplies([p], rooms, Date.now()).some(
+          (r) => r.id === choice.messageId,
+        ),
+    );
+    return matches.length === 1 ? (matches[0] ?? null) : null;
+  }
   /** Null when nothing was sent; "unconfirmed" when it may have been. */
   async request(
     owner: Owner,
@@ -208,11 +242,9 @@ export class RoomPlan {
     deliver?: (p: Proposal) => Promise<string | undefined>,
   ): Promise<PlanView | "unconfirmed" | null> {
     if (!(await this.privateChat?.(owner, action.session))) return null;
-    const { plan, key, token } = await this.snapshot(owner);
+    const { key, token, requests } = await this.questions(owner);
+    const { plan } = await this.snapshot(owner);
     const now = Date.now();
-    const requests = (plan.requests = (plan.requests ?? []).filter(
-      (p) => p.expires > now,
-    ));
     if (action.kind === "prepare") {
       const audience = destination(rooms, action.roomId, action.recipient);
       if (!audience || requests.length >= 20) return null;
@@ -225,7 +257,7 @@ export class RoomPlan {
         expires: now + 600000,
       };
       requests.push(pending);
-      return (await this.vault.replace(key, token, plan))
+      return (await this.vault.replace(key, token, requests))
         ? { ...visible(plan, rooms), proposal: pending }
         : null;
     }
@@ -235,8 +267,11 @@ export class RoomPlan {
     if (!pending) return null;
     if (pending.claimed) return "unconfirmed";
     if (action.kind === "cancel") {
-      plan.requests = requests.filter((p) => p !== pending);
-      return (await this.vault.replace(key, token, plan))
+      return (await this.vault.replace(
+        key,
+        token,
+        requests.filter((p) => p !== pending),
+      ))
         ? visible(plan, rooms)
         : null;
     }
@@ -247,18 +282,17 @@ export class RoomPlan {
       return null;
     // Consume before transport: even an interrupted reply must not permit a second send.
     pending.claimed = true;
-    if (!(await this.vault.replace(key, token, plan))) return null;
+    if (!(await this.vault.replace(key, token, requests))) return null;
     const messageId = await deliver(pending);
     if (!messageId) return "unconfirmed";
     for (let i = 0; i < 3; i++) {
-      const latest = await this.snapshot(owner);
-      const sent = latest.plan.requests?.find((p) => p.id === pending.id);
+      const latest = await this.questions(owner);
+      const sent = latest.requests.find((p) => p.id === pending.id);
       if (!sent) break;
-      sent.text = "";
       sent.messageId = messageId;
       sent.expires = now + 7 * 86400000;
-      if (await this.vault.replace(key, latest.token, latest.plan))
-        return { ...visible(latest.plan, rooms), proposal: sent };
+      if (await this.vault.replace(key, latest.token, latest.requests))
+        return { ...visible(plan, rooms), proposal: { ...sent, text: "" } };
     }
     // It was sent, even if a reply can no longer be linked to it.
     return {
@@ -267,7 +301,19 @@ export class RoomPlan {
     };
   }
   async view(owner: Owner, rooms: Room[]): Promise<PlanView> {
-    return visible((await this.snapshot(owner)).plan, rooms);
+    const { plan } = await this.snapshot(owner);
+    return this.withReplies(owner, plan, rooms);
+  }
+  private async withReplies(
+    owner: Owner,
+    plan: Plan,
+    rooms: Room[],
+  ): Promise<PlanView> {
+    const { requests } = await this.questions(owner);
+    return visible(
+      { ...plan, requests: [...requests, ...(plan.requests ?? [])] },
+      rooms,
+    );
   }
   /** The plan as it is, with what waits for them now remembered in it. */
   private async read(owner: Owner, rooms: Room[]): Promise<PlanView> {
@@ -278,7 +324,7 @@ export class RoomPlan {
     // Nobody changed a setting, so the revision stays. A write that lost a
     // race is made up for by the next look.
     if (isNews) await this.vault.replace(key, token, plan);
-    return visible(plan, rooms);
+    return this.withReplies(owner, plan, rooms);
   }
   /** Each stands on its own, so none is refused for another made meanwhile. */
   private async finish(
@@ -310,6 +356,7 @@ export class RoomPlan {
     if (action.kind === "report") {
       const m = plan.monitor;
       if (
+        plan.follow ||
         m?.id !== action.id ||
         m.expires <= now ||
         !("permissionLevel" in owner)
@@ -362,22 +409,24 @@ export class RoomPlan {
           members: members(rows),
         };
       }
-      plan.monitor = checkProject(
-        {
-          id: crypto.randomUUID(),
-          project: action.project,
-          expires: now + 28 * 86400000,
-          next: now,
-          daily: action.first,
-          weekly: action.weekly,
-          last: 0,
-          failed: false,
-          current: [],
-        },
-        rows,
-        owner.userId,
-        now,
-      );
+      const initialMonitor = {
+        id: crypto.randomUUID(),
+        project: action.project,
+        expires: now + 28 * 86400000,
+        next: now,
+        daily: action.first,
+        weekly: action.weekly,
+        last: 0,
+        failed: false,
+        current: [],
+      };
+      plan.monitor = action.follow
+        ? {
+            ...initialMonitor,
+            last: now,
+            next: Math.min(action.first, now + 900000),
+          }
+        : checkProject(initialMonitor, rows, owner.userId, now);
     }
     if (action.kind === "profile") plan.profile = action.text;
     if (action.kind === "stop")
@@ -439,7 +488,17 @@ export class RoomPlan {
             ? null
             : await this.source(owner, state.project, !!plan.follow);
         if (rows) {
-          plan.monitor = checkProject(state, rows, owner.userId, now);
+          plan.monitor = plan.follow
+            ? {
+                ...state,
+                failed: false,
+                last: now,
+                next: now + 900000,
+                current: [],
+                morning: undefined,
+                week: undefined,
+              }
+            : checkProject(state, rows, owner.userId, now);
           if (plan.follow) {
             const watch = plan.follow;
             const next = versions(watch.refs, rows);

@@ -18,6 +18,58 @@ const response = {
   points: [{ text: "We have a budget", evidence }],
   requirements: [requirement],
 };
+it("labels earlier experience as context and never assesses current readiness from it", () => {
+  expect(
+    checkedReview("precedent", sources, undefined, response, true),
+  ).toMatchObject({
+    assessment: "not assessed",
+    requirements: [],
+    points: response.points,
+  });
+});
+it("keeps readiness states and never counts the comparison target as its own proof", () => {
+  const target = {
+    entityType: "event",
+    id: "launch",
+    text: "Attach a budget.",
+  };
+  const review = checkedReview(
+    "reassess",
+    [...sources, target],
+    "launch",
+    {
+      ...response,
+      requirements: [
+        {
+          ...requirement,
+          state: "supported",
+          evidence: [{ source: 3, quote: "Attach a budget." }],
+        },
+      ],
+    },
+    true,
+    "event",
+  );
+  expect(review.sections[0]?.state).toBe("gap");
+  expect(review.requirements[0]?.draft).toBeUndefined();
+});
+it("does not let application notes or precedent prove their own claims", () => {
+  for (const provenance of ["application", "precedent", "reported"] as const) {
+    const records = [
+      { entityType: "note", id: "mine", text: "budget of €500", provenance },
+      ...sources.slice(1),
+    ];
+    expect(
+      checkedReview(
+        "readiness",
+        records,
+        "fund",
+        { ...response, requirements: [{ ...requirement, state: "supported" }] },
+        true,
+      ).requirements[0]?.state,
+    ).toBe("gap");
+  }
+});
 it("asks for every field, since a model's provider refuses a schema with optional ones", () => {
   const optional: string[] = [];
   function walk(node: unknown, path: string): void {

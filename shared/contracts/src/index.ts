@@ -888,6 +888,8 @@ export {
   roomReadContract,
   roomSchema,
   roomSendContract,
+  selectedReplyContract,
+  type SelectedReplyRequest,
   roomSendInputSchema,
   roomActivityContract,
   roomActivityInputSchema,

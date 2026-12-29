@@ -16,6 +16,14 @@ export interface AccountRoomMember {
 }
 
 /** A room as the homeserver lists it for one account. */
+export function presentIn(room: AccountRoom): Set<string> {
+  return new Set(
+    room.members.filter(({ present }) => present).map(({ id }) => id),
+  );
+}
+export function localpart(matrixUserId: string): string {
+  return matrixUserId.replace(/^@/, "").split(":")[0] ?? matrixUserId;
+}
 export interface AccountRoom {
   id: string;
   /** Whether the account is in it, or only invited. */

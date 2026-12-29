@@ -225,7 +225,9 @@ export function Collaboration({
   const hasDraft =
     opportunity !== undefined &&
     review.requirements.length > 0 &&
-    review.requirements.every((r) => r.draft);
+    (review.mode === "reassess"
+      ? current?.canvasOpen && review.requirements.some((r) => r.draft)
+      : review.requirements.every((r) => r.draft));
   const canFollow = plan !== undefined && !monitor;
   // Nothing to do next: no box with only a way to close it.
   if (!composing && !notice && !rooms.length && !hasDraft && !canFollow)
@@ -241,12 +243,14 @@ export function Collaboration({
             {rooms.length > 0 && button("Prepare request", () => compose(true))}
             {hasDraft &&
               !opened &&
-              (current?.canvasOpen && review.mode === "revise" ? (
+              (current?.canvasOpen &&
+              (review.mode === "revise" || review.mode === "reassess") ? (
                 <ApplicationChanges
                   canvas={canvas}
                   project={project}
                   opportunity={opportunity}
                   requirements={review.requirements}
+                  {...(review.mode === "reassess" && { fresh: refs })}
                   owner={owner}
                 />
               ) : (
@@ -266,8 +270,8 @@ export function Collaboration({
           <>
             <span>
               Follow {refs.length} reviewed sources and project membership
-              privately for 28 days. Check every 15 minutes, with daily and
-              weekly project briefings. No messages sent.
+              privately for 28 days. Check every 15 minutes. No briefings or
+              messages sent.
             </span>
             {button(
               "Start following",
@@ -331,6 +335,8 @@ export function Collaboration({
                         session,
                         roomId,
                         recipient: selected.directRecipient,
+                        project,
+                        opportunity,
                         text,
                       });
                       if (

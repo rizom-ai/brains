@@ -104,6 +104,26 @@ it("binds requests to a private conversation, exact audience and receipt, never 
     (await plan.change(owner, [{ ...dm, recent: [reply] }], { kind: "read" }))
       ?.replies?.[0]?.id,
   ).toBe("r");
+  const selection = {
+    kind: "use-reply" as const,
+    session: "chat",
+    messageId: "r",
+    roomId: dm.id,
+  };
+  const recent = [{ ...dm, recent: [reply] }];
+  expect(await plan.selected(owner, recent, selection)).toMatchObject({
+    text: "Budget?",
+    messageId: "$receipt",
+  });
+  expect(
+    await plan.selected(owner, recent, { ...selection, messageId: "other" }),
+  ).toBeNull();
+  expect(
+    await plan.selected({ ...owner, userId: "eve" }, recent, selection),
+  ).toBeNull();
+  allowed = false;
+  expect(await plan.selected(owner, recent, selection)).toBeNull();
+  allowed = true;
   const next = await prepare(plan, dm, input);
   const retry = { ...send, id: next.id };
   expect(await plan.request(owner, [dm], retry, async () => undefined)).toBe(
@@ -180,6 +200,15 @@ it("prepares private editions without a room, rechecks access and lets stop win 
   ]);
   const flagged = (await following.view(p, [])).monitoring;
   if (!flagged?.changed) throw new Error("not flagged");
+  expect(flagged.ready).toBeUndefined();
+  expect(
+    await following.change(
+      p,
+      [],
+      { kind: "report", id: flagged.id },
+      now + 2000000,
+    ),
+  ).toBeNull();
   await following.change(p, [], {
     kind: "done",
     key: evidenceKey(flagged.id, flagged.changed),
