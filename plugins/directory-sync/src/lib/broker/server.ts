@@ -338,7 +338,8 @@ export class GitBrokerServer {
       throw new Error(`This broker owns no checkout at ${checkoutPath}`);
     }
     if (
-      configured.branch !== message.branch ||
+      // One connected in Studio brings its branch, which a role can't know.
+      (!configured.ownerRemote && configured.branch !== message.branch) ||
       configured.remoteFingerprint !== message.remoteFingerprint
     ) {
       // Identity drift would silently move ownership to a different

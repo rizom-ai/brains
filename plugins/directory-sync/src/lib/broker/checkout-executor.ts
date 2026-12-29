@@ -5,7 +5,9 @@ import { commitGitChanges, pushGitChanges } from "./git-commit";
 import { getFileHistory, showFileAtCommit } from "./git-history";
 import { initializeGitRepository } from "./git-init";
 import type { GitNetwork } from "./git-stall";
-import type { OwnerGitTarget } from "../owner-git-policy";
+import { transferFailure, type OwnerRemote } from "./owner-remote";
+import { syncOwnerRepository } from "./owner-pull";
+import { checkoutTarget } from "../owner-git-policy";
 import { commitWithoutPull, pullGitChanges } from "./git-pull";
 import { purgeDeletedHistory } from "./git-purge";
 import { acknowledgePullConflicts } from "./pull-conflict-spool";
@@ -21,7 +23,12 @@ import {
 } from "./git-credentials";
 import { parseGitOperationResult } from "./operations";
 import type { GitOperation, GitOperationResult } from "./operations";
-import type { GitReconciliationCheckpoint } from "../../types";
+import type {
+  GitReconciliationCheckpoint,
+  GitSyncStatus,
+  NotSyncing,
+  PullResult,
+} from "../../types";
 import type { WhenBothHaveContent } from "../../types/config";
 
 /**
@@ -50,12 +57,12 @@ export interface CheckoutExecutorOptions {
    * never reaches `.git/config` or argv. See `git-credentials.ts`.
    */
   authToken?: string | undefined;
-  owner?:
-    | {
-        target: OwnerGitTarget;
-        authorize: NonNullable<GitNetwork["authorize"]>;
-      }
-    | undefined;
+  /**
+   * For a brain without a configured remote whose owner may connect one in
+   * Studio: what is connected now, asked by every operation. The remote
+   * above then stays empty.
+   */
+  ownerRemote?: (() => Promise<OwnerRemote>) | undefined;
   remoteFingerprint: string;
   timeoutMs: number;
   authorName?: string | undefined;
@@ -85,16 +92,11 @@ export class CheckoutOperationExecutor {
   readonly #queue = new SerialQueue();
   readonly #options: CheckoutExecutorOptions;
   #git: SimpleGit | null = null;
+  /** Why the last sync with a repository connected in Studio failed. */
+  #ownerFailure: { remoteUrl: string; reason: string } | undefined;
 
   constructor(options: CheckoutExecutorOptions) {
     this.#options = options;
-  }
-
-  get identity(): ReconciliationIdentity {
-    return {
-      branch: this.#options.branch,
-      remoteFingerprint: this.#options.remoteFingerprint,
-    };
   }
 
   /**
@@ -143,16 +145,16 @@ export class CheckoutOperationExecutor {
    * Only `pull` used to carry it, so a clone or a push that ran long looked
    * stalled to the role waiting on it while transferring perfectly well.
    */
-  #netFor(runOptions: OperationRunOptions): GitNetwork {
+  #netFor(runOptions: OperationRunOptions, owner?: OwnerRemote): GitNetwork {
     // The one way to the network, so local history can never take it.
-    if (!this.#options.remoteUrl) {
+    if (owner ? !owner.open : !this.#options.remoteUrl) {
       throw new Error("This Brain has no remote to sync its content with");
     }
     return {
       baseDir: this.#options.dataDir,
       timeoutMs: this.#options.timeoutMs,
       credentialEnv: this.#credentialEnv,
-      authorize: this.#options.owner?.authorize,
+      authorize: owner?.open?.authorize,
       ...(runOptions.onProgress ? { onProgress: runOptions.onProgress } : {}),
     };
   }
@@ -161,16 +163,23 @@ export class CheckoutOperationExecutor {
     operation: GitOperation,
     runOptions: OperationRunOptions,
   ): Promise<GitOperationResult> {
-    const { logger, branch, remoteUrl } = this.#options;
+    const { logger, dataDir } = this.#options;
+    const owner = await this.#options.ownerRemote?.();
+    const { branch, remoteUrl, remoteFingerprint } = owner ?? this.#options;
+    const identity: ReconciliationIdentity = { branch, remoteFingerprint };
+    // Whether the brain's commits go to a repository now. One connected in
+    // Studio gets its first ones from a sync, which knows how to start it.
+    const pushes = owner ? owner.open?.reached === true : remoteUrl.length > 0;
 
     switch (operation.name) {
       case "initialize": {
         const prepared = await initializeGitRepository({
           logger,
-          dataDir: this.#options.dataDir,
-          remoteUrl,
+          dataDir,
+          // What Studio connects is attached by a sync, never by a start.
+          remoteUrl: this.#options.remoteUrl,
           credentialEnv: this.#credentialEnv,
-          ownerTarget: this.#options.owner?.target,
+          attached: owner !== undefined && (await belongsToOwner(dataDir)),
           branch,
           timeoutMs: this.#options.timeoutMs,
           ...(runOptions.onProgress
@@ -192,14 +201,16 @@ export class CheckoutOperationExecutor {
         return undefined;
       }
 
-      case "get-status":
-        return getGitStatus(
+      case "get-status": {
+        const status = await getGitStatus(
           this.#client,
           logger,
           branch,
           remoteUrl,
-          this.#options.dataDir,
+          dataDir,
         );
+        return owner ? this.#ownerStatus(status, owner) : status;
+      }
 
       case "has-local-changes":
         return hasGitLocalChanges(this.#client);
@@ -211,7 +222,7 @@ export class CheckoutOperationExecutor {
         return pushGitChanges(
           logger,
           branch,
-          this.#netFor(runOptions),
+          this.#netFor(runOptions, owner),
           runOptions.signal,
         );
 
@@ -224,7 +235,7 @@ export class CheckoutOperationExecutor {
           logger,
           branch,
           remoteUrl,
-          this.#options.dataDir,
+          dataDir,
         );
         if (!status.isRepo) {
           throw new Error("Git repository is unavailable");
@@ -237,35 +248,40 @@ export class CheckoutOperationExecutor {
             pushed: false,
             checkpoint: await getConfirmedReconciliationCheckpoint(
               this.#client,
-              this.identity,
-              remoteUrl.length > 0,
+              identity,
+              pushes,
             ),
           };
         }
         if (status.hasChanges) {
           await commitGitChanges(this.#client, logger);
         }
-        if (remoteUrl) {
-          await pushGitChanges(
+        const push = (): Promise<void> =>
+          pushGitChanges(
             logger,
             branch,
-            this.#netFor(runOptions),
+            this.#netFor(runOptions, owner),
             runOptions.signal,
           );
-        }
+        const pushed =
+          pushes &&
+          (owner
+            ? await this.#transferred(owner, push)
+            : await push().then(() => true));
         return {
-          pushed: remoteUrl.length > 0,
+          pushed,
           checkpoint: await getConfirmedReconciliationCheckpoint(
             this.#client,
-            this.identity,
-            remoteUrl.length > 0,
+            identity,
+            pushed,
           ),
         };
       }
 
       case "pull":
+        if (owner) return this.#syncOwner(owner, runOptions);
         if (!remoteUrl) {
-          return commitWithoutPull(this.#client, logger, this.#options.dataDir);
+          return commitWithoutPull(this.#client, logger, dataDir);
         }
         return pullGitChanges(
           this.#client,
@@ -277,10 +293,19 @@ export class CheckoutOperationExecutor {
         );
 
       case "purge-deleted-history":
-        return purgeDeletedHistory(this.#options.dataDir, {
+        // A repository that can't be reached now still holds the files, and
+        // would bring them back: they go once it can be reached.
+        if (remoteUrl && !pushes) {
+          return {
+            purged: [],
+            checkpoint: operation.checkpoint ?? null,
+            skipped: "remote-not-merged",
+          };
+        }
+        return purgeDeletedHistory(dataDir, {
           logger,
           branch,
-          net: remoteUrl ? this.#netFor(runOptions) : undefined,
+          net: pushes ? this.#netFor(runOptions, owner) : undefined,
           directories: operation.directories,
           deletedBefore: operation.deletedBefore,
           checkpoint: operation.checkpoint,
@@ -288,19 +313,19 @@ export class CheckoutOperationExecutor {
         });
 
       case "acknowledge-pull-conflicts":
-        await acknowledgePullConflicts(this.#options.dataDir, operation.ids);
+        await acknowledgePullConflicts(dataDir, operation.ids);
         return undefined;
 
       case "get-reconciliation-delta":
         return getReconciliationDelta(
           this.#client,
-          this.identity,
-          this.#options.dataDir,
+          identity,
+          dataDir,
           operation.checkpoint,
         );
 
       case "get-checkpoint":
-        return getCurrentReconciliationCheckpoint(this.#client, this.identity);
+        return getCurrentReconciliationCheckpoint(this.#client, identity);
 
       case "log-file":
         return getFileHistory(
@@ -317,6 +342,94 @@ export class CheckoutOperationExecutor {
         );
     }
   }
+
+  /**
+   * Sync with the repository connected in Studio, or commit here while
+   * nothing may be transferred.
+   */
+  async #syncOwner(
+    owner: OwnerRemote,
+    runOptions: OperationRunOptions,
+  ): Promise<PullResult> {
+    const { logger, dataDir } = this.#options;
+    const { open, remoteUrl } = owner;
+    if (!open) return commitWithoutPull(this.#client, logger, dataDir);
+    try {
+      const pulled = await syncOwnerRepository({
+        git: this.#client,
+        logger,
+        remoteUrl,
+        target: open.target,
+        reached: open.reached,
+        net: this.#netFor(runOptions, owner),
+        signal: runOptions.signal,
+      });
+      this.#ownerFailure = undefined;
+      return pulled;
+    } catch (error) {
+      if (runOptions.signal?.aborted) throw error;
+      // Stopped in Studio meanwhile: that is no failure.
+      if (!(await this.#options.ownerRemote?.())?.open)
+        return commitWithoutPull(this.#client, logger, dataDir);
+      throw new Error(this.#ownerFailed(owner, error), { cause: error });
+    }
+  }
+
+  /**
+   * Whether the push landed. One that failed leaves its commits here for the
+   * next sync, so the brain goes on, and Studio shows the reason.
+   */
+  async #transferred(
+    owner: OwnerRemote,
+    push: () => Promise<void>,
+  ): Promise<boolean> {
+    try {
+      await push();
+      this.#ownerFailure = undefined;
+      return true;
+    } catch (error) {
+      this.#ownerFailed(owner, error);
+      return false;
+    }
+  }
+
+  #ownerFailed({ remoteUrl }: OwnerRemote, error: unknown): string {
+    const reason = transferFailure(error);
+    this.#options.logger.warn("Syncing with the connected repository failed", {
+      reason,
+      error,
+    });
+    this.#ownerFailure = { remoteUrl, reason };
+    return reason;
+  }
+
+  #ownerStatus(status: GitSyncStatus, owner: OwnerRemote): GitSyncStatus {
+    const failure = this.#ownerFailure;
+    const notSyncing: NotSyncing | undefined =
+      owner.held ??
+      (!owner.open
+        ? undefined
+        : failure?.remoteUrl === owner.remoteUrl
+          ? {
+              state: "failed",
+              reason: `Failed. ${failure.reason} Changes stay on this server, and the next sync tries again.`,
+            }
+          : owner.open.reached
+            ? undefined
+            : {
+                state: "pending",
+                reason: "Not connected yet. The first sync has not finished.",
+              });
+    return notSyncing ? { ...status, notSyncing } : status;
+  }
+}
+
+/** Whether the checkout belongs to a repository connected in Studio. */
+async function belongsToOwner(dataDir: string): Promise<boolean> {
+  return checkoutTarget(dataDir).then(
+    (target) => target !== null,
+    () => false,
+  );
 }
 
 async function getConfirmedReconciliationCheckpoint(

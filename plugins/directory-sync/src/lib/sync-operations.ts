@@ -236,7 +236,7 @@ export async function readStatus(
         }
       : {}),
     git: git
-      ? !deps.gitSync?.hasRemote()
+      ? !deps.gitSync?.hasRemote() && !git.remote && !git.notSyncing
         ? {
             configured: false,
             localHistory: {
@@ -253,8 +253,9 @@ export async function readStatus(
             behind: git.behind,
             remote: git.remote,
             connected: git.connected,
+            ...(git.notSyncing ? { notSyncing: git.notSyncing } : {}),
             // Not reached, or reached and refused by a sync since.
-            ...(git.isRepo && !git.connected
+            ...(git.isRepo && !git.connected && !git.notSyncing
               ? {
                   notConnected: notConnectedReason(
                     snapshot?.issues.some(

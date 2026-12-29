@@ -43,6 +43,15 @@ afterEach(async () => {
 type Harness = ReturnType<typeof createPluginHarness<DirectorySyncPlugin>>;
 type Tools = Awaited<ReturnType<Harness["installPlugin"]>>["tools"];
 
+/** Nothing connected in Studio, or no approved list to connect from. */
+const unconnected: Array<[string, DirectorySyncConfigInput]> = [
+  ["no connection settings", {}],
+  [
+    "an approved repository nobody connected",
+    { ownerGit: { repositories: ["example/content"] } },
+  ],
+];
+
 async function start(
   prepare: (checkout: string) => Promise<void> | void = (): void => {},
   config: DirectorySyncConfigInput = {},
@@ -70,6 +79,7 @@ async function start(
     cwd: root,
     dataDir: "./brain-data",
     pluginConfig,
+    readOwnerGit: async () => null,
     logger: createSilentLogger(),
   });
   cleanups.push(() => owner.stop());
@@ -122,115 +132,125 @@ const commitsSchema = z.looseObject({
   commits: z.array(z.looseObject({ sha: z.string() })),
 });
 
-describe("a brain started without a remote", () => {
-  it("commits what is saved in it, and its history tool reads the versions", async () => {
-    const { checkout, harness, plugin, tools } = await start();
-    expect(plugin.hasGitSync()).toBe(true);
-    const service = harness.getEntityService();
-    const save = async (content: string): Promise<void> => {
-      await service.upsertEntity({
-        entity: createTestEntity("note", { id: "kept", content }),
-      });
+describe.each(unconnected)(
+  "a brain started without a remote, with %s",
+  (_, config) => {
+    it("commits what is saved in it, and its history tool reads the versions", async () => {
+      const { checkout, harness, plugin, tools } = await start(
+        undefined,
+        config,
+      );
+      expect(plugin.hasGitSync()).toBe(true);
+      const service = harness.getEntityService();
+      const save = async (content: string): Promise<void> => {
+        await service.upsertEntity({
+          entity: createTestEntity("note", { id: "kept", content }),
+        });
+        await waitUntil(
+          async () => !(await service.hasPendingEntityExports()),
+          "the export",
+          { timeoutMs: 20_000 },
+        );
+      };
+      await save("First version");
+      await save("Second version");
+
+      const { commits } = commitsSchema.parse(
+        await ask(tools, "directory-sync_history", {
+          entityType: "note",
+          id: "kept",
+        }),
+      );
+      expect(commits).toHaveLength(2);
+      expect(
+        await ask(tools, "directory-sync_history", {
+          entityType: "note",
+          id: "kept",
+          sha: commits[1]?.sha,
+        }),
+      ).toMatchObject({ content: expect.stringContaining("First version") });
+
+      await service.deleteEntity({ entityType: "note", id: "kept" });
       await waitUntil(
         async () => !(await service.hasPendingEntityExports()),
-        "the export",
+        "the deletion",
         { timeoutMs: 20_000 },
       );
-    };
-    await save("First version");
-    await save("Second version");
-
-    const { commits } = commitsSchema.parse(
-      await ask(tools, "directory-sync_history", {
-        entityType: "note",
-        id: "kept",
-      }),
-    );
-    expect(commits).toHaveLength(2);
-    expect(
-      await ask(tools, "directory-sync_history", {
-        entityType: "note",
-        id: "kept",
-        sha: commits[1]?.sha,
-      }),
-    ).toMatchObject({ content: expect.stringContaining("First version") });
-
-    await service.deleteEntity({ entityType: "note", id: "kept" });
-    await waitUntil(
-      async () => !(await service.hasPendingEntityExports()),
-      "the deletion",
-      { timeoutMs: 20_000 },
-    );
-    expect(existsSync(join(checkout, "note", "kept.md"))).toBe(false);
-    expect((await runGit(["status", "--porcelain"], checkout)).trim()).toBe("");
-  }, 60_000);
-
-  it("says it keeps local history, and reports nothing wrong", async () => {
-    const { harness, tools, studio } = await start();
-
-    expect(await ask(tools, "directory-sync_status")).toMatchObject({
-      git: { configured: false, localHistory: { branch: "main" } },
-    });
-    const checks = await harness
-      .getMockShell()
-      .getOperationalHealthRegistry()
-      .getChecks();
-    expect(
-      checks.find(({ name }) => name === "directory-sync:git-connection"),
-    ).toMatchObject({ status: "healthy" });
-    const page = JSON.stringify(
-      await studio.registered.at(-1)?.dataProvider(admin),
-    );
-    expect(page).toContain('"value":"In order"');
-    expect(page).toContain("none, history is kept on this server");
-    expect(page).not.toContain("Commits ahead");
-    expect(page).not.toContain("Remote interval");
-  }, 60_000);
-
-  it("commits and scans on Sync now, with no Git job", async () => {
-    const { checkout, harness, studio } = await start();
-    mkdirSync(join(checkout, "note"), { recursive: true });
-    writeFileSync(join(checkout, "note", "hand.md"), "By hand\n");
-
-    await studio.registered
-      .at(-1)
-      ?.actionHandler?.({ actionId: "sync", input: {} }, admin);
-
-    expect(await runGit(["show", "HEAD:note/hand.md"], checkout)).toBe(
-      "By hand\n",
-    );
-    const jobs = await harness
-      .getMockShell()
-      .getJobQueueService()
-      .getActiveJobs();
-    expect(jobs.some(({ type }) => type.endsWith("sync-request"))).toBe(false);
-  }, 60_000);
-
-  it("starts without history on a repository that is not the brain's, and says why", async () => {
-    const { checkout, harness, plugin, tools } = await start(async (dir) => {
-      writeFileSync(join(dir, "mine.md"), "Mine\n");
-      await runGit(["init", "--initial-branch=main"], dir);
-      await runGit(["add", "-A"], dir);
-      await runGit(
-        ["-c", "user.name=M", "-c", "user.email=m@x.io", "commit", "-m", "m"],
-        dir,
+      expect(existsSync(join(checkout, "note", "kept.md"))).toBe(false);
+      expect((await runGit(["status", "--porcelain"], checkout)).trim()).toBe(
+        "",
       );
-    });
+    }, 60_000);
 
-    expect(plugin.hasGitSync()).toBe(false);
-    expect(readFileSync(join(checkout, "mine.md"), "utf8")).toBe("Mine\n");
-    expect(await ask(tools, "directory-sync_status")).toMatchObject({
-      git: {
-        configured: false,
-        noHistory: expect.stringContaining("did not make"),
-      },
-    });
-    const checks = await harness
-      .getMockShell()
-      .getOperationalHealthRegistry()
-      .getChecks();
-    expect(
-      checks.find(({ name }) => name === "directory-sync:git-connection"),
-    ).toMatchObject({ status: "degraded" });
-  }, 60_000);
-});
+    it("says it keeps local history, and reports nothing wrong", async () => {
+      const { harness, tools, studio } = await start(undefined, config);
+
+      expect(await ask(tools, "directory-sync_status")).toMatchObject({
+        git: { configured: false, localHistory: { branch: "main" } },
+      });
+      const checks = await harness
+        .getMockShell()
+        .getOperationalHealthRegistry()
+        .getChecks();
+      expect(
+        checks.find(({ name }) => name === "directory-sync:git-connection"),
+      ).toMatchObject({ status: "healthy" });
+      const page = JSON.stringify(
+        await studio.registered.at(-1)?.dataProvider(admin),
+      );
+      expect(page).toContain('"value":"In order"');
+      expect(page).toContain("Local history only");
+      expect(page).not.toContain("Commits ahead");
+      expect(page).not.toContain("Remote interval");
+    }, 60_000);
+
+    it("commits and scans on Sync now, with no Git job", async () => {
+      const { checkout, harness, studio } = await start(undefined, config);
+      mkdirSync(join(checkout, "note"), { recursive: true });
+      writeFileSync(join(checkout, "note", "hand.md"), "By hand\n");
+
+      await studio.registered
+        .at(-1)
+        ?.actionHandler?.({ actionId: "sync", input: {} }, admin);
+
+      expect(await runGit(["show", "HEAD:note/hand.md"], checkout)).toBe(
+        "By hand\n",
+      );
+      const jobs = await harness
+        .getMockShell()
+        .getJobQueueService()
+        .getActiveJobs();
+      expect(jobs.some(({ type }) => type.endsWith("sync-request"))).toBe(
+        false,
+      );
+    }, 60_000);
+
+    it("starts without history on a repository that is not the brain's, and says why", async () => {
+      const { checkout, harness, plugin, tools } = await start(async (dir) => {
+        writeFileSync(join(dir, "mine.md"), "Mine\n");
+        await runGit(["init", "--initial-branch=main"], dir);
+        await runGit(["add", "-A"], dir);
+        await runGit(
+          ["-c", "user.name=M", "-c", "user.email=m@x.io", "commit", "-m", "m"],
+          dir,
+        );
+      }, config);
+
+      expect(plugin.hasGitSync()).toBe(false);
+      expect(readFileSync(join(checkout, "mine.md"), "utf8")).toBe("Mine\n");
+      expect(await ask(tools, "directory-sync_status")).toMatchObject({
+        git: {
+          configured: false,
+          noHistory: expect.stringContaining("did not make"),
+        },
+      });
+      const checks = await harness
+        .getMockShell()
+        .getOperationalHealthRegistry()
+        .getChecks();
+      expect(
+        checks.find(({ name }) => name === "directory-sync:git-connection"),
+      ).toMatchObject({ status: "degraded" });
+    }, 60_000);
+  },
+);

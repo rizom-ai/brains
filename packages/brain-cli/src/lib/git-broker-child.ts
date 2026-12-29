@@ -86,7 +86,7 @@ export async function runGitBrokerChild(
     typeof pluginConfig === "object" &&
     pluginConfig !== null &&
     "ownerGit" in pluginConfig &&
-    !("git" in pluginConfig);
+    !namesGitRemote(gitBlockOf(pluginConfig));
   const started = await startHost({
     socketPath,
     // Named explicitly: a deep instance path puts the socket outside this

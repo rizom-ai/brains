@@ -2,12 +2,12 @@
 
 ## Status
 
-**Approved, in progress.** A brain without a repository keeps local history. Its owner can connect an empty private GitHub repository in Studio, without a restart.
+**Approved, in progress.** The owner of a brain without a repository can connect an empty private GitHub repository in Studio.
 
 - **Existing fleet brains keep their content repository.** Nothing here removes or replaces one.
 - **New fleet brains start without one.** They get nightly off-server backups from their first installation.
 
-Already built: [local history without a remote](../directory-sync-git.md#local-history), and the [Studio connection](../directory-sync-git.md#connect-a-private-github-repository-in-studio) to a repository from an approved list, which applies after a restart.
+Already built: [local history without a remote](../directory-sync-git.md#local-history), and the [Studio connection](../directory-sync-git.md#connect-a-private-github-repository-in-studio) to a repository from an approved list, without a restart (§2 and §3). Any active Admin can make that connection, and the brain does not yet check who approved it.
 
 ## 1. Who can connect a repository
 
@@ -24,33 +24,11 @@ An empty or malformed list is a configuration error, not unrestricted access.
 
 ## 2. Before anything is connected
 
-```text
-brain starts, no repository connected
-  -> the broker owns the checkout and commits every change locally
-  -> Studio shows "Local history only", and "Connect" to whoever §1 allows
-content directory holds a checkout the brain did not make
-  -> left alone, no history; Studio says why
-```
-
-This includes a brain with `ownerGit` and no connection, which keeps no history today.
+Built: the brain commits every change locally and Studio shows "Local history only". Still to do: "Connect" is offered to whoever §1 allows, and Studio tells everybody else why not.
 
 ## 3. Connect without a restart
 
-```text
-owner enters repository, branch and a fine-grained token, then confirms
-  -> repository is private, empty, not a fork, not archived, and writable
-  -> connection is stored sealed, with the account that made it
-  -> the running broker attaches the checkout and pushes the local history
-  -> Studio shows "Connected" only after the remote holds the pushed commit
-verification fails, or the repository is not empty
-  -> nothing is stored; the brain keeps its local history
-the push fails or the brain stops during it
-  -> Studio shows the reason; local commits go on; the next sync finishes it
-the remote has moved to another history
-  -> refused; nothing is forced
-```
-
-The confirmation says that readers of the repository can see restricted content, and earlier versions and deleted entries in the history. Changing the interval, rotating the token, pausing and disconnecting need no restart either. Disconnecting keeps both copies and returns the brain to local history. A connected brain cannot switch to another repository.
+Built, as [the guide describes](../directory-sync-git.md#connect-a-private-github-repository-in-studio). Still to do: the connection is stored with the account that made it.
 
 ## 4. A transfer checks who approved it
 
@@ -87,8 +65,8 @@ A user without the setting keeps today's behavior: a repository named after the 
 
 One pull request each, tests first. Real disposable Git repositories, fake GitHub API.
 
-1. Local history while `ownerGit` has no connection.
-2. Connect, change, pause and disconnect without a restart.
+1. Built: local history while `ownerGit` has no connection.
+2. Built: connect, change, pause and disconnect without a restart.
 3. The approver check in §4, then the owner's free choice in §1. The free choice does not ship without the check.
 4. `user:add` and first installation for a brain without a repository.
 

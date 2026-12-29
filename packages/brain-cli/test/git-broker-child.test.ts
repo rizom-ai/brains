@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { EventEmitter } from "node:events";
+import { waitUntil } from "@brains/test-utils";
 import { runGitBrokerChild } from "../src/lib/git-broker-child";
 import { GIT_BROKER_SOCKET_ENV } from "../src/lib/process-supervisor";
 
@@ -132,6 +133,39 @@ describe("git broker child", () => {
     expect(result.success).toBe(false);
     expect(result.message).toContain("environment variable");
     expect(startHost).not.toHaveBeenCalled();
+  });
+
+  it("reads what Studio connected only where brain.yaml names no repository", async () => {
+    const ownerGit = { repositories: ["example/notes"] };
+    const reads = async (git?: Record<string, string>): Promise<boolean> => {
+      const processImpl = createProcess({
+        [GIT_BROKER_SOCKET_ENV]: "/run/brain/git-broker.sock",
+      });
+      const readers: unknown[] = [];
+      const running = runGitBrokerChild(
+        "/brain",
+        { plugins: { "directory-sync": { ownerGit, ...(git && { git }) } } },
+        {
+          processImpl,
+          startHost: async ({ readOwnerGit }) => {
+            readers.push(readOwnerGit);
+            return { stop: async (): Promise<void> => {} };
+          },
+        },
+      );
+      await waitUntil(() => readers.length > 0, "the broker host");
+      await letRegistrationSettle();
+      processImpl.emit("SIGTERM");
+      await running;
+      return readers[0] !== undefined;
+    };
+    expect(await reads()).toBe(true);
+    // Settings for the commits name no repository.
+    expect(await reads({ authorName: "Brain" })).toBe(true);
+    expect(await reads({ repo: "operator/content" })).toBe(false);
+    expect(await reads({ gitUrl: "https://git.example/content.git" })).toBe(
+      false,
+    );
   });
 
   it("reports ready to its supervisor and stops only on request", async () => {

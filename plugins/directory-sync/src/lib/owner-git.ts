@@ -1,36 +1,64 @@
 import {
+  ConnectionRefusedError,
   OwnerConnection,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
-import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
-import type { ConnectionDetails } from "@brains/contracts/owner-connection";
-import type { DirectorySyncConfig } from "../types/config";
+import type {
+  ConnectionDetails,
+  ConnectionStatus,
+} from "@brains/contracts/owner-connection";
 import { directorySyncGitConfigSchema } from "../types/config";
+import type { DirectorySyncConfig } from "../types/config";
+import { GITHUB, verifyOwnerGit, type GitHubHost } from "./github-repository";
 import {
   checkoutTarget,
   type OwnerGitAccount,
   ownerGitAccount,
+  OwnerGitError,
   ownerGitInput,
+  type OwnerGitPolicy,
   sameTarget,
-  verifyOwnerGit,
 } from "./owner-git-policy";
 
-/** Studio stages a target. Only a serving role at startup may attach local
- * content; a replacement worker must not activate a newly saved connection. */
-export async function ownerGit(
+/** What directory sync does with the repository connected in Studio. */
+export interface OwnerGitSync {
+  /** Something was connected, changed or stopped, or was at this start. */
+  followOwner(account: OwnerGitAccount | null): Promise<void>;
+  /** How syncing with it stands. */
+  ownerStatus(): Promise<ConnectionStatus | undefined>;
+  /** Why this brain can't connect a repository as it runs now. */
+  cannotConnect(): string | undefined;
+}
+
+/** Whether Studio may connect a repository: brain.yaml names none itself. */
+export function ownerGitPolicyOf(
+  config: DirectorySyncConfig,
+): OwnerGitPolicy | undefined {
+  const git = config.git ?? directorySyncGitConfigSchema.parse({});
+  return git.repo === undefined && git.gitUrl === undefined
+    ? config.ownerGit
+    : undefined;
+}
+
+type Input = ReturnType<typeof ownerGitInput.parse>;
+
+/**
+ * The GitHub connection in Studio. It checks and stores the repository; the
+ * Git broker reads what is stored and does the transfers.
+ */
+export function ownerGit(
   runtime: Pick<
     ServiceRuntime,
-    "ownerSetting" | "auth" | "executionOnly" | "gitBroker" | "dataDir"
+    "ownerSetting" | "auth" | "gitBroker" | "dataDir"
   >,
   config: DirectorySyncConfig,
-): Promise<{ config: DirectorySyncConfig; routes: WebRouteDefinition[] }> {
-  const policy = config.ownerGit;
-  if (!policy || config.git) return { config, routes: [] };
+  sync: OwnerGitSync,
+  github: GitHubHost = GITHUB,
+): OwnerConnection<OwnerGitAccount, Input> | undefined {
+  const policy = ownerGitPolicyOf(config);
+  if (!policy) return undefined;
   const dir = runtime.gitBroker.checkout ?? config.syncPath ?? runtime.dataDir;
-  // Never adopt an operator checkout or a corrupt binding. Keep Studio
-  // available so an admin can disconnect instead of being locked out.
-  const bound = await checkoutTarget(dir).catch(() => "unavailable" as const);
-  const connection = new OwnerConnection(runtime, {
+  return new OwnerConnection(runtime, {
     delegated: true,
     surface: {
       kind: "connection",
@@ -39,9 +67,9 @@ export async function ownerGit(
       group: "Content",
       limit: 1,
       description:
-        "Sync your content directory with a private Git repository in both directions.",
+        "Keep your content in a private GitHub repository too, synced in both directions.",
       guidance:
-        "Start with an empty private repository. Back up this Brain first. The repository receives the history this Brain already keeps, with earlier versions and deleted entries. Repository readers can see files and history, including restricted notes. Writers can change or delete content here. Keep the repository private and limit access to trusted collaborators.",
+        "Start with an empty private repository. It receives all content and the history this brain already keeps. Everyone who can read the repository sees restricted content, earlier versions and deleted entries. Everyone who can write to it can change or delete content here.",
       fields: [
         {
           key: "repo",
@@ -55,79 +83,99 @@ export async function ownerGit(
           label: "Branch",
           kind: "text",
           fixed: true,
-          hint: "For example, main. The repository and branch are locked once attached.",
+          hint: "For example, main. The repository and branch can't be changed once connected.",
         },
         {
           key: "interval",
-          label: "Check for remote changes every (minutes)",
+          label: "Check for changes every (minutes)",
           kind: "text",
-          hint: "1–1440. Use 2 for the usual interval. Local edits can be pushed sooner.",
+          hint: "From 1 to 1440. Your own edits are sent sooner.",
         },
         {
           key: "token",
           label: "GitHub access token",
           kind: "secret",
-          hint: "Use a fine-grained token scoped to this repository, with Contents read and write.",
+          hint: "Use a fine-grained token for this repository only, with Contents read and write.",
         },
         {
           key: "confirm",
           kind: "toggle",
-          label: "Sync all files, including restricted content",
-          hint: "I trust the repository collaborators and have a separate recovery backup.",
+          label: "Send everything, also restricted content",
+          hint: "I know that everyone who can read this repository sees restricted content, earlier versions and deleted entries.",
         },
       ],
       afterChange:
-        "Restart the Brain to apply setup or interval changes, then check Content sync. Pause and disconnect block new transfers but leave both copies and their history intact.",
+        "No restart is needed. Both copies and their history stay when you pause or disconnect.",
     },
     schema: ownerGitAccount,
     input: ownerGitInput,
-    blocked: (account): string | undefined => {
-      if (!policy.repositories.includes(account.repo))
-        return "This repository is no longer approved.";
-      if (bound === "unavailable" || (bound && !sameTarget(account, bound)))
-        return "The local checkout does not match this repository. Ask the operator to check the content directory.";
-      return undefined;
+    prerequisite: () => sync.cannotConnect(),
+    blocked: (account): string | undefined =>
+      policy.repositories.includes(account.repo)
+        ? undefined
+        : "Paused, approval required. The operator no longer approves this repository.",
+    status: () => sync.ownerStatus(),
+    listener: {
+      apply: (account) => sync.followOwner(account),
+      running: () => true,
     },
-    async prepare(input, saved): Promise<OwnerGitAccount> {
-      const { repo, branch } = input;
-      const token = input.token ?? saved?.token;
-      if (
-        !policy.repositories.includes(repo) ||
-        !token ||
-        (saved && (saved.repo !== repo || saved.branch !== branch))
-      )
-        throw new Error("Unapproved target");
-      const existing = await checkoutTarget(dir);
-      if (existing && (existing.repo !== repo || existing.branch !== branch))
-        throw new Error("Existing checkout");
-      const repositoryId = await verifyOwnerGit(repo, token, !existing);
-      const account = {
-        repo,
-        branch,
-        repositoryId,
-        token,
-        interval: Number(input.interval),
-      };
-      if (
-        (saved && !sameTarget(account, saved)) ||
-        (existing && !sameTarget(account, existing))
-      )
-        throw new Error("Repository identity changed");
-      return account;
-    },
+    prepare: (input, saved) =>
+      prepare({ input, saved, policy, dir, github, sync }).catch(
+        (error: unknown) => {
+          throw error instanceof OwnerGitError
+            ? new ConnectionRefusedError(error.message)
+            : error;
+        },
+      ),
     describe: ({ repo, branch, interval }): ConnectionDetails => ({
       identity: `${repo} · ${branch}`,
       values: { repo, branch, interval: String(interval) },
     }),
   });
-  const routes = runtime.executionOnly ? [] : connection.routes();
-  const active = runtime.gitBroker.socket ? await connection.active() : null;
-  if (!active) return { config, routes };
-  if (!bound && runtime.executionOnly) return { config, routes };
-  const git = directorySyncGitConfigSchema.parse({
-    repo: active.repo,
-    branch: active.branch,
-    bootstrapFromSeed: false,
-  });
-  return { config: { ...config, git, syncInterval: active.interval }, routes };
+}
+
+/** Check a repository on GitHub, and what is stored about it. */
+async function prepare({
+  input,
+  saved,
+  policy,
+  dir,
+  github,
+  sync,
+}: {
+  input: Input;
+  saved: OwnerGitAccount | null;
+  policy: OwnerGitPolicy;
+  dir: string;
+  github: GitHubHost;
+  sync: OwnerGitSync;
+}): Promise<OwnerGitAccount> {
+  const { repo, branch } = input;
+  const impossible = sync.cannotConnect();
+  if (impossible) throw new OwnerGitError(impossible);
+  if (!policy.repositories.includes(repo))
+    throw new OwnerGitError(
+      `The operator approved another repository: ${policy.repositories.join(", ")}.`,
+    );
+  const token = input.token ?? saved?.token;
+  if (!token) throw new OwnerGitError("Enter a GitHub access token.");
+  // Where the history went already, or is on its way to.
+  const known = (await checkoutTarget(dir)) ?? saved;
+  if (known && (known.repo !== repo || known.branch !== branch))
+    throw new OwnerGitError(
+      `This brain's history belongs to ${known.repo}, on the branch ${known.branch}. It can't move to another repository.`,
+    );
+  const repositoryId = await verifyOwnerGit(github, repo, token, !known);
+  const account = {
+    repo,
+    branch,
+    repositoryId,
+    token,
+    interval: Number(input.interval),
+  };
+  if (known && !sameTarget(account, known))
+    throw new OwnerGitError(
+      "Another repository now has this name on GitHub. Nothing was changed.",
+    );
+  return account;
 }

@@ -3,6 +3,7 @@ import {
   connectionViewSchema,
   connectionChangeSchema,
   type ConnectionDetails,
+  type ConnectionStatus,
   type ConnectionType,
   type OwnerSurface,
   ownerSurfaceSchema,
@@ -37,16 +38,24 @@ interface ConnectionSpec<T, I> {
   surface: ConnectionType;
   delegated: boolean;
   /** Supplied by the operator, never a credential or a browser-defined destination. */
-  prerequisite?: string | undefined;
+  prerequisite?: string | (() => string | undefined) | undefined;
   schema: z.ZodType<T>;
   input: z.ZodType<I>;
   prepare(input: I, saved: T | null): Promise<T>;
   describe(value: T): ConnectionDetails;
   /** A saved account outside current deployment policy may only be forgotten. */
   blocked?(value: T): string | undefined;
+  /** How a saved account stands, when the service knows more than its state. */
+  status?(value: T): Promise<ConnectionStatus | undefined>;
   /** Only listeners have an in-process lifecycle. Delivery reads durable state on every use. */
   listener?: { apply(value: T | null): Promise<void>; running(): boolean };
 }
+/**
+ * A change refused by `prepare` for a reason the Admin may read: words of the
+ * service itself, never a secret or what a provider answered.
+ */
+export class ConnectionRefusedError extends Error {}
+
 interface Stored<T> {
   config: T;
   paused: boolean;
@@ -254,11 +263,16 @@ export class OwnerConnection<T, I> {
       ? "started"
       : "stopped";
   }
-  private view(row: OwnerSnapshot<Stored<T>>, verified?: string): Response {
+  private async view(
+    row: OwnerSnapshot<Stored<T>>,
+    verified?: string,
+  ): Promise<Response> {
     const { spec, store } = this;
     const { value, revision } = row;
     const state = this.state(row);
     const blocked = value && spec.blocked?.(value.config);
+    const status = value ? await spec.status?.(value.config) : undefined;
+    const { prerequisite } = spec;
     const body: ConnectionView = {
       revision,
       management: !spec.delegated
@@ -274,10 +288,13 @@ export class OwnerConnection<T, I> {
                 ...(blocked ? { values: {} } : {}),
                 id: "primary",
                 state,
+                ...(status ? { status } : {}),
               },
             ]
           : [],
-      prerequisite: blocked ?? spec.prerequisite,
+      prerequisite:
+        blocked ??
+        (typeof prerequisite === "function" ? prerequisite() : prerequisite),
       verified,
     };
     return Response.json(body);
@@ -328,7 +345,12 @@ export class OwnerConnection<T, I> {
             config = spec.schema.parse(
               await spec.prepare(parsed.data, row.value?.config ?? null),
             );
-          } catch {
+          } catch (cause) {
+            if (cause instanceof ConnectionRefusedError)
+              return Response.json(
+                { reason: cause.message },
+                { status: 422, headers: { "Cache-Control": "no-store" } },
+              );
             return error(
               "Could not verify these settings. Check credentials, identity and permissions.",
               422,

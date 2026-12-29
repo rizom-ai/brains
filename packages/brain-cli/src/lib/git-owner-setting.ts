@@ -1,36 +1,20 @@
 import { resolve } from "node:path";
 import { RuntimeStateService } from "@brains/runtime-state";
-import { ownerSettingsFor } from "@brains/plugins/internal/owner-setting";
+import {
+  hasOwnerSetting,
+  ownerSettingsFor,
+} from "@brains/plugins/internal/owner-setting";
 import { createSealing } from "@brains/plugins/internal/sealing";
 import {
   ownerGitSetting,
-  ownerGitPolicy,
-  checkoutBound,
   type ReadOwnerGit,
 } from "@brains/directory-sync/owner-git-policy";
-import { interpolateEnv } from "@brains/utils/string-utils";
 
-export async function hasActiveGit(
-  cwd: string,
-  env: NodeJS.ProcessEnv,
-  dir: string,
-  delegation: unknown,
-): Promise<boolean> {
-  const policy = ownerGitPolicy.parse(interpolateEnv(delegation, env));
-  try {
-    const account = await gitOwnerReader(cwd, env)();
-    if (!account || !policy.repositories.includes(account.repo)) return false;
-    // Absence is expected on first activation. Refuse an existing unrelated checkout.
-    await checkoutBound(dir, account);
-    return true;
-  } catch {
-    // Leave the Studio routes available for recovery, never fall back to a different grant.
-    return false;
-  }
-}
+const SETTING = "connection.git";
 
 /** Read the same encrypted row as Studio, without booting a Brain or
- * transferring credentials over the checkout protocol. Never cache a grant. */
+ * transferring credentials over the checkout protocol. Never cache a grant.
+ * One that is saved and can't be read is an error, not a missing connection. */
 export function gitOwnerReader(
   cwd: string,
   env: NodeJS.ProcessEnv,
@@ -40,12 +24,10 @@ export function gitOwnerReader(
   return async () => {
     const db = RuntimeStateService.createFresh({ url });
     try {
-      const store = ownerSettingsFor(db, sealing)(
-        "connection.git",
-        ownerGitSetting,
-      );
-      const account = (await store?.read())?.value;
-      return account && !account.paused ? account.config : null;
+      const store = ownerSettingsFor(db, sealing)(SETTING, ownerGitSetting);
+      if (store) return (await store.read()).value;
+      if (await hasOwnerSetting(db, SETTING)) throw new Error("No key");
+      return null;
     } catch {
       // Decryption and validation errors may carry secret inputs.
       throw new Error("Cannot read the saved Git connection");

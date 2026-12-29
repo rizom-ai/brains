@@ -2,21 +2,15 @@ import { simpleGit, type SimpleGit } from "simple-git";
 import { mkdir, readdir, readFile, writeFile } from "fs/promises";
 import { join } from "path";
 import type { Logger } from "@brains/utils/logger";
-import {
-  bindingName,
-  checkoutBound,
-  type OwnerGitTarget,
-} from "../owner-git-policy";
 import type { GitConnectRefusal } from "../../types/results";
 import type { WhenBothHaveContent } from "../../types/config";
 import { MANAGED_GIT_CONFIG_ARGS } from "./git-credentials";
 import { runGitCommandWithStallTimeout } from "./git-stall";
 import { isAncestor } from "./git-reconciliation-state";
-import { hasCommits, prepareLocalHistory } from "./git-local-history";
+import { prepareLocalHistory } from "./git-local-history";
 import { refusesOnReaching } from "./git-first-contact";
 import {
   awaitsRepository,
-  bindAttachedCheckout,
   checkoutState,
   clearStagedCheckout,
   enterCheckoutState,
@@ -45,7 +39,8 @@ function managedGit(dataDir: string): SimpleGit {
 
 export interface PrepareGitRepositoryOptions {
   logger: Logger;
-  ownerTarget?: OwnerGitTarget | undefined;
+  /** The checkout belongs to a repository connected in Studio. */
+  attached?: boolean | undefined;
   dataDir: string;
   remoteUrl: string;
   /** Supplied to each Git child; never written to the checkout. */
@@ -75,37 +70,16 @@ export async function prepareGitRepository(
   await mkdir(dataDir, { recursive: true });
   await clearStagedCheckout(dataDir);
 
-  // Studio only attaches a new empty remote to local files. Never use the
-  // deployment path's forced checkout, clean, branch switch or origin repair.
-  if (options.ownerTarget) {
-    const git = managedGit(dataDir);
-    if (!(await checkoutBound(dataDir, options.ownerTarget))) {
-      const { repo, repositoryId } = options.ownerTarget;
-      await enterCheckoutState(
-        dataDir,
-        "attach",
-        JSON.stringify({ repo, repositoryId, branch }),
-      );
-      await gitInit(dataDir, branch);
-      await carryHistoryTo(git, branch);
-      // One attached to another branch before, with nothing on it yet.
-      if (!(await hasCommits(git)))
-        await git.raw(["symbolic-ref", "HEAD", `refs/heads/${branch}`]);
-      await configureRemote(git, remoteUrl);
-      await ensureUpstream(git, branch);
-      await bindAttachedCheckout(dataDir, bindingName);
-    }
-    return { git, adopted: false };
-  }
-
   if (!remoteUrl) {
     const git = managedGit(dataDir);
     const state = await checkoutState(dataDir);
     if (state !== "absent") await prepareLocalHistory(git, dataDir);
     // A checkout a removed repository left half built is not to be finished:
     // finishing replaces what the directory holds. One left half attached
-    // keeps its marker, by which it can be attached again.
-    if (state !== "attaching") await enterCheckoutState(dataDir, "wait");
+    // keeps its marker, by which it can be attached again, and one that
+    // belongs to a repository connected in Studio goes on with it later.
+    if (state !== "attaching" && !options.attached)
+      await enterCheckoutState(dataDir, "wait");
     await completeGitDir(dataDir, branch);
     return { git, adopted: false };
   }
@@ -166,6 +140,24 @@ export async function prepareGitRepository(
 }
 
 /**
+ * Point local history at a repository connected in Studio. Only its own
+ * branch name, address and upstream change: never the files, unlike the
+ * forced checkout and clean a repository from brain.yaml may use.
+ */
+export async function attachRemote(
+  git: SimpleGit,
+  remoteUrl: string,
+  branch: string,
+): Promise<void> {
+  await carryHistoryTo(git, branch);
+  await configureRemote(git, remoteUrl);
+  await ensureUpstream(git, branch);
+}
+
+/** The checkout already has the branch, with commits that are not its history. */
+export class BranchTakenError extends Error {}
+
+/**
  * History kept without a repository goes on on the branch now configured.
  * Checking that branch out instead would leave the local commits behind on
  * the old one, and their files with them.
@@ -182,7 +174,7 @@ async function carryHistoryTo(git: SimpleGit, branch: string): Promise<void> {
   const ref = `refs/heads/${branch}`;
   const existing = await answer(["rev-parse", "--verify", "--quiet", ref]);
   if (existing && !(await isAncestor(git, existing, head))) {
-    throw new Error(
+    throw new BranchTakenError(
       `The brain's local history is on branch "${current}", and the configured branch "${branch}" holds other commits in the same checkout. Nothing was changed. Set plugins.directory-sync.git.branch to "${current}", or rename the local branch "${branch}", then restart.`,
     );
   }

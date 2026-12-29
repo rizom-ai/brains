@@ -14,7 +14,8 @@ import {
 } from "../git-options";
 import { BrokerStartupError, GitBrokerServer } from "./server";
 import type { ReadOwnerGit } from "../owner-git-policy";
-import { approvedCheckout } from "./owner-checkout";
+import { GITHUB, type GitHubHost } from "../github-repository";
+import { ownerRemote } from "./owner-remote";
 import { checkoutBranch } from "../local-checkout";
 import { gitBrokerSocketPath, resolveCheckoutPath } from "./paths";
 
@@ -44,7 +45,10 @@ export interface GitBrokerHostOptions {
   dataDir: string;
   /** `plugins.directory-sync` from `brain.yaml`, unvalidated. */
   pluginConfig: unknown;
+  /** Reads what Studio connected; absent where nothing can be connected. */
   readOwnerGit?: ReadOwnerGit | undefined;
+  /** Another place for GitHub, for a test. */
+  github?: GitHubHost | undefined;
   logger: Logger;
 }
 
@@ -63,10 +67,6 @@ export async function startGitBrokerHost(
   const remoteUrl = git ? resolveGitRemoteUrl(configured) : "";
   // Wherever it was configured, the credential travels per process.
   const authToken = git ? resolveGitCredential(configured) : undefined;
-  const delegated =
-    !git && config.ownerGit && options.readOwnerGit
-      ? { policy: config.ownerGit, read: options.readOwnerGit }
-      : undefined;
 
   const checkoutPath = await canonicalCheckoutPath(
     resolveCheckoutPath({
@@ -75,28 +75,37 @@ export async function startGitBrokerHost(
       syncPath: config.syncPath,
     }),
   );
-  const base = {
-    logger: options.logger.child("GitBroker"),
+  const logger = options.logger.child("GitBroker");
+  const local = git ?? directorySyncGitConfigSchema.parse({});
+  // Without a remote the checkout keeps local history, on the branch it is
+  // on, until Studio connects one where the brain allows that.
+  const branch = remoteUrl
+    ? local.branch
+    : await checkoutBranch(checkoutPath, local.branch);
+  const checkout: CheckoutExecutorOptions = {
+    logger,
     dataDir: checkoutPath,
     timeoutMs: DEFAULT_GIT_TIMEOUT_MS,
+    ...(!remoteUrl && config.ownerGit && options.readOwnerGit
+      ? {
+          ownerRemote: ownerRemote({
+            dataDir: checkoutPath,
+            branch: local.branch,
+            policy: config.ownerGit,
+            read: options.readOwnerGit,
+            github: options.github ?? GITHUB,
+            logger,
+          }),
+        }
+      : {}),
+    branch,
+    remoteUrl,
+    ...(authToken === undefined ? {} : { authToken }),
+    remoteFingerprint: getGitRemoteFingerprint(remoteUrl),
+    authorName: local.authorName,
+    authorEmail: local.authorEmail,
+    whenBothHaveContent: local.whenBothHaveContent,
   };
-  const local = git ?? directorySyncGitConfigSchema.parse({});
-  const checkout = delegated
-    ? await approvedCheckout(base, delegated.policy, delegated.read)
-    : {
-        ...base,
-        // Without a remote the checkout keeps local history, on the branch
-        // it is on.
-        branch: remoteUrl
-          ? local.branch
-          : await checkoutBranch(checkoutPath, local.branch),
-        remoteUrl,
-        ...(authToken === undefined ? {} : { authToken }),
-        remoteFingerprint: getGitRemoteFingerprint(remoteUrl),
-        authorName: local.authorName,
-        authorEmail: local.authorEmail,
-        whenBothHaveContent: local.whenBothHaveContent,
-      };
 
   // The broker binds the address its runtime dir derives. A handed socket
   // that does not match would leave the owner and its clients on different
