@@ -1,5 +1,24 @@
 # @brains/studio
 
+## 0.2.0-alpha.1295
+
+### Patch Changes
+
+- [#2106](https://github.com/rizom-ai/brains/pull/2106) [`27d83c9`](https://github.com/rizom-ai/brains/commit/27d83c9f14e81f38e5864837519c90fe49e968d7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Seal private canvases and compare project requirements with current evidence. Review a restricted application save, consult precedent and follow sources without briefings.
+
+- [#2124](https://github.com/rizom-ai/brains/pull/2124) [`18ce43d`](https://github.com/rizom-ai/brains/commit/18ce43d3016fca5c0f77ac82ed00dda72354a5af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Save the last words of a draft that could not be read back, settle a conflict once and say when that is refused, keep saving a file a drive made empty first, name a stored discussion that cannot be read, and keep words written into a reply while it is sent.
+- Updated dependencies [[`27d83c9`](https://github.com/rizom-ai/brains/commit/27d83c9f14e81f38e5864837519c90fe49e968d7)]:
+  - @brains/project-evidence@0.2.0-alpha.1295
+  - @brains/sdk@0.2.0-alpha.1295
+  - @brains/operator-view-react@0.2.0-alpha.1295
+  - @brains/app-ui-react@0.2.0-alpha.1295
+  - @brains/brand-rizom@0.2.0-alpha.1295
+  - @brains/console-theme@0.2.0-alpha.1295
+  - @brains/contracts@0.2.0-alpha.1295
+  - @brains/document@0.2.0-alpha.1295
+  - @brains/installable@0.2.0-alpha.1295
+  - @brains/utils@0.2.0-alpha.1295
+
 ## 0.2.0-alpha.1294
 
 ### Patch Changes
