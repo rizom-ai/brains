@@ -39,6 +39,17 @@ const pending: ChannelNotice = {
   ],
 };
 
+/** The first try to post `pending`, as the notice keeps it. */
+const firstTry = {
+  at: NOW.toISOString(),
+  posts: [
+    {
+      title: "Added to Tasks",
+      lines: ["Send INC the proposal · Jo", "Book the venue"],
+    },
+  ],
+};
+
 function deps(
   post: (request: SpaceNoticeRequest) => Promise<string | undefined>,
   gone: string[] = [],
@@ -282,8 +293,73 @@ describe("posting a channel's notices", () => {
 
     expect(await postPendingNotices(notices, ROOM)).toBe(0);
     expect((await notices.bookmarks.get(ROOM))?.notices).toEqual([
-      { ...pending, failedAt: NOW.toISOString() },
+      { ...pending, failedAt: NOW.toISOString(), tried: firstTry },
     ]);
+  });
+
+  describe("that may be in the channel already", () => {
+    const later = (minutes: number): Date =>
+      new Date(NOW.getTime() + minutes * 60_000);
+
+    /** Killed while posting: how that went was never recorded. */
+    async function killedWhilePosting(
+      notices: ReturnType<typeof deps>,
+    ): Promise<void> {
+      const saved = await notices.bookmarks.get(ROOM);
+      const during = deps(async () => {
+        const bookmark = await during.bookmarks.get(ROOM);
+        if (bookmark) await notices.bookmarks.set(ROOM, bookmark);
+        return "never recorded";
+      });
+      if (saved) await during.bookmarks.set(ROOM, saved);
+      await postPendingNotices(during, ROOM);
+    }
+
+    it("says when it was first tried and what it read, so the chat looks first", async () => {
+      const notices = deps(async () => "notice-message-1");
+      await notices.bookmarks.set(ROOM, {
+        processedThrough: 5,
+        notices: [pending],
+      });
+      await killedWhilePosting(notices);
+
+      notices.now = (): Date => later(3);
+      expect(await postPendingNotices(notices, ROOM)).toBe(1);
+
+      expect(notices.post).toHaveBeenCalledWith(
+        expect.objectContaining({ tried: firstTry }),
+      );
+      expect((await notices.bookmarks.get(ROOM))?.notices).toEqual([
+        { ...pending, postedMessageId: "notice-message-1" },
+      ]);
+    });
+
+    it("keeps every text it was tried with, from the first try on", async () => {
+      const gone: string[] = [];
+      const notices = deps(async () => undefined, gone);
+      await notices.bookmarks.set(ROOM, {
+        processedThrough: 5,
+        notices: [pending],
+      });
+      await postPendingNotices(notices, ROOM);
+      gone.push("card-1");
+      notices.now = (): Date => later(3);
+      await postPendingNotices(notices, ROOM);
+      notices.now = (): Date => later(6);
+      await postPendingNotices(notices, ROOM);
+
+      expect(notices.post).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          tried: {
+            at: NOW.toISOString(),
+            posts: [
+              ...firstTry.posts,
+              { title: "Added to Tasks", lines: ["Book the venue"] },
+            ],
+          },
+        }),
+      );
+    });
   });
 
   it("posts every conversation's pending notices on start", async () => {

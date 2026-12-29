@@ -16,13 +16,16 @@ const UNIT = "brains-move-volume";
 export const VOLUME_MOVE = {
   name: "brain volume move",
   initial: ["apart"],
-  states: ["apart", "moving", "moved", "settled"],
+  states: ["apart", "moving", "started", "moved", "settled"],
   steps: {
     /** `moving` exists from the first change to the server. */
     begin: { from: ["apart"], to: "moving" },
-    undo: { from: ["moving"], to: "apart" },
+    /** The brain is about to start on the volume, and may write to it. */
+    start: { from: ["moving"], to: "started" },
+    /** From `started` only by the run that started it: it never got ready. */
+    undo: { from: ["moving", "started"], to: "apart" },
     /** The brain answers from the volume; the deploy lock is still held. */
-    finish: { from: ["moving"], to: "moved" },
+    finish: { from: ["started"], to: "moved" },
     /** `lock` goes last, after the lock it names. */
     release: { from: ["moved"], to: "settled" },
   },
@@ -38,6 +41,10 @@ export const VOLUME_MOVE = {
  * - Undoes everything unless the brain answers ready from the new volume.
  * - `/opt/brain-before-volume/moving` exists from the first change to the
  *   last: a run that finds it undoes what an interrupted one left.
+ * - `/opt/brain-before-volume/started` exists beside it from just before the
+ *   brain starts on the volume: what it writes there is nowhere else, so a run
+ *   that finds it finishes the move, or changes nothing when the brain is not
+ *   ready.
  * - `/opt/brain-before-volume/lock` exists while the deploy lock is held: a
  *   run that finds only that one releases the lock.
  * - The old directories stay in `/opt/brain-before-volume`.
@@ -80,6 +87,8 @@ ready() {
 # Every step holds whatever the interrupted run had reached.
 undo() {
   local name
+  # First, so that a run which finds this one cut off undoes the rest.
+  rm -f "$before/started"
   if [ -s "$before/containers" ]; then
     xargs docker stop --time 30 <"$before/containers" >/dev/null 2>&1 || true
   fi
@@ -119,13 +128,34 @@ release() {
   fi
 }
 move_state() {
-  if [ -e "$before/moving" ]; then echo moving
+  if [ -e "$before/moving" ] && [ -e "$before/started" ]; then echo started
+  elif [ -e "$before/moving" ]; then echo moving
   elif [ "$(findmnt --noheadings --output FSTYPE --mountpoint "$volume" || true)" != btrfs ]; then echo apart
   elif [ -e "$before/lock" ]; then echo moved
   else echo settled; fi
 }
 
+finish() {
+  rm "$before/moving"
+  release
+}
+on_volume() {
+  local name
+  for name in "\${directories[@]}"; do
+    [ "/opt/$name" -ef "$brain/$name" ] || return 1
+  done
+}
+
 case "$(move_state)" in
+  started)
+    on_volume || fail "the brain started on the new volume, but its directories are not mounted from there; nothing was changed"
+    systemctl start docker.socket docker.service
+    xargs docker start <"$before/containers" >/dev/null || fail "the brain started on the new volume, but does not start now; nothing was changed"
+    ready || fail "the brain started on the new volume, but is not ready; nothing was changed. Run this again once it is"
+    finish
+    echo "brain volume: finished the interrupted move. The old directories are in $before"
+    exit 0
+    ;;
   moving)
     undo
     ready || fail "undid an interrupted move, but the brain is not ready"
@@ -218,15 +248,14 @@ printf '[Service]\\nExecStartPre=-/usr/bin/fallocate --length %sG %s\\n' "$size_
 chmod 644 "\${reserve_dropins[@]}"
 configure_mounts "$image $volume btrfs loop,noatime,nodiscard,nofail 0 0"
 for name in "\${directories[@]}"; do mount "/opt/$name"; done
-for name in "\${directories[@]}"; do
-  [ "/opt/$name" -ef "$brain/$name" ] || fail "/opt/$name is not on the new volume"
-done
+on_volume || fail "the brain's directories are not on the new volume"
+touch "$before/started"
+sync "$before/started"
 xargs docker start <"$before/containers" >/dev/null
 ready || fail "the brain did not become ready on the new volume"
 
 trap - EXIT
-rm "$before/moving"
-release
+finish
 echo "brain volume: moved; the brain was down for $(($(date +%s) - stopped)) seconds. The old directories are in $before"
 `;
 }

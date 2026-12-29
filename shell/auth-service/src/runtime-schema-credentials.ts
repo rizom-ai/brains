@@ -229,6 +229,7 @@ export type SetupTokensTable = AuthTable<
       true,
       true
     >;
+    mailingTo: AuthTextColumn<"setup_tokens", "mailing_to", false>;
     createdAt: AuthIntegerColumn<"setup_tokens", "created_at", true>;
   }
 >;
@@ -252,6 +253,12 @@ export const setupTokens: SetupTokensTable = sqliteTable(
     operatorIssued: integer("operator_issued", { mode: "boolean" })
       .notNull()
       .default(false),
+    /**
+     * The hash of the address its mail was handed over for. Set before the
+     * mail leaves, so a link that may have arrived is known by it even when
+     * no delivery was recorded.
+     */
+    mailingTo: text("mailing_to"),
     createdAt: integer("created_at").notNull(),
   },
   (table) => ({

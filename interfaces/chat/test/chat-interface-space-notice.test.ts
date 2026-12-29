@@ -8,6 +8,8 @@ import { PermissionService } from "@brains/plugins/test";
 import {
   MockChatSdk,
   authState,
+  said,
+  type MockSaidMessage,
   baseMatrixConfig,
   createChatPlugin,
   createPlugin,
@@ -34,6 +36,11 @@ const request: SpaceNoticeRequest = {
     { messageId: "message-14", emoji: "📌" },
   ],
 };
+
+/** A channel whose history the bot may not read. */
+async function* refused(): AsyncGenerator<MockSaidMessage> {
+  yield await Promise.reject(new Error("Missing Access"));
+}
 
 describe("ChatInterface space notices", () => {
   const suite = setupChatInterfaceTest();
@@ -111,6 +118,127 @@ describe("ChatInterface space notices", () => {
     expect(channel?.post).toHaveBeenCalledWith({
       markdown:
         "**Added to Tasks**\n- Send INC the proposal · Jo\n- Book the venue",
+    });
+  });
+
+  describe("that an earlier try may have posted", () => {
+    const AT = "2026-10-23T10:00:00.000Z";
+    const tried = {
+      at: AT,
+      posts: [{ title: request.title, lines: request.lines }],
+    };
+    /** The notice as Discord gives it back: all of it in the embed. */
+    const posted: MockSaidMessage = {
+      id: "posted-before",
+      text: "",
+      raw: {
+        embeds: [
+          {
+            title: "Added to Tasks",
+            description: "Send INC the proposal · Jo\n\nBook the venue",
+          },
+        ],
+      },
+      author: { isMe: true },
+      metadata: { dateSent: new Date("2026-10-23T10:00:01.000Z") },
+    };
+
+    /** Ask again for a notice in a channel where this was said. */
+    async function again(
+      history: AsyncIterable<MockSaidMessage>,
+      asked: SpaceNoticeRequest = { ...request, tried },
+    ): Promise<{ answer: unknown; posts: number }> {
+      stubFetch(mock(async () => new Response(null, { status: 204 })));
+      await suite.harness.installPlugin(
+        asked.interfaceType === "matrix"
+          ? createChatPlugin({ adapters: { matrix: baseMatrixConfig } })
+          : createPlugin(),
+      );
+      const channel = MockChatSdk.instances[0]?.channel(asked.channelId);
+      if (!channel) throw new Error("The chat app is not built");
+      channel.messages = history;
+      const answer = await suite.harness
+        .sendMessage(spaceNoticeContract.name, asked, "conversation-memory")
+        .catch(() => undefined);
+      return { answer, posts: channel.post.mock.calls.length };
+    }
+
+    it("is not posted twice when it is there", async () => {
+      const chatter = {
+        ...posted,
+        id: "answer",
+        raw: { content: "Book the venue? Done." },
+      };
+      expect(await again(said([chatter, posted]))).toEqual({
+        answer: { messageId: "posted-before" },
+        posts: 0,
+      });
+    });
+
+    it("is found in what Slack makes of it", async () => {
+      const lines = ["Ship R&D notes 🎉 to example.com · due 28 Oct"];
+      const slack = {
+        ...posted,
+        raw: {
+          text: "*Added to Tasks*\nShip R&amp;D notes :tada: to <http://example.com|example.com> · due 28 Oct",
+        },
+      };
+      const asked = {
+        ...request,
+        lines,
+        tried: { at: AT, posts: [{ title: request.title, lines }] },
+      };
+      expect((await again(said([slack]), asked)).posts).toBe(0);
+    });
+
+    it.each<[string, MockSaidMessage[]]>([
+      ["nothing was said", []],
+      ["someone else said it", [{ ...posted, author: { isMe: false } }]],
+      [
+        "the bot said it before that try",
+        [
+          {
+            ...posted,
+            metadata: { dateSent: new Date("2026-10-23T09:00:00.000Z") },
+          },
+        ],
+      ],
+      [
+        "the bot posted another notice",
+        [{ ...posted, raw: { embeds: [{ title: "Added to Tasks" }] } }],
+      ],
+    ])("is posted when %s", async (_case, history) => {
+      expect((await again(said(history))).posts).toBe(1);
+    });
+
+    const unreadable: MockSaidMessage = {
+      ...posted,
+      text: "** Unable to decrypt **",
+      raw: { isDecryptionFailure: (): boolean => true },
+    };
+    const matrix: SpaceNoticeRequest = {
+      ...request,
+      interfaceType: "matrix",
+      channelId: "matrix:!room",
+      tried,
+    };
+
+    it("waits while the bot cannot read what it said since", async () => {
+      expect(await again(said([unreadable]), matrix)).toEqual({
+        answer: undefined,
+        posts: 0,
+      });
+    });
+
+    it("waits while the channel cannot be read", async () => {
+      expect((await again(refused())).posts).toBe(0);
+    });
+
+    it("is posted all the same when a person asks", async () => {
+      const asked = { ...tried, postIfUnsure: true };
+      expect(
+        (await again(said([unreadable]), { ...matrix, tried: asked })).posts,
+      ).toBe(1);
     });
   });
 

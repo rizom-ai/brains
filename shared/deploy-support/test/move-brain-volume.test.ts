@@ -51,10 +51,9 @@ describe("moving a running brain to a backup volume", () => {
       return index;
     };
     const undoArmed = at("trap 'status=$?");
-    const disarmed = at("\ntrap - EXIT\n");
+    const disarmed = at("\ntrap - EXIT\nfinish\n");
     expect(undoArmed).toBeLessThan(at('fallocate --length "'));
     expect(at("did not become ready on the new volume")).toBeLessThan(disarmed);
-    expect(disarmed).toBeLessThan(at('rm "$before/moving"'));
   });
 
   it("runs the move apart from the connection that started it", () => {

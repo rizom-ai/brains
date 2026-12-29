@@ -12,6 +12,7 @@ import type {
 import {
   claimNotice,
   isPosting,
+  noteTry,
   noticeState,
   settleNotice,
 } from "./notice-machine";
@@ -176,6 +177,8 @@ export async function postNotice(
   deps: ChannelNoticeDeps,
   conversation: Conversation,
   key: string,
+  /** A person asked for it, having seen that the channel may lack it. */
+  { asked = false }: { asked?: boolean } = {},
 ): Promise<boolean> {
   const now = deps.now?.() ?? new Date();
   const postingAt = now.toISOString();
@@ -216,15 +219,30 @@ export async function postNotice(
   // A failed post is not lost: the notice stays pending (its claim is
   // released below) and the next drain, on the next batch or start, retries.
   // Until one succeeds it is marked failed, which the Inbox shows.
-  const current = await deps.bookmarks.get(conversation.id);
-  if (!current?.notices?.some(ownsPost)) return false;
+  const request = noticeRequest(conversation, notice);
   // A group marker without an audience is not permission to post to the team.
-  const messageId =
-    notice.forGroup && !notice.groupId
-      ? undefined
-      : await deps
-          .post(noticeRequest(conversation, notice))
-          .catch(() => undefined);
+  const mayPost = !notice.forGroup || notice.groupId !== undefined;
+  // Kept before it goes out: a brain killed now looks for it next time.
+  const goesOut = await updateBookmark(deps.bookmarks, conversation.id, (b) =>
+    withNotice(b, key, (latest) =>
+      mayPost
+        ? noteTry(latest, postingAt, request)
+        : isPosting(latest, postingAt)
+          ? latest
+          : undefined,
+    ),
+  );
+  if (!goesOut) return false;
+  const messageId = mayPost
+    ? await deps
+        .post({
+          ...request,
+          ...(pending.tried && {
+            tried: { ...pending.tried, ...(asked && { postIfUnsure: true }) },
+          }),
+        })
+        .catch(() => undefined)
+    : undefined;
   const recorded = await updateBookmark(deps.bookmarks, conversation.id, (b) =>
     withNotice(b, key, (latest) =>
       settleNotice(

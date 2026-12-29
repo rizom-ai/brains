@@ -1,3 +1,4 @@
+import { spaceNoticeTriedSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 type ChannelNoticeSchema = z.ZodObject<{
@@ -31,6 +32,7 @@ type ChannelNoticeSchema = z.ZodObject<{
   >;
   postingAt: z.ZodOptional<z.ZodString>;
   failedAt: z.ZodOptional<z.ZodString>;
+  tried: z.ZodOptional<typeof spaceNoticeTriedSchema>;
   projectRoom: z.ZodOptional<z.ZodBoolean>;
   postedMessageId: z.ZodOptional<z.ZodString>;
 }>;
@@ -69,6 +71,8 @@ const channelNoticeSchema: ChannelNoticeSchema = z.object({
   postingAt: z.string().optional(),
   /** When a post last failed; the channel has not been told since. */
   failedAt: z.string().optional(),
+  /** What went out before, until one is known to be in the channel. */
+  tried: spaceNoticeTriedSchema.optional(),
   /** Set once the chat interface has posted it. */
   projectRoom: z.boolean().optional(),
   postedMessageId: z.string().min(1).optional(),

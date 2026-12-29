@@ -153,6 +153,14 @@ export class PasskeySetupCoordinator {
     return this.setupFlow.handedOutSetupLink();
   }
 
+  beginSetupEmail(setupTokenIdValue: string, recipient: string): Promise<void> {
+    return this.setupFlow.beginSetupEmail(setupTokenIdValue, recipient);
+  }
+
+  cancelSetupEmail(setupTokenIdValue: string): Promise<void> {
+    return this.setupFlow.cancelSetupEmail(setupTokenIdValue);
+  }
+
   hasSetupEmailDelivery(
     setupTokenIdValue: string,
     recipient: string,

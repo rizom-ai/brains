@@ -99,4 +99,59 @@ describe("an image's details", () => {
     page.close();
     restore();
   });
+
+  it("are shown as saved when they cannot be read back after a save", async () => {
+    const page = new Window({ url: "http://brain.test/studio/images" });
+    const restore = installDomGlobals(page, {
+      HTMLInputElement: page.HTMLInputElement,
+      Event: page.Event,
+    });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const { watch, settle } = watchRequests();
+    let saved = false;
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: watch(async (input, init): Promise<Response> => {
+        const url = new URL(String(input), "http://brain.test");
+        if (!url.pathname.endsWith("/image-details"))
+          return new Response(new Uint8Array([1]));
+        if (init?.method === "PUT") {
+          saved = true;
+          return Response.json({ entityId: "ledger", skipped: false });
+        }
+        if (saved) return new Response(null, { status: 503 });
+        return Response.json({
+          id: "ledger",
+          title: "The ledger",
+          alt: "A page of figures",
+          altSource: "generated",
+          contentHash: "hash-ledger",
+        });
+      }),
+    });
+    await act(async () =>
+      root.render(
+        createElement(
+          StudioApiProvider,
+          { api },
+          createElement(StudioImageDetails, { imageId: "ledger" }),
+        ),
+      ),
+    );
+    await settle();
+    const button = [...document.querySelectorAll("button")].find(
+      ({ textContent }) => textContent === "Save image details",
+    );
+    await act(async () => button?.click());
+    await settle();
+
+    expect(document.body.textContent).toContain("Image details saved.");
+    expect(document.body.textContent).toContain("Written by you");
+    await act(async () => root.unmount());
+    await page.happyDOM.abort();
+    page.close();
+    restore();
+  });
 });

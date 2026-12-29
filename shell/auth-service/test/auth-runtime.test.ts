@@ -9,6 +9,7 @@ import { deferred } from "@brains/utils/deferred";
 import { AuthRuntime, type AuthRuntimeOptions } from "../src/auth-runtime";
 import { AuthService } from "../src/auth-service";
 import { AuthInvitationService } from "../src/invitation-service";
+import { setupTokenId } from "../src/setup-state-store";
 
 function sealerWith(key: string): Sealer {
   const sealer = createSealing(key).forPurpose("account-settings");
@@ -675,6 +676,34 @@ describe("AuthRuntime lifecycle", () => {
       ).toBe(false);
     },
   );
+
+  it("lets one person in when two setup links may have been mailed", async () => {
+    const runtime = await createRuntime();
+    await runtime.initialize();
+    const store = runtime.setupFlow["setupStateStore"];
+    const mailed = runtime.setupFlow.getValidSetupToken();
+    if (!mailed) throw new Error("Missing setup token");
+    await store.beginMailing(setupTokenId(mailed.token), "owner@example.com");
+    const next = { ...mailed, token: "setup_next" };
+    await store.saveSetupToken(next);
+    const admin = await runtime.getUserStore().ensureFirstAdminUser();
+    const register = (token: string): Promise<boolean> =>
+      runtime.setupFlow.registerFirstPasskey(token, {
+        id: `cred-${token}`,
+        userId: admin.id,
+        publicKey: "public-key",
+        counter: 0,
+        credentialBackedUp: false,
+      });
+
+    expect(
+      await Promise.all([register(mailed.token), register(next.token)]),
+    ).toEqual([true, false]);
+    expect(runtime.getSetupUrl()).toBeUndefined();
+    expect(await store.hasActiveSetupToken(Math.floor(Date.now() / 1000))).toBe(
+      false,
+    );
+  });
 
   it("recreates database-bound account settings after restart", async () => {
     const runtime = await createRuntime({
