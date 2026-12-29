@@ -14,6 +14,11 @@ import type { AuthBrainAnchorConfigKind } from "@brains/contracts";
 import type { AuthAdministrationService } from "./administration-service";
 import type { AuthAuditStore } from "./audit-store";
 import {
+  enterLifecycle,
+  lifecycleServices,
+  type AuthLifecycle,
+} from "./auth-lifecycle";
+import {
   createAuthRuntimeServices,
   type AuthRuntimeServices,
 } from "./auth-runtime-services";
@@ -105,6 +110,9 @@ export interface AuthRuntimeOptions {
   logger?: Logger;
 }
 
+/** Work that runs on its own while the runtime is started. */
+type BackgroundWork = "invitation-delivery-recovery" | "client-maintenance";
+
 export class AuthRuntime {
   readonly keyStore: AuthKeyStore;
   readonly a2aKeyStore: A2AKeyStore;
@@ -148,7 +156,9 @@ export class AuthRuntime {
   private readonly logger: Logger | undefined;
   private readonly signInIdentities: SignInIdentities;
   private accountSettingsStore: AuthAccountSettingsStore | undefined;
-  private services: AuthRuntimeServices | undefined;
+  private lifecycle: AuthLifecycle = { state: "stopped" };
+  /** Starts again when a failed call closed the runtime and the next opens it. */
+  private readonly backgroundWork = new Set<BackgroundWork>();
   private identityStore: AuthIdentityStore | undefined;
   private lifecycleTail: Promise<void> = Promise.resolve();
   private initialization: Promise<void> | undefined;
@@ -297,9 +307,10 @@ export class AuthRuntime {
           setup,
         );
       },
-      completeTargetedRegistration: async (setup): Promise<void> => {
+      completeTargetedRegistration: async (setup, passkey): Promise<void> => {
         await this.getPasskeySetupCoordinator().completeTargetedRegistration(
           setup,
+          { passkey },
         );
       },
       registrationUserProvider: async (
@@ -335,12 +346,19 @@ export class AuthRuntime {
     }
   }
 
+  private get services(): AuthRuntimeServices | undefined {
+    return lifecycleServices(this.lifecycle);
+  }
+
   close(): Promise<void> {
     if (!this.closePromise) {
       // Invalidate at admission, not during teardown: a later initialization
       // belongs to the next lifecycle and must keep its own cached promise.
       this.initialization = undefined;
-      this.closePromise = this.enqueueLifecycle(() => this.closeInternal());
+      this.closePromise = this.enqueueLifecycle(() => {
+        this.backgroundWork.clear();
+        return this.closeInternal();
+      });
     }
     return this.closePromise;
   }
@@ -384,12 +402,30 @@ export class AuthRuntime {
   }
 
   private async ensureStartedInternal(): Promise<void> {
-    if (this.services) return;
+    if (this.lifecycle.state === "started") return;
 
+    this.lifecycle = enterLifecycle(this.lifecycle, "start", {
+      state: "starting",
+    });
     await this.runtimeDatabase.start();
     const services = this.createServices();
     this.identityStore = services.identityStore;
-    this.services = services;
+    this.lifecycle = enterLifecycle(this.lifecycle, "ready", {
+      state: "started",
+      services,
+    });
+    for (const work of this.backgroundWork) {
+      await this.startBackgroundWork(work);
+    }
+  }
+
+  private async startBackgroundWork(work: BackgroundWork): Promise<void> {
+    if (work === "client-maintenance") {
+      await this.oauthEndpoints.startClientMaintenance();
+    } else {
+      await required(this.services).invitationDeliverySupervisor.start();
+    }
+    this.backgroundWork.add(work);
   }
 
   private createServices(): AuthRuntimeServices {
@@ -470,7 +506,7 @@ export class AuthRuntime {
   startInvitationDeliveryRecovery(): Promise<void> {
     return this.startLifecycle(async () => {
       await this.ensureStartedInternal();
-      await this.services?.invitationDeliverySupervisor.start();
+      await this.startBackgroundWork("invitation-delivery-recovery");
     });
   }
 
@@ -556,7 +592,7 @@ export class AuthRuntime {
   private async initializeInternal(): Promise<void> {
     await this.ensureStartedInternal();
     if (this.autoStartInvitationDeliveryRecovery) {
-      await this.services?.invitationDeliverySupervisor.start();
+      await this.startBackgroundWork("invitation-delivery-recovery");
     }
     await this.projectConfiguredBrainAnchor();
     await this.loadSigningKeys();
@@ -565,11 +601,15 @@ export class AuthRuntime {
     if (this.issuesSetupLinks && !(await this.setupFlow.isSetUp())) {
       await this.setupFlow.ensureSetupToken();
     }
-    await this.oauthEndpoints.startClientMaintenance();
+    await this.startBackgroundWork("client-maintenance");
   }
 
   private async closeInternal(): Promise<void> {
     const errors: unknown[] = [];
+    this.lifecycle = enterLifecycle(this.lifecycle, "close", {
+      state: "closing",
+      services: this.services,
+    });
     for (const close of [
       (): Promise<void> => this.oauthEndpoints.stopClientMaintenance(),
       (): Promise<void> =>
@@ -582,7 +622,7 @@ export class AuthRuntime {
         errors.push(error);
       }
     }
-    this.services = undefined;
+    this.lifecycle = { state: "closing", services: undefined };
     this.accountSettingsStore = undefined;
     this.firstAdminInitialization = undefined;
     try {
@@ -590,6 +630,9 @@ export class AuthRuntime {
     } catch (error) {
       errors.push(error);
     }
+    this.lifecycle = enterLifecycle(this.lifecycle, "stop", {
+      state: "stopped",
+    });
     if (errors.length === 1) throw errors[0];
     if (errors.length > 1) {
       throw new AggregateError(errors, "Auth runtime shutdown failed");

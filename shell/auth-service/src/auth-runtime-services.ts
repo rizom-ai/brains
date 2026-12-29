@@ -163,8 +163,6 @@ export function createAuthRuntimeServices(
     authCodes: options.authCodeStore,
     endPendingBrainSignIns: (userId): void =>
       options.brainSignIn.endPendingFor(userId),
-    consumeTargetedSetupTokensForUser: (userId): Promise<number> =>
-      options.setupFlow.consumeTargetedSetupTokensForUser(userId),
     ...(options.onAccountDeleted
       ? { onUserDeleted: options.onAccountDeleted }
       : {}),

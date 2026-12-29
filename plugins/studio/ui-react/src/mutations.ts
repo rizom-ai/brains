@@ -138,30 +138,37 @@ export function removeEntity(
 export function saveEntity(
   api: StudioApi,
   input: SaveEntityInput,
+  owner?: string,
 ): Promise<SaveEntityResult> {
   const body = input.body === undefined ? {} : { body: input.body };
   if (input.kind === "create") {
-    return api.createEntity({
-      entityType: input.entityType,
-      ...(input.idPath && { idPath: input.idPath }),
-      frontmatter: input.frontmatter,
-      ...body,
-    });
+    return api.createEntity(
+      {
+        entityType: input.entityType,
+        ...(input.idPath && { idPath: input.idPath }),
+        frontmatter: input.frontmatter,
+        ...body,
+      },
+      owner,
+    );
   }
   // An entry left as it was is not written again: a write could restate
   // its file in another order.
   const entry: Promise<SaveEntityResult> = input.entryUnchanged
     ? Promise.resolve({ entityId: input.id, jobId: "", skipped: true })
-    : api.updateEntity({
-        entityType: input.entityType,
-        id: input.id,
-        frontmatter: input.frontmatter,
-        baseContentHash: input.baseContentHash,
-        ...(input.audience && { audience: input.audience }),
-        ...(input.writtenFrom && { writtenFrom: input.writtenFrom }),
-        ...(input.keepHere && { keepHere: input.keepHere }),
-        ...body,
-      });
+    : api.updateEntity(
+        {
+          entityType: input.entityType,
+          id: input.id,
+          frontmatter: input.frontmatter,
+          baseContentHash: input.baseContentHash,
+          ...(input.audience && { audience: input.audience }),
+          ...(input.writtenFrom && { writtenFrom: input.writtenFrom }),
+          ...(input.keepHere && { keepHere: input.keepHere }),
+          ...body,
+        },
+        owner,
+      );
   return entry.then((result) => saveVersions(api, input, result));
 }
 

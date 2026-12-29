@@ -1,15 +1,22 @@
-import { ClientEvent, createClient, type MatrixClient } from "matrix-js-sdk";
+import {
+  ClientEvent,
+  createClient,
+  MatrixError,
+  type AuthDict,
+  type MatrixClient,
+} from "matrix-js-sdk";
 import { decodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api";
 import { logger as matrixSDKLogger } from "matrix-js-sdk/lib/logger";
-import type { KeysDevice, KeysOutcome } from "./bot-keys";
-import type { PersonSession } from "./person-sign-in";
+import { z } from "@brains/utils/zod";
+import type { KeysDevice, KeysOutcome, KeysToSetUp } from "./bot-keys";
 
-export interface SetUpBotKeysOptions {
+export interface SetUpBotKeysOptions extends KeysToSetUp {
   homeserverUrl: string;
-  session: PersonSession;
-  /** The recovery key the brain holds for its bot, if any. */
-  recoveryKey?: string | undefined;
+  /** The bot's password, which replacing its keys asks for. */
+  password: string;
 }
+
+const interactiveAuthSchema = z.object({ session: z.string() });
 
 let quieted = false;
 function quietMatrixSdk(): void {
@@ -25,25 +32,27 @@ function quietMatrixSdk(): void {
  * Start the bot's keys device and make sure its account's keys are set up,
  * by the brain when no one has yet. It keeps nothing on disk: each start of
  * the brain gives the bot a fresh one.
+ *
+ * What the recovery key opens is stored before the account's identity is
+ * published, so a set-up that is interrupted before that is done over, and
+ * one interrupted after it is gone on with.
  */
 export async function setUpBotKeys(
   options: SetUpBotKeysOptions,
 ): Promise<{ outcome: KeysOutcome; device: KeysDevice }> {
   quietMatrixSdk();
-  // The secret storage key in use: the held recovery key, or one the brain
-  // creates below. matrix-js-sdk asks for it whenever it reads secrets.
-  let storageKey: Uint8Array<ArrayBuffer> | undefined = options.recoveryKey
-    ? decodeRecoveryKey(options.recoveryKey)
-    : undefined;
+  const { session, isHeld, mayReplace } = options;
+  const storageKey = decodeRecoveryKey(options.recoveryKey);
   const client = createClient({
     baseUrl: options.homeserverUrl,
-    userId: options.session.userId,
-    accessToken: options.session.accessToken,
-    deviceId: options.session.deviceId,
+    userId: session.userId,
+    accessToken: session.accessToken,
+    deviceId: session.deviceId,
     cryptoCallbacks: {
+      // matrix-js-sdk asks for it whenever it reads or writes secrets.
       getSecretStorageKey: async ({ keys }) => {
         const keyId = Object.keys(keys)[0];
-        return keyId && storageKey ? [keyId, storageKey] : null;
+        return keyId ? [keyId, storageKey] : null;
       },
     },
   });
@@ -53,7 +62,7 @@ export async function setUpBotKeys(
       const crypto = client.getCrypto();
       if (!crypto) throw new Error("Matrix encryption did not start");
       // Fetch the account's devices fresh, so the new one is known.
-      await crypto.getUserDeviceInfo([options.session.userId], true);
+      await crypto.getUserDeviceInfo([session.userId], true);
       await crypto.crossSignDevice(deviceId);
     },
   };
@@ -63,40 +72,75 @@ export async function setUpBotKeys(
     const crypto = client.getCrypto();
     if (!crypto) throw new Error("Matrix encryption did not start");
 
-    const hasKeys = await crypto.userHasCrossSigningKeys(
-      options.session.userId,
-      true,
-    );
-    if (!hasKeys) {
-      let recoveryKey: string | undefined;
-      // A first upload of cross-signing keys needs no re-authentication.
-      await crypto.bootstrapCrossSigning({
-        authUploadDeviceSigningKeys: async (makeRequest) => {
-          await makeRequest(null);
-        },
-      });
-      await crypto.bootstrapSecretStorage({
-        createSecretStorageKey: async () => {
-          const key = await crypto.createRecoveryKeyFromPassphrase();
-          storageKey = key.privateKey;
-          recoveryKey = key.encodedPrivateKey;
-          return key;
-        },
-        setupNewKeyBackup: true,
-      });
+    const hasKeys = await crypto.userHasCrossSigningKeys(session.userId, true);
+    if (hasKeys && (isHeld || (await opensKeys(client, storageKey)))) {
+      // Reads the cross-signing keys from secret storage and signs this device.
+      await crypto.bootstrapCrossSigning({});
+      // How far an interrupted set-up came with its backup is not known.
+      if (!isHeld) await crypto.resetKeyBackup();
       await crypto.checkKeyBackupAndEnable();
-      if (!recoveryKey) throw new Error("No recovery key was created");
-      return { outcome: { status: "created", recoveryKey }, device };
+      return { outcome: { status: "restored" }, device };
     }
-    if (!storageKey) return { outcome: { status: "elsewhere" }, device };
+    if (hasKeys && !mayReplace)
+      return { outcome: { status: "elsewhere" }, device };
 
-    // Reads the cross-signing keys from secret storage and signs this device.
-    await crypto.bootstrapCrossSigning({});
+    await crypto.bootstrapSecretStorage({
+      createSecretStorageKey: async () => ({ privateKey: storageKey }),
+      setupNewSecretStorage: true,
+    });
+    // Secret storage is there, so the private keys go into it first.
+    await crypto.bootstrapCrossSigning({
+      setupNewCrossSigning: true,
+      authUploadDeviceSigningKeys: (makeRequest) =>
+        withPassword(makeRequest, {
+          user: session.userId,
+          password: options.password,
+        }),
+    });
+    await crypto.resetKeyBackup();
     await crypto.checkKeyBackupAndEnable();
-    return { outcome: { status: "restored" }, device };
+    return { outcome: { status: "created" }, device };
   } catch (error) {
     device.stop();
     throw error;
+  }
+}
+
+/** Whether the key opens the account's cross-signing keys. */
+async function opensKeys(
+  client: MatrixClient,
+  storageKey: Uint8Array<ArrayBuffer>,
+): Promise<boolean> {
+  const [, info] = (await client.secretStorage.getKey()) ?? [];
+  // Without a check on it, there is no telling whether a key is the one.
+  if (!info?.mac || !(await client.secretStorage.checkKey(storageKey, info)))
+    return false;
+  const status = await client.getCrypto()?.getCrossSigningStatus();
+  return status?.privateKeysInSecretStorage ?? false;
+}
+
+/**
+ * Upload cross-signing keys. The first ones of an account go without
+ * confirmation; for those that replace others the homeserver asks for the
+ * password.
+ */
+async function withPassword(
+  upload: (auth: AuthDict | null) => Promise<void>,
+  { user, password }: { user: string; password: string },
+): Promise<void> {
+  try {
+    await upload(null);
+  } catch (error) {
+    const asked = interactiveAuthSchema.safeParse(
+      error instanceof MatrixError ? error.data : undefined,
+    );
+    if (!asked.success) throw error;
+    await upload({
+      type: "m.login.password",
+      identifier: { type: "m.id.user", user },
+      password,
+      session: asked.data.session,
+    });
   }
 }
 
