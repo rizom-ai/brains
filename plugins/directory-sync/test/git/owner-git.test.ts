@@ -14,7 +14,11 @@ import {
   type ConnectionView,
 } from "@brains/contracts/owner-connection";
 import type { StudioWorkspaceActor } from "@brains/plugins";
-import { ownerSettingsFor } from "@brains/plugins/internal/owner-setting";
+import type { AuthPrincipal } from "@brains/contracts";
+import {
+  ownerSettingsFor,
+  type OwnerSetting,
+} from "@brains/plugins/internal/owner-setting";
 import {
   baseEntitySchema,
   createMockAuthBackend,
@@ -33,6 +37,7 @@ import { gitBrokerSocketPath } from "../../src/lib/broker/server";
 import {
   ownerGitPolicy,
   ownerGitSetting,
+  ownerGitState,
   type OwnerGitSetting,
 } from "../../src/lib/owner-git-policy";
 import {
@@ -99,6 +104,10 @@ interface Studio {
   contentSync(): Promise<string>;
   health(): Promise<{ status: string; message?: string | undefined }>;
   gitStatus(): Promise<unknown>;
+  /** The Admin who is signed in from here on. */
+  signIn(person: Partial<AuthPrincipal>): void;
+  /** Somebody loses the Admin role, or gets it back. */
+  setAdmin(userId: string, admin: boolean): void;
   /** What the broker reads can't be opened from here on. */
   loseKey(): void;
 }
@@ -118,33 +127,42 @@ async function start(repositories = [repo]): Promise<Studio> {
   });
   const shell = harness.getMockShell();
   let lost = false;
+  const setting = (): OwnerSetting<OwnerGitSetting> => {
+    const store = ownerSettingsFor(shell.getRuntimeState(), shell.getSealing())(
+      "connection.git",
+      ownerGitSetting,
+    );
+    if (!store) throw new Error("No key");
+    return store;
+  };
+  const demoted = new Set<string>();
+  let principal: AuthPrincipal = {
+    userId: "owner",
+    personId: "person",
+    displayName: "Owner",
+    status: "active",
+    permissionLevel: "admin",
+    role: "admin",
+    isAnchor: true,
+  };
   const owner = await startGitBrokerHost({
     socketPath,
     cwd: root,
     dataDir: "./brain-data",
     pluginConfig,
-    readOwnerGit: async (): Promise<OwnerGitSetting | null> => {
-      if (lost) throw new Error(`Cannot open ${TOKEN}`);
-      const store = ownerSettingsFor(
-        shell.getRuntimeState(),
-        shell.getSealing(),
-      )("connection.git", ownerGitSetting);
-      return (await store?.read())?.value ?? null;
-    },
+    ownerGit: ownerGitState({
+      open: async (use) => {
+        if (lost) throw new Error(`Cannot open ${TOKEN}`);
+        return use(setting());
+      },
+      person: async (userId) => ({ admin: !demoted.has(userId) }),
+    }),
     github: github.host,
     logger: createSilentLogger(),
   });
   shell.getAuthRegistry().bindBackend(
     createMockAuthBackend({
-      resolveSession: async () => ({
-        userId: "owner",
-        personId: "person",
-        displayName: "Owner",
-        status: "active",
-        permissionLevel: "admin",
-        role: "admin",
-        isAnchor: true,
-      }),
+      resolveSession: async () => principal,
     }),
   );
   const studio = recordStudioWorkspaces(shell, {
@@ -231,6 +249,13 @@ async function start(repositories = [repo]): Promise<Studio> {
       return z
         .looseObject({ data: z.looseObject({ git: z.unknown() }) })
         .parse(answer).data.git;
+    },
+    signIn: (person): void => {
+      principal = { ...principal, ...person };
+    },
+    setAdmin: (userId, admin): void => {
+      if (admin) demoted.delete(userId);
+      else demoted.add(userId);
     },
     loseKey: (): void => {
       lost = true;
@@ -396,6 +421,44 @@ describe("connecting GitHub in Studio", () => {
     expect(await studio.contentSync()).toContain("Local history only");
     expect(readFileSync(join(checkout, "second.md"), "utf8")).toBe("Second\n");
     expect(await remoteHead()).toBe(await localHead());
+  });
+
+  it("pauses when its approver is no longer an Admin, until an Admin approves it again", async () => {
+    const studio = await start();
+    await studio.call(save);
+    await studio.work();
+    const before = await remoteHead();
+
+    studio.setAdmin("owner", false);
+    writeFileSync(join(checkout, "second.md"), "Second\n");
+    studio.signIn({ userId: "ada", personId: "ada", isAnchor: false });
+    const reason = "Paused, approval required.";
+    // The broker paused it, and the page can act on what it shows.
+    expect(await studio.view()).toMatchObject({
+      revision: 2,
+      instances: [
+        {
+          state: "paused",
+          status: { ok: false, text: expect.stringContaining(reason) },
+        },
+      ],
+    });
+    studio.setAdmin("owner", true);
+    expect(await studio.view()).toMatchObject({
+      instances: [{ state: "paused" }],
+    });
+    expect(await remoteHead()).toBe(before);
+
+    const resumed = await studio.call(on("resume", 2));
+    expect(resumed.ok).toBe(true);
+    expect(await resumed.text()).not.toContain("ada");
+    expect(await studio.work()).toBeUndefined();
+    expect(await remoteHead()).toBe(await localHead());
+    // It is Ada's approval now.
+    studio.setAdmin("owner", false);
+    expect((await studio.view()).instances[0]?.status?.ok).toBe(true);
+    studio.setAdmin("ada", false);
+    expect((await studio.view()).instances[0]?.status?.text).toContain(reason);
   });
 
   it("shows why the first sync failed, and connects at the next one", async () => {

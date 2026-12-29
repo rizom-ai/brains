@@ -17,7 +17,8 @@ import type { ActorRef } from "@brains/contracts";
 import type { AppPasswordPersistence } from "./app-password-store";
 import type { AuthAuditStore } from "./audit-store";
 import type { AuthIdentityStore } from "./identity-store";
-import type { AuthBrainAnchor, AuthUser } from "./runtime-schema";
+import { principalFromUser } from "./principal";
+import type { AuthUser } from "./runtime-schema";
 import type {
   AuthSessionPersistence,
   AuthSessionRecord,
@@ -254,21 +255,5 @@ function getBasicCredentials(
   return {
     username: decoded.slice(0, separator),
     password: decoded.slice(separator + 1),
-  };
-}
-
-export function principalFromUser(
-  user: AuthUser,
-  anchor: AuthBrainAnchor | undefined,
-): AuthPrincipal {
-  return {
-    userId: user.id,
-    personId: user.personId,
-    displayName: user.displayName,
-    role: user.role,
-    status: user.status,
-    permissionLevel: user.role,
-    isAnchor: anchor?.kind === "person" && anchor.subjectId === user.personId,
-    ...(user.canonicalId ? { canonicalId: user.canonicalId } : {}),
   };
 }

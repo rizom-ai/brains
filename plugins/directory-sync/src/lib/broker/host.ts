@@ -13,7 +13,7 @@ import {
   resolveGitRemoteUrl,
 } from "../git-options";
 import { BrokerStartupError, GitBrokerServer } from "./server";
-import type { ReadOwnerGit } from "../owner-git-policy";
+import type { OwnerGitState } from "../owner-git-policy";
 import { GITHUB, type GitHubHost } from "../github-repository";
 import { ownerRemote } from "./owner-remote";
 import { checkoutBranch } from "../local-checkout";
@@ -45,8 +45,8 @@ export interface GitBrokerHostOptions {
   dataDir: string;
   /** `plugins.directory-sync` from `brain.yaml`, unvalidated. */
   pluginConfig: unknown;
-  /** Reads what Studio connected; absent where nothing can be connected. */
-  readOwnerGit?: ReadOwnerGit | undefined;
+  /** What Studio connected; absent where nothing can be connected. */
+  ownerGit?: OwnerGitState | undefined;
   /** Another place for GitHub, for a test. */
   github?: GitHubHost | undefined;
   logger: Logger;
@@ -86,13 +86,13 @@ export async function startGitBrokerHost(
     logger,
     dataDir: checkoutPath,
     timeoutMs: DEFAULT_GIT_TIMEOUT_MS,
-    ...(!remoteUrl && config.ownerGit && options.readOwnerGit
+    ...(!remoteUrl && config.ownerGit && options.ownerGit
       ? {
           ownerRemote: ownerRemote({
             dataDir: checkoutPath,
             branch: local.branch,
             policy: config.ownerGit,
-            read: options.readOwnerGit,
+            state: options.ownerGit,
             github: options.github ?? GITHUB,
             logger,
           }),

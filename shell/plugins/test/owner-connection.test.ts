@@ -5,8 +5,10 @@ import { join } from "node:path";
 import {
   connectionViewSchema,
   type ConnectionDetails,
+  type ConnectionStatus,
   type ConnectionView,
 } from "@brains/contracts/owner-connection";
+import type { AuthPrincipal } from "@brains/contracts";
 import { RuntimeStateService } from "@brains/runtime-state";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
 import { z } from "@brains/utils/zod";
@@ -15,7 +17,10 @@ import { ownerSettingsFor } from "../src/internal/owner-setting";
 import { createSealing } from "../src/internal/sealing";
 import { createMockAuthBackend } from "../src/test/mock-auth-backend";
 
-const accountSchema = z.strictObject({ room: z.string() });
+const accountSchema = z.strictObject({
+  room: z.string(),
+  by: z.string().optional(),
+});
 type Account = z.output<typeof accountSchema>;
 
 const auth = createMockAuthBackend({
@@ -62,6 +67,11 @@ describe("a connection an Admin manages in Studio", () => {
   function connect(options: {
     listener?: Listener;
     blocked?: (value: Account) => string | undefined;
+    refuses?: (
+      actor: AuthPrincipal,
+      value: Account | null,
+    ) => Promise<string | undefined>;
+    status?: (value: Account) => Promise<ConnectionStatus>;
   }): {
     connection: OwnerConnection<Account, Account>;
     read(): Promise<ConnectionView>;
@@ -93,6 +103,16 @@ describe("a connection an Admin manages in Studio", () => {
         }),
         ...(options.listener ? { listener: options.listener } : {}),
         ...(options.blocked ? { blocked: options.blocked } : {}),
+        ...(options.refuses
+          ? {
+              refuses: options.refuses,
+              approved: (value, actor): Account => ({
+                ...value,
+                by: actor.userId,
+              }),
+            }
+          : {}),
+        ...(options.status ? { status: options.status } : {}),
       },
     );
     const request = async (
@@ -131,6 +151,57 @@ describe("a connection an Admin manages in Studio", () => {
     action,
     revision,
     instanceId: "primary",
+  });
+
+  it("keeps who approved the account, and lets nobody else approve one", async () => {
+    let reason: string | undefined = "Only Ada can connect a room.";
+    const { connection, read, change } = connect({
+      refuses: async (actor, value) =>
+        actor.userId === "ada" && value?.room !== "attic" ? reason : undefined,
+    });
+    // Nothing to stop, so there is no form either.
+    expect(await read()).toMatchObject({
+      management: "operator",
+      prerequisite: reason,
+    });
+    const refused = await change(save(0, "kitchen"));
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toEqual({ reason });
+
+    reason = undefined;
+    expect((await change(save(0, "kitchen"))).ok).toBe(true);
+    expect(await connection.active()).toEqual({ room: "kitchen", by: "ada" });
+
+    reason = "Only Ada can connect a room.";
+    expect(await read()).toMatchObject({
+      management: "owner",
+      prerequisite: reason,
+    });
+    expect((await change(save(1, "hall"))).status).toBe(422);
+    // They may still stop it, not start it again.
+    expect((await change(act("pause", 1))).ok).toBe(true);
+    expect((await change(act("resume", 2))).status).toBe(422);
+    expect((await read()).instances[0]?.state).toBe("paused");
+    expect((await change(act("disconnect", 2))).ok).toBe(true);
+    expect((await read()).instances).toEqual([]);
+  });
+
+  it("shows an account that was paused while its status was asked", async () => {
+    const store = ownerSettingsFor(state, createSealing("k".repeat(32)))(
+      "connection.rooms",
+      z.strictObject({ config: accountSchema, paused: z.boolean() }),
+    );
+    const { change } = connect({
+      status: async (config) => {
+        await store?.replace(1, "broker", { config, paused: true });
+        return { text: "Paused, approval required.", ok: false };
+      },
+    });
+    const saved = await change(save(0, "kitchen"));
+    expect(await saved.json()).toMatchObject({
+      revision: 2,
+      instances: [{ state: "paused" }],
+    });
   });
 
   it("goes from saved to paused, resumed and disconnected", async () => {

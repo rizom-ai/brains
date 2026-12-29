@@ -147,8 +147,8 @@ describe("git broker child", () => {
         { plugins: { "directory-sync": { ownerGit, ...(git && { git }) } } },
         {
           processImpl,
-          startHost: async ({ readOwnerGit }) => {
-            readers.push(readOwnerGit);
+          startHost: async ({ ownerGit }) => {
+            readers.push(ownerGit);
             return { stop: async (): Promise<void> => {} };
           },
         },

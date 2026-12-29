@@ -32,7 +32,7 @@ import type { AuthInvitation } from "./invitation-schema";
 import { auditActor } from "./mutation-context";
 import { ownedPasskeySummary } from "./passkey-summary";
 import type { PersonExternalPeerStore } from "./person-external-peer-store";
-import { principalFromUser } from "./principal-service";
+import { principalFromUser } from "./principal";
 import { resolveProfileDisplayNameSafely } from "./profile-display-name";
 import type { AuthBrainAnchor, PersonExternalPeer } from "./runtime-schema";
 import type { AuthUserManagementService } from "./user-management-service";

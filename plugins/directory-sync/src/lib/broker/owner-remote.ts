@@ -13,11 +13,13 @@ import { checkoutBranch } from "../local-checkout";
 import {
   checkoutTarget,
   OwnerGitError,
+  ownerGitObjection,
   sameTarget,
   type OwnerGitAccount,
+  type OwnerGitLapse,
   type OwnerGitPolicy,
+  type OwnerGitState,
   type OwnerGitTarget,
-  type ReadOwnerGit,
 } from "../owner-git-policy";
 import {
   buildGitCredentialEnv,
@@ -49,7 +51,7 @@ export interface OwnerRemoteOptions {
   /** The branch of a checkout that is on none yet. */
   branch: string;
   policy: OwnerGitPolicy;
-  read: ReadOwnerGit;
+  state: OwnerGitState;
   github: GitHubHost;
   logger: Logger;
 }
@@ -59,6 +61,13 @@ type Standing =
   | { kind: "none" }
   | { kind: "held"; repo?: string; why: NotSyncing }
   | { kind: "open"; account: OwnerGitAccount };
+
+const lapses: Record<OwnerGitLapse, string> = {
+  admin:
+    "The person who approved this repository is no longer an active Admin.",
+  repository: "The operator no longer approves this repository.",
+  unrecorded: "It was connected before the brain kept who approved it.",
+};
 
 const attention = (reason: string): NotSyncing => ({
   state: "attention",
@@ -129,12 +138,18 @@ export function ownerRemote(
   };
 }
 
+/**
+ * The connection as it stands, and whether its approver may still approve it.
+ * When not, it stays paused until somebody approves it again, also when the
+ * role or the list is restored.
+ */
 async function readStanding({
   policy,
-  read,
+  state,
+  logger,
 }: OwnerRemoteOptions): Promise<Standing> {
-  const setting = await read().catch(() => undefined);
-  if (setting === undefined) {
+  const saved = await state.read().catch(() => undefined);
+  if (saved === undefined) {
     return {
       kind: "held",
       why: attention(
@@ -142,9 +157,17 @@ async function readStanding({
       ),
     };
   }
-  if (!setting) return { kind: "none" };
-  const { config: account, paused } = setting;
-  const { repo } = account;
+  if (!saved) return { kind: "none" };
+  const { config: account, paused } = saved;
+  const { repo, approval } = account;
+  const lapsed = (why: OwnerGitLapse): Standing => ({
+    kind: "held",
+    repo,
+    why: attention(
+      `Paused, approval required. ${lapses[why]} Someone who may connect it can approve it again with Resume.`,
+    ),
+  });
+  if (approval && "lapsed" in approval) return lapsed(approval.lapsed);
   if (paused) {
     return {
       kind: "held",
@@ -152,16 +175,25 @@ async function readStanding({
       why: { state: "paused", reason: "Paused in Studio." },
     };
   }
-  if (!policy.repositories.includes(repo)) {
+  const person = approval
+    ? await state.person(approval.by).catch(() => undefined)
+    : undefined;
+  if (approval && !person) {
     return {
       kind: "held",
       repo,
       why: attention(
-        "Paused, approval required. The operator no longer approves this repository.",
+        "Paused. The brain could not check who approved this connection. It tries again at the next sync.",
       ),
     };
   }
-  return { kind: "open", account };
+  const why = person ? ownerGitObjection(policy, person, repo) : "unrecorded";
+  if (!why) return { kind: "open", account };
+  await state.lapse(saved, why).catch(() => {
+    // Nothing is transferred now, and the next check notes it.
+    logger.warn("Could not pause the connection that needs approval");
+  });
+  return lapsed(why);
 }
 
 /**

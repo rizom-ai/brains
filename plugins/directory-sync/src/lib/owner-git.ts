@@ -3,6 +3,7 @@ import {
   OwnerConnection,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
+import type { AuthPrincipal } from "@brains/contracts";
 import type {
   ConnectionDetails,
   ConnectionStatus,
@@ -16,6 +17,9 @@ import {
   ownerGitAccount,
   OwnerGitError,
   ownerGitInput,
+  ownerGitObjection,
+  type OwnerGitObjection,
+  type OwnerGitPerson,
   type OwnerGitPolicy,
   sameTarget,
 } from "./owner-git-policy";
@@ -39,6 +43,17 @@ export function ownerGitPolicyOf(
     ? config.ownerGit
     : undefined;
 }
+
+const standingOf = (actor: AuthPrincipal): OwnerGitPerson => ({
+  admin: actor.status === "active" && actor.permissionLevel === "admin",
+});
+
+/** Why somebody may not connect a repository, or approve the one there is. */
+const refusals: Record<OwnerGitObjection, string> = {
+  admin: "Only an active Admin can do this.",
+  repository:
+    "The operator no longer approves this repository. Ask them to approve it, or disconnect it.",
+};
 
 type Input = ReturnType<typeof ownerGitInput.parse>;
 
@@ -110,10 +125,14 @@ export function ownerGit(
     schema: ownerGitAccount,
     input: ownerGitInput,
     prerequisite: () => sync.cannotConnect(),
-    blocked: (account): string | undefined =>
-      policy.repositories.includes(account.repo)
-        ? undefined
-        : "Paused, approval required. The operator no longer approves this repository.",
+    refuses: async (actor, account): Promise<string | undefined> => {
+      const why = ownerGitObjection(policy, standingOf(actor), account?.repo);
+      return why && refusals[why];
+    },
+    approved: (account, { userId }): OwnerGitAccount => ({
+      ...account,
+      approval: { by: userId },
+    }),
     status: () => sync.ownerStatus(),
     listener: {
       apply: (account) => sync.followOwner(account),

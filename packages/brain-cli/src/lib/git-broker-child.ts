@@ -7,6 +7,7 @@ import {
 import { ConsoleLogger } from "@brains/utils/logger";
 import { getErrorMessage } from "@brains/utils/error";
 import { interpolateEnv } from "@brains/utils/string-utils";
+import { z } from "@brains/utils/zod";
 import type { CommandResult } from "./command-result";
 import { BRAIN_DEFAULT_DATA_DIR, namesGitRemote } from "./git-broker-spec";
 
@@ -30,8 +31,12 @@ interface RunningBroker {
 }
 
 export interface GitBrokerChildConfig {
-  plugins?: { "directory-sync"?: unknown } | undefined;
+  plugins?:
+    { "directory-sync"?: unknown; "auth-service"?: unknown } | undefined;
 }
+
+/** Where the brain keeps its people, when not in the usual place. */
+const authConfig = z.object({ storageDir: z.string().optional() });
 
 export interface GitBrokerChildDependencies {
   processImpl?: BrokerChildProcess;
@@ -97,9 +102,15 @@ export async function runGitBrokerChild(
     pluginConfig,
     ...(delegated
       ? {
-          readOwnerGit: (await import("./git-owner-setting")).gitOwnerReader(
+          ownerGit: (await import("./git-owner-setting")).gitOwnerState(
             cwd,
             processImpl.env,
+            authConfig.parse(
+              interpolateEnv(
+                config.plugins?.["auth-service"] ?? {},
+                processImpl.env,
+              ),
+            ).storageDir,
           ),
         }
       : {}),

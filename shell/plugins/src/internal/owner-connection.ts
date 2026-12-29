@@ -9,6 +9,7 @@ import {
   ownerSurfaceSchema,
   type ConnectionView,
 } from "@brains/contracts/owner-connection";
+import type { AuthPrincipal } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import type { AuthBackend } from "../contracts/auth";
@@ -45,6 +46,13 @@ interface ConnectionSpec<T, I> {
   describe(value: T): ConnectionDetails;
   /** A saved account outside current deployment policy may only be forgotten. */
   blocked?(value: T): string | undefined;
+  /**
+   * Why this Admin may not connect an account, or approve the saved one. They
+   * may still pause or forget it.
+   */
+  refuses?(actor: AuthPrincipal, value: T | null): Promise<string | undefined>;
+  /** Notes on an account that is saved or resumed who approved it. */
+  approved?(value: T, actor: AuthPrincipal): T;
   /** How a saved account stands, when the service knows more than its state. */
   status?(value: T): Promise<ConnectionStatus | undefined>;
   /** Only listeners have an in-process lifecycle. Delivery reads durable state on every use. */
@@ -106,7 +114,11 @@ export function ownerSurfaces(
 export function ownerRoutes(
   runtime: Pick<Runtime, "auth">,
   declaration: OwnerSurface,
-  handle: (userId: string, request: Request) => Promise<Response>,
+  handle: (
+    userId: string,
+    request: Request,
+    principal: AuthPrincipal,
+  ) => Promise<Response>,
 ): WebRouteDefinition[] {
   const surface = ownerSurfaceSchema.parse(declaration);
   const path =
@@ -132,7 +144,7 @@ export function ownerRoutes(
           if (!origin.startsWith("https://") && !isLoopbackIssuer(origin))
             return error("Use HTTPS for connections.", 403);
         }
-        const result = await handle(principal.userId, request);
+        const result = await handle(principal.userId, request, principal);
         if (!result.ok || surface.kind !== "connection") return result;
         // No secret or undeclared fields can be round-tripped as editable defaults.
         const view = connectionViewSchema.parse(await result.json());
@@ -264,14 +276,20 @@ export class OwnerConnection<T, I> {
       : "stopped";
   }
   private async view(
-    row: OwnerSnapshot<Stored<T>>,
+    asked: OwnerSnapshot<Stored<T>>,
+    actor: AuthPrincipal,
     verified?: string,
   ): Promise<Response> {
     const { spec, store } = this;
+    const status = asked.value
+      ? await spec.status?.(asked.value.config)
+      : undefined;
+    // Asking may have paused it.
+    const row = status ? await this.snapshot() : asked;
     const { value, revision } = row;
     const state = this.state(row);
     const blocked = value && spec.blocked?.(value.config);
-    const status = value ? await spec.status?.(value.config) : undefined;
+    const refusal = await spec.refuses?.(actor, value?.config ?? null);
     const { prerequisite } = spec;
     const body: ConnectionView = {
       revision,
@@ -279,7 +297,9 @@ export class OwnerConnection<T, I> {
         ? "operator"
         : !store
           ? "missing-key"
-          : "owner",
+          : refusal && !value
+            ? "operator"
+            : "owner",
       instances:
         value && state !== "empty"
           ? [
@@ -294,6 +314,7 @@ export class OwnerConnection<T, I> {
           : [],
       prerequisite:
         blocked ??
+        refusal ??
         (typeof prerequisite === "function" ? prerequisite() : prerequisite),
       verified,
     };
@@ -301,95 +322,118 @@ export class OwnerConnection<T, I> {
   }
   routes(): WebRouteDefinition[] {
     const { spec } = this;
-    return ownerRoutes(this.runtime, spec.surface, async (actor, request) => {
-      const change =
-        request.method === "POST"
-          ? connectionChangeSchema.safeParse(
-              await request.json().catch(() => null),
-            )
-          : undefined;
-      return this.queue.run(async () => {
-        const row = await this.snapshot();
-        if (!change) return this.view(row);
-        if (!change.success) return error("Invalid connection request.", 400);
-        if (!this.store || (spec.listener && this.serving.status === "off"))
-          return error("This connection cannot be changed here.", 403);
-        const input = change.data;
-        const conflict = (): Response =>
-          error("Connection changed. Reload before editing.", 409);
-        if (
-          row.revision !== input.revision ||
-          input.instanceId !== (row.value ? "primary" : undefined)
-        )
-          return conflict();
-        const state = this.state(row);
-        const step =
-          "input" in input
-            ? state === "paused"
-              ? "revise"
-              : "save"
-            : input.action;
-        const to = ownerConnectionMachine.next(state, step);
-        if (to === undefined)
-          return state === "blocked"
-            ? error("Account outside deployment policy.", 403)
-            : conflict();
-        const paused = to === "paused";
-        let next: Stored<T> | null;
-        if ("input" in input) {
-          const parsed = spec.input.safeParse(input.input);
-          if (!parsed.success)
-            return error("Check the fields and try again.", 400);
-          let config: T;
-          try {
-            config = spec.schema.parse(
-              await spec.prepare(parsed.data, row.value?.config ?? null),
+    const refused = (reason: string): Response =>
+      Response.json(
+        { reason },
+        { status: 422, headers: { "Cache-Control": "no-store" } },
+      );
+    return ownerRoutes(
+      this.runtime,
+      spec.surface,
+      async (actor, request, principal) => {
+        const change =
+          request.method === "POST"
+            ? connectionChangeSchema.safeParse(
+                await request.json().catch(() => null),
+              )
+            : undefined;
+        return this.queue.run(async () => {
+          const row = await this.snapshot();
+          if (!change) return this.view(row, principal);
+          if (!change.success) return error("Invalid connection request.", 400);
+          if (!this.store || (spec.listener && this.serving.status === "off"))
+            return error("This connection cannot be changed here.", 403);
+          const input = change.data;
+          const conflict = (): Response =>
+            error("Connection changed. Reload before editing.", 409);
+          if (
+            row.revision !== input.revision ||
+            input.instanceId !== (row.value ? "primary" : undefined)
+          )
+            return conflict();
+          const state = this.state(row);
+          const step =
+            "input" in input
+              ? state === "paused"
+                ? "revise"
+                : "save"
+              : input.action;
+          const to = ownerConnectionMachine.next(state, step);
+          if (to === undefined)
+            return state === "blocked"
+              ? error("Account outside deployment policy.", 403)
+              : conflict();
+          if ("input" in input || step === "resume") {
+            const refusal = await spec.refuses?.(
+              principal,
+              row.value?.config ?? null,
             );
-          } catch (cause) {
-            if (cause instanceof ConnectionRefusedError)
-              return Response.json(
-                { reason: cause.message },
-                { status: 422, headers: { "Cache-Control": "no-store" } },
-              );
-            return error(
-              "Could not verify these settings. Check credentials, identity and permissions.",
-              422,
-            );
+            if (refusal) return refused(refusal);
           }
-          if (spec.blocked?.(config))
-            return error("Account outside deployment policy.", 403);
-          if (input.action === "test")
-            return this.view(row, spec.describe(config).identity);
-          next = { config, paused };
-        } else {
-          next = to === "empty" || !row.value ? null : { ...row.value, paused };
-        }
-        const saved = await this.store.replace(row.revision, actor, next);
-        if (!saved) return conflict();
-        try {
-          await this.apply(saved);
-        } catch {
-          // Never resurrect a paused or removed connection. Roll back a failed
-          // activation only if this write still owns the latest revision.
-          if (next && !next.paused) {
-            const restored = await this.store.replace(
-              saved.revision,
-              actor,
-              row.value,
-            );
+          const approved = (config: T): T =>
+            spec.approved?.(config, principal) ?? config;
+          const paused = to === "paused";
+          let next: Stored<T> | null;
+          if ("input" in input) {
+            const parsed = spec.input.safeParse(input.input);
+            if (!parsed.success)
+              return error("Check the fields and try again.", 400);
+            let config: T;
             try {
-              if (restored) await this.apply(restored);
-            } catch {
-              this.leftStopped?.();
+              config = spec.schema.parse(
+                await spec.prepare(parsed.data, row.value?.config ?? null),
+              );
+            } catch (cause) {
+              if (cause instanceof ConnectionRefusedError)
+                return refused(cause.message);
+              return error(
+                "Could not verify these settings. Check credentials, identity and permissions.",
+                422,
+              );
             }
+            if (spec.blocked?.(config))
+              return error("Account outside deployment policy.", 403);
+            if (input.action === "test")
+              return this.view(row, principal, spec.describe(config).identity);
+            next = { config: approved(config), paused };
+          } else {
+            next =
+              to === "empty" || !row.value
+                ? null
+                : {
+                    config: paused
+                      ? row.value.config
+                      : approved(row.value.config),
+                    paused,
+                  };
           }
-          return error(
-            "Could not apply the connection. Reload to check the current settings.",
-            503,
-          );
-        }
-        return this.view(saved);
-      });
-    });
+          const saved = await this.store.replace(row.revision, actor, next);
+          if (!saved) return conflict();
+          try {
+            await this.apply(saved);
+          } catch {
+            // Never resurrect a paused or removed connection. Roll back a failed
+            // activation only if this write still owns the latest revision.
+            if (next && !next.paused) {
+              const restored = await this.store.replace(
+                saved.revision,
+                actor,
+                row.value,
+              );
+              try {
+                if (restored) await this.apply(restored);
+              } catch {
+                this.leftStopped?.();
+              }
+            }
+            return error(
+              "Could not apply the connection. Reload to check the current settings.",
+              503,
+            );
+          }
+          return this.view(saved, principal);
+        });
+      },
+    );
   }
 }

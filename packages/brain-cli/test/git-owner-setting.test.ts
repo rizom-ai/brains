@@ -7,7 +7,11 @@ import { ownerSettingsFor } from "@brains/plugins/internal/owner-setting";
 import { createSealing } from "@brains/plugins/internal/sealing";
 import { RuntimeStateService } from "@brains/runtime-state";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
-import { gitOwnerReader } from "../src/lib/git-owner-setting";
+import type {
+  OwnerGitState,
+  SavedOwnerGit,
+} from "@brains/directory-sync/owner-git-policy";
+import { gitOwnerState } from "../src/lib/git-owner-setting";
 
 /** What the broker process reads of the repository connected in Studio. */
 
@@ -44,11 +48,13 @@ async function save(): Promise<void> {
   }
 }
 
-const read = (key?: string): ReturnType<ReturnType<typeof gitOwnerReader>> =>
-  gitOwnerReader("/nowhere", {
+const state = (key?: string): OwnerGitState =>
+  gitOwnerState("/nowhere", {
     XDG_DATA_HOME: dir,
     ...(key ? { BRAIN_ENCRYPTION_KEY: key } : {}),
-  })();
+  });
+const read = (key?: string): ReturnType<OwnerGitState["read"]> =>
+  state(key).read();
 
 describe("the connection the broker reads", () => {
   it("is none before anything is connected, with or without a key", async () => {
@@ -58,7 +64,30 @@ describe("the connection the broker reads", () => {
 
   it("is what Studio saved, with whether it is paused", async () => {
     await save();
-    expect(await read(KEY)).toEqual(setting);
+    expect(await read(KEY)).toEqual({ ...setting, revision: 1 });
+  });
+
+  it("is paused until it is approved again, unless it changed meanwhile", async () => {
+    await save();
+    const saved = await read(KEY);
+    if (!saved) throw new Error("Nothing was saved");
+    await state(KEY).lapse(saved, "admin");
+    const lapsed: SavedOwnerGit = {
+      config: { ...setting.config, approval: { lapsed: "admin" } },
+      paused: true,
+      revision: 2,
+    };
+    expect(await read(KEY)).toEqual(lapsed);
+    await state(KEY).lapse(saved, "repository");
+    expect(await read(KEY)).toEqual(lapsed);
+  });
+
+  it("answers no question about people without the auth database", async () => {
+    expect(
+      await state(KEY)
+        .person("owner")
+        .catch(() => "error"),
+    ).toBe("error");
   });
 
   it("is an error, never nothing, when what was saved can't be opened", async () => {

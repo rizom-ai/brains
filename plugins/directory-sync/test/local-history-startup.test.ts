@@ -79,7 +79,11 @@ async function start(
     cwd: root,
     dataDir: "./brain-data",
     pluginConfig,
-    readOwnerGit: async () => null,
+    ownerGit: {
+      read: async () => null,
+      lapse: async (): Promise<void> => {},
+      person: async () => ({ admin: true }),
+    },
     logger: createSilentLogger(),
   });
   cleanups.push(() => owner.stop());

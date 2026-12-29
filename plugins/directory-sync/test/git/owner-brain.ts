@@ -7,7 +7,10 @@ import { connectGitSync } from "../../src/lib/broker/connect";
 import type { BrokerGitSync } from "../../src/lib/broker/git-sync-client";
 import { startGitBrokerHost } from "../../src/lib/broker/host";
 import { gitBrokerSocketPath } from "../../src/lib/broker/server";
-import type { OwnerGitSetting } from "../../src/lib/owner-git-policy";
+import type {
+  OwnerGitPerson,
+  OwnerGitSetting,
+} from "../../src/lib/owner-git-policy";
 import { fakeGitHub, TOKEN, type FakeGitHub } from "./fake-github";
 import { runGit } from "./real-git";
 
@@ -22,6 +25,10 @@ export interface OwnerBrain {
   checkout: string;
   /** What Studio saved, as the broker reads it; `unreadable` can't be opened. */
   saved: { setting: OwnerGitSetting | null; unreadable: boolean };
+  /** What each user may do now; one who is not there can't be looked up. */
+  people: Map<string, OwnerGitPerson>;
+  /** Called when the broker looks somebody up. */
+  onPerson: (() => void) | undefined;
   /** How often the broker read it. */
   reads(): number;
   sync(): BrokerGitSync;
@@ -50,6 +57,7 @@ export async function ownerBrain({
   const checkout = join(root, "brain-data");
   mkdirSync(checkout);
   const saved: OwnerBrain["saved"] = { setting: null, unreadable: false };
+  const people = new Map<string, OwnerGitPerson>([["owner", { admin: true }]]);
   let reads = 0;
   if (deployed) await github.create(DEPLOYED);
   const git = {
@@ -68,10 +76,26 @@ export async function ownerBrain({
       cwd: root,
       dataDir: "./brain-data",
       pluginConfig: { ownerGit: { repositories }, ...(deployed && { git }) },
-      readOwnerGit: async () => {
-        reads += 1;
-        if (saved.unreadable) throw new Error(`No key for ${TOKEN}`);
-        return saved.setting;
+      ownerGit: {
+        read: async () => {
+          reads += 1;
+          if (saved.unreadable) throw new Error(`No key for ${TOKEN}`);
+          return saved.setting && { ...saved.setting, revision: reads };
+        },
+        lapse: async ({ config }, lapsed) => {
+          // As the sealed setting does: not over a newer revision.
+          if (saved.setting?.config === config)
+            saved.setting = {
+              config: { ...config, approval: { lapsed } },
+              paused: true,
+            };
+        },
+        person: async (userId) => {
+          brain.onPerson?.();
+          const person = people.get(userId);
+          if (!person) throw new Error("The database is busy");
+          return person;
+        },
       },
       github: github.host,
       logger,
@@ -93,12 +117,13 @@ export async function ownerBrain({
     await sync.initialize();
   };
 
-  await restart();
-  return {
+  const brain: OwnerBrain = {
     root,
     github,
     checkout,
     saved,
+    people,
+    onPerson: undefined,
     reads: () => reads,
     sync: (): BrokerGitSync => {
       if (!running.sync) throw new Error("The brain is not running");
@@ -119,6 +144,7 @@ export async function ownerBrain({
           repositoryId: github.id(repo),
           token: TOKEN,
           interval: 5,
+          approval: { by: "owner" },
         },
         paused: false,
       };
@@ -132,4 +158,6 @@ export async function ownerBrain({
       rmSync(root, { recursive: true, force: true });
     },
   };
+  await restart();
+  return brain;
 }

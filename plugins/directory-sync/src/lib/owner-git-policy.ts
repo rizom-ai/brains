@@ -32,9 +32,40 @@ export interface OwnerGitTarget {
   branch: string;
   repositoryId: number;
 }
+/** Somebody, as the question who may connect a repository sees them. */
+export interface OwnerGitPerson {
+  /** An active Admin. */
+  admin: boolean;
+}
+const objections = ["admin", "repository"] as const;
+export type OwnerGitObjection = (typeof objections)[number];
+/** Why an approval no longer holds. */
+export type OwnerGitLapse = OwnerGitObjection | "unrecorded";
+const lapse: z.ZodType<OwnerGitLapse> = z.enum([...objections, "unrecorded"]);
+
+/** Why this person may not connect this repository, or any when none is named. */
+export function ownerGitObjection(
+  policy: OwnerGitPolicy,
+  person: OwnerGitPerson,
+  repo?: string,
+): OwnerGitObjection | undefined {
+  if (!person.admin) return "admin";
+  return repo === undefined || policy.repositories.includes(repo)
+    ? undefined
+    : "repository";
+}
+
+/** Who approved a connection, or why that no longer holds. */
+export type OwnerGitApproval = { by: string } | { lapsed: OwnerGitLapse };
+const approval: z.ZodType<OwnerGitApproval> = z.union([
+  z.strictObject({ by: z.string().min(1) }),
+  z.strictObject({ lapsed: lapse }),
+]);
 export interface OwnerGitAccount extends OwnerGitTarget {
   token: string;
   interval: number;
+  /** Absent from a connection made before the brain kept it. */
+  approval?: OwnerGitApproval | undefined;
 }
 const credentials = z
   .string()
@@ -50,6 +81,7 @@ const target = z.strictObject({
 export const ownerGitAccount: z.ZodType<OwnerGitAccount> = target.extend({
   token: credentials,
   interval: z.number().int().min(1).max(1440),
+  approval: approval.optional(),
 });
 export const ownerGitInput: z.ZodType<{
   repo: string;
@@ -76,8 +108,59 @@ export const ownerGitSetting: z.ZodType<OwnerGitSetting> = z.strictObject({
   config: ownerGitAccount,
   paused: z.boolean(),
 });
-/** The setting as it stands now, or null when nothing is connected. */
-export type ReadOwnerGit = () => Promise<OwnerGitSetting | null>;
+export interface SavedOwnerGit extends OwnerGitSetting {
+  revision: number;
+}
+
+/**
+ * What the broker asks of the brain's own sealed state, read anew for every
+ * question. One that can't be answered is an error, never "nothing" or "no".
+ */
+export interface OwnerGitState {
+  /** The setting as it stands now, or null when nothing is connected. */
+  read(): Promise<SavedOwnerGit | null>;
+  /**
+   * Pause it until somebody approves it again. One that was changed in the
+   * meantime is left alone.
+   */
+  lapse(saved: SavedOwnerGit, why: OwnerGitLapse): Promise<void>;
+  /** What this user may do now. */
+  person(userId: string): Promise<OwnerGitPerson>;
+}
+
+/** The sealed setting's store, as far as the broker needs it. */
+export interface OwnerGitStore {
+  read(): Promise<{ revision: number; value: OwnerGitSetting | null }>;
+  /** Only over the revision it was read at. */
+  replace(
+    revision: number,
+    actor: string,
+    value: OwnerGitSetting,
+  ): Promise<unknown>;
+}
+
+export function ownerGitState(source: {
+  /** Open the store for one question; null when nothing was ever saved. */
+  open<T>(use: (store: OwnerGitStore) => Promise<T>): Promise<T | null>;
+  person: OwnerGitState["person"];
+}): OwnerGitState {
+  return {
+    read: () =>
+      source.open(async (store) => {
+        const { revision, value } = await store.read();
+        return value && { ...value, revision };
+      }),
+    lapse: async ({ revision, config }, lapsed): Promise<void> => {
+      await source.open((store) =>
+        store.replace(revision, "broker", {
+          config: { ...config, approval: { lapsed } },
+          paused: true,
+        }),
+      );
+    },
+    person: source.person,
+  };
+}
 
 /** A refusal in words written for the owner: never a secret, nor what GitHub answered. */
 export class OwnerGitError extends Error {
