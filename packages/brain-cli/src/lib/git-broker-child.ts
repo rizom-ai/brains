@@ -51,6 +51,14 @@ function gitBlockOf(pluginConfig: unknown): unknown {
     : undefined;
 }
 
+function listsRepositories(pluginConfig: unknown): boolean {
+  return (
+    typeof pluginConfig === "object" &&
+    pluginConfig !== null &&
+    "ownerGit" in pluginConfig
+  );
+}
+
 export async function runGitBrokerChild(
   cwd: string,
   config: GitBrokerChildConfig,
@@ -87,11 +95,21 @@ export async function runGitBrokerChild(
       exitCode: 1,
     };
   }
-  const delegated =
-    typeof pluginConfig === "object" &&
-    pluginConfig !== null &&
-    "ownerGit" in pluginConfig &&
-    !namesGitRemote(gitBlockOf(pluginConfig));
+  // Studio connects one where brain.yaml names none.
+  const inStudio = !namesGitRemote(gitBlockOf(pluginConfig));
+  // A list that is not there would leave the choice to the owner.
+  if (
+    inStudio &&
+    listsRepositories(config.plugins?.["directory-sync"]) &&
+    !listsRepositories(pluginConfig)
+  ) {
+    return {
+      success: false,
+      message:
+        "Git broker failed to start: plugins.directory-sync.ownerGit is set through an environment variable that is not set",
+      exitCode: 1,
+    };
+  }
   const started = await startHost({
     socketPath,
     // Named explicitly: a deep instance path puts the socket outside this
@@ -100,7 +118,7 @@ export async function runGitBrokerChild(
     cwd,
     dataDir: BRAIN_DEFAULT_DATA_DIR,
     pluginConfig,
-    ...(delegated
+    ...(inStudio
       ? {
           ownerGit: (await import("./git-owner-setting")).gitOwnerState(
             cwd,

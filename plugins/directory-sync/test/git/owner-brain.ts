@@ -17,6 +17,12 @@ import { runGit } from "./real-git";
 export const REPO = "example/notes";
 export const OTHER = "example/other";
 export const DEPLOYED = "operator/content";
+/** The person a personal brain belongs to. */
+export const ownerPerson: OwnerGitPerson = {
+  admin: true,
+  owner: true,
+  personal: true,
+};
 
 /** A brain's Git broker and one role's connection to it. */
 export interface OwnerBrain {
@@ -36,8 +42,8 @@ export interface OwnerBrain {
   git(...args: string[]): Promise<string>;
   /** Create a repository on GitHub and save it as connected. */
   connect(repo?: string, branch?: string): Promise<OwnerGitSetting>;
-  /** Replace the broker, with the repositories the operator approves. */
-  restart(repositories?: string[]): Promise<void>;
+  /** Replace the broker, with the operator's list; null for none. */
+  restart(repositories?: string[] | null): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -57,7 +63,7 @@ export async function ownerBrain({
   const checkout = join(root, "brain-data");
   mkdirSync(checkout);
   const saved: OwnerBrain["saved"] = { setting: null, unreadable: false };
-  const people = new Map<string, OwnerGitPerson>([["owner", { admin: true }]]);
+  const people = new Map<string, OwnerGitPerson>([["owner", ownerPerson]]);
   let reads = 0;
   if (deployed) await github.create(DEPLOYED);
   const git = {
@@ -67,7 +73,9 @@ export async function ownerBrain({
   };
   const running: { sync?: BrokerGitSync; stop?: () => Promise<void> } = {};
 
-  const restart = async (repositories = [REPO, OTHER]): Promise<void> => {
+  const restart = async (
+    repositories: string[] | null = [REPO, OTHER],
+  ): Promise<void> => {
     await running.stop?.();
     delete running.stop;
     const socketPath = gitBrokerSocketPath(join(root, "runtime"));
@@ -75,7 +83,10 @@ export async function ownerBrain({
       socketPath,
       cwd: root,
       dataDir: "./brain-data",
-      pluginConfig: { ownerGit: { repositories }, ...(deployed && { git }) },
+      pluginConfig: {
+        ...(repositories && { ownerGit: { repositories } }),
+        ...(deployed && { git }),
+      },
       ownerGit: {
         read: async () => {
           reads += 1;

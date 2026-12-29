@@ -86,7 +86,7 @@ export async function startGitBrokerHost(
     logger,
     dataDir: checkoutPath,
     timeoutMs: DEFAULT_GIT_TIMEOUT_MS,
-    ...(!remoteUrl && config.ownerGit && options.ownerGit
+    ...(!remoteUrl && options.ownerGit
       ? {
           ownerRemote: ownerRemote({
             dataDir: checkoutPath,

@@ -50,7 +50,8 @@ export interface OwnerRemoteOptions {
   dataDir: string;
   /** The branch of a checkout that is on none yet. */
   branch: string;
-  policy: OwnerGitPolicy;
+  /** The operator's list, when there is one. */
+  policy: OwnerGitPolicy | undefined;
   state: OwnerGitState;
   github: GitHubHost;
   logger: Logger;
@@ -66,6 +67,10 @@ const lapses: Record<OwnerGitLapse, string> = {
   admin:
     "The person who approved this repository is no longer an active Admin.",
   repository: "The operator no longer approves this repository.",
+  operator:
+    "This brain belongs to a team or an organization, so its operator has to approve a list of repositories.",
+  owner:
+    "The person who approved this repository is no longer the person this brain belongs to.",
   unrecorded: "It was connected before the brain kept who approved it.",
 };
 

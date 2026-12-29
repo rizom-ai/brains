@@ -11,6 +11,7 @@ import {
   checkoutTarget,
   type OwnerGitAccount,
 } from "../../src/lib/owner-git-policy";
+import { ownerPerson } from "./owner-brain";
 import { fakeGitHub, TOKEN, type FakeGitHub } from "./fake-github";
 import { runGit } from "./real-git";
 
@@ -99,7 +100,7 @@ async function syncOwner(
       state: {
         read: async () => ({ config, paused: false, revision: 1 }),
         lapse: async (): Promise<void> => {},
-        person: async () => ({ admin: true }),
+        person: async () => ownerPerson,
       },
       github: github.host,
       logger: createSilentLogger(),

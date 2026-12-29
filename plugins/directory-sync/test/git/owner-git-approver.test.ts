@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { ownerBrain, OTHER, REPO, type OwnerBrain } from "./owner-brain";
+import {
+  ownerBrain,
+  ownerPerson,
+  OTHER,
+  REPO,
+  type OwnerBrain,
+} from "./owner-brain";
 
 /**
  * Before every transfer the broker checks that whoever approved the connection
@@ -81,6 +87,41 @@ describe("the approver of a connection", () => {
     approve("owner");
     await brain.sync().pull();
     expect(await remoteHead()).toBe(await localHead());
+  });
+
+  it.each([
+    [
+      "the brain belongs to somebody else",
+      { ...ownerPerson, owner: false },
+      "no longer the person this brain belongs to",
+    ],
+    [
+      "the brain belongs to a team",
+      { admin: true, owner: false, personal: false },
+      "belongs to a team or an organization",
+    ],
+    ["they are no longer an Admin", { ...ownerPerson, admin: false }, "Admin"],
+  ])(
+    "without a list is the brain's own person: stops when %s",
+    async (_, person, reason) => {
+      await brain.restart(null);
+      brain.write("notes/other.md", "Other\n");
+      await brain.sync().pull();
+      expect(await remoteHead()).toBe(await localHead());
+
+      brain.people.set("owner", person);
+      await expectHeld(reason);
+      brain.people.set("owner", ownerPerson);
+      await expectHeld(reason);
+    },
+  );
+
+  it("from a list doesn't become a free choice when the list goes", async () => {
+    brain.people.set("ada", { ...ownerPerson, owner: false });
+    approve("ada");
+    await brain.sync().pull();
+    await brain.restart(null);
+    await expectHeld("no longer the person this brain belongs to");
   });
 
   it("is missing from a connection made before it was kept, which waits the same way", async () => {

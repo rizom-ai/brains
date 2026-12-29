@@ -43,7 +43,7 @@ import {
 } from "./lib/interrupted-pull-recovery";
 import { validateSeedContentEntityTypes } from "./lib/file-discovery";
 import { setupPeriodicGitSync } from "./lib/git-periodic-sync";
-import { ownerGitPolicyOf, type OwnerGitSync } from "./lib/owner-git";
+import { connectsInStudio, type OwnerGitSync } from "./lib/owner-git";
 import type { OwnerGitAccount } from "./lib/owner-git-policy";
 import { requestDirectorySync } from "./lib/request-directory-sync";
 import type { ConnectionStatus } from "@brains/contracts/owner-connection";
@@ -699,9 +699,10 @@ export class DirectorySyncService implements OwnerGitSync {
    */
   async followOwner(account: OwnerGitAccount | null): Promise<void> {
     const atStart = this.ownerAccount === undefined;
+    const interval = this.syncInterval();
     this.ownerAccount = account;
     if (!this.gitBackgroundStarted) return;
-    this.startPeriodicSync();
+    if (this.syncInterval() !== interval) this.startPeriodicSync();
     if (atStart) return;
     if (!account) {
       // Not awaited: a transfer that runs still would hold up the stop.
@@ -758,7 +759,7 @@ export class DirectorySyncService implements OwnerGitSync {
    */
   private async noteOwnerConnection(): Promise<void> {
     const { gitSync } = this;
-    if (!gitSync || !ownerGitPolicyOf(this.config)) return;
+    if (!gitSync || !connectsInStudio(this.config)) return;
     try {
       const { notSyncing } = await gitSync.getStatus();
       const status = this.requireOperationStatus();
@@ -846,7 +847,7 @@ export class DirectorySyncService implements OwnerGitSync {
         gitUrl: git.gitUrl,
       }),
       logger: this.logger.child("GitSync"),
-      ...(ownerGitPolicyOf(this.config)
+      ...(connectsInStudio(this.config)
         ? {
             ownerConnected: (): boolean => Boolean(this.ownerAccount),
             onPulled: (): Promise<void> => this.noteOwnerConnection(),

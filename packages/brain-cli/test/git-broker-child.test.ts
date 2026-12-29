@@ -136,15 +136,24 @@ describe("git broker child", () => {
   });
 
   it("reads what Studio connected only where brain.yaml names no repository", async () => {
-    const ownerGit = { repositories: ["example/notes"] };
-    const reads = async (git?: Record<string, string>): Promise<boolean> => {
+    const reads = async (
+      git?: Record<string, string>,
+      ownerGit: unknown = { repositories: ["example/notes"] },
+    ): Promise<boolean> => {
       const processImpl = createProcess({
         [GIT_BROKER_SOCKET_ENV]: "/run/brain/git-broker.sock",
       });
       const readers: unknown[] = [];
       const running = runGitBrokerChild(
         "/brain",
-        { plugins: { "directory-sync": { ownerGit, ...(git && { git }) } } },
+        {
+          plugins: {
+            "directory-sync": {
+              ...(ownerGit ? { ownerGit } : {}),
+              ...(git && { git }),
+            },
+          },
+        },
         {
           processImpl,
           startHost: async ({ ownerGit }) => {
@@ -160,12 +169,32 @@ describe("git broker child", () => {
       return readers[0] !== undefined;
     };
     expect(await reads()).toBe(true);
+    expect(await reads(undefined, null)).toBe(true);
     // Settings for the commits name no repository.
     expect(await reads({ authorName: "Brain" })).toBe(true);
     expect(await reads({ repo: "operator/content" })).toBe(false);
     expect(await reads({ gitUrl: "https://git.example/content.git" })).toBe(
       false,
     );
+  });
+
+  it("never takes a list that is missing for a free choice", async () => {
+    const startHost = mock(async () => ({
+      stop: async (): Promise<void> => {},
+    }));
+    const result = await runGitBrokerChild(
+      "/brain",
+      { plugins: { "directory-sync": { ownerGit: "${APPROVED}" } } },
+      {
+        processImpl: createProcess({
+          [GIT_BROKER_SOCKET_ENV]: "/run/brain/git-broker.sock",
+        }),
+        startHost,
+      },
+    );
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("plugins.directory-sync.ownerGit");
+    expect(startHost).not.toHaveBeenCalled();
   });
 
   it("reports ready to its supervisor and stops only on request", async () => {

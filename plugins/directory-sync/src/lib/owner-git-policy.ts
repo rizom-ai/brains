@@ -36,23 +36,34 @@ export interface OwnerGitTarget {
 export interface OwnerGitPerson {
   /** An active Admin. */
   admin: boolean;
+  /** The person this brain belongs to. */
+  owner: boolean;
+  /** Whether it belongs to a person, not to a team or an organization. */
+  personal: boolean;
 }
-const objections = ["admin", "repository"] as const;
+const objections = ["admin", "repository", "operator", "owner"] as const;
 export type OwnerGitObjection = (typeof objections)[number];
 /** Why an approval no longer holds. */
 export type OwnerGitLapse = OwnerGitObjection | "unrecorded";
 const lapse: z.ZodType<OwnerGitLapse> = z.enum([...objections, "unrecorded"]);
 
-/** Why this person may not connect this repository, or any when none is named. */
+/**
+ * Why this person may not connect this repository, or any when none is named.
+ * With the operator's list, any active Admin may connect one on it. Without
+ * one, only the person the brain belongs to may, and chooses freely.
+ */
 export function ownerGitObjection(
-  policy: OwnerGitPolicy,
+  policy: OwnerGitPolicy | undefined,
   person: OwnerGitPerson,
   repo?: string,
 ): OwnerGitObjection | undefined {
   if (!person.admin) return "admin";
-  return repo === undefined || policy.repositories.includes(repo)
-    ? undefined
-    : "repository";
+  if (policy)
+    return repo === undefined || policy.repositories.includes(repo)
+      ? undefined
+      : "repository";
+  if (!person.personal) return "operator";
+  return person.owner ? undefined : "owner";
 }
 
 /** Who approved a connection, or why that no longer holds. */

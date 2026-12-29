@@ -298,7 +298,7 @@ export class OwnerConnection<T, I> {
         : !store
           ? "missing-key"
           : refusal && !value
-            ? "operator"
+            ? "refused"
             : "owner",
       instances:
         value && state !== "empty"

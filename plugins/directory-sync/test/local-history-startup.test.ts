@@ -82,7 +82,7 @@ async function start(
     ownerGit: {
       read: async () => null,
       lapse: async (): Promise<void> => {},
-      person: async () => ({ admin: true }),
+      person: async () => ({ admin: true, owner: true, personal: true }),
     },
     logger: createSilentLogger(),
   });

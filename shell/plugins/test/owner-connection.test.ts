@@ -161,7 +161,7 @@ describe("a connection an Admin manages in Studio", () => {
     });
     // Nothing to stop, so there is no form either.
     expect(await read()).toMatchObject({
-      management: "operator",
+      management: "refused",
       prerequisite: reason,
     });
     const refused = await change(save(0, "kitchen"));

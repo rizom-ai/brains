@@ -40,6 +40,8 @@ import {
   ownerGitState,
   type OwnerGitSetting,
 } from "../../src/lib/owner-git-policy";
+import { connectsInStudio } from "../../src/lib/owner-git";
+import { directorySyncConfigSchema } from "../../src/types/config";
 import {
   createDirectorySyncPlugin,
   type DirectorySyncPlugin,
@@ -112,12 +114,16 @@ interface Studio {
   loseKey(): void;
 }
 
-async function start(repositories = [repo]): Promise<Studio> {
+/** Start a brain with the operator's list, or null for none. */
+async function start(
+  repositories: string[] | null = [repo],
+  anchor: "person" | "organization" = "person",
+): Promise<Studio> {
   const socketPath = gitBrokerSocketPath(join(root, "runtime"));
   const pluginConfig = {
     autoSync: false,
     initialSync: false,
-    ownerGit: { repositories },
+    ...(repositories && { ownerGit: { repositories } }),
   };
   const harness = createPluginHarness<DirectorySyncPlugin>({
     dataDir: checkout,
@@ -143,7 +149,7 @@ async function start(repositories = [repo]): Promise<Studio> {
     status: "active",
     permissionLevel: "admin",
     role: "admin",
-    isAnchor: true,
+    isAnchor: anchor === "person",
   };
   const owner = await startGitBrokerHost({
     socketPath,
@@ -155,7 +161,11 @@ async function start(repositories = [repo]): Promise<Studio> {
         if (lost) throw new Error(`Cannot open ${TOKEN}`);
         return use(setting());
       },
-      person: async (userId) => ({ admin: !demoted.has(userId) }),
+      person: async (userId) => ({
+        admin: !demoted.has(userId),
+        owner: anchor === "person" && userId === "owner",
+        personal: anchor === "person",
+      }),
     }),
     github: github.host,
     logger: createSilentLogger(),
@@ -163,6 +173,13 @@ async function start(repositories = [repo]): Promise<Studio> {
   shell.getAuthRegistry().bindBackend(
     createMockAuthBackend({
       resolveSession: async () => principal,
+      getBrainAnchor: async () => ({
+        kind: anchor === "person" ? "person" : "collective",
+        configuredKind: anchor,
+        subjectId: "person",
+        displayName: "Owner",
+        administeredBy: 1,
+      }),
     }),
   );
   const studio = recordStudioWorkspaces(shell, {
@@ -459,6 +476,62 @@ describe("connecting GitHub in Studio", () => {
     expect((await studio.view()).instances[0]?.status?.ok).toBe(true);
     studio.setAdmin("ada", false);
     expect((await studio.view()).instances[0]?.status?.text).toContain(reason);
+  });
+
+  it("lets the person a brain belongs to choose any private repository", async () => {
+    const studio = await start(null);
+    expect(await studio.view()).toMatchObject({
+      management: "owner",
+      instances: [],
+    });
+    github.describe(repo, { private: false });
+    expect((await studio.call(save)).status).toBe(422);
+    github.describe(repo, { private: true });
+    expect((await studio.call(save)).ok).toBe(true);
+    expect(await studio.work()).toBeUndefined();
+    expect(await remoteHead()).toBe(await localHead());
+
+    // Another Admin may stop it, not start it again.
+    studio.signIn({ userId: "ada", personId: "ada", isAnchor: false });
+    expect((await studio.view()).prerequisite).toContain(
+      "Only the person this brain belongs to",
+    );
+    expect((await studio.call(on("pause", 1))).ok).toBe(true);
+    expect((await studio.call(on("resume", 2))).status).toBe(422);
+    expect((await studio.call(on("disconnect", 2))).ok).toBe(true);
+  });
+
+  it.each([
+    ["person", "Only the person this brain belongs to"],
+    ["organization", "operator can approve a list"],
+  ] as const)(
+    "tells an Admin of a brain of a %s without a list who can connect one",
+    async (anchor, reason) => {
+      const studio = await start(null, anchor);
+      studio.signIn({ userId: "ada", personId: "ada", isAnchor: false });
+      expect(await studio.view()).toMatchObject({
+        management: "refused",
+        prerequisite: expect.stringContaining(reason),
+      });
+      const refused = await studio.call(save);
+      expect(refused.status).toBe(422);
+      expect(await refused.text()).toContain(reason);
+      expect(github.requests).toEqual([]);
+      expect(await studio.contentSync()).toContain("Local history only");
+    },
+  );
+
+  it("offers nothing where brain.yaml names the repository", () => {
+    for (const git of [{ repo }, { gitUrl: "https://git.example/content.git" }])
+      expect(
+        connectsInStudio(
+          directorySyncConfigSchema.parse({
+            git,
+            ownerGit: { repositories: [repo] },
+          }),
+        ),
+      ).toBe(false);
+    expect(connectsInStudio(directorySyncConfigSchema.parse({}))).toBe(true);
   });
 
   it("shows why the first sync failed, and connects at the next one", async () => {
