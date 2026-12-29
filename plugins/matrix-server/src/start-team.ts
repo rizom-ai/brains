@@ -42,6 +42,7 @@ import {
   type RoomAccount,
   type TeamPerson,
 } from "./team-rooms";
+import { acceptedInvitationSchema } from "./visit-machine";
 import { leftRoomSchema, VisitingTeams } from "./visiting-teams";
 
 export interface StartTeamInput {
@@ -62,7 +63,10 @@ export interface StartTeamInput {
     delete(userId: string): Promise<boolean>;
   };
   /** The same, with its secrets opened. */
-  peopleState: Pick<PersonStateStore, "get" | "set" | "setIfNotExists">;
+  peopleState: Pick<
+    PersonStateStore,
+    "get" | "setIfNotExists" | "compareAndSet"
+  >;
   brainChats: { delete(userId: string): Promise<boolean> };
   doorStore: DoorStore;
   /** Told once of each person's device, when it first runs. */
@@ -156,6 +160,10 @@ export async function startTeam(input: StartTeamInput): Promise<StartedTeam> {
     namespace: "matrix-server.left-rooms",
     schema: leftRoomSchema,
   });
+  const acceptedInvitations = runtime.classRuntimeState.scoped({
+    namespace: "matrix-server.accepted-invitations",
+    schema: acceptedInvitationSchema,
+  });
   const doorRows = runtime.classRuntimeState.scoped({
     namespace: "matrix-server.door-accounts",
     schema: personStateSchema,
@@ -206,6 +214,7 @@ export async function startTeam(input: StartTeamInput): Promise<StartedTeam> {
     wait: (ms): Promise<void> => Bun.sleep(ms),
     devices: deviceProcess,
     left: leftRooms,
+    accepted: acceptedInvitations,
     failed: (error): void =>
       runtime.logger.warn("Could not do all of it in a shared room", {
         error,

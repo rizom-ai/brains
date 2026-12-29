@@ -4,16 +4,17 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import type { BotSession } from "./bot-session";
+import { claimSchema } from "./claim";
 import { groupRoomSchema, keepGroupRooms } from "./group-rooms";
 import {
   claimRoomMaking,
   EVERYONE_ROOM,
   InviteWaits,
   keepRoom,
-  roomClaimSchema,
 } from "./kept-room";
 import type { MatrixServerConfig } from "./matrix-server-config";
 import type { PersonAccounts } from "./person-accounts";
+import { storedValue } from "./stored-value";
 import type { EveryoneRoom, TeamPerson } from "./team-rooms";
 import { introductions, trustedTeams } from "./trusted-teams";
 
@@ -45,7 +46,7 @@ export function teamRoomKeeper(input: TeamRoomKeeperInput): TeamRoomKeeper {
     input;
   const roomClaims = runtime.classRuntimeState.scoped({
     namespace: "matrix-server.everyone-room",
-    schema: roomClaimSchema,
+    schema: claimSchema,
   });
   const keptGroupRooms = runtime.classRuntimeState.scoped({
     namespace: "matrix-server.group-rooms",
@@ -57,16 +58,7 @@ export function teamRoomKeeper(input: TeamRoomKeeperInput): TeamRoomKeeper {
   let otherTeams: ReadonlyMap<string, string> = new Map();
   const introduced = introductions((url, init) => fetch(url, init));
   const mayMake = (alias: string): Promise<boolean> =>
-    claimRoomMaking(
-      {
-        get: () => roomClaims.get(alias),
-        swap: (expected, value) =>
-          expected
-            ? roomClaims.compareAndSet(alias, expected, value)
-            : roomClaims.setIfNotExists(alias, value),
-      },
-      Date.now,
-    );
+    claimRoomMaking(storedValue(roomClaims, alias), Date.now);
   const keptRounds = new SerialQueue();
   const waits = new InviteWaits(Date.now, (invite) =>
     runtime.logger.warn(

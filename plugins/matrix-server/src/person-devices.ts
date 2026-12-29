@@ -1,9 +1,14 @@
-import { encodeRecoveryKey } from "matrix-js-sdk/lib/crypto-api/recovery-key.js";
 import { KeyedSingleFlight } from "@brains/utils/serial-queue";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import { writeStored } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
 import type { DeviceProcess } from "./devices/device-client";
 import type { PendingApproval, RunningDeviceStatus } from "./devices/protocol";
 import type { PersonSession } from "./person-sign-in";
+import { writtenRecoveryKey } from "./recovery-key";
 
 interface HeldKeys {
   matrixUserId: string;
@@ -26,6 +31,24 @@ export type PersonState =
   | ({ keys: "held" } & HeldKeys)
   | ({ keys: "setting-up" } & HeldKeys)
   | { keys: "elsewhere"; matrixUserId: string };
+
+/**
+ * Whose the keys of a person's account are. A device that is replaced takes
+ * the recovery key along, so that says nothing new of the keys.
+ */
+export const personKeysMachine: StateMachine<
+  PersonState["keys"],
+  "hold" | "leave"
+> = defineStateMachine({
+  name: "person's Matrix keys",
+  initial: ["setting-up"],
+  states: ["setting-up", "held", "elsewhere"],
+  steps: {
+    hold: { from: ["setting-up", "held"], to: "held" },
+    /** Another app made keys that the recovery key does not open. */
+    leave: { from: ["setting-up", "held"], to: "elsewhere" },
+  },
+});
 
 const heldKeysShape = {
   matrixUserId: z.string().min(1),
@@ -59,8 +82,13 @@ type Device = Exclude<PersonState, { keys: "elsewhere" }> & {
 
 export interface PersonStateStore {
   get(userId: string): Promise<PersonState | null>;
-  set(userId: string, value: PersonState): Promise<void>;
   setIfNotExists(userId: string, value: PersonState): Promise<boolean>;
+  /** Replace what is kept only while it still equals `expected`. */
+  compareAndSet(
+    userId: string,
+    expected: PersonState,
+    value: PersonState,
+  ): Promise<boolean>;
   delete(userId: string): Promise<unknown>;
   /** Everyone the brain keeps something for. */
   userIds(): Promise<string[]>;
@@ -94,6 +122,10 @@ export interface PersonDevicesDeps {
   /** Told once of each device, when it first runs. */
   onStarted?: ((userId: string, session: PersonSession) => void) | undefined;
 }
+
+/** Why someone's device is left alone, for a while or for good. */
+type Resting =
+  { is: "elsewhere" } | { is: "failing"; count: number; retryAt: number };
 
 class HeldBackError extends Error {
   constructor() {
@@ -138,11 +170,8 @@ export class PersonDevices {
   private readonly accounts = new Map<string, string>();
   /** The session `onStarted` was last told of, by person. */
   private readonly announced = new Map<string, string>();
-  private readonly elsewhere = new Set<string>();
-  private readonly failures = new Map<
-    string,
-    { count: number; retryAt: number }
-  >();
+  /** Those whose device is not started now, and why. */
+  private readonly resting = new Map<string, Resting>();
 
   constructor(deps: PersonDevicesDeps) {
     this.deps = deps;
@@ -175,8 +204,8 @@ export class PersonDevices {
         message: "The process with people's Matrix devices does not answer",
       };
     }
-    const failing = [...this.failures.values()].filter(
-      ({ count }) => count >= FAILURE_LIMIT,
+    const failing = [...this.resting.values()].filter(
+      (rest) => rest.is === "failing" && rest.count >= FAILURE_LIMIT,
     ).length;
     return failing > 0
       ? {
@@ -263,13 +292,14 @@ export class PersonDevices {
       if (device) await this.stop(userId, device.matrixUserId);
       return;
     }
-    if (device || this.elsewhere.has(userId)) return;
-    const failure = this.failures.get(userId);
+    const failure = this.resting.get(userId);
+    if (device || failure?.is === "elsewhere") return;
     if (failure && this.deps.now() < failure.retryAt) return;
     await this.starting.run(userId, async () => {
       try {
         await this.start(userId);
-        this.failures.delete(userId);
+        if (this.resting.get(userId)?.is === "failing")
+          this.resting.delete(userId);
       } catch (error) {
         const failed = (failure?.count ?? 0) + 1;
         // Whoever is held back has failed often enough to be mentioned.
@@ -278,7 +308,11 @@ export class PersonDevices {
             ? Math.max(failed, FAILURE_LIMIT)
             : failed;
         const wait = Math.min(RETRY_MS * 2 ** (count - 1), RETRY_CAP_MS);
-        this.failures.set(userId, { count, retryAt: this.deps.now() + wait });
+        this.resting.set(userId, {
+          is: "failing",
+          count,
+          retryAt: this.deps.now() + wait,
+        });
         this.deps.logger.warn("Could not start a person's Matrix device", {
           error,
           userId,
@@ -290,7 +324,7 @@ export class PersonDevices {
   private async start(userId: string): Promise<void> {
     const state = await this.deps.store.get(userId);
     if (state?.keys === "elsewhere") {
-      this.elsewhere.add(userId);
+      this.resting.set(userId, { is: "elsewhere" });
       return;
     }
     const device =
@@ -332,24 +366,26 @@ export class PersonDevices {
     status: "running" | "busy" | "elsewhere" | "held-back",
   ): Promise<void> {
     if (status === "held-back") throw new HeldBackError();
-    const { store } = this.deps;
     const { matrixUserId, deviceId, accessToken, previousToken } = device;
     // The brain before this one still runs it; the next round asks again.
     if (status === "busy") return;
     if (status === "elsewhere") {
       await this.logOut(accessToken);
       if (previousToken) await this.logOut(previousToken);
-      await store.set(userId, { keys: "elsewhere", matrixUserId });
-      this.elsewhere.add(userId);
+      await this.changeDevice(userId, device, ({ keys }) => ({
+        keys: personKeysMachine.take(keys, "leave"),
+        matrixUserId,
+      }));
+      this.resting.set(userId, { is: "elsewhere" });
       return;
     }
     const previousGone = !previousToken || (await this.logOut(previousToken));
     if (device.keys === "setting-up" || (previousToken && previousGone)) {
-      await store.set(userId, {
-        ...device,
-        keys: "held",
+      await this.changeDevice(userId, device, (current) => ({
+        ...current,
+        keys: personKeysMachine.take(current.keys, "hold"),
         previousToken: previousGone ? undefined : previousToken,
-      });
+      }));
     }
     this.accounts.set(userId, matrixUserId);
     this.running = [
@@ -381,10 +417,7 @@ export class PersonDevices {
       accessToken: session.accessToken,
       recoveryKey:
         previous?.recoveryKey ??
-        writtenOut(
-          this.deps.recoveryKeyOf?.(userId) ??
-            crypto.getRandomValues(new Uint8Array(32)),
-        ),
+        writtenRecoveryKey(this.deps.recoveryKeyOf?.(userId)),
       storeKey: Buffer.from(
         crypto.getRandomValues(new Uint8Array(32)),
       ).toString("base64"),
@@ -393,15 +426,33 @@ export class PersonDevices {
     if (previous) {
       // Only the last one is remembered, so one before it goes now.
       if (previous.previousToken) await this.logOut(previous.previousToken);
-      await this.deps.store.set(userId, device);
+      if (await this.changeDevice(userId, previous, () => device))
+        return device;
+    } else if (await this.deps.store.setIfNotExists(userId, device)) {
       return device;
     }
-    if (await this.deps.store.setIfNotExists(userId, device)) return device;
     await this.logOut(session.accessToken);
     const theirs = await this.deps.store.get(userId);
     return theirs && theirs.keys !== "elsewhere" && hasStore(theirs)
       ? theirs
       : undefined;
+  }
+
+  /**
+   * Change what is kept, while it still is of this device: another process
+   * may have replaced it, and a person who is gone does not come back.
+   */
+  private async changeDevice(
+    userId: string,
+    { accessToken }: Pick<HeldKeys, "accessToken">,
+    change: (current: Exclude<PersonState, { keys: "elsewhere" }>) => unknown,
+  ): Promise<boolean> {
+    const { outcome } = await writeStored(this.deps.store, userId, (current) =>
+      current.keys !== "elsewhere" && current.accessToken === accessToken
+        ? personStateSchema.parse(change(current))
+        : undefined,
+    );
+    return outcome === "written";
   }
 
   private async stop(userId: string, matrixUserId: string): Promise<void> {
@@ -427,8 +478,7 @@ export class PersonDevices {
       await this.deps.store.delete(userId);
       this.accounts.delete(userId);
       this.announced.delete(userId);
-      this.elsewhere.delete(userId);
-      this.failures.delete(userId);
+      this.resting.delete(userId);
       this.deps.logger.info("Removed a former person's Matrix keys", {
         userId,
       });
@@ -456,11 +506,4 @@ function hasStore<T extends { storeKey?: string | undefined }>(
   state: T,
 ): state is T & { storeKey: string } {
   return state.storeKey !== undefined;
-}
-
-/** A recovery key as people write it down, and as every device takes it. */
-function writtenOut(bytes: Uint8Array): string {
-  const key = encodeRecoveryKey(new Uint8Array(bytes));
-  if (!key) throw new Error("No recovery key was made");
-  return key;
 }
