@@ -163,7 +163,13 @@ export interface ConnectionStatus {
 }
 export type ConnectionDetails = Pick<ConnectionInstance, "identity" | "values">;
 const view = z.strictObject({
-  management: z.enum(["owner", "missing-key", "operator", "unavailable"]),
+  management: z.enum([
+    "owner",
+    "missing-key",
+    "operator",
+    "refused",
+    "unavailable",
+  ]),
   revision: z.number().int().nonnegative(),
   instances: z.array(instance),
   prerequisite: text.optional(),
@@ -171,7 +177,8 @@ const view = z.strictObject({
   verified: text.optional(),
 });
 export interface ConnectionView {
-  management: "owner" | "missing-key" | "operator" | "unavailable";
+  /** Refused is for the Admin who asks; the prerequisite says why. */
+  management: "owner" | "missing-key" | "operator" | "refused" | "unavailable";
   revision: number;
   instances: ConnectionInstance[];
   prerequisite?: string | undefined;

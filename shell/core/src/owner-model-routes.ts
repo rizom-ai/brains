@@ -115,11 +115,11 @@ export function ownerModelRoutes(
     (
       handle: Parameters<typeof ownerRoutes>[2],
     ): Parameters<typeof ownerRoutes>[2] =>
-    (actor, request) =>
+    (actor, request, principal) =>
       request.method === "GET"
-        ? handle(actor, request)
+        ? handle(actor, request, principal)
         : queue.run(async () =>
-            restarting ? reply(409) : handle(actor, request),
+            restarting ? reply(409) : handle(actor, request, principal),
           );
   const canRestart = !!(store && supervisor && config.ownerModels.allowRestart);
   const models = ownerRoutes(

@@ -65,7 +65,16 @@ If `git.branch` is another branch than the local history is on, the history move
 
 ## Connect a private GitHub repository in Studio
 
-A brain without a `git` setting can be connected to a private GitHub repository from Studio, while it runs. The operator sets a stable `BRAIN_ENCRYPTION_KEY` and approves up to four exact GitHub.com repository names in `brain.yaml`. An empty or malformed list is a configuration error. A `git` setting that names a repository takes precedence and hides the Studio connection.
+A brain without a `git` setting can be connected to a private GitHub repository from Studio, while it runs. The operator sets a stable `BRAIN_ENCRYPTION_KEY`. Who can connect one depends on `brain.yaml` and on whom the brain belongs to; the first matching row counts:
+
+| Configuration                                        | Who can connect in Studio                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------------- |
+| `git` names a repository                             | Nobody. The deployment manages it, and Studio offers no connection. |
+| `ownerGit.repositories` lists repositories           | An active Admin, to a repository on the list                        |
+| Neither, and the brain belongs to a person           | That person, to any private repository they can write to            |
+| Neither, and it belongs to a team or an organization | Nobody, until the operator approves a list                          |
+
+A list holds one to four exact GitHub.com repository names. An empty or malformed one is a configuration error, never a free choice.
 
 ```yaml
 plugins:
@@ -75,7 +84,7 @@ plugins:
 ```
 
 1. Create a **private, empty** repository, without a README, license or first commit. Limit who can reach it: **everyone who can read the repository sees restricted content, earlier versions and deleted entries**, whatever their role in the brain. Everyone who can write to it can change or delete content in the brain.
-2. As an admin, open **Brain → Services → Connections → Add connection → GitHub**. Enter the approved name as GitHub writes it, a branch such as `main`, how often to check for changes in minutes (1–1440), and a fine-grained token for this repository only, with Contents read and write. Confirm, **Test connection**, review and **Connect GitHub**. The token is stored encrypted, never in the checkout or `brain.yaml`.
+2. Open **Brain → Services → Connections → Add connection → GitHub**. Enter the repository's name as GitHub writes it, a branch such as `main`, how often to check for changes in minutes (1–1440), and a fine-grained token for this repository only, with Contents read and write. Confirm, **Test connection**, review and **Connect GitHub**. The token is stored encrypted, never in the checkout or `brain.yaml`.
 
 ```text
 the repository is private, empty, not a fork, not archived, and writable
@@ -92,16 +101,18 @@ No restart is needed, also not to change the interval, replace the token, pause,
 
 **Pause** keeps the token and **Disconnect** forgets it. Both leave the files, their history and the repository as they are, and the brain goes on with local history. Revoke the token separately at GitHub. After a disconnect the same repository can be connected again, and gets what it missed. A connected brain can't switch to another repository or branch.
 
-Before every fetch, push and purge the brain checks the saved connection, the address and branch in the checkout, and the repository on GitHub. It never forces a push of its content. When something is wrong, nothing is transferred and local commits go on:
+The connection belongs to the Admin who saved or resumed it last. Before every fetch, push and purge the brain checks that this person may still connect the repository, and the saved connection, the address and branch in the checkout, and the repository on GitHub. It never forces a push of its content. When something is wrong, nothing is transferred and local commits go on:
 
-| Studio shows              | Why                                                                                                      | What to do                                                      |
-| ------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| Not connected yet         | The first sync is not finished                                                                           | Wait, or use **Sync now**                                       |
-| Paused in Studio          | An admin paused it                                                                                       | **Resume**                                                      |
-| Paused, approval required | The repository is no longer on the operator's list                                                       | Ask the operator to approve it                                  |
-| Paused, with a reason     | The saved connection can't be read, or the content directory belongs to another repository               | Ask the operator to check the encryption key or the directory   |
-| Failed, with a reason     | GitHub can't be reached or refuses, or the repository is not the private one that was connected any more | Fix it at GitHub; the next sync tries again                     |
-| Failed, another history   | The repository's branch was replaced with another history                                                | Put the earlier branch back on GitHub; nothing here was changed |
+| Studio shows              | Why                                                                                                                                                                                            | What to do                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Not connected yet         | The first sync is not finished                                                                                                                                                                 | Wait, or use **Sync now**                                       |
+| Paused in Studio          | An admin paused it                                                                                                                                                                             | **Resume**                                                      |
+| Paused, approval required | Whoever approved it is no longer an active Admin or no longer the brain's own person, the repository left the operator's list, or the connection is from before the brain kept who approved it | Someone who may connect it uses **Resume**                      |
+| Paused, with a reason     | The saved connection can't be read, or the content directory belongs to another repository                                                                                                     | Ask the operator to check the encryption key or the directory   |
+| Failed, with a reason     | GitHub can't be reached or refuses, or the repository is not the private one that was connected any more                                                                                       | Fix it at GitHub; the next sync tries again                     |
+| Failed, another history   | The repository's branch was replaced with another history                                                                                                                                      | Put the earlier branch back on GitHub; nothing here was changed |
+
+Giving somebody their role back, or putting a repository back on the list, does not resume a connection that needs approval. Every other Admin can always pause and disconnect it.
 
 The same reason is in `directory-sync_status` (`git.notSyncing`) and under **Content sync**. A saved connection that can't be used also degrades the `directory-sync:git-connection` check of `/health/operate`.
 

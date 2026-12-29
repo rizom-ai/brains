@@ -519,7 +519,7 @@ Each group lists the actions it is granted per entity type: `create`, `update`, 
 
 ## Delegate GitHub content sync
 
-Instead of `plugins.directory-sync.git`, approve one to four exact GitHub.com repository names for Studio admins. A `git` block that names a repository always takes precedence, and an empty list is an error. Without either setting, the brain keeps [local history](/docs/directory-sync-git#local-history) and contacts no repository.
+A brain without `plugins.directory-sync.git` can be connected to a GitHub repository in Studio. When it belongs to a person, that person can choose any private repository they can write to, without a setting. For a team or an organization, or to limit the choice, approve one to four exact GitHub.com repository names; then every active Admin can connect one of those. A `git` block that names a repository always takes precedence, and an empty list is an error. Until a repository is connected, the brain keeps [local history](/docs/directory-sync-git#local-history) and contacts no repository.
 
 ```yaml
 plugins:
@@ -528,7 +528,7 @@ plugins:
       repositories: [example-team/brain-content]
 ```
 
-Use supervised `brain start` and a stable `BRAIN_ENCRYPTION_KEY`. An admin then connects an empty, private repository in **Brain → Services → Connections → GitHub**, with a token for that repository that can read and write its contents. No restart is needed. Until then, and after a disconnect, the brain keeps local history; connecting sends that history along. Everyone who can read the repository sees restricted content, earlier versions and deleted entries. [How connecting works](/docs/directory-sync-git#connect-a-private-github-repository-in-studio).
+Use supervised `brain start` and a stable `BRAIN_ENCRYPTION_KEY`. An empty, private repository is then connected in **Brain → Services → Connections → GitHub**, with a token for that repository that can read and write its contents. No restart is needed. Until then, and after a disconnect, the brain keeps local history; connecting sends that history along. Everyone who can read the repository sees restricted content, earlier versions and deleted entries. [How connecting works](/docs/directory-sync-git#connect-a-private-github-repository-in-studio).
 
 ## Environment interpolation
 
