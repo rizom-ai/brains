@@ -442,6 +442,8 @@ export function chatConnections(
       schedule,
     });
     connection.onLeftStopped(() => {
+      // The brain is stopping, and the connection with it.
+      if (start.status === "stopped") return;
       start.stop();
       void start.start();
     });

@@ -390,6 +390,32 @@ describe("delegated chat connection start retry", () => {
     await registry.stopPlugin("chat");
   });
 
+  it("stays stopped when a change fails while the brain stops", async () => {
+    const clock = fakeClock();
+    const { call, registry } = await managedSlack(clock.schedule);
+    await registry.startPlugin("chat");
+    await call({ action: "save", revision: 0, input: settings });
+
+    failNextInitializations(
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+    );
+    const changing = call({
+      action: "save",
+      revision: 1,
+      instanceId: "primary",
+      input: { ...settings, allowDMs: true },
+    });
+    await registry.stopPlugin("chat");
+    expect((await changing).status).toBe(503);
+    await Bun.sleep(5);
+
+    expect(await (await call()).json()).toMatchObject({
+      instances: [{ state: "stopped" }],
+    });
+    expect(clock.timers.filter((timer) => !timer.canceled)).toEqual([]);
+  });
+
   it("restores a saved Slack connection once Slack is reachable again", async () => {
     const clock = fakeClock();
     const { call, registry, healthy } = await managedSlack(clock.schedule);

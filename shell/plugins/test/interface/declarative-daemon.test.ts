@@ -242,6 +242,31 @@ describe("declarative daemon restart", () => {
     });
   });
 
+  it("does not time out a run that was stopped before it was ready", async () => {
+    const timers = new ManualDaemonTimers();
+    const daemon = createDeclarativeDaemon(
+      {
+        kind: "rizom-interface-daemon",
+        id: "events",
+        required: false,
+        run: () => new Promise<void>(() => {}),
+      },
+      { logger: { error: () => undefined }, timers },
+    );
+    void daemon.start().catch(() => undefined);
+    await settle();
+
+    const stopping = daemon.stop();
+    await timers.advance(10_000);
+    await stopping;
+    expect(timers.pending).toBe(0);
+    await timers.advance(30_000);
+    expect(await daemon.healthCheck?.()).toMatchObject({
+      status: "error",
+      message: 'Daemon "events" did not stop within 10000ms',
+    });
+  });
+
   it("keeps a failure before ready a failed start, with no restart", async () => {
     const { attempts, logged, timers, daemon } = scriptedDaemon();
     const started = daemon.start();

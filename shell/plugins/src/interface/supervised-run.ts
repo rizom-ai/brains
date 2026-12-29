@@ -101,8 +101,6 @@ export function superviseRun(options: {
   const launch = (owner: AbortController): Promise<void> => {
     step("start", { failure: state.failure });
     const controller = new AbortController();
-    const abort = (): void => controller.abort();
-    owner.signal.addEventListener("abort", abort, { once: true });
     const readiness = Promise.withResolvers<void>();
     let timedOut: Error | undefined;
     const cancelReadinessTimeout = timers.schedule(() => {
@@ -113,6 +111,12 @@ export function superviseRun(options: {
       readiness.reject(timedOut);
       controller.abort();
     }, READINESS_TIMEOUT_MS);
+    // A run that ignores its signal never settles; its time to be ready is over.
+    const abort = (): void => {
+      cancelReadinessTimeout();
+      controller.abort();
+    };
+    owner.signal.addEventListener("abort", abort, { once: true });
 
     const settled = (error: Error | undefined): void => {
       cancelReadinessTimeout();
