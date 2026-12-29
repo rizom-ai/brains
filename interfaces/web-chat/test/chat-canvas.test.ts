@@ -1,5 +1,10 @@
 import { expect, it } from "bun:test";
-import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
+import { z } from "@brains/utils/zod";
+import { sha256Hex } from "@brains/utils/hash";
+import {
+  createMockShell,
+  createMemoryRuntimeStateNamespace,
+} from "@brains/plugins/test";
 import {
   chatCanvasLimit,
   chatCanvasResponseSchema,
@@ -15,7 +20,10 @@ const value = {
   cursor: 81000,
   folded: true,
 };
-function fixture(): {
+const sealer = createMockShell({ encryptionKey: "test-key" })
+  .getSealing()
+  .forPurpose("web-chat.canvas");
+function fixture(locked = false): {
   store: ReturnType<typeof createMemoryRuntimeStateNamespace>;
   rights: { conversation: boolean; entry: boolean };
   request: (
@@ -47,6 +55,7 @@ function fixture(): {
       store,
       user,
       {
+        sealer: locked ? undefined : sealer,
         conversation: async () => rights.conversation,
         entry: async () => rights.entry,
       },
@@ -61,6 +70,32 @@ function fixture(): {
     );
   return { store, rights, request, sync };
 }
+it("seals earlier and new canvases for the session and account, fails closed on tampering and missing keys", async () => {
+  const { store, sync, request } = fixture();
+  const rows = store.scoped({
+    namespace: "web-chat.canvas",
+    schema: z.unknown(),
+  });
+  const key = `${sha256Hex("thread")}:${sha256Hex("alice")}`;
+  const legacy = {
+    revision: "old",
+    value: { ...value, body: "Private budget" },
+  };
+  await rows.set(key, legacy);
+  expect((await sync(null)).value).toEqual(legacy.value);
+  const sealed = await rows.get(key);
+  expect(typeof sealed).toBe("string");
+  expect(JSON.stringify(sealed)).not.toContain("Private budget");
+  await sync(legacy);
+  const saved = await rows.get(key);
+  expect(typeof saved).toBe("string");
+  expect(saved).not.toBe(sealed);
+  await rows.set(`${sha256Hex("thread")}:${sha256Hex("bob")}`, saved);
+  expect((await request(null, "bob")).status).toBe(503);
+  expect((await fixture(true).request({ revision: "", value })).status).toBe(
+    503,
+  );
+});
 it("keeps a canvas of the longest entry, full of emoji and line breaks", async () => {
   const { sync } = fixture();
   const longest = {

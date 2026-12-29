@@ -114,7 +114,9 @@ export class CanvasSession {
     });
   };
   edit = (
-    patch: Partial<Pick<ChatCanvas, "body" | "cursor" | "folded">>,
+    patch: Partial<
+      Pick<ChatCanvas, "body" | "cursor" | "folded" | "application">
+    >,
   ): void => {
     const doc = this.state.document;
     if (!doc || this.closing) return;
@@ -128,6 +130,20 @@ export class CanvasSession {
       ...doc,
       entry,
       draft: { ...doc.draft, baseContentHash: entry.contentHash },
+    });
+  };
+  /** A copy was saved and linked to the call: the draft goes on over the call
+   * as that left it, so an improved one can be saved too. */
+  linked = (call: EntityDetail): void => {
+    const sources = this.state.document?.draft.application;
+    if (!sources) return;
+    this.rebase(call);
+    this.edit({
+      application: sources.map((source) =>
+        source.entityType === call.entityType && source.id === call.id
+          ? { ...source, updated: call.updated }
+          : source,
+      ),
     });
   };
   private change(document: CanvasDocument): void {

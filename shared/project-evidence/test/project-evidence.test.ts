@@ -1,6 +1,31 @@
 import { expect, it } from "bun:test";
 import { selectEvidence } from "../src/project-evidence";
 
+it("prioritizes earlier decisions and outcomes, retaining local application addresses only", async () => {
+  const rows = Array.from({ length: 42 }, (_, i) => ({
+    id: `item-${i}`,
+    entityType: i === 41 ? "opportunity" : i === 40 ? "review" : "action-item",
+    content: "Work",
+    updated: "then",
+    metadata:
+      i === 41
+        ? {
+            status: "won",
+            applications: ["note/saved", "@elsewhere.org/note/foreign"],
+          }
+        : {},
+  }));
+  const selected = await selectEvidence(
+    async () => ({ entities: rows, total: rows.length }),
+    { mode: "precedent" },
+    new AbortController().signal,
+  );
+  expect(selected.records.map((r) => r.entityType)).toEqual([
+    "review",
+    "opportunity",
+  ]);
+  expect(selected.linked).toEqual(["saved"]);
+});
 it("scans full authorized membership, pins an older call and finds text past the excerpt boundary", async () => {
   const rows = Array.from({ length: 505 }, (_, i) => ({
     id: String(i),

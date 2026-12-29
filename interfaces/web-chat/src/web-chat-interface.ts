@@ -371,6 +371,7 @@ class WebChatHost {
             principal.userId,
             {
               reportRead: this.reportRead,
+              sealer: this.runtime.sealer("web-chat.canvas"),
               conversation: async (id) =>
                 !(await this.access.requireExistingWebChatConversation(
                   id,

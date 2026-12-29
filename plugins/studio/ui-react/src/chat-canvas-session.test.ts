@@ -72,6 +72,31 @@ it("restores an application separately from its opportunity and never replaces h
     body: "Edited",
   });
 });
+it("goes on with an application over the opportunity its saved copy was linked to", async () => {
+  const { device } = fixture();
+  const a = device();
+  await a.flush(true);
+  const call = { ...entry, entityType: "opportunity" };
+  const plan = { entityType: "note", id: "plan", updated: "yesterday" };
+  a.application(call, "Budget", [
+    { entityType: "opportunity", id: "one", updated: "today" },
+    plan,
+  ]);
+  a.edit({ body: "Edited" });
+  a.linked({ ...call, contentHash: "linked", updated: "now" });
+  expect(await a.flush()).toBe(true);
+  expect(a.snapshot().document?.entry.contentHash).toBe("linked");
+  const b = device();
+  await b.flush(true);
+  expect(b.snapshot().document?.draft).toMatchObject({
+    baseContentHash: "linked",
+    body: "Edited",
+    application: [
+      { entityType: "opportunity", id: "one", updated: "now" },
+      plan,
+    ],
+  });
+});
 it("recognizes an acknowledged revision after a lost canvas response without duplicating the edit", async () => {
   let remote: ChatCanvasState = { revision: "", value: null };
   let requests = 0;

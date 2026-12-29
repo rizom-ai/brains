@@ -316,11 +316,13 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
     ).toBe(true);
     const generate = shell.generateObject;
     let reads = 0;
+    let evidencePrompt = "";
     shell.generateObject = async <T>(
       prompt: string,
       schema: { parse(value: unknown): T },
     ): Promise<{ object: T }> => {
       reads++;
+      evidencePrompt = prompt;
       if (reads === 7) {
         expect(prompt).toContain("Use a shorter sentence.");
         expect(prompt).toContain("We intend to submit on time.");
@@ -543,6 +545,79 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       expect(await unchanged.text()).toContain("Review complete.");
       expect(result).toContain("No visible changes");
       expect(reads).toBe(7);
+      requested = { project, mode: "reassess", opportunity: "offer" };
+      result = "";
+      const reassessed = await request(admin, "/api/chat", {
+        id: conversationId,
+        messages: [
+          {
+            role: "user",
+            parts: [{ type: "text", text: "Reassess the grant." }],
+          },
+        ],
+      });
+      expect(await reassessed.text()).toContain("Review complete.");
+      expect(result).toContain("transitions");
+      expect(result).toContain("No confirmation yet");
+      expect(await evidence("admin", "reassess", "offer")).toMatchObject({
+        success: false,
+      });
+      const slug = `application-${crypto.randomUUID()}`;
+      const copy = await request(admin, "entities", {
+        entityType: "note",
+        idPath: [slug],
+        frontmatter: {
+          title: "Application · Harbor",
+          visibility: "restricted",
+        },
+        body: "Private revised wording",
+      });
+      expect(copy.status, await copy.clone().text()).toBe(201);
+      expect(await copy.json()).toMatchObject({ entityId: slug });
+      const current = z
+        .object({
+          entity: z.object({
+            body: z.string(),
+            contentHash: z.string(),
+            frontmatter: z.record(z.string(), z.unknown()),
+          }),
+        })
+        .parse(
+          await (
+            await request(admin, "entities?type=opportunity&id=offer")
+          ).json(),
+        ).entity;
+      const applied = await request(
+        admin,
+        "entities",
+        {
+          entityType: "opportunity",
+          id: "offer",
+          body: current.body,
+          baseContentHash: current.contentHash,
+          frontmatter: {
+            ...current.frontmatter,
+            applications: [`note/${slug}`],
+          },
+        },
+        "PUT",
+      );
+      expect(applied.ok, await applied.clone().text()).toBe(true);
+      expect(await applied.json()).toMatchObject({
+        entityId: "offer",
+        skipped: false,
+      });
+      const previous = await evidence("admin", "precedent");
+      expect(evidencePrompt).toContain("Private revised wording");
+      expect(evidencePrompt).toContain('"provenance":"application"');
+      expect(previous).toMatchObject({
+        success: true,
+        data: { assessment: "not assessed" },
+      });
+      expect(
+        JSON.stringify(await evidence("trusted", "precedent")),
+      ).not.toContain("Private revised wording");
+      expect(evidencePrompt).not.toContain("Private revised wording");
     } finally {
       shell.generateObject = generate;
     }

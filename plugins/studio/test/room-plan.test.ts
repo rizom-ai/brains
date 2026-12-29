@@ -180,6 +180,15 @@ it("prepares private editions without a room, rechecks access and lets stop win 
   ]);
   const flagged = (await following.view(p, [])).monitoring;
   if (!flagged?.changed) throw new Error("not flagged");
+  expect(flagged.ready).toBeUndefined();
+  expect(
+    await following.change(
+      p,
+      [],
+      { kind: "report", id: flagged.id },
+      now + 2000000,
+    ),
+  ).toBeNull();
   await following.change(p, [], {
     kind: "done",
     key: evidenceKey(flagged.id, flagged.changed),
