@@ -12,6 +12,9 @@ import {
 import { addPilotUser } from "./user-add";
 import { verifyPilotUser } from "./verify-user";
 
+const withoutRepository =
+  "No content repository: set up its off-server backup before real use.";
+
 export const userAdd: OpsCommand = defineCommand({
   name: "user:add",
   usage:
@@ -71,7 +74,7 @@ export const userAdd: OpsCommand = defineCommand({
     const email = hosted
       ? (await (readSetupEmail ? readSetupEmail() : Bun.stdin.text())).trim()
       : "";
-    await addPilotUser(repo, handle, {
+    const { createdUser } = await addPilotUser(repo, handle, {
       cohort,
       ...(anchorKind ? { hosted: { anchorKind, email } } : {}),
       ...(getBooleanFlag(flags, "discord") ? { discord: true } : {}),
@@ -80,8 +83,10 @@ export const userAdd: OpsCommand = defineCommand({
     return {
       success: true,
       message: hosted
-        ? `Staged ${handle} in ${cohort} for review (${anchorKind} ownership). No server created or email sent.`
-        : `Added ${handle} to ${cohort}`,
+        ? `Staged ${handle} in ${cohort} for review (${anchorKind} ownership). No server created or email sent. ${withoutRepository}`
+        : createdUser
+          ? `Added ${handle} to ${cohort}. ${withoutRepository}`
+          : `Added ${handle} to ${cohort}`,
     };
   },
 });
