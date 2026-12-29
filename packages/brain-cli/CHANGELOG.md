@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- [#2121](https://github.com/rizom-ai/brains/pull/2121) [`bcd7c1c`](https://github.com/rizom-ai/brains/commit/bcd7c1c42ffff8aa0bd6bb5c88a7949390aaa74e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connecting a private GitHub repository in Studio no longer needs a restart. A brain whose operator approved repositories (`plugins.directory-sync.ownerGit`) now keeps local history from its first start, and sends it to the repository when an admin connects one. Studio shows "Connected" only once the repository holds that history. Changing the interval, replacing the token, pausing, resuming and disconnecting also hold right away, and a disconnected brain goes on with local history. When syncing stops, the connection, **Content sync** and the sync status say why, and local commits go on. When a check of the repository fails, the form says what is wrong with it. Brains with a repository in `plugins.directory-sync.git` are unchanged.
+
 ## 0.2.0-alpha.1292
 
 ### Patch Changes
