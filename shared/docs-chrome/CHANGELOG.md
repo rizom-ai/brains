@@ -1,5 +1,13 @@
 # @brains/docs-chrome
 
+## 0.2.0-alpha.1283
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1283
+  - @brains/utils@0.2.0-alpha.1283
+
 ## 0.2.0-alpha.1282
 
 ### Patch Changes
