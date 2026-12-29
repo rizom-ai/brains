@@ -28,7 +28,7 @@ file changed by hand in the directory
   -> committed by the next periodic sync, Sync now or commit
 ```
 
-`directory-sync_history` reads the earlier versions of an entry. `directory-sync_status` reports `git.localHistory` with the branch and last commit, and **Content sync** in Studio shows the remote as none. A deleted entry leaves its file's earlier versions in the history, except for types whose [deleted files are purged](#purging-deleted-files-from-history).
+`directory-sync_history` reads the earlier versions of an entry. `directory-sync_status` reports `git.localHistory` with the branch and last commit, and **Content sync** in Studio shows "Local history only" as the remote. A deleted entry leaves its file's earlier versions in the history, except for types whose [deleted files are purged](#purging-deleted-files-from-history).
 
 This history lives on the same disk as the brain. It is not a [backup](./guides/self-hosting.md#back-up-and-recover-a-local-brain), but backups include it.
 
@@ -54,11 +54,10 @@ If `git.branch` is another branch than the local history is on, the history move
 - The content directory holds a Git repository the brain did not make, such as a vault you keep in Git yourself, or its checkout is on no branch. The brain leaves it alone. The reason is shown under **Content sync**, in `directory-sync_status` (`git.noHistory`) and in the `directory-sync:git-connection` check of `/health/operate`.
 - The content directory contains the brain's own directory (`syncPath: .`).
 - The paths of the brain's directory and of the system's temporary directory are both too long for a Unix socket. Move the brain to a shorter path.
-- `ownerGit` is set and no repository is connected in Studio yet.
 
 ## Connect a private GitHub repository in Studio
 
-This is an opt-in alternative to deployment-managed Git for a running, supervised Brain. The operator sets a stable `BRAIN_ENCRYPTION_KEY` and lists up to four exact GitHub.com repository names in `brain.yaml`. Use a dedicated content directory outside the runtime databases, keys and deployment files. Omit `git` entirely: a deployment `git` block takes precedence and hides the Studio connection.
+A brain without a `git` setting can be connected to a private GitHub repository from Studio, while it runs. The operator sets a stable `BRAIN_ENCRYPTION_KEY` and approves up to four exact GitHub.com repository names in `brain.yaml`. An empty or malformed list is a configuration error. A `git` setting that names a repository takes precedence and hides the Studio connection.
 
 ```yaml
 plugins:
@@ -67,15 +66,38 @@ plugins:
       repositories: [example-team/brain-content]
 ```
 
-1. Make a separate, full-state backup. Create a **private, empty** repository, without a README, license or initial commit. Limit access: **repository readers can see restricted files and history, regardless of Brain permissions**. Repository writers can change or delete content in the Brain. Git sync isn't a website visibility setting or a complete backup.
-2. As an admin, open **Brain → Services → Connections → Add connection → GitHub**. Enter the approved name with matching case, a simple branch name such as `main`, a polling interval in minutes (1–1440) and a fine-grained token for this repository with Contents read and write. Confirm the scope, **Test connection**, review and **Connect GitHub**. The test checks GitHub metadata, not an actual push. The save rechecks the destination and stores the credential encrypted, not in the checkout or YAML.
-3. Restart the full Brain with `brain start`. Startup keeps local files, prepares a local checkout and scans locally. Check **Content sync** and use **Sync now** to verify the first push. Automatic transfers can also begin after restart; the interval is not a delay on local pushes. Later pulls bring remote edits back into the Brain. The deletion and history rewrite rules below also apply.
+1. Create a **private, empty** repository, without a README, license or first commit. Limit who can reach it: **everyone who can read the repository sees restricted content, earlier versions and deleted entries**, whatever their role in the brain. Everyone who can write to it can change or delete content in the brain.
+2. As an admin, open **Brain → Services → Connections → Add connection → GitHub**. Enter the approved name as GitHub writes it, a branch such as `main`, how often to check for changes in minutes (1–1440), and a fine-grained token for this repository only, with Contents read and write. Confirm, **Test connection**, review and **Connect GitHub**. The token is stored encrypted, never in the checkout or `brain.yaml`.
 
-History the brain [kept without a repository](#local-history) goes to the connected repository, with earlier versions and deleted entries. A checkout that still names a former remote is refused.
+```text
+the repository is private, empty, not a fork, not archived, and writable
+  -> the connection is stored, and the brain sends its local history
+  -> Studio shows "Connected" once the repository holds that history
+one of these is not so
+  -> nothing is stored; Studio says which
+the push fails, or the brain stops during it
+  -> Studio shows the reason; the brain goes on committing on its own
+     server, and the next sync finishes the push
+```
 
-Studio does not adopt an existing clone, merge an unrelated history or switch the attached repository or branch. The broker binds `.git/rizom-owner-git.json` to the repository name, numeric ID and branch. Before transfers it checks the current grant, exact destination and private repository metadata. GitHub outages, access changes and branch rules can prevent sync. Keeping the repository private and controlling its collaborators remain the owner's responsibility. Blocking future transfers cannot recall copies already shared.
+No restart is needed, also not to change the interval, replace the token, pause, resume or disconnect: each holds from the next transfer on, and a stop wins over a transfer that is still being prepared. One that is already running can finish.
 
-**Manage** lets an admin rotate the token or change the interval. Restart after setup, interval changes or resuming a Brain started while paused. Pause retains the credential; disconnect forgets it locally. Both block new transfers, not an operation already in progress, and preserve local files, checkout binding and remote history. Revoke the token separately at GitHub. If the key or checkout is lost, restore matching full state; ask the operator to handle existing repositories or a migration. Do not remove a binding to repoint a checkout.
+**Pause** keeps the token and **Disconnect** forgets it. Both leave the files, their history and the repository as they are, and the brain goes on with local history. Revoke the token separately at GitHub. After a disconnect the same repository can be connected again, and gets what it missed. A connected brain can't switch to another repository or branch.
+
+Before every fetch, push and purge the brain checks the saved connection, the address and branch in the checkout, and the repository on GitHub. It never forces a push of its content. When something is wrong, nothing is transferred and local commits go on:
+
+| Studio shows              | Why                                                                                                      | What to do                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Not connected yet         | The first sync is not finished                                                                           | Wait, or use **Sync now**                                       |
+| Paused in Studio          | An admin paused it                                                                                       | **Resume**                                                      |
+| Paused, approval required | The repository is no longer on the operator's list                                                       | Ask the operator to approve it                                  |
+| Paused, with a reason     | The saved connection can't be read, or the content directory belongs to another repository               | Ask the operator to check the encryption key or the directory   |
+| Failed, with a reason     | GitHub can't be reached or refuses, or the repository is not the private one that was connected any more | Fix it at GitHub; the next sync tries again                     |
+| Failed, another history   | The repository's branch was replaced with another history                                                | Put the earlier branch back on GitHub; nothing here was changed |
+
+The same reason is in `directory-sync_status` (`git.notSyncing`) and under **Content sync**. A saved connection that can't be used also degrades the `directory-sync:git-connection` check of `/health/operate`.
+
+History the brain [kept without a repository](#local-history) goes to the connected repository. A checkout the brain did not make, or one that still names a former remote, is not connected. The broker notes in `.git/rizom-owner-git.json` which repository the checkout belongs to; where it sends content is decided by the encrypted setting alone, never by a file in the checkout. The [deletion](#purging-deleted-files-from-history) and merge rules below apply here too. Deleted files are not purged while a connected repository is paused or can't be reached, since it would bring them back. When they are purged after a disconnect, the brain lets go of the former repository, and can be connected to another empty one.
 
 ## Deployment-managed startup and repository setup
 

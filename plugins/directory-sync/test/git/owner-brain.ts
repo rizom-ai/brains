@@ -1,0 +1,135 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { createSilentLogger } from "@brains/test-utils";
+import type { Logger } from "@brains/utils/logger";
+import { connectGitSync } from "../../src/lib/broker/connect";
+import type { BrokerGitSync } from "../../src/lib/broker/git-sync-client";
+import { startGitBrokerHost } from "../../src/lib/broker/host";
+import { gitBrokerSocketPath } from "../../src/lib/broker/server";
+import type { OwnerGitSetting } from "../../src/lib/owner-git-policy";
+import { fakeGitHub, TOKEN, type FakeGitHub } from "./fake-github";
+import { runGit } from "./real-git";
+
+export const REPO = "example/notes";
+export const OTHER = "example/other";
+export const DEPLOYED = "operator/content";
+
+/** A brain's Git broker and one role's connection to it. */
+export interface OwnerBrain {
+  root: string;
+  github: FakeGitHub;
+  checkout: string;
+  /** What Studio saved, as the broker reads it; `unreadable` can't be opened. */
+  saved: { setting: OwnerGitSetting | null; unreadable: boolean };
+  /** How often the broker read it. */
+  reads(): number;
+  sync(): BrokerGitSync;
+  write(name: string, text: string): void;
+  git(...args: string[]): Promise<string>;
+  /** Create a repository on GitHub and save it as connected. */
+  connect(repo?: string, branch?: string): Promise<OwnerGitSetting>;
+  /** Replace the broker, with the repositories the operator approves. */
+  restart(repositories?: string[]): Promise<void>;
+  stop(): Promise<void>;
+}
+
+export interface OwnerBrainOptions {
+  logger?: Logger;
+  /** The operator also configured a repository, which is what counts. */
+  deployed?: boolean;
+}
+
+/** Start a brain whose operator approved two repositories. */
+export async function ownerBrain({
+  logger = createSilentLogger(),
+  deployed = false,
+}: OwnerBrainOptions = {}): Promise<OwnerBrain> {
+  const root = mkdtempSync(join(tmpdir(), "owner-git-"));
+  const github = fakeGitHub(root);
+  const checkout = join(root, "brain-data");
+  mkdirSync(checkout);
+  const saved: OwnerBrain["saved"] = { setting: null, unreadable: false };
+  let reads = 0;
+  if (deployed) await github.create(DEPLOYED);
+  const git = {
+    gitUrl: `${github.host.git}/${DEPLOYED}.git`,
+    authorName: "Brain",
+    authorEmail: "brain@example.com",
+  };
+  const running: { sync?: BrokerGitSync; stop?: () => Promise<void> } = {};
+
+  const restart = async (repositories = [REPO, OTHER]): Promise<void> => {
+    await running.stop?.();
+    delete running.stop;
+    const socketPath = gitBrokerSocketPath(join(root, "runtime"));
+    const owner = await startGitBrokerHost({
+      socketPath,
+      cwd: root,
+      dataDir: "./brain-data",
+      pluginConfig: { ownerGit: { repositories }, ...(deployed && { git }) },
+      readOwnerGit: async () => {
+        reads += 1;
+        if (saved.unreadable) throw new Error(`No key for ${TOKEN}`);
+        return saved.setting;
+      },
+      github: github.host,
+      logger,
+    });
+    const sync = await connectGitSync({
+      socketPath,
+      checkoutPath: checkout,
+      branch: "main",
+      remoteUrl: deployed ? git.gitUrl : "",
+      logger: createSilentLogger(),
+    });
+    running.sync = sync;
+    running.stop = async (): Promise<void> => {
+      await sync.cleanup();
+      await owner.stop();
+    };
+    // A replaced broker holds changes until its role has reconciled.
+    await sync.openAdmission();
+    await sync.initialize();
+  };
+
+  await restart();
+  return {
+    root,
+    github,
+    checkout,
+    saved,
+    reads: () => reads,
+    sync: (): BrokerGitSync => {
+      if (!running.sync) throw new Error("The brain is not running");
+      return running.sync;
+    },
+    write: (name, text): void => {
+      const file = join(checkout, name);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, text);
+    },
+    git: async (...args) => (await runGit(args, checkout)).trim(),
+    connect: async (repo = REPO, branch = "main"): Promise<OwnerGitSetting> => {
+      await github.create(repo);
+      const setting: OwnerGitSetting = {
+        config: {
+          repo,
+          branch,
+          repositoryId: github.id(repo),
+          token: TOKEN,
+          interval: 5,
+        },
+        paused: false,
+      };
+      saved.setting = setting;
+      return setting;
+    },
+    restart,
+    stop: async (): Promise<void> => {
+      await running.stop?.();
+      await github.stop();
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
+}

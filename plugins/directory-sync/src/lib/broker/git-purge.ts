@@ -11,6 +11,7 @@ import { runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
 import { pathExists } from "../fs-utils";
 import { markHistoryRewritten } from "../checkout-state";
+import { bindingName } from "../owner-git-policy";
 
 /**
  * Taking deleted files out of a branch's whole history.
@@ -308,6 +309,12 @@ async function forgetFormerRemote(baseDir: string): Promise<void> {
   for (const ref of refs) {
     await git(baseDir, ["update-ref", "--no-deref", "-d", ref]);
   }
+  // Nor does the checkout belong to a disconnected Studio repository any
+  // more: this is local history again, which an empty one can receive.
+  const binding = join(baseDir, ".git", bindingName);
+  if (!(await pathExists(binding))) return;
+  await git(baseDir, ["remote", "remove", "origin"]);
+  await rm(binding);
 }
 
 function mapCheckpoint(

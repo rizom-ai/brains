@@ -39,7 +39,10 @@ function periodicSummary(remote: boolean, files: number): string {
     : `${checked} changes required no imports`;
 }
 
-export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
+/** Answers how to end the schedule, when it is replaced by another. */
+export function setupPeriodicGitSync(
+  options: PeriodicGitSyncOptions,
+): () => void {
   const {
     gitSync,
     directorySync,
@@ -52,7 +55,7 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
     historyPurgeDelayHours,
     now = Date.now,
   } = options;
-  if (intervalMinutes <= 0) return;
+  if (intervalMinutes <= 0) return (): void => {};
 
   // After the pull, so the branch holds everything the remote does: the
   // rewrite is pushed only over a remote head it already contains.
@@ -127,6 +130,7 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
     }
   };
 
-  runtime.schedulePeriodic(intervalMs, cycle);
+  const stop = runtime.schedulePeriodic(intervalMs, cycle);
   logger.info("Started periodic git sync", { intervalMinutes });
+  return stop;
 }

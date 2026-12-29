@@ -307,7 +307,7 @@ describe("directory-sync Studio workspace", () => {
         },
       });
       expect(serialized).toContain(
-        '"label":"Remote","value":"none, history is kept on this server"',
+        '"label":"Remote","value":"Local history only"',
       );
       expect(serialized.includes('"id":"changed-files-remainder"')).toBe(
         count > 20,

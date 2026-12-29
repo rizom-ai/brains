@@ -61,6 +61,7 @@ export {
 } from "@brains/plugins";
 export {
   internalFullScope,
+  ConnectionRefusedError,
   OwnerConnection,
   ownerRoutes,
   ownerCapability,

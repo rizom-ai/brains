@@ -43,6 +43,10 @@ import {
 } from "./lib/interrupted-pull-recovery";
 import { validateSeedContentEntityTypes } from "./lib/file-discovery";
 import { setupPeriodicGitSync } from "./lib/git-periodic-sync";
+import { ownerGitPolicyOf, type OwnerGitSync } from "./lib/owner-git";
+import type { OwnerGitAccount } from "./lib/owner-git-policy";
+import { requestDirectorySync } from "./lib/request-directory-sync";
+import type { ConnectionStatus } from "@brains/contracts/owner-connection";
 import { DurableEntityExportDispatcher } from "./lib/durable-entity-export-dispatcher";
 import { bootstrapContentRemoteFromSeed } from "./lib/content-remote-bootstrap";
 import { registerMessageHandlers } from "./lib/message-handlers";
@@ -90,7 +94,7 @@ export function resolveRuntimeSyncPath(options: {
  * registered, `ready` once the brain is ready, `shutdown` when the package
  * shuts down.
  */
-export class DirectorySyncService {
+export class DirectorySyncService implements OwnerGitSync {
   private readonly config: DirectorySyncConfig;
   private readonly context: DirectorySyncContext;
   private readonly logger: Logger;
@@ -125,14 +129,11 @@ export class DirectorySyncService {
   /** Why this start runs without Git, though a checkout was asked for. */
   private gitConnectRefusal: string | undefined;
 
-  private readonly delegatedGit: boolean;
+  /** What Studio connected, once this start read it; null for nothing. */
+  private ownerAccount: OwnerGitAccount | null | undefined;
+  private stopPeriodicSync: (() => void) | undefined;
 
-  constructor(
-    config: DirectorySyncConfig,
-    context: DirectorySyncContext,
-    delegatedGit = false,
-  ) {
-    this.delegatedGit = delegatedGit;
+  constructor(config: DirectorySyncConfig, context: DirectorySyncContext) {
     this.config = config;
     this.context = context;
     this.logger = context.logger;
@@ -439,6 +440,7 @@ export class DirectorySyncService {
     if (!context.executionOnly) {
       await this.requireOperationStatus().clearIssues(["connection"]);
     }
+    await this.noteOwnerConnection();
     if (this.isGitConfigured()) {
       this.logger.info("Git integration enabled", {
         repo: this.config.git?.repo,
@@ -550,11 +552,9 @@ export class DirectorySyncService {
         logger: this.logger,
         // A revoked owner credential must not lock its owner out of Studio.
         // Scan locally first; the periodic and manual runs do the transfers.
-        // Local history has none, so a scan is all of it.
-        gitSync:
-          this.gitSync?.hasRemote() && !this.delegatedGit
-            ? this.gitSyncFacade
-            : undefined,
+        // Local history has none, so a scan is all of it, and what Studio
+        // connected is not read yet.
+        gitSync: this.gitSync?.hasRemote() ? this.gitSyncFacade : undefined,
         reconciliation: this.gitSync
           ? this.requireGitReconciliation()
           : undefined,
@@ -569,6 +569,7 @@ export class DirectorySyncService {
       getDirectorySync: (): DirectorySync => this.requireDirectorySync(),
       getGitSync: (): IGitSync | undefined => this.gitSync,
       operationStatus: this.requireOperationStatus(),
+      syncInterval: (): number => this.syncInterval(),
     });
 
     registerMessageHandlers(
@@ -690,6 +691,92 @@ export class DirectorySyncService {
     );
   }
 
+  /**
+   * Follow what Studio connected: how often to check it, and a sync now,
+   * which makes the connection or finishes one that was held up. What a
+   * start finds is left to the periodic sync, as a repository from
+   * brain.yaml would be after the local files are in.
+   */
+  async followOwner(account: OwnerGitAccount | null): Promise<void> {
+    const atStart = this.ownerAccount === undefined;
+    this.ownerAccount = account;
+    if (!this.gitBackgroundStarted) return;
+    this.startPeriodicSync();
+    if (atStart) return;
+    if (!account) {
+      // Not awaited: a transfer that runs still would hold up the stop.
+      this.runtime.scheduleTrailing("git-connection", 0, () =>
+        this.noteOwnerConnection(),
+      );
+      return;
+    }
+    try {
+      await requestDirectorySync({
+        context: this.context,
+        directorySync: this.directorySyncFacade,
+        source: "studio:connection",
+        gitSync: this.gitSyncFacade,
+        operationStatus: this.requireOperationStatus(),
+      });
+    } catch (error) {
+      // The connection stands, and the next periodic sync makes it.
+      this.logger.warn("The first sync with the repository did not start", {
+        error,
+      });
+    }
+  }
+
+  /** How syncing with the connected repository stands, for Studio. */
+  async ownerStatus(): Promise<ConnectionStatus | undefined> {
+    const { gitSync } = this;
+    if (!gitSync) return undefined;
+    // Asked behind the operation that runs: a long one is the answer.
+    const status = await Promise.race([
+      gitSync.getStatus().catch(() => undefined),
+      Bun.sleep(3_000).then(() => "busy" as const),
+    ]);
+    if (status === "busy") return { text: "A sync is running.", ok: true };
+    if (!status?.isRepo)
+      return { text: "Failed. The sync process does not answer.", ok: false };
+    return status.notSyncing
+      ? { text: status.notSyncing.reason, ok: false }
+      : { text: "Connected", ok: true };
+  }
+
+  /** Why Studio can't connect a repository to this brain as it runs. */
+  cannotConnect(): string | undefined {
+    if (this.gitSync) return undefined;
+    return (
+      this.gitConnectRefusal ??
+      "This brain runs without its sync process, so no repository can be connected. Ask the operator to check it."
+    );
+  }
+
+  /**
+   * Record why a connection saved in Studio can't be used, or that nothing is
+   * wrong with it any more: Content sync and the health check read it there.
+   */
+  private async noteOwnerConnection(): Promise<void> {
+    const { gitSync } = this;
+    if (!gitSync || !ownerGitPolicyOf(this.config)) return;
+    try {
+      const { notSyncing } = await gitSync.getStatus();
+      const status = this.requireOperationStatus();
+      if (notSyncing?.state === "attention")
+        await status.recordIssue({
+          kind: "connection",
+          message: notSyncing.reason,
+        });
+      else await status.clearIssues(["connection"]);
+    } catch (error) {
+      this.logger.debug("The connection's status is not known", { error });
+    }
+  }
+
+  private syncInterval(): number {
+    return this.ownerAccount?.interval ?? this.config.syncInterval;
+  }
+
   /** Whether a remote is configured. */
   private isGitConfigured(): boolean {
     return (
@@ -759,6 +846,12 @@ export class DirectorySyncService {
         gitUrl: git.gitUrl,
       }),
       logger: this.logger.child("GitSync"),
+      ...(ownerGitPolicyOf(this.config)
+        ? {
+            ownerConnected: (): boolean => Boolean(this.ownerAccount),
+            onPulled: (): Promise<void> => this.noteOwnerConnection(),
+          }
+        : {}),
       // Only a scheduling role reconciles. Connection loss schedules the
       // work immediately; waiting for a later Git call could leave a quiet
       // checkout closed forever after replacement.
@@ -817,27 +910,28 @@ export class DirectorySyncService {
       this.watcherOwned = true;
     }
 
-    const gitSync = this.gitSync;
-    if (!gitSync || this.gitBackgroundStarted) return;
+    if (!this.gitSync || this.gitBackgroundStarted) return;
     if (this.admissionWatch) {
       watchAdmission({ runtime: this.runtime, ...this.admissionWatch });
     }
-
-    const context = this.getContext();
-    if (this.config.autoSync) {
-      setupPeriodicGitSync({
-        gitSync,
-        directorySync,
-        context,
-        intervalMinutes: this.config.syncInterval,
-        logger: this.logger.child("GitPeriodicSync"),
-        runtime: this.runtime,
-        reconciliation: this.requireGitReconciliation(),
-        operationStatus: this.operationStatus,
-        historyPurgeDelayHours: this.config.historyPurgeDelay,
-      });
-    }
+    this.startPeriodicSync();
     this.gitBackgroundStarted = true;
+  }
+
+  private startPeriodicSync(): void {
+    this.stopPeriodicSync?.();
+    if (!this.gitSync || !this.config.autoSync) return;
+    this.stopPeriodicSync = setupPeriodicGitSync({
+      gitSync: this.gitSync,
+      directorySync: this.requireDirectorySync(),
+      context: this.getContext(),
+      intervalMinutes: this.syncInterval(),
+      logger: this.logger.child("GitPeriodicSync"),
+      runtime: this.runtime,
+      reconciliation: this.requireGitReconciliation(),
+      operationStatus: this.operationStatus,
+      historyPurgeDelayHours: this.config.historyPurgeDelay,
+    });
   }
 
   private async stopGeneration(

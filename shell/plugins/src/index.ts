@@ -1471,7 +1471,11 @@ export type {
 } from "./contracts/analytics";
 
 // ============================================================================
-export { OwnerConnection, ownerRoutes } from "./internal/owner-connection";
+export {
+  ConnectionRefusedError,
+  OwnerConnection,
+  ownerRoutes,
+} from "./internal/owner-connection";
 export {
   ownerCapability,
   type OwnerCapability,

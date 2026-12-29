@@ -18,7 +18,12 @@ import {
 } from "./git-first-contact";
 import { awaitsRepository, repositoryReached } from "../checkout-state";
 import { GIT_NOT_CONNECTED_YET } from "../git-connect-refusal";
+import { OwnerGitError } from "../owner-git-policy";
 import type { WhenBothHaveContent } from "../../types/config";
+
+/** A repository connected in Studio whose branch was replaced. */
+const OTHER_HISTORY =
+  "The repository's branch was replaced with another history, so nothing was merged, sent or changed. Put the earlier branch back on GitHub to go on.";
 
 interface ChangedPaths {
   files: string[];
@@ -56,12 +61,6 @@ export async function pullGitChanges(
   const headBefore = await git.revparse(["HEAD"]);
   const remoteHeadBefore = await tryResolveRemoteHead(git, branch);
 
-  // A Studio connection starts with a new branch, never a fetch or a merge
-  // of unknown history. Even if somebody initializes it just after our
-  // empty-repository check, a normal push cannot replace their history.
-  if (net.authorize && !remoteHeadBefore)
-    return bootstrapRemoteBranch(git, logger, branch, net, signal);
-
   try {
     // The network fetch runs on a throwaway, stall-guarded instance so an
     // unresponsive remote can't hang the caller and wedge the git lock.
@@ -89,6 +88,15 @@ export async function pullGitChanges(
         branch,
       );
       return await withUnacknowledgedConflicts(result, net.baseDir);
+    }
+    if (net.authorize && !(await sharesHistory(git, branch))) {
+      const seen = `refs/remotes/origin/${branch}`;
+      await git.raw(
+        remoteHeadBefore
+          ? ["update-ref", seen, remoteHeadBefore]
+          : ["update-ref", "-d", seen],
+      );
+      throw new OwnerGitError(OTHER_HISTORY);
     }
     await mergeRemote(git, branch);
     // A merge that stops on conflicts reports them on stdout and may not
@@ -159,6 +167,7 @@ async function handlePullError(
   if (signal?.aborted) throw signal.reason;
   if (
     pullError instanceof GitStallError ||
+    pullError instanceof OwnerGitError ||
     pullError instanceof GitConnectRefusedError
   ) {
     throw pullError;

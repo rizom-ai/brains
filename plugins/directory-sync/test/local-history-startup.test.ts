@@ -199,7 +199,7 @@ describe.each(unconnected)(
         await studio.registered.at(-1)?.dataProvider(admin),
       );
       expect(page).toContain('"value":"In order"');
-      expect(page).toContain("none, history is kept on this server");
+      expect(page).toContain("Local history only");
       expect(page).not.toContain("Commits ahead");
       expect(page).not.toContain("Remote interval");
     }, 60_000);

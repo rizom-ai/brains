@@ -8,6 +8,7 @@ import {
 } from "@brains/app-ui-react";
 import {
   connectionPath,
+  connectionRefusalSchema,
   connectionViewSchema,
   type ConnectionChange,
   type ConnectionType,
@@ -141,11 +142,17 @@ export function ManagedConnection({
               "Use a different account and channels for each connection. Edit the existing connection to change its settings.",
             );
             break;
-          case 422:
+          case 422: {
+            const refusal = connectionRefusalSchema.safeParse(
+              await response.json().catch(() => undefined),
+            );
             refuse(
-              "Could not verify the account. Check the credentials, access and permissions.",
+              refusal.success
+                ? refusal.data.reason
+                : "Could not verify the account. Check the credentials, access and permissions.",
             );
             break;
+          }
           default:
             move("block", {
               kind: "blocked",
@@ -195,7 +202,11 @@ export function ManagedConnection({
       {instance && (
         <p className={css("", styles.note)}>
           {instance.identity}
-          {instance.state === "paused" ? " · Paused" : ""}
+          {instance.status
+            ? ` · ${instance.status.text}`
+            : instance.state === "paused"
+              ? " · Paused"
+              : ""}
         </p>
       )}
       {view.prerequisite && (

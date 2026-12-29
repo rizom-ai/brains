@@ -25,6 +25,7 @@ export type {
   GitSyncStatus,
   HistoryPurgeResult,
   ImportResult,
+  NotSyncing,
   PullConflict,
   PullResult,
   RawEntity,

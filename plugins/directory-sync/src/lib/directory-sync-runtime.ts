@@ -2,6 +2,7 @@ import {
   Cause,
   Effect,
   Exit,
+  Fiber,
   FiberMap,
   FiberSet,
   Scope,
@@ -73,12 +74,15 @@ export class DirectorySyncRuntime {
     return result.value;
   }
 
-  /** Start one fixed-cadence schedule with one cancellable active callback. */
+  /**
+   * Start one fixed-cadence schedule with one cancellable active callback.
+   * Answers how to end the schedule; a callback that runs then is finished.
+   */
   schedulePeriodic(
     intervalMs: number,
     operation: (signal: AbortSignal) => Promise<void>,
-  ): void {
-    if (this.closed) return;
+  ): () => void {
+    if (this.closed) return (): void => {};
     if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
       throw new Error("Periodic interval must be a positive finite number");
     }
@@ -106,7 +110,11 @@ export class DirectorySyncRuntime {
       Effect.forever,
     );
     const ownedSchedule = withOptionalClock(schedule, this.clock);
-    FiberSet.addUnsafe(this.scheduleFibers, Effect.runFork(ownedSchedule));
+    const fiber = Effect.runFork(ownedSchedule);
+    FiberSet.addUnsafe(this.scheduleFibers, fiber);
+    return (): void => {
+      Effect.runFork(Fiber.interrupt(fiber));
+    };
   }
 
   /** Replace a pending trailing delay without interrupting work already started. */

@@ -251,12 +251,12 @@ export default function StudioConnections({
                       <span
                         className={css(
                           "",
-                          instance.state === "started"
+                          (instance.status?.ok ?? instance.state === "started")
                             ? styles.here
                             : styles.role,
                         )}
                       >
-                        {statuses[instance.state]}
+                        {instance.status?.text ?? statuses[instance.state]}
                       </span>
                       {reason && (
                         <span className={css("", styles.rowDetail)}>

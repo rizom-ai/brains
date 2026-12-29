@@ -5,23 +5,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSilentLogger } from "@brains/test-utils";
 import { CheckoutOperationExecutor } from "../../src/lib/broker/checkout-executor";
-import { approvedCheckout } from "../../src/lib/broker/owner-checkout";
+import { ownerRemote } from "../../src/lib/broker/owner-remote";
 import {
   bindingName,
   checkoutTarget,
   type OwnerGitAccount,
 } from "../../src/lib/owner-git-policy";
+import { fakeGitHub, TOKEN, type FakeGitHub } from "./fake-github";
 import { runGit } from "./real-git";
 
-const account: OwnerGitAccount = {
-  repo: "example/notes",
-  branch: "content",
-  repositoryId: 42,
-  interval: 5,
-  token: "fixture_only",
-};
 /** Which Git call the process dies at: from its first to past its last. */
-const crashes = Array.from({ length: 14 }, (_, calls) => calls);
+const upTo = (length: number): number[] =>
+  Array.from({ length }, (_, calls) => calls);
+const crashes = upTo(14);
 
 let root: string;
 let dataDir: string;
@@ -75,14 +71,38 @@ const base = (): {
   logger: ReturnType<typeof createSilentLogger>;
 } => ({ dataDir, timeoutMs: 5000, logger: createSilentLogger() });
 
-async function attach(target: OwnerGitAccount = account): Promise<unknown> {
-  const config = await approvedCheckout(
-    base(),
-    { repositories: [target.repo] },
-    async () => target,
-  );
-  if (!config) throw new Error("Not approved");
-  return new CheckoutOperationExecutor(config).execute({ name: "initialize" });
+/** Start a brain connected to the repository in Studio, and sync it. */
+async function syncOwner(
+  github: FakeGitHub,
+  repo = "example/notes",
+  branch = "content",
+): Promise<CheckoutOperationExecutor> {
+  const config: OwnerGitAccount = {
+    repo,
+    branch,
+    repositoryId: github.id(repo),
+    interval: 5,
+    token: TOKEN,
+  };
+  const checkout = new CheckoutOperationExecutor({
+    ...base(),
+    branch: "main",
+    remoteUrl: "",
+    remoteFingerprint: "local",
+    authorName: "Brain",
+    authorEmail: "brain@localhost",
+    ownerRemote: ownerRemote({
+      dataDir,
+      branch: "main",
+      policy: { repositories: [repo] },
+      read: async () => ({ config, paused: false }),
+      github: github.host,
+      logger: createSilentLogger(),
+    }),
+  });
+  await checkout.execute({ name: "initialize" });
+  await checkout.execute({ name: "pull" });
+  return checkout;
 }
 
 async function connect(
@@ -103,69 +123,73 @@ async function connect(
 }
 
 describe("attaching a repository from Studio, stopped on the way", () => {
-  it.each(crashes)(
+  let github: FakeGitHub;
+  beforeEach(async () => {
+    github = fakeGitHub(root);
+    await github.create("example/notes");
+  });
+  afterEach(() => github.stop());
+
+  it.each(upTo(40))(
     "is finished by the next start when it stopped after %i Git calls",
     async (calls) => {
-      await dyingAfter(calls, () => attach());
+      await connect("");
+      const kept = (await runGit(["rev-parse", "HEAD"], dataDir)).trim();
+      await dyingAfter(calls, () => syncOwner(github));
 
-      await attach();
+      const checkout = await syncOwner(github);
 
       expect(await checkoutTarget(dataDir)).toEqual({
-        repo: account.repo,
-        branch: account.branch,
-        repositoryId: account.repositoryId,
+        repo: "example/notes",
+        branch: "content",
+        repositoryId: github.id("example/notes"),
       });
       expect(await readFile(join(dataDir, "note.md"), "utf8")).toBe(
         "keep this",
       );
-      expect(
-        (await runGit(["remote", "get-url", "origin"], dataDir)).trim(),
-      ).toBe("https://github.com/example/notes.git");
-      expect((await runGit(["symbolic-ref", "HEAD"], dataDir)).trim()).toBe(
-        "refs/heads/content",
-      );
-    },
-    60_000,
-  );
-
-  it.each(crashes)(
-    "takes the history the brain kept along when it stopped after %i Git calls",
-    async (calls) => {
-      await connect("");
-      const kept = (await runGit(["rev-parse", "HEAD"], dataDir)).trim();
-      await dyingAfter(calls, () => attach());
-
-      await attach();
-
-      expect((await runGit(["rev-parse", "content"], dataDir)).trim()).toBe(
-        kept,
-      );
       expect(existsSync(join(dataDir, ".git", bindingName))).toBe(true);
+      expect(
+        (await github.git("example/notes", "rev-parse", "content")).trim(),
+      ).toBe(kept);
+      expect(await checkout.execute({ name: "get-status" })).toMatchObject({
+        branch: "content",
+        connected: true,
+        ahead: 0,
+      });
     },
     60_000,
   );
 
   it("can be attached to another repository instead", async () => {
-    await dyingAfter(3, () => attach());
+    await github.create("example/other");
+    github.reachable = false;
+    await syncOwner(github).catch(() => undefined);
+    github.reachable = true;
 
-    await attach({ ...account, repo: "example/other", branch: "main" });
+    await syncOwner(github, "example/other", "main");
 
     expect(await checkoutTarget(dataDir)).toMatchObject({
       repo: "example/other",
       branch: "main",
     });
-    expect(
-      (await runGit(["remote", "get-url", "origin"], dataDir)).trim(),
-    ).toBe("https://github.com/example/other.git");
     expect((await runGit(["symbolic-ref", "HEAD"], dataDir)).trim()).toBe(
       "refs/heads/main",
     );
+    expect(await github.git("example/notes", "for-each-ref")).toBe("");
   });
 
   it("still leaves a repository it did not make alone", async () => {
     await runGit(["init", "--initial-branch=content"], dataDir);
+    await runGit(
+      ["-c", "user.name=M", "-c", "user.email=m@x.io", "commit"].concat([
+        "--allow-empty",
+        "-m",
+        "mine",
+      ]),
+      dataDir,
+    );
 
-    await expect(attach()).rejects.toThrow();
+    await expect(syncOwner(github)).rejects.toThrow("did not make");
     expect(await runGit(["remote"], dataDir)).toBe("");
   });
 });

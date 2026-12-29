@@ -5,7 +5,7 @@ import { AWAITING_REPOSITORY } from "./local-checkout";
 import { checkoutState } from "./checkout-state";
 import { pathExists } from "./fs-utils";
 
-const repository = z
+export const ownerRepository: z.ZodType<string> = z
   .string()
   .max(140)
   .regex(/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,99}$/)
@@ -25,7 +25,7 @@ export interface OwnerGitPolicy {
   repositories: string[];
 }
 export const ownerGitPolicy: z.ZodType<OwnerGitPolicy> = z.strictObject({
-  repositories: z.array(repository).min(1).max(4),
+  repositories: z.array(ownerRepository).min(1).max(4),
 });
 export interface OwnerGitTarget {
   repo: string;
@@ -43,7 +43,7 @@ const credentials = z
   .max(512)
   .regex(/^[a-zA-Z0-9_]+$/);
 const target = z.strictObject({
-  repo: repository,
+  repo: ownerRepository,
   branch,
   repositoryId: z.number().int().positive(),
 });
@@ -58,7 +58,7 @@ export const ownerGitInput: z.ZodType<{
   interval: string;
   confirm: true;
 }> = z.strictObject({
-  repo: repository,
+  repo: ownerRepository,
   branch,
   token: credentials.optional(),
   interval: z
@@ -67,11 +67,25 @@ export const ownerGitInput: z.ZodType<{
     .refine((n) => Number(n) <= 1440),
   confirm: z.literal(true),
 });
-export const ownerGitSetting: z.ZodType<{
+/** The sealed setting, as Studio keeps it. */
+export interface OwnerGitSetting {
   config: OwnerGitAccount;
   paused: boolean;
-}> = z.strictObject({ config: ownerGitAccount, paused: z.boolean() });
-export type ReadOwnerGit = () => Promise<OwnerGitAccount | null>;
+}
+export const ownerGitSetting: z.ZodType<OwnerGitSetting> = z.strictObject({
+  config: ownerGitAccount,
+  paused: z.boolean(),
+});
+/** The setting as it stands now, or null when nothing is connected. */
+export type ReadOwnerGit = () => Promise<OwnerGitSetting | null>;
+
+/** A refusal in words written for the owner: never a secret, nor what GitHub answered. */
+export class OwnerGitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OwnerGitError";
+  }
+}
 
 export function sameTarget(a: OwnerGitTarget, b: OwnerGitTarget): boolean {
   return (
@@ -93,10 +107,12 @@ async function isLocalHistory(gitDir: string): Promise<boolean> {
   return !/^\s*\[remote\b/m.test(config);
 }
 
-/** Only a checkout this broker created for this exact repository may be reused,
- * or one it was still attaching, which has transferred nothing yet and is
- * finished as if it were not there. No marker (including an operator's
- * existing clone) is not permission to adopt it. */
+/**
+ * The repository this checkout belongs to: the one its history was pushed to
+ * from Studio. None while the brain only has local history, or is still
+ * attaching a repository that has not received it. Any other checkout, such
+ * as an operator's own clone, is not ours to attach.
+ */
 export async function checkoutTarget(
   dir: string,
 ): Promise<OwnerGitTarget | null> {
@@ -106,67 +122,17 @@ export async function checkoutTarget(
     throw error;
   });
   if (!info) return null;
-  if (info.isDirectory()) {
-    const file = join(path, bindingName);
-    if (
-      !(await pathExists(file)) &&
-      ((await checkoutState(dir)) === "attaching" ||
-        (await isLocalHistory(path)))
-    )
-      return null;
+  const file = join(path, bindingName);
+  if (info.isDirectory() && (await pathExists(file))) {
     if ((await lstat(file)).isFile())
       return target.parse(JSON.parse(await readFile(file, "utf8")));
+  } else if (
+    info.isDirectory() &&
+    ((await checkoutState(dir)) === "attaching" || (await isLocalHistory(path)))
+  ) {
+    return null;
   }
-  throw new Error("Cannot attach an existing checkout");
-}
-
-export async function checkoutBound(
-  dir: string,
-  expected: OwnerGitTarget,
-): Promise<boolean> {
-  const bound = await checkoutTarget(dir);
-  if (!bound) return false;
-  if (!sameTarget(bound, expected))
-    throw new Error("Content directory already belongs to another checkout");
-  return true;
-}
-
-/** Check the exact private repository, not just the token's identity. A name
- * alone could be transferred or reused. Never follow a rename or redirect. */
-export async function verifyOwnerGit(
-  repo: string,
-  token: string,
-  empty: boolean,
-): Promise<number> {
-  const url = `https://api.github.com/repos/${repository.parse(repo)}`;
-  const signal = AbortSignal.timeout(10000);
-  const get = async (path: string): Promise<unknown> => {
-    const result = await fetch(url + path, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-      },
-      signal,
-      redirect: "error",
-    });
-    if (!result.ok) throw new Error("Cannot verify repository");
-    return result.json();
-  };
-  const data = z
-    .object({
-      id: z.number().int().positive(),
-      full_name: z.literal(repo),
-      private: z.literal(true),
-      visibility: z.literal("private"),
-      archived: z.literal(false),
-      disabled: z.literal(false),
-      fork: z.literal(false),
-      permissions: z.object({ push: z.literal(true) }),
-    })
-    .parse(await get(""));
-  if (empty)
-    z.array(z.unknown())
-      .max(0)
-      .parse(await get("/branches?per_page=1"));
-  return data.id;
+  throw new OwnerGitError(
+    "The content directory belongs to another Git repository. Ask the operator to check it.",
+  );
 }

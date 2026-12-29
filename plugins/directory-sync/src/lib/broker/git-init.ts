@@ -11,13 +11,13 @@ import { KEEP_BRAIN_COMMIT } from "./git-first-contact";
 import { hasCommits } from "./git-local-history";
 import type { GitConnectRefusal } from "../../types/results";
 import type { WhenBothHaveContent } from "../../types/config";
-import type { OwnerGitTarget } from "../owner-git-policy";
 
 export interface GitInitializeOptions {
   logger: Logger;
   dataDir: string;
   remoteUrl: string;
-  ownerTarget?: OwnerGitTarget | undefined;
+  /** The checkout belongs to a repository connected in Studio. */
+  attached?: boolean | undefined;
   /** Supplied to each Git child; never written to the checkout. */
   credentialEnv: Record<string, string>;
   branch: string;
@@ -54,7 +54,7 @@ export async function initializeGitRepository(
   logger.debug("Initializing git repository", { gitUrl: remoteUrl });
 
   const prepared = await prepareGitRepository({
-    ownerTarget: options.ownerTarget,
+    attached: options.attached,
     logger,
     dataDir,
     remoteUrl,
@@ -74,18 +74,7 @@ export async function initializeGitRepository(
   await configureIdentity(git, authorName, authorEmail);
   await git.addConfig("pull.rebase", "false");
 
-  if (options.ownerTarget) {
-    // Every later broker generation must be able to reconcile a HEAD,
-    // including a restart before the first push or with no local content.
-    if (!(await git.raw(["for-each-ref", "--count=1", "refs/heads"])).trim()) {
-      await git.raw([
-        "commit",
-        "--allow-empty",
-        "-m",
-        "Start private content history",
-      ]);
-    }
-  } else if (!remoteUrl && (await hasCommits(git))) {
+  if (!remoteUrl && (await hasCommits(git))) {
     // On its branch already. What changed since its last commit, or what an
     // interrupted merge left, becomes the next one.
     await commitGitChanges(git, logger);

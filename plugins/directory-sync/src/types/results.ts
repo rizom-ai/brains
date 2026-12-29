@@ -44,6 +44,29 @@ export const directorySyncStatusSchema: z.ZodObject<{
 export type DirectorySyncStatus = z.output<typeof directorySyncStatusSchema>;
 
 /**
+ * Why nothing is synced with the repository connected in Studio, in words for
+ * the brain's owner: not reached for the first time yet, paused by somebody,
+ * a connection that can't be used, or a last sync that failed.
+ */
+export const notSyncingSchema: z.ZodObject<
+  {
+    state: z.ZodEnum<{
+      pending: "pending";
+      paused: "paused";
+      attention: "attention";
+      failed: "failed";
+    }>;
+    reason: z.ZodString;
+  },
+  z.core.$strict
+> = z.strictObject({
+  state: z.enum(["pending", "paused", "attention", "failed"]),
+  reason: z.string().min(1).max(400),
+});
+
+export type NotSyncing = z.output<typeof notSyncingSchema>;
+
+/**
  * Git sync status.
  */
 export const gitSyncStatusSchema: z.ZodObject<
@@ -56,6 +79,7 @@ export const gitSyncStatusSchema: z.ZodObject<
     lastCommit: z.ZodOptional<z.ZodString>;
     remote: z.ZodOptional<z.ZodString>;
     connected: z.ZodBoolean;
+    notSyncing: z.ZodOptional<typeof notSyncingSchema>;
     files: z.ZodArray<
       z.ZodObject<{ path: z.ZodString; status: z.ZodString }, z.core.$strict>
     >;
@@ -74,6 +98,8 @@ export const gitSyncStatusSchema: z.ZodObject<
    * connection could not, and no sync has since.
    */
   connected: z.boolean(),
+  /** Only for a repository connected in Studio; absent while it syncs. */
+  notSyncing: notSyncingSchema.optional(),
   files: z.array(z.strictObject({ path: z.string(), status: z.string() })),
 });
 
