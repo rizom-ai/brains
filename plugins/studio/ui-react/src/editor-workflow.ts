@@ -310,13 +310,10 @@ const reviewDraft: SaveState = {
     "Your draft is based on an older version. Compare changes before saving. Autosave is paused.",
 };
 
-/** The same fields in the object already held: autosave tries each draft
+/** The same texts in the object already held: autosave tries each draft
  * once, and tells one from another by its object. */
-function asHeld(
-  held: EditorTexts["draft"],
-  draft: EditorTexts["draft"],
-): EditorTexts["draft"] {
-  return JSON.stringify(held) === JSON.stringify(draft) ? held : draft;
+function asHeld<T extends object>(held: T, texts: T): T {
+  return JSON.stringify(held) === JSON.stringify(texts) ? held : texts;
 }
 
 /** The open entry read again. What was typed since `base` is kept over it; a
@@ -351,10 +348,9 @@ function withEdits(
     ...opened,
     draft: asHeld(state.draft, merge(base.draft, state.draft, opened.draft)),
     ...(state.versions && {
-      versions: merge(
-        base.versions ?? {},
+      versions: asHeld(
         state.versions,
-        opened.versions ?? {},
+        merge(base.versions ?? {}, state.versions, opened.versions ?? {}),
       ),
     }),
     ...(state.compoundFields && { compoundFields: state.compoundFields }),

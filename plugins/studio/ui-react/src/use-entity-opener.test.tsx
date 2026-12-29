@@ -315,15 +315,17 @@ function createHarness(transport: Transport, initialPath: string): Harness {
     setMobilePane: () => undefined,
     setFieldAssistState: () => undefined,
   });
+  let input = baseInput();
+  // One component for every render, as the page keeps its own.
+  function Probe(): ReactElement | null {
+    latest = useEntityOpener(input);
+    return null;
+  }
   return {
     history,
     dispatches,
     render: async (overrides = {}): Promise<void> => {
-      const input = { ...baseInput(), ...overrides };
-      function Probe(): ReactElement | null {
-        latest = useEntityOpener(input);
-        return null;
-      }
+      input = { ...baseInput(), ...overrides };
       await act(async () => {
         root.render(
           createElement(QueryClientProvider, { client }, createElement(Probe)),
@@ -535,6 +537,26 @@ describe("useEntityOpener", () => {
     await act(async () => harness.opener().retryOpen());
     await settle();
     expect(harness.dispatches.at(-1)).toMatchObject({ type: "readBackFailed" });
+  });
+
+  it("says that an entry it left cannot be opened again", async () => {
+    const harness = createHarness(createTransport(), "/studio/entities/note");
+    const entry = {
+      routeTarget: { kind: "entity", entityType: "note", id: "unreachable" },
+    } as const;
+    harness.history.push("/studio/entities/note");
+    await harness.render();
+    // As a creation ends: its entry's route opens, and cannot be read back.
+    harness.opener().pendingOpenState.current = {
+      pathname: "/studio/entities/note/unreachable",
+      save: { kind: "saved" },
+    };
+    await harness.render(entry);
+    expect(harness.dispatches.at(-1)).toMatchObject({ type: "readBackFailed" });
+
+    await harness.render();
+    await harness.render(entry);
+    expect(harness.opener().loadError).toContain("Unavailable");
   });
 
   it("re-runs the open on retry and ignores results after supersession", async () => {
