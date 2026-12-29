@@ -133,22 +133,21 @@ describe("the Foundation's pages on rizom.ai", () => {
     }
   });
 
-  test("the home runs through nine chapters, the opening first", () => {
+  test("the home says what a Brain is before the mission, and asks for support last", () => {
     expect(
       (route("foundation").sections ?? []).map((section) => section.id),
     ).toEqual([
-      "opening",
-      "hero",
+      "intro",
       "brain",
-      "writing",
       "mission",
       "events",
+      "writing",
       "why",
       "support",
       "board",
     ]);
     const html = renderRoute("foundation");
-    expect(html.match(/<section [^>]*class="chapter"/g)).toHaveLength(9);
+    expect(html.match(/<section [^>]*class="chapter"/g)).toHaveLength(8);
     for (const id of ["brain", "writing", "events", "support", "board"]) {
       expect(html).toContain(`<section id="${id}" class="chapter"`);
     }
@@ -221,17 +220,23 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(html.match(/· independent<\/span>/g)).toHaveLength(4);
   });
 
-  test("the opening sets the name's two halves in the mark's two brackets", () => {
+  test("the opening says what the Foundation makes, with a way to try it and one to support it", () => {
     const html = renderRoute("foundation");
     expect(html).toContain(
       '<section id="foundation-opening" class="chapter" data-title="Rizom">',
     );
     expect(html).toContain(
-      "<h1><span>Independent by nature. </span><em>Connected by choice.</em></h1>",
+      "<h1><span>Your knowledge, </span><em>in\u00a0an\u00a0AI you\u00a0control.</em></h1>",
     );
-    expect(html).toContain('<a href="#foundation-hero">Read the case ↓</a>');
-    expect(html.indexOf('id="foundation-opening"')).toBeLessThan(
-      html.indexOf('id="foundation-hero"'),
+    expect(html).toContain(
+      '<p class="doors-in"><a href="/ask">See one in action →</a><a href="/support">Support us →</a></p>',
+    );
+    expect(html).not.toContain('id="foundation-hero"');
+  });
+
+  test("the mission leads to Common Sense and to the hubs page", () => {
+    expect(renderRoute("foundation")).toContain(
+      '<p class="doors-in"><a href="/common-sense">Read Common Sense →</a><a href="/hubs">For hubs and networks →</a></p></section><section id="events"',
     );
   });
 
@@ -448,13 +453,13 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
     }
   });
 
-  test("only the homepage is told beside the drawing, of eight stages", () => {
+  test("only the homepage is told beside the drawing, of seven stages", () => {
     expect(page("/")).toContain(
-      'class="figure commons-org" data-stage="0" data-stages="8"',
+      'class="figure commons-org" data-stage="0" data-stages="7"',
     );
     expect(page("/common-sense")).not.toContain("<figure");
     expect(page("/support")).not.toContain("<figure");
-    expect(foundationOrganism.stageCount).toBe(8);
+    expect(foundationOrganism.stageCount).toBe(7);
   });
 
   test("rizom.ai serves both drawings' styles, the Foundation's stylesheet and the lexicons", () => {
@@ -471,7 +476,7 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
 describe("the Foundation's drawing", () => {
   test("the ring under Why a foundation has the same fourteen peers as the mission and no more traffic", () => {
     const css = foundationOrganism.css();
-    for (const stage of [4, 6]) {
+    for (const stage of [2, 5]) {
       const rules = css
         .split("\n")
         .filter((line) =>
@@ -482,7 +487,7 @@ describe("the Foundation's drawing", () => {
           (line) => line.includes("-l-ar") && line.includes("opacity: 1;"),
         ),
       ).toHaveLength(14);
-      if (stage === 6) {
+      if (stage === 5) {
         expect(
           rules.some(
             (line) => line.includes("-f-") && line.includes("opacity: 1;"),
@@ -505,7 +510,7 @@ describe("the Foundation's drawing", () => {
         (line) => line.includes("-l-") && line.includes("stroke-dashoffset: 0"),
       );
     expect(drawn(0)).toHaveLength(0);
-    expect(drawn(1)).toHaveLength(17);
+    expect(drawn(1)).toHaveLength(4);
     const places = (stage: number): string[] =>
       rules(stage).filter((line) => /#commons-org-art-L\d+ /.test(line));
     expect(places(0)).toHaveLength(14);

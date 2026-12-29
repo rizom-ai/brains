@@ -5,30 +5,20 @@ import type { JsonObject } from "@rizom/site";
  * as site-content/home/<chapter>.md once edited there; until then these stand.
  */
 export const homeCopy: Record<string, JsonObject> = {
-  opening: {
-    headline: "Independent by nature. *Connected by choice.*",
-    lede: "Many places that each own what they build, connected to each other without a center in between.",
-    door: { label: "Read the case ↓", href: "#foundation-hero" },
-  },
-  hero: {
-    eyebrow: "The case",
-    headline: "The case for *collective intelligence.*",
-    lede: "A world in which intelligence is collective. People and organizations hold what they know, and why, so nothing depends on one indispensable person or one platform.",
-    body: [
-      "Memory without a home settles wherever it is cheapest to keep: with a few indispensable people, or in a model owned by one company. The Foundation builds the commons that gives it a home instead, and tests every assumption behind it in public.",
-    ],
+  intro: {
+    // The no-break spaces keep "in an AI" and "you control" whole in the bracket.
+    headline: "Your knowledge, *in\u00a0an\u00a0AI you\u00a0control.*",
+    lede: "The Rizom Foundation makes free, open-source “Brains”: put in what you or your team know, ask it anything, and keep the files. Connect to other people’s Brains when you want to, without handing over your notes.",
     doors: [
-      { label: "Read Common Sense →", href: "/common-sense" },
-      { label: "For hubs and networks →", href: "/hubs" },
-      { label: "Become a founding supporter", href: "#support" },
+      { label: "See one in action →", href: "/ask" },
+      { label: "Support us →", href: "/support" },
     ],
   },
   brain: {
     cap: "What a Brain is",
     headline: "A Brain is a memory *you can ask.*",
     body: [
-      "It is open-source software that keeps what a person, a team or a network knows in plain files they own. You add notes as you work, and ask it who to call or why something was decided. It answers from those notes and shows which one it used.",
-      "A Brain can also ask other Brains for help, without handing over its own notes.",
+      "You add notes as you work, and ask who to call or why something was decided. It answers from those notes and shows which one it used.",
     ],
     example: {
       label: "We asked the Foundation’s own Brain",
@@ -50,6 +40,10 @@ export const homeCopy: Record<string, JsonObject> = {
       "The Rizom Foundation works to *decenter AI,* moving intelligence back to the people and organizations it comes from.",
     body: [
       "It gives them memory of their own and connections that no one in the middle owns, so that what they know depends neither on one company's model nor on a few indispensable people. The Foundation researches and builds that infrastructure, technical and social, and holds it as a commons that cannot be sold.",
+    ],
+    doors: [
+      { label: "Read Common Sense →", href: "/common-sense" },
+      { label: "For hubs and networks →", href: "/hubs" },
     ],
   },
   events: {
