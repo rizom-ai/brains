@@ -32,7 +32,11 @@ export interface DavWrites {
 export interface MountView {
   base(): Promise<MountBase | undefined>;
   held(hash: string): Promise<void>;
-  conflictKept(edit: string, conflictId?: string): Promise<void>;
+  awaitsContent(): Promise<void>;
+  conflictKept(
+    base: MountBase | undefined,
+    kept: { edit: string; conflictId?: string | undefined },
+  ): Promise<void>;
   forget(): Promise<void>;
 }
 

@@ -1,4 +1,5 @@
 import type { DriveClient } from "./drive-client";
+import { isRenaming } from "./file-state";
 import { extensionOf, type Placement } from "./paths";
 import type { StateStore, SyncState } from "./state";
 import type { Context, LocalFile, Remote } from "./sync-context";
@@ -37,19 +38,14 @@ export class VaultMoves {
    * is moved in the brain, as a rename the editor told of is, so the entry
    * is kept. Only a pair that matches one to one is moved, between places
    * of the same kind, while the brain still holds the version that went.
+   * Whether a move was undone in the vault, so it must be listed again.
    */
   async pairMoves(
     context: Context,
     remote: Remote,
     local: Map<string, LocalFile>,
     inScope: (path: string) => boolean,
-  ): Promise<{
-    /** Both halves of moves the brain could not make yet. */
-    waiting: ReadonlySet<string>;
-    /** Whether a move was undone in the vault, so it must be listed again. */
-    rescan: boolean;
-  }> {
-    const none = { waiting: new Set<string>(), rescan: false };
+  ): Promise<boolean> {
     const { state } = context;
     const byHash = (
       entries: readonly (readonly [string, string])[],
@@ -65,6 +61,7 @@ export class VaultMoves {
         .filter(
           ([path, known]) =>
             inScope(path) &&
+            !isRenaming(state, path) &&
             !local.has(path) &&
             !context.vanished.has(path) &&
             remote.files.get(path) === known.etag,
@@ -76,6 +73,7 @@ export class VaultMoves {
         .filter(
           ([path]) =>
             inScope(path) &&
+            !isRenaming(state, path) &&
             state.paths[path] === undefined &&
             !remote.files.has(path),
         )
@@ -95,31 +93,26 @@ export class VaultMoves {
       // The brain moves notes only; another file moved is a delete and a new one.
       .filter(({ from, to }) => isNotePath(from) && isNotePath(to))
       .sort((left, right) => left.from.localeCompare(right.from));
-    if (pairs.length === 0) return none;
+    if (pairs.length === 0) return false;
     for (const pair of pairs) {
       state.renames.push(pair);
       // Noted as deleted when it went: it moved instead.
       state.deletes = state.deletes.filter((path) => path !== pair.from);
     }
     await this.replayRenames(context);
-    const waiting = new Set<string>();
-    let rescan = false;
+    let undone = false;
     for (const pair of pairs) {
-      const pending = state.renames.some(
-        (rename) => rename.from === pair.from && rename.to === pair.to,
-      );
-      if (pending) {
-        waiting.add(pair.from);
-        waiting.add(pair.to);
-      } else if (state.paths[pair.to] && !state.paths[pair.from]) {
+      // The brain could not make it yet: it stays queued.
+      if (isRenaming(state, pair.to)) continue;
+      if (state.paths[pair.to] && !state.paths[pair.from]) {
         context.report.moved.push(pair);
         // A conflict waiting on the file is still about it under its new name.
         state.conflicts = movedConflicts(state.conflicts, pair.from, pair.to);
       } else {
-        rescan = true;
+        undone = true;
       }
     }
-    return { waiting, rescan };
+    return undone;
   }
 
   /** Make the vault's renames in the brain, in order; undo the ones it refuses. */

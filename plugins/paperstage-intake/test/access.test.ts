@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createMemoryRuntimeStateNamespace } from "@brains/plugins/test";
 import type { DrawPieceInput } from "@brains/paperstage-format";
+import { waitUntil } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import {
   ACCESS_PATH,
@@ -41,7 +42,11 @@ interface Setup {
   jobs: Map<string, string>;
   clock: { now: number };
   mail: { works: boolean };
-  list: { answers: "done" | "unavailable" | "failed" };
+  list: {
+    answers: "done" | "unavailable" | "failed";
+    /** Holds the next change made to the list until it settles. */
+    hold?: { action: ListChange["action"]; until: Promise<void> } | undefined;
+  };
 }
 
 function setup(budgetUsd = 5): Setup {
@@ -66,6 +71,11 @@ function setup(budgetUsd = 5): Setup {
     },
     insecurePage: (asked) => new Response(asked, { status: 403 }),
     changeList: async (change) => {
+      const { hold } = list;
+      if (hold?.action === change.action) {
+        list.hold = undefined;
+        await hold.until;
+      }
       if (list.answers === "done") changes.push(change);
       return list.answers;
     },
@@ -455,6 +465,50 @@ describe("drawing, once verified", () => {
   });
 });
 
+describe("a draw that failed with nobody watching", () => {
+  const left = async (s: Setup, cookie: string): Promise<unknown> =>
+    (
+      await s.access.status(
+        new Request(`${ORIGIN}${ACCESS_PATH}`, { headers: { cookie } }),
+      )
+    ).json();
+
+  it("is given back once by the brain itself", async () => {
+    const s = setup();
+    const cookie = await verified(s);
+    await s.drawing.start(drawAsk(cookie), { remoteAddress: PEER });
+    await s.drawing.start(drawAsk(cookie), { remoteAddress: PEER });
+    s.jobs.set("job-1", "failed");
+
+    await s.drawing.settleDraws();
+    await s.drawing.settleDraws();
+
+    expect(await left(s, cookie)).toEqual({
+      verified: true,
+      left: DRAWS_PER_DAY - 1,
+    });
+  });
+
+  it("gives nothing back on a later day than it was counted", async () => {
+    const s = setup();
+    const cookie = await verified(s);
+    const started = await s.drawing.start(drawAsk(cookie), {
+      remoteAddress: PEER,
+    });
+    const { id } = z.object({ id: z.string() }).parse(await started.json());
+    s.jobs.set("job-1", "failed");
+    s.clock.now += 86_400_000;
+    await s.drawing.start(drawAsk(cookie), { remoteAddress: PEER });
+
+    await s.drawing.progress(new Request(`${ORIGIN}/paperstage/draw/${id}`));
+
+    expect(await left(s, cookie)).toEqual({
+      verified: true,
+      left: DRAWS_PER_DAY - 1,
+    });
+  });
+});
+
 describe("the newsletter, for those who did not decline", () => {
   it("adds a verified address that did not tick No news, and keeps the consent", async () => {
     const s = setup();
@@ -512,6 +566,71 @@ describe("the newsletter, for those who did not decline", () => {
     ]);
     expect((await s.access.consentOf("reader@example.com"))?.list).toBe(
       "removed",
+    );
+  });
+});
+
+describe("the newsletter's list, changed while a change is on its way", () => {
+  it("takes off someone who declined while they were being added", async () => {
+    const s = setup();
+    s.list.answers = "unavailable";
+    await verified(s, "reader@example.com", true);
+    s.list.answers = "done";
+    const landed = Promise.withResolvers<void>();
+    s.list.hold = { action: "subscribe", until: landed.promise };
+    const maintenance = s.access.syncList();
+    await waitUntil(
+      () => s.list.hold === undefined,
+      "the change to be on its way",
+    );
+
+    await verified(s, "reader@example.com", false);
+    landed.resolve();
+    await maintenance;
+
+    expect(s.changes.at(-1)).toEqual({
+      action: "unsubscribe",
+      email: "reader@example.com",
+    });
+    expect(await s.access.consentOf("reader@example.com")).toMatchObject({
+      choice: "no-news",
+      list: "removed",
+    });
+  });
+
+  it("adds someone who came back while they were being taken off", async () => {
+    const s = setup();
+    await verified(s, "reader@example.com", true);
+    const landed = Promise.withResolvers<void>();
+    s.list.hold = { action: "unsubscribe", until: landed.promise };
+    const leaving = verified(s, "reader@example.com", false);
+    await waitUntil(
+      () => s.list.hold === undefined,
+      "the change to be on its way",
+    );
+
+    await verified(s, "reader@example.com", true);
+    landed.resolve();
+    await leaving;
+
+    expect(s.changes.at(-1)?.action).toBe("subscribe");
+    expect(await s.access.consentOf("reader@example.com")).toMatchObject({
+      choice: "news",
+      list: "added",
+    });
+  });
+
+  it("does not take off someone who declined before anything was sent", async () => {
+    const s = setup();
+    s.list.answers = "unavailable";
+    await verified(s, "reader@example.com", true);
+    s.list.answers = "done";
+    await verified(s, "reader@example.com", false);
+
+    expect(await s.access.syncList()).toBe(0);
+    expect(s.changes).toEqual([]);
+    expect((await s.access.consentOf("reader@example.com"))?.list).toBe(
+      "declined",
     );
   });
 });

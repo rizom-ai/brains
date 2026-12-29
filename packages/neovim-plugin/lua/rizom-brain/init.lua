@@ -3,6 +3,7 @@
 -- editor knows: the files saved, and the ones with unsaved changes. Files the
 -- brain changed are read again when their buffer holds no changes of its own.
 
+local run_state = require("rizom-brain.run_state")
 local version = require("rizom-brain.version")
 
 local M = {}
@@ -70,8 +71,8 @@ local function new_vault(spec)
     name = spec.name or vim.fs.basename(folder),
     names = {},
     job = nil,
-    -- Where the run is: off, starting, syncing, in-step, away, retrying, stopped, failed.
-    state = "off",
+    -- Where the run is; it changes by the steps of run_state only.
+    state = run_state.initial[1],
     pending = "",
     -- What the brain said of the first sync, shown with its question.
     plan = nil,
@@ -352,9 +353,9 @@ local not_settled = {
 
 local handlers = {
   state = function(vault, event)
-    vault.state = event.state
+    run_state.take(vault, event.state)
     -- A start that worked: the ones that failed before it count no more.
-    if event.state == "in-step" then
+    if vault.state == "in-step" then
       vault.failed_starts = 0
     end
     vim.cmd("redrawstatus!")
@@ -582,7 +583,7 @@ end
 --- After repeated failures, or one that needs an update (`final`),
 --- only an explicit start tries again.
 local function failed_start(vault, why, final)
-  vault.state = "failed"
+  run_state.take(vault, "fail")
   local gave_up = vault.failed_starts >= MAX_FAILED_STARTS
   vault.failed_starts = final and MAX_FAILED_STARTS or vault.failed_starts + 1
   local lines = { why }
@@ -675,7 +676,7 @@ local function run(vault, options)
   if options and options.connect then
     table.insert(cmd, "--connect")
   end
-  vault.state = "starting"
+  run_state.take(vault, "start")
   vault.pending = ""
   vault.plan = nil
   vault.conflicts = {}
@@ -709,7 +710,7 @@ local function run(vault, options)
         failed_start(vault, ended(result, errors(), done))
         return
       end
-      vault.state = "stopped"
+      run_state.take(vault, "stopped")
       if done.message then
         notify(done.message, vim.log.levels.INFO, vault)
       end
@@ -745,7 +746,7 @@ local function start(vault, options)
     run(vault, options)
     return
   end
-  vault.state = "starting"
+  run_state.take(vault, "start")
   vault.checking = true
   local this = {}
   vault.this = this
@@ -775,7 +776,7 @@ local function ask_to_stop(vault)
   if vault.checking then
     vault.checking = false
     vault.this = nil
-    vault.state = "stopped"
+    run_state.take(vault, "stopped")
   end
   local job = vault.job
   if job then
@@ -797,9 +798,7 @@ local function finish_stop(vault, job, deadline)
     drop_waiting(vault)
     vault.this = nil
     stop_timer(vault)
-    if vault.state ~= "failed" then
-      vault.state = "stopped"
-    end
+    run_state.take(vault, "stopped")
   end
 end
 
@@ -1496,7 +1495,7 @@ local shown = {
 --- A vault's run, as told: "Brain: in step", or with several folders, with its name.
 local function status_of(vault)
   local label = #vaults > 1 and ("Brain " .. vault.name) or "Brain"
-  local word = vault.state == "off" and "not started" or (shown[vault.state] or vault.state)
+  local word = vault.state == "off" and "not started" or shown[vault.state]
   local status = label .. ": " .. word
   local waiting = #vault.conflicts
   if waiting == 0 then

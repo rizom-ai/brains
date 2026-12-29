@@ -63,6 +63,34 @@ local fake = { vim.v.progpath, "--headless", "--noplugin", "-u", "NONE", "-l", h
 local brain = require("rizom-brain")
 brain.setup({ vaults = { { folder = folder } }, cmd = fake })
 
+test("goes only by declared steps, which reach every state of a run", function()
+  local run_state = require("rizom-brain.run_state")
+  local reached = {}
+  for _, state in ipairs(run_state.initial) do
+    reached[state] = true
+  end
+  for name, step in pairs(run_state.steps) do
+    reached[step.to] = true
+    for _, from in ipairs(step.from) do
+      assert(vim.tbl_contains(run_state.states, from), name .. " is taken from " .. from)
+    end
+  end
+  assert(vim.tbl_count(reached) == #run_state.states, vim.inspect(reached))
+  for _, state in ipairs(run_state.states) do
+    assert(reached[state], state .. " is not reached")
+  end
+
+  local vault = { state = "off" }
+  assert(not run_state.take(vault, "in-step") and vault.state == "off")
+  assert(run_state.take(vault, "start") and vault.state == "starting")
+  assert(run_state.take(vault, "in-step") and vault.state == "in-step")
+  assert(not run_state.take(vault, "dancing") and vault.state == "in-step")
+  assert(run_state.take(vault, "fail") and vault.state == "failed")
+  -- The run's own words, heard after it ended.
+  assert(not run_state.take(vault, "in-step") and vault.state == "failed")
+  assert(not run_state.take(vault, "stopped") and vault.state == "failed")
+end)
+
 test("is not started before a file in the folder is opened", function()
   assert(brain.state() == "off", "state was " .. brain.state())
   assert(brain.status() == "", "status was " .. brain.status())

@@ -765,6 +765,7 @@ discord:
     const offboardBackups = {
       kind: "Hetzner image",
       find: async (): Promise<undefined> => undefined,
+      ranSince: async (): Promise<boolean> => false,
       capture: async (): Promise<never> => {
         throw new Error("not used");
       },

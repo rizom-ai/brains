@@ -27,6 +27,7 @@ import {
 import { decodeRemarks, encodeRemarks } from "../entity/remarks";
 import { commentFieldsSchema, type CommentFields } from "../entity/schema";
 import { threadId, threadStamp } from "./thread-id";
+import { threadMachine, threadState } from "./thread-machine";
 import { threadVisibility } from "./thread-visibility";
 
 export interface ThreadStoreDeps {
@@ -311,19 +312,18 @@ export class ThreadStore {
     // The thread of an entry they cannot read is no thread to them.
     const entry = await this.entry(fields.targetType, fields.targetId, person);
     if (action.act === "accept" || action.act === "dismiss") {
-      if (!isProposal(fields)) {
-        throw new CommentRefusal("not_found", "There is no such proposal");
+      if (!threadMachine.can(threadState(fields), action.act)) {
+        throw noSuchProposal();
       }
       // Said among others, it is nothing to this person yet.
       if (!isFor(fields, person)) throw noSuchThread();
       if (action.act === "dismiss") {
-        await this.deps.writes.deleteEntity({
-          entityType: COMMENT_ENTITY_TYPE,
-          id: action.threadId,
-        });
+        await this.delete(action.threadId, "dismiss");
         return undefined;
       }
       return this.change(action.threadId, ({ entity, fields: now }) => {
+        // Accepted by someone else meanwhile: it is that thread.
+        if (!threadMachine.can(threadState(now), "accept")) return undefined;
         const {
           proposedFrom: _from,
           proposedPlace: _place,
@@ -375,22 +375,22 @@ export class ThreadStore {
         });
       case "resolve":
         return this.change(action.threadId, ({ entity, fields: now }) => {
+          if (!threadMachine.can(threadState(now), "resolve")) return undefined;
           const mark = this.mark(person);
           return {
             content: entity.content,
-            fields: now.resolved
-              ? now
-              : {
-                  ...now,
-                  resolved: true,
-                  resolvedBy: mark.by,
-                  resolvedName: mark.name,
-                  resolvedAt: mark.at,
-                },
+            fields: {
+              ...now,
+              resolved: true,
+              resolvedBy: mark.by,
+              resolvedName: mark.name,
+              resolvedAt: mark.at,
+            },
           };
         });
       case "reopen":
         return this.change(action.threadId, ({ entity, fields: now }) => {
+          if (!threadMachine.can(threadState(now), "reopen")) return undefined;
           const {
             resolvedBy: _by,
             resolvedName: _name,
@@ -417,10 +417,7 @@ export class ThreadStore {
             "Only whoever opened a thread, or an admin, can remove it",
           );
         }
-        await this.deps.writes.deleteEntity({
-          entityType: COMMENT_ENTITY_TYPE,
-          id: action.threadId,
-        });
+        await this.delete(action.threadId, "remove");
         return undefined;
     }
   }
@@ -712,15 +709,35 @@ export class ThreadStore {
       },
     });
     if (result.skipReason === "content-conflict") {
-      if (attempt >= MAX_TRIES) {
-        throw new CommentRefusal(
-          "conflict",
-          "The thread kept changing. Try again.",
-        );
-      }
+      if (attempt >= MAX_TRIES) throw keptChanging();
       return this.change(id, next, attempt + 1);
     }
     return threadOf(await this.thread(id));
+  }
+
+  /**
+   * Delete a thread, only as the version that was looked at: one that
+   * changed is looked at again, and stays when the step no longer applies.
+   */
+  private async delete(
+    id: string,
+    step: "dismiss" | "remove",
+    attempt = 1,
+  ): Promise<void> {
+    const held = await this.find(id);
+    // Someone else deleted it meanwhile.
+    if (!held) return;
+    if (!threadMachine.can(threadState(held.fields), step)) {
+      throw step === "dismiss" ? noSuchProposal() : noSuchThread();
+    }
+    const deleted = await this.deps.writes.deleteEntity({
+      entityType: COMMENT_ENTITY_TYPE,
+      id,
+      options: { expectedContentHash: held.entity.contentHash },
+    });
+    if (deleted) return;
+    if (attempt >= MAX_TRIES) throw keptChanging();
+    return this.delete(id, step, attempt + 1);
   }
 
   private mark(person: CommentPerson): CommentMark {
@@ -759,12 +776,18 @@ export class ThreadStore {
   }
 
   private async thread(id: string): Promise<Held> {
+    const held = await this.find(id);
+    if (!held) throw noSuchThread();
+    return held;
+  }
+
+  private async find(id: string): Promise<Held | undefined> {
     const entity = await this.deps.reads.getEntity({
       entityType: COMMENT_ENTITY_TYPE,
       id,
       visibilityScope: SYSTEM_SCOPE,
     });
-    if (!entity) throw noSuchThread();
+    if (!entity) return undefined;
     return { entity, fields: commentFieldsSchema.parse(entity.metadata) };
   }
 
@@ -803,13 +826,21 @@ function submissionConflict(): CommentRefusal {
   );
 }
 
+function keptChanging(): CommentRefusal {
+  return new CommentRefusal("conflict", "The thread kept changing. Try again.");
+}
+
+function noSuchProposal(): CommentRefusal {
+  return new CommentRefusal("not_found", "There is no such proposal");
+}
+
 function noSuchThread(): CommentRefusal {
   return new CommentRefusal("not_found", "There is no such thread");
 }
 
 /** The brain proposed it and nobody has accepted it. */
 function isProposal(fields: CommentFields): boolean {
-  return fields.proposedFrom !== undefined;
+  return threadState(fields) === "proposed";
 }
 
 /** A proposal said among some people is theirs alone until it is accepted. */
