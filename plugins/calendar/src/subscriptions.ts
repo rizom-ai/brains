@@ -2,16 +2,13 @@ import { defineAction, type ActionDefinition } from "@brains/sdk/services";
 import { SdkError } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
 import { createSafePublicFetch } from "@brains/utils/safe-public-fetch";
+import { SerialQueue } from "@brains/utils/serial-queue";
 import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import type { CalendarSource } from "./agenda";
 import { fromICalendar, type ReadCalendar } from "./ics-read";
-import {
-  fromStoredEntry,
-  keptEntries,
-  storedEntrySchema,
-  toStoredEntry,
-} from "./model";
+import { fromStoredEntry } from "./model";
+import { nextSnapshot, type ReadOutcome, type Snapshot } from "./snapshot";
 import type { Kept } from "./store";
 
 /** Reads the text an address serves; throws when it cannot. */
@@ -31,19 +28,6 @@ export const subscriptionSchema: SubscriptionSchema = z.object({
   addedAt: z.string(),
 });
 export type Subscription = z.output<SubscriptionSchema>;
-
-type SnapshotSchema = z.ZodObject<{
-  checkedAt: z.ZodString;
-  error: z.ZodOptional<z.ZodString>;
-  entries: z.ZodArray<typeof storedEntrySchema>;
-}>;
-/** What a followed calendar held when it was last read. */
-export const snapshotSchema: SnapshotSchema = z.object({
-  checkedAt: z.string(),
-  error: z.string().optional(),
-  entries: z.array(storedEntrySchema),
-});
-export type Snapshot = z.output<SnapshotSchema>;
 
 type SubscribeInput = z.ZodObject<{
   url: z.ZodString;
@@ -180,10 +164,20 @@ export function subscriptionsOf(deps: SubscriptionDeps): Subscriptions {
     });
     return fromICalendar(text);
   };
-  const snapshotOf = (calendar: ReadCalendar): Snapshot => ({
-    checkedAt: deps.now().toISOString(),
-    entries: keptEntries(calendar.entries, deps.now()).map(toStoredEntry),
-  });
+  // An address is read outside it; what is followed and its snapshot change in it.
+  const changes = new SerialQueue();
+  /** Keep how a read ended, unless the calendar was left or replaced meanwhile. */
+  const keepRead = (
+    subscription: Subscription,
+    outcome: ReadOutcome,
+  ): Promise<void> =>
+    changes.run(async () => {
+      const { id, address, addedAt } = subscription;
+      const followed = await deps.subscriptions.get(id);
+      if (followed?.address !== address || followed.addedAt !== addedAt) return;
+      const last = await deps.snapshots.get(id);
+      await deps.snapshots.set(id, nextSnapshot(last, outcome, deps.now()));
+    });
 
   return {
     subscribe: async (input): ReturnType<Subscriptions["subscribe"]> => {
@@ -196,38 +190,45 @@ export function subscriptionsOf(deps: SubscriptionDeps): Subscriptions {
       );
       const name = input.name ?? calendar.name ?? new URL(address).host;
       const id = slugify(name) || "calendar";
-      if (RESERVED_IDS.has(id) || existing.some((kept) => kept.id === id)) {
-        refuse(`A calendar named ${name} is already there: pass another name.`);
-      }
-      const snapshot = snapshotOf(calendar);
-      await deps.snapshots.set(id, snapshot);
-      await deps.subscriptions.set(id, {
-        id,
-        name,
-        address: keep(address),
-        addedAt: deps.now().toISOString(),
+      return changes.run(async () => {
+        if (RESERVED_IDS.has(id) || (await deps.subscriptions.get(id))) {
+          refuse(
+            `A calendar named ${name} is already there: pass another name.`,
+          );
+        }
+        const snapshot = nextSnapshot(
+          null,
+          { step: "fetch", entries: calendar.entries },
+          deps.now(),
+        );
+        await deps.snapshots.set(id, snapshot);
+        await deps.subscriptions.set(id, {
+          id,
+          name,
+          address: keep(address),
+          addedAt: deps.now().toISOString(),
+        });
+        return { id, name, events: snapshot.entries.length };
       });
-      return { id, name, events: snapshot.entries.length };
     },
-    unsubscribe: async (id): ReturnType<Subscriptions["unsubscribe"]> => {
-      const unsubscribed = await deps.subscriptions.delete(id);
-      if (!unsubscribed) refuse(`No followed calendar has the id ${id}.`);
-      await deps.snapshots.delete(id);
-      return { unsubscribed };
-    },
+    unsubscribe: (id) =>
+      changes.run(async (): ReturnType<Subscriptions["unsubscribe"]> => {
+        const unsubscribed = await deps.subscriptions.delete(id);
+        if (!unsubscribed) refuse(`No followed calendar has the id ${id}.`);
+        await deps.snapshots.delete(id);
+        return { unsubscribed };
+      }),
     refresh: async (): ReturnType<Subscriptions["refresh"]> => {
       const results = await Promise.all(
         (await all()).map(async (subscription) => {
           try {
-            const calendar = await read(open(subscription.address));
-            await deps.snapshots.set(subscription.id, snapshotOf(calendar));
+            const { entries } = await read(open(subscription.address));
+            await keepRead(subscription, { step: "fetch", entries });
             return true;
           } catch (error) {
-            const last = await deps.snapshots.get(subscription.id);
-            await deps.snapshots.set(subscription.id, {
-              checkedAt: deps.now().toISOString(),
+            await keepRead(subscription, {
+              step: "fail",
               error: getErrorMessage(error),
-              entries: last?.entries ?? [],
             });
             return false;
           }
