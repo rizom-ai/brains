@@ -2,12 +2,24 @@ import {
   defineStateMachine,
   type StateMachine,
 } from "@brains/utils/state-machine";
-import type { ProjectionWaveStatus } from "./projection-wave-contracts";
 import type {
   ProjectionBatch,
   ProjectionBatchChild,
 } from "./schema/projection-batches";
 import type { ProjectionWaveRule } from "./schema/projection-state";
+
+/**
+ * A projection wave's place in its lifecycle.
+ *
+ * A wave starts `running` and reaches exactly one terminal state:
+ *
+ * - `completed` — every rule in it finished.
+ * - `failed` — something went wrong; its inputs were requeued for a later wave.
+ * - `superseded` — the admission epoch or the projection graph moved under
+ *   it, so its work is stale; its inputs were requeued too.
+ */
+export type ProjectionWaveStatus =
+  "running" | "completed" | "failed" | "superseded";
 
 export type ProjectionWaveStep = "complete" | "fail" | "supersede";
 

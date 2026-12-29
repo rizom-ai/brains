@@ -1,5 +1,8 @@
 import { z } from "@brains/utils/zod";
-import { projectionWaveMachine } from "./projection-machines";
+import {
+  projectionWaveMachine,
+  type ProjectionWaveStatus,
+} from "./projection-machines";
 import type {
   ProjectionDirtyInput,
   ProjectionIncident,
@@ -73,19 +76,6 @@ export function coalesceLatestInputs(
     (left, right) => left.generation - right.generation,
   );
 }
-
-/**
- * A projection wave's place in its lifecycle.
- *
- * A wave starts `running` and reaches exactly one terminal state:
- *
- * - `completed` — every rule in it finished.
- * - `failed` — something went wrong; its inputs were requeued for a later wave.
- * - `superseded` — the admission epoch or the projection graph moved under
- *   it, so its work is stale; its inputs were requeued too.
- */
-export type ProjectionWaveStatus =
-  "running" | "completed" | "failed" | "superseded";
 
 /**
  * Every identifier in the wave tables obeys the same rule — non-blank once
