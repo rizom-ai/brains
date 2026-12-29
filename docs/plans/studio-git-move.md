@@ -2,7 +2,7 @@
 
 ## Status
 
-**Approved, in progress.** The owner of a brain that already has a repository can move it to an empty private GitHub repository of their own, in Studio. This holds for a repository named in `brain.yaml` and for one [connected in Studio](../directory-sync-git.md#connect-a-private-github-repository-in-studio).
+**Built and released in 0.2.0-alpha.1296; a trial on a hosted brain is left.** The owner of a brain that already has a repository can move it to an empty private GitHub repository of their own, in Studio. This holds for a repository named in `brain.yaml` and for one [connected in Studio](../directory-sync-git.md#connect-a-private-github-repository-in-studio).
 
 - **A brain moves only when its owner asks for it.** Nothing here moves, removes or replaces a repository by itself.
 - **The former repository is never deleted, rewritten or forced.** Until the switch it is synced as before; after it, the brain does not contact it.
@@ -18,7 +18,7 @@ The rules for connecting one, applied on the server and again before every trans
 | No `ownerGit`, and the brain has a person    | That person, to any private repository they can write to  |
 | No `ownerGit`, and a team or an organization | Nobody. Studio says that the operator can approve a list. |
 
-`ownerGit: false` also closes the connection for a brain without a repository. The `docs` brain gets it: the release writes to its repository.
+`ownerGit: false` also closes the connection for a brain without a repository. The `docs` brain gets it once it runs a version that knows the setting, since the release writes to its repository.
 
 ## 2. The move
 
@@ -55,16 +55,16 @@ Only the brain's own branch moves. Issues, other branches and settings on GitHub
 
 ## 4. What the fleet needs first
 
-| Part                        | After a move                                                                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Backup before a deploy      | Asks `origin` with the fleet's token, which can't read the owner's repository, so the deploy stops. **Fix first.** |
-| Content sync of a deploy    | Only adds a missing profile to the former repository. No change.                                                   |
-| Retiring a brain            | Archives the former repository. The owner's own is theirs and is not touched.                                      |
-| An older version of a brain | Goes on with the repository in `brain.yaml`, and sends it what changed since. Nothing is lost.                     |
+| Part                        | After a move                                                                                                                             |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Backup before a deploy      | Asks `origin` with the fleet's token, which can't read the owner's repository, so the deploy stops. Fixed: the backup no longer asks it. |
+| Content sync of a deploy    | Only adds a missing profile to the former repository. No change.                                                                         |
+| Retiring a brain            | Archives the former repository. The owner's own is theirs and is not touched.                                                            |
+| An older version of a brain | Goes on with the repository in `brain.yaml`, and sends it what changed since. Nothing is lost.                                           |
 
 ## Delivery
 
-1. The backup before a deploy records the checkout of a brain connected in Studio without asking its remote. Released and in use in the fleet before a brain with slice 2 is.
-2. `ownerGit: false`, and set it for `docs`.
-3. The move, and disconnecting after it. Tests first, with real disposable Git repositories and a fake GitHub API, stopping the brain after every Git call of a move.
-4. A trial on a local brain: from one throwaway repository to another.
+1. Built, and in use in the fleet: the backup before a deploy records the checkout of a brain connected in Studio without asking its remote.
+2. Built: `ownerGit: false`. Left: the fleet's generated `brain.yaml` can carry it, and `docs` has it.
+3. Built: the move, and disconnecting after it, tested on real Git repositories with the brain stopped after every Git call.
+4. Left: a trial on a hosted test brain, to a throwaway GitHub repository and back.
