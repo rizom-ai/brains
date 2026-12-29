@@ -1,5 +1,15 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1282
+
+### Patch Changes
+
+- [#2102](https://github.com/rizom-ai/brains/pull/2102) [`d3f2822`](https://github.com/rizom-ai/brains/commit/d3f2822882a16960deb769309fd81e555c1fe812) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Private project reviews can prepare a message to a colleague you name, sent only when you choose Send, open an application in Canvas, and offer time-limited source checks with replies and evidence changes in For you.
+- Updated dependencies [[`d3f2822`](https://github.com/rizom-ai/brains/commit/d3f2822882a16960deb769309fd81e555c1fe812)]:
+  - @brains/contracts@0.2.0-alpha.1282
+  - @brains/sdk@0.2.0-alpha.1282
+  - @brains/utils@0.2.0-alpha.1282
+
 ## 0.2.0-alpha.1281
 
 ### Patch Changes

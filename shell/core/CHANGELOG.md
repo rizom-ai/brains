@@ -1,5 +1,23 @@
 # @brains/core
 
+## 0.2.0-alpha.1282
+
+### Patch Changes
+
+- Updated dependencies [[`d3f2822`](https://github.com/rizom-ai/brains/commit/d3f2822882a16960deb769309fd81e555c1fe812)]:
+  - @brains/contracts@0.2.0-alpha.1282
+  - @brains/atproto-contracts@0.2.0-alpha.1282
+  - @brains/operation-context@0.2.0-alpha.1282
+  - @brains/site-composition@0.2.0-alpha.1282
+  - @brains/http-host@0.2.0-alpha.1282
+  - @brains/plugins@0.2.0-alpha.1282
+  - @brains/templates@0.2.0-alpha.1282
+  - @brains/image@0.2.0-alpha.1282
+  - @brains/recurring-checks@0.2.0-alpha.1282
+  - @brains/utils@0.2.0-alpha.1282
+  - @brains/runtime-state@0.2.0-alpha.1282
+  - @brains/scheduler@0.2.0-alpha.1282
+
 ## 0.2.0-alpha.1281
 
 ### Patch Changes

@@ -1,7 +1,7 @@
 {
   "name": "@brains/dashboard",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1281",
+  "version": "0.2.0-alpha.1282",
   "description": "Public brain card with declarative contributions and semantic maps",
   "dependencies": {
     "@brains/brand-rizom": "workspace:*",
