@@ -145,7 +145,7 @@ export class BrainSignInAccounts {
             .getPasskeySetupCoordinator()
             .completeTargetedRegistration(
               { ...setup, targetUserId: userId },
-              linkedBrainIdentity(account),
+              { identity: linkedBrainIdentity(account) },
             );
           // They are in; what is written about it cannot undo that.
           await this.recordLinked(userId, account.issuer).catch(

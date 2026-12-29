@@ -94,10 +94,16 @@ export function createSystemTool<TSchema extends z.ZodObject<z.ZodRawShape>>(
     visibility?: Tool["visibility"];
     sideEffects?: Tool["sideEffects"];
     keepsToPlace?: true;
+    agentTool?: Tool["agentTool"];
     outputSchema: NonNullable<Tool["outputSchema"]>;
   },
 ): Tool {
-  const { visibility = "admin", sideEffects, keepsToPlace } = options;
+  const {
+    visibility = "admin",
+    sideEffects,
+    keepsToPlace,
+    agentTool,
+  } = options;
   return {
     name: `${PLUGIN_ID}_${name}`,
     description,
@@ -123,6 +129,7 @@ export function createSystemTool<TSchema extends z.ZodObject<z.ZodRawShape>>(
     visibility,
     ...(sideEffects ? { sideEffects } : {}),
     ...(keepsToPlace && { keepsToPlace }),
+    ...(agentTool !== undefined && { agentTool }),
   };
 }
 

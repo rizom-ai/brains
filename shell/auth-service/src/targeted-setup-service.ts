@@ -1,14 +1,17 @@
 import type { AttachAuthIdentityInput } from "@brains/contracts";
 import { createPrefixedId } from "@brains/utils/id";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   verifiedEvidence,
   type AuthIdentityRecord,
   type AuthIdentityStore,
 } from "./identity-store";
+import { registerPasskeyIn, type AddPasskeyInput } from "./credential-store";
+import { invitationMachine } from "./invitation-machine";
 import { authInvitations } from "./invitation-schema";
 import type { AuthRuntimeDB } from "./runtime-db";
 import { requireAuthUser } from "./user-store";
+import { userStatusMachine } from "./user-status-machine";
 import {
   authIdentities,
   authIdentityEvidence,
@@ -19,14 +22,25 @@ import {
   type AuthUser,
 } from "./runtime-schema";
 import { setupDeliveryRecipientHash } from "./setup-state-store";
+import {
+  consumeSetupTokens,
+  isActiveSetupToken,
+  PASSKEY_SETUP_PURPOSE,
+} from "./setup-token";
 
 export interface CompleteTargetedSetupInput {
   userId: string;
   setupTokenId: string;
 }
 
-/** A way to sign in that comes with the setup, and only with it. */
 export type SetupIdentity = Omit<AttachAuthIdentityInput, "userId">;
+
+/**
+ * The way to sign in that comes with the setup, and only with it: when the
+ * setup cannot be completed, none of it is stored.
+ */
+export type SetupSignIn =
+  { identity: SetupIdentity } | { passkey: AddPasskeyInput };
 
 export interface CompletedTargetedSetup {
   user: AuthUser;
@@ -48,7 +62,7 @@ export class TargetedSetupService {
 
   async complete(
     input: CompleteTargetedSetupInput,
-    signsInWith?: SetupIdentity,
+    signsInWith?: SetupSignIn,
   ): Promise<CompletedTargetedSetup> {
     const nowSeconds = Math.floor(Date.now() / 1000);
     const now = Date.now();
@@ -81,36 +95,46 @@ export class TargetedSetupService {
         }
       }
 
-      if (signsInWith) {
+      if (signsInWith && "identity" in signsInWith) {
         await this.identityStore.attachIdentityIn(tx, {
-          ...signsInWith,
+          ...signsInWith.identity,
           userId: context.user.id,
         });
+      } else if (signsInWith) {
+        if (signsInWith.passkey.userId !== context.user.id) {
+          throw new Error("The passkey belongs to another person");
+        }
+        await registerPasskeyIn(tx, this.identityStore, signsInWith.passkey);
       }
 
-      if (context.user.status === "invited") {
-        await tx
-          .update(authUsers)
-          .set({ status: "active", updatedAt: now })
-          .where(eq(authUsers.id, context.user.id));
-      }
-      const consumed = await tx
-        .update(setupTokens)
-        .set({ consumedAt: nowSeconds })
+      const { accept } = userStatusMachine.steps;
+      await tx
+        .update(authUsers)
+        .set({ status: accept.to, updatedAt: now })
         .where(
           and(
-            eq(setupTokens.tokenHash, input.setupTokenId),
-            isNull(setupTokens.consumedAt),
+            eq(authUsers.id, context.user.id),
+            inArray(authUsers.status, accept.from),
           ),
-        )
-        .returning({ tokenHash: setupTokens.tokenHash });
+        );
+      const consumed = await consumeSetupTokens(
+        tx,
+        eq(setupTokens.tokenHash, input.setupTokenId),
+        nowSeconds,
+      );
       if (consumed.length !== 1) {
         throw new Error("Invalid or consumed setup token");
       }
+      const { claim: claimStep } = invitationMachine.steps;
       await tx
         .update(authInvitations)
-        .set({ state: "claimed", claimedAt: now, updatedAt: now })
-        .where(eq(authInvitations.currentSetupTokenHash, input.setupTokenId));
+        .set({ state: claimStep.to, claimedAt: now, updatedAt: now })
+        .where(
+          and(
+            eq(authInvitations.currentSetupTokenHash, input.setupTokenId),
+            inArray(authInvitations.state, claimStep.from),
+          ),
+        );
       return claim?.id;
     });
 
@@ -156,10 +180,9 @@ async function requireTargetedSetupContext(
     .where(
       and(
         eq(setupTokens.tokenHash, input.setupTokenId),
-        eq(setupTokens.purpose, "passkey_setup"),
+        eq(setupTokens.purpose, PASSKEY_SETUP_PURPOSE),
         eq(setupTokens.targetUserId, input.userId),
-        isNull(setupTokens.consumedAt),
-        gt(setupTokens.expiresAt, nowSeconds),
+        isActiveSetupToken(nowSeconds),
       ),
     )
     .limit(1);

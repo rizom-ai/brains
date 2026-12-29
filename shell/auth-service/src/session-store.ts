@@ -3,14 +3,18 @@ import { getCookie, hostCookieName } from "./host-cookies";
 import { isSecureRequest } from "./secure-request";
 import { hashToken } from "./token-hash";
 import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import {
   and,
   eq,
   exists,
   gt,
   isNotNull,
   isNull,
+  lte,
   ne,
-  or,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -22,6 +26,12 @@ import type {
   AuthRuntimeWriter,
 } from "./runtime-db";
 import { authSessions, authUsers } from "./runtime-schema";
+import {
+  allOf,
+  inStates,
+  timedStates,
+  type StoredStates,
+} from "./stored-state";
 import { describeUserAgent } from "./user-agent";
 
 const SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -30,11 +40,92 @@ const SESSION_TTL_SECONDS = 12 * 60 * 60;
 const NOTIFICATION_COOKIE = "__Host-brains_notifications";
 const NOTIFICATION_TTL_SECONDS = 365 * 24 * 60 * 60;
 
-function liveDevice(): SQL | undefined {
-  return and(
-    isNotNull(authSessions.notificationDevice),
-    gt(authSessions.notificationUntil, nowSeconds()),
-  );
+export type AuthSessionState = "active" | "expired" | "revoked";
+
+/** One browser's sign-in. Revoking it, unlike its expiry, ends reminders too. */
+export const sessionMachine: StateMachine<
+  AuthSessionState,
+  "expire" | "revoke"
+> = defineStateMachine({
+  name: "session",
+  initial: ["active"],
+  states: ["active", "expired", "revoked"],
+  steps: {
+    expire: { from: ["active"], to: "expired" },
+    revoke: { from: ["active", "expired"], to: "revoked" },
+  },
+});
+
+const { ended: revoked, ...openSessions } = timedStates({
+  endedAt: authSessions.revokedAt,
+  expiresAt: authSessions.expiresAt,
+});
+const storedSessions: StoredStates<AuthSessionState> = {
+  ...openSessions,
+  revoked,
+};
+
+export type NotificationDeviceState = "none" | "live" | "lapsed";
+
+/** Whether the browser of a session gets reminders. */
+export const notificationDeviceMachine: StateMachine<
+  NotificationDeviceState,
+  "enable" | "lapse" | "disconnect"
+> = defineStateMachine({
+  name: "notification device",
+  initial: ["none", "live"],
+  states: ["none", "live", "lapsed"],
+  steps: {
+    enable: { from: ["none", "live", "lapsed"], to: "live" },
+    lapse: { from: ["live"], to: "lapsed" },
+    /** Turned off, signed out, or moved to this browser's next session. */
+    disconnect: { from: ["live", "lapsed"], to: "none" },
+  },
+});
+
+const storedDevices: StoredStates<NotificationDeviceState> = {
+  none: () => isNull(authSessions.notificationDevice),
+  live: (now) =>
+    allOf(
+      isNotNull(authSessions.notificationDevice),
+      gt(authSessions.notificationUntil, now),
+    ),
+  lapsed: (now) =>
+    allOf(
+      isNotNull(authSessions.notificationDevice),
+      sql`(${isNull(authSessions.notificationUntil)} or ${lte(authSessions.notificationUntil, now)})`,
+    ),
+};
+
+/** What the columns hold for a session without a notification device. */
+const NO_DEVICE = { notificationDevice: null, notificationUntil: null };
+
+function isActive(): SQL {
+  return inStates(storedSessions, ["active"], nowSeconds());
+}
+
+/** Signed in, or past that and still getting reminders. */
+function hasBrowserAccess(): SQL {
+  const now = nowSeconds();
+  return sql`(${gt(authSessions.expiresAt, now)} or ${inStates(storedDevices, ["live"], now)})`;
+}
+
+/** Revokes the sessions that match, with their devices, and lists them. */
+export function revokeSessions(
+  writer: AuthRuntimeWriter,
+  which: SQL,
+  now: number,
+): Promise<{ expiresAt: number }[]> {
+  return writer
+    .update(authSessions)
+    .set({ revokedAt: now, ...NO_DEVICE })
+    .where(
+      and(
+        which,
+        inStates(storedSessions, sessionMachine.steps.revoke.from, now),
+      ),
+    )
+    .returning({ expiresAt: authSessions.expiresAt });
 }
 
 /** Whether a session was not revoked, expired or not, as a condition. */
@@ -61,13 +152,7 @@ export function isLiveSession(db: AuthRuntimeDB, sessionId: string): SQL {
     db
       .select({ id: authSessions.tokenHash })
       .from(authSessions)
-      .where(
-        and(
-          eq(authSessions.tokenHash, sessionId),
-          isNull(authSessions.revokedAt),
-          gt(authSessions.expiresAt, nowSeconds()),
-        ),
-      ),
+      .where(and(eq(authSessions.tokenHash, sessionId), isActive())),
   );
 }
 
@@ -220,7 +305,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
             and(
               eq(authSessions.notificationDevice, device),
               isNull(authSessions.revokedAt),
-              liveDevice(),
+              inStates(storedDevices, ["live"], createdAt),
             ),
           )
           .returning({
@@ -258,13 +343,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     const [row] = await this.database.db
       .select()
       .from(authSessions)
-      .where(
-        and(
-          eq(authSessions.tokenHash, id),
-          isNull(authSessions.revokedAt),
-          gt(authSessions.expiresAt, nowSeconds()),
-        ),
-      )
+      .where(and(eq(authSessions.tokenHash, id), isActive()))
       .limit(1);
     return row ? sessionRecord(row) : undefined;
   }
@@ -279,8 +358,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     const current = and(
       eq(authSessions.tokenHash, hashToken(session)),
       eq(authSessions.userId, userId),
-      isNull(authSessions.revokedAt),
-      gt(authSessions.expiresAt, nowSeconds()),
+      isActive(),
     );
     const [row] = await this.database.db
       .select({
@@ -298,12 +376,14 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     const deviceId = token ? hashToken(token) : null;
     const updated = await this.database.db
       .update(authSessions)
-      .set({
-        notificationDevice: deviceId,
-        notificationUntil: token
-          ? nowSeconds() + NOTIFICATION_TTL_SECONDS
-          : null,
-      })
+      .set(
+        deviceId
+          ? {
+              notificationDevice: deviceId,
+              notificationUntil: nowSeconds() + NOTIFICATION_TTL_SECONDS,
+            }
+          : NO_DEVICE,
+      )
       .where(current)
       .returning({ id: authSessions.tokenHash });
     if (!updated.length) return undefined;
@@ -329,7 +409,7 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
           eq(authSessions.notificationDevice, deviceId),
           eq(authSessions.userId, userId),
           isNull(authSessions.revokedAt),
-          liveDevice(),
+          inStates(storedDevices, ["live"], nowSeconds()),
         ),
       );
     return rows.length === 1;
@@ -345,40 +425,27 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
         and(
           eq(authSessions.userId, subject),
           isNull(authSessions.revokedAt),
-          or(gt(authSessions.expiresAt, nowSeconds()), liveDevice()),
+          hasBrowserAccess(),
         ),
       )
       .orderBy(authSessions.createdAt, sql`rowid`);
     return rows.map(sessionRecord);
   }
 
-  /**
-   * Revoke every unrevoked session matching the given predicates, returning
-   * how many were revoked. Account actions include reminders on expired sessions.
-   */
-  private async revokeSessions(
-    writer: AuthRuntimeWriter,
-    ...predicates: (SQL | undefined)[]
-  ): Promise<number> {
-    const revoked = await writer
-      .update(authSessions)
-      .set({ revokedAt: nowSeconds(), notificationDevice: null })
-      .where(and(isNull(authSessions.revokedAt), ...predicates))
-      .returning({ tokenHash: authSessions.tokenHash });
-    return revoked.length;
-  }
-
   async revokeAccountSessionForSubject(
     subject: string,
     sessionId: string,
   ): Promise<boolean> {
-    const revoked = await this.revokeSessions(
+    const revoked = await revokeSessions(
       this.database.db,
-      eq(authSessions.userId, subject),
-      eq(authSessions.tokenHash, sessionId),
-      or(gt(authSessions.expiresAt, nowSeconds()), liveDevice()),
+      allOf(
+        eq(authSessions.userId, subject),
+        eq(authSessions.tokenHash, sessionId),
+        hasBrowserAccess(),
+      ),
+      nowSeconds(),
     );
-    return revoked === 1;
+    return revoked.length === 1;
   }
 
   async revokeOtherActiveSessionsForSubject(
@@ -397,18 +464,12 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     except?: string,
   ): Promise<number> {
     const now = nowSeconds();
-    const rows = await this.database.db
-      .update(authSessions)
-      .set({ revokedAt: now, notificationDevice: null })
-      .where(
-        and(
-          eq(authSessions.userId, subject),
-          isNull(authSessions.revokedAt),
-          except ? ne(authSessions.tokenHash, except) : undefined,
-          or(gt(authSessions.expiresAt, now), liveDevice()),
-        ),
-      )
-      .returning({ expiresAt: authSessions.expiresAt });
+    const theirs = allOf(eq(authSessions.userId, subject), hasBrowserAccess());
+    const rows = await revokeSessions(
+      this.database.db,
+      except ? allOf(theirs, ne(authSessions.tokenHash, except)) : theirs,
+      now,
+    );
     // The account UI counts active sessions only, not expired device grants.
     return rows.filter((row) => row.expiresAt > now).length;
   }
@@ -419,23 +480,28 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     if (device)
       await this.database.db
         .update(authSessions)
-        .set({ notificationDevice: null })
+        .set(NO_DEVICE)
         .where(eq(authSessions.notificationDevice, device));
     const token = getSessionTokenFromRequest(request);
     if (!token) return false;
-    return (
-      (await this.revokeSessions(
-        this.database.db,
-        eq(authSessions.tokenHash, hashToken(token)),
-      )) > 0
+    const revoked = await revokeSessions(
+      this.database.db,
+      eq(authSessions.tokenHash, hashToken(token)),
+      nowSeconds(),
     );
+    return revoked.length > 0;
   }
 
   async revokeSessionsForSubject(
     subject: string,
     writer: AuthRuntimeWriter = this.database.db,
   ): Promise<number> {
-    return this.revokeSessions(writer, eq(authSessions.userId, subject));
+    const revoked = await revokeSessions(
+      writer,
+      eq(authSessions.userId, subject),
+      nowSeconds(),
+    );
+    return revoked.length;
   }
 }
 

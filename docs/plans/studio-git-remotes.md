@@ -129,6 +129,8 @@ For the fleet, keep App signing secrets centrally. Authenticate the brain and bi
 
 **Rollout blocked.** Today’s fleet repository is an off-server content copy. Removing it before a replacement exists would make a lost server unrecoverable from local snapshots. Git alone does not contain the brain’s runtime databases or keys.
 
+**Decided: existing fleet brains keep their content repository.** Nothing below removes one. Local-only applies to brains that have no repository.
+
 1. Keep current provisioning in place. Inventory and pin existing deployment-managed destinations and overrides before changing defaults. Reject ambiguous migrations.
 2. Establish independent, encrypted off-server backups of files, Git history, databases and required configuration, with separately recoverable keys. That work is [Back up and recover a whole brain](./brain-backup-and-recovery.md). Monitor freshness and failures. Restore a smoke brain to a **new server with the old disk unavailable**, including edits made while disconnected. Verify history, access and pending work before enabling transfers. A failed drill blocks rollout.
 3. **Decision pending:** [Artifacts content repositories](./artifacts-content-repos.md) mandates a provisioned remote for every fleet user. That conflicts with starting new users local only. Recommendation: once independent recovery is proven, retire the mandatory-repository proposal and keep Git optional. Alternatively, keep Artifacts as the fleet’s fixed remote. Do not ship both defaults.

@@ -107,7 +107,17 @@ describe("private sharing notices", () => {
     spyOn(
       service["runtime"].passkeyService,
       "verifyRegistrationResponse",
-    ).mockResolvedValue({ verified: true, subject: reader.userId });
+    ).mockResolvedValue({
+      verified: true,
+      subject: reader.userId,
+      passkey: {
+        id: "cred-id",
+        userId: reader.userId,
+        publicKey: "public-key",
+        counter: 0,
+        credentialBackedUp: false,
+      },
+    });
     const accepted = await service.handleRequest(
       new Request(`${issuer}/webauthn/register/verify?setup_token=${token}`, {
         method: "POST",

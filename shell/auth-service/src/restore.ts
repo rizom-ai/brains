@@ -1,22 +1,29 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createSqliteClient } from "@brains/db";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { revokeAppPasswords } from "./app-password-store";
+import {
+  deliveryAttemptMachine,
+  invitationMachine,
+} from "./invitation-machine";
 import {
   authInvitationDeliveryAttempts,
   authInvitations,
 } from "./invitation-schema";
 import { drizzle } from "drizzle-orm/libsql";
 import { generateOAuthPrivateJwk } from "./key-store";
+import { revokeRefreshTokens } from "./refresh-token-store";
 import {
-  authAppPasswords,
-  authSessions,
   oauthAuthCodes,
-  oauthRefreshTokens,
   oauthSigningKeys,
-  setupTokens,
   webauthnChallenges,
 } from "./runtime-schema";
+import { revokeSessions } from "./session-store";
+import { consumeSetupTokens } from "./setup-token";
+
+/** Whatever a restored database still lets in, whoever it was for. */
+const EVERY_ONE = sql`1`;
 
 /** Only for a verified, offline restore in private staging. Open the local
  * copy directly: no migrations, replica sync, deliveries or setup flows. */
@@ -30,38 +37,25 @@ export async function invalidateRestoredAccess(
   const client = createSqliteClient({ url });
   try {
     await drizzle(client).transaction(async (tx) => {
-      await tx.update(authSessions).set({
-        revokedAt: sql`coalesce(${authSessions.revokedAt}, ${seconds})`,
-        notificationDevice: null,
-        notificationUntil: null,
-      });
+      await revokeSessions(tx, EVERY_ONE, seconds);
       await tx.delete(webauthnChallenges);
-      await tx
-        .update(setupTokens)
-        .set({ consumedAt: seconds })
-        .where(isNull(setupTokens.consumedAt));
+      await consumeSetupTokens(tx, EVERY_ONE, seconds);
       // The interruption supervisor can mint a fresh setup link even after
       // the old one is consumed. Only an Admin may resend a restored invite.
       const failureCode = "delivery_unconfirmed_after_restore";
+      const { end } = deliveryAttemptMachine.steps;
+      const { restore } = invitationMachine.steps;
       await tx
         .update(authInvitationDeliveryAttempts)
-        .set({ state: "failed", failureCode, completedAt: nowMs })
-        .where(
-          inArray(authInvitationDeliveryAttempts.state, ["queued", "sending"]),
-        );
+        .set({ state: end.to, failureCode, completedAt: nowMs })
+        .where(inArray(authInvitationDeliveryAttempts.state, end.from));
       await tx
         .update(authInvitations)
-        .set({ state: "failed", failureCode, updatedAt: nowMs })
-        .where(inArray(authInvitations.state, ["pending", "sending"]));
-      await tx
-        .update(authAppPasswords)
-        .set({ revokedAt: seconds })
-        .where(isNull(authAppPasswords.revokedAt));
+        .set({ state: restore.to, failureCode, updatedAt: nowMs })
+        .where(inArray(authInvitations.state, restore.from));
+      await revokeAppPasswords(tx, EVERY_ONE, seconds);
       await tx.delete(oauthAuthCodes);
-      await tx
-        .update(oauthRefreshTokens)
-        .set({ revokedAt: seconds })
-        .where(isNull(oauthRefreshTokens.revokedAt));
+      await revokeRefreshTokens(tx, EVERY_ONE, seconds);
 
       // Access tokens are stateless. Retire only OAuth, not the A2A identity
       // pinned by peers. Install the successor before either role can boot.

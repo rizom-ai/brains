@@ -12,7 +12,11 @@ import {
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { bytesToBase64Url } from "./base64url";
-import { RuntimePasskeyStore, type StoredPasskey } from "./credential-store";
+import {
+  RuntimePasskeyStore,
+  type AddPasskeyInput,
+  type StoredPasskey,
+} from "./credential-store";
 import type { AuthRuntimeDatabase } from "./runtime-db";
 
 const DEFAULT_USER_NAME = "Anchor";
@@ -39,8 +43,10 @@ export interface PasskeyRegistrationUser {
   userDisplayName?: string;
 }
 
+/** A verified passkey is not stored yet: that belongs to what it completes. */
 export type RegistrationVerifyResult =
-  { verified: true; subject: string } | { verified: false };
+  | { verified: true; subject: string; passkey: AddPasskeyInput }
+  | { verified: false };
 
 export type AuthenticationVerifyResult =
   { verified: true; subject: string } | { verified: false };
@@ -122,20 +128,27 @@ export class PasskeyService {
     }
 
     const credential = result.registrationInfo.credential;
-    await this.store.addCredential({
-      id: credential.id,
-      userId: subject,
-      publicKey: bytesToBase64Url(credential.publicKey),
-      counter: credential.counter,
-      ...(credential.transports ? { transports: credential.transports } : {}),
-      credentialDeviceType: result.registrationInfo.credentialDeviceType,
-      credentialBackedUp: result.registrationInfo.credentialBackedUp,
-    });
-
-    this.logger?.info("Registered passkey credential", {
+    this.logger?.info("Verified new passkey credential", {
       credentialId: credential.id,
     });
-    return { verified: true, subject };
+    return {
+      verified: true,
+      subject,
+      passkey: {
+        id: credential.id,
+        userId: subject,
+        publicKey: bytesToBase64Url(credential.publicKey),
+        counter: credential.counter,
+        ...(credential.transports ? { transports: credential.transports } : {}),
+        credentialDeviceType: result.registrationInfo.credentialDeviceType,
+        credentialBackedUp: result.registrationInfo.credentialBackedUp,
+      },
+    };
+  }
+
+  /** Stores a verified passkey for someone who can already sign in. */
+  addPasskey(passkey: AddPasskeyInput): Promise<void> {
+    return this.store.addCredential(passkey);
   }
 
   async listCredentials(): Promise<StoredPasskey[]> {

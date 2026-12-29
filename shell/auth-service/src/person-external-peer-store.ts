@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { createPrefixedId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
+import { authInvitations } from "./invitation-schema";
 import type { AuthRuntimeDB } from "./runtime-db";
 import {
   authPeople,
@@ -49,6 +50,11 @@ export class PersonExternalPeerStore {
     this.db = db;
   }
 
+  /**
+   * Creates the person an external peer speaks for, as invited. Someone
+   * invited this way before who has not come in yet is found again, so they
+   * can be sent another link: no invitation stands for them to resend.
+   */
   async invitePeerPerson(
     input: InviteExternalPeerPersonInput,
   ): Promise<InvitedExternalPeerPerson> {
@@ -57,11 +63,28 @@ export class PersonExternalPeerStore {
     return this.db.transaction(async (tx) => {
       await requireActiveAdmin(tx, input.createdByUserId);
       const [existing] = await tx
-        .select({ peerId: personExternalPeers.peerId })
+        .select({
+          peer: personExternalPeers,
+          person: authPeople,
+          user: authUsers,
+          invitationId: authInvitations.id,
+        })
         .from(personExternalPeers)
+        .innerJoin(authPeople, eq(authPeople.id, personExternalPeers.personId))
+        .leftJoin(
+          authUsers,
+          eq(authUsers.personId, personExternalPeers.personId),
+        )
+        .leftJoin(authInvitations, eq(authInvitations.userId, authUsers.id))
         .where(eq(personExternalPeers.peerId, peerId))
         .limit(1);
-      if (existing) throw new Error("External peer is already linked");
+      if (existing) {
+        const { peer, person, user, invitationId } = existing;
+        if (user?.status !== "invited" || user.role !== role || invitationId) {
+          throw new Error("External peer is already linked");
+        }
+        return { person, user, peer };
+      }
 
       const now = Date.now();
       const person = {

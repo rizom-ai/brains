@@ -169,6 +169,19 @@ describe("useGuestGate", () => {
     expect(gate().locked()).toBe(false);
   });
 
+  it("leaves the box where it stands when a move comes too late", async () => {
+    const gate = await renderGate();
+    await act(async () => {
+      gate().setBoxState("ready");
+      gate().setBoxState("sending");
+      gate().setBoxState("paused");
+      gate().setBoxState("ready");
+      // The wait it was paused for ends after the visitor started anew.
+      gate().setBoxState("reopened");
+    });
+    expect(gate().boxState).toBe("ready");
+  });
+
   it("carries the visitor-facing status and box state", async () => {
     const gate = await renderGate();
 

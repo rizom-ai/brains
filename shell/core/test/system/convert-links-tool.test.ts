@@ -81,6 +81,10 @@ describe("converting a brain's links to the one form", () => {
     tool = found;
   });
 
+  it("is a direct tool only, never one the agent carries", () => {
+    expect(tool.agentTool).toBe(false);
+  });
+
   it("is for the brain's admin", async () => {
     const response = toolResponseSchema.parse(
       await tool.handler({}, as("trusted")),
