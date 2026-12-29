@@ -50,6 +50,8 @@ const chatControls: Record<
 
 export const chatLayout: Record<
   | "canvas"
+  | "nextSteps"
+  | "followLine"
   | "canvasBody"
   | "newChat"
   | "avatar"

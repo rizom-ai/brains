@@ -203,6 +203,7 @@ export class RoomGlimpses {
             mentioned,
             fresh: false,
             ...(view.thread && { thread: view.thread }),
+            ...(view.replyTo && { replyTo: view.replyTo }),
           },
         ];
       },

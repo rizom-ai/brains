@@ -169,6 +169,46 @@ async function theRoom(): Promise<Room | undefined> {
   return (await rooms.list("ada")).rooms[0];
 }
 
+it("checks joined direct recipients again before a reviewed request can leave", async () => {
+  const id = "!direct:brain";
+  const message = {
+    userId: "ada",
+    roomId: id,
+    sendId: "one",
+    text: "Budget?",
+    directRecipient: BOB,
+  };
+  listed = [
+    {
+      id,
+      joined: true,
+      members: [ADA, BOB].map((id) => ({ id, present: true })),
+    },
+  ];
+  expect(
+    (await rooms.list("ada")).rooms.find((r) => r.id === id)?.directRecipient,
+  ).toBe(BOB);
+  expect(await rooms.send(message)).toBe("$sent");
+  listed = [
+    {
+      id,
+      joined: true,
+      members: [
+        { id: ADA, present: true },
+        { id: BOB, present: true, invited: true },
+      ],
+    },
+  ];
+  await expect(rooms.send(message)).rejects.toThrow("not open");
+  listed = [
+    {
+      id,
+      joined: true,
+      members: [ADA, BOB, BOT].map((id) => ({ id, present: true })),
+    },
+  ];
+  await expect(rooms.send(message)).rejects.toThrow("not open");
+});
 describe("the team's room, for one person", () => {
   it("is listed with who is in it", async () => {
     expect((await rooms.list("ada")).rooms).toEqual([
