@@ -1,4 +1,8 @@
 import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 
 type ResultSchema = z.ZodObject<
@@ -115,6 +119,33 @@ export const reportStateSchema: ReportStateSchema = z.enum([
   "failed",
 ]);
 export type QuizReportState = z.output<typeof reportStateSchema>;
+
+/** A result whose quiz asks for no report states none. */
+export const quizReportMachine: StateMachine<
+  QuizReportState | "none",
+  "owe" | "keep" | "send" | "refuse"
+> = defineStateMachine({
+  name: "quiz report",
+  initial: ["none", "pending"],
+  states: ["none", "pending", "written", "sent", "failed"],
+  steps: {
+    /** The owner asks for a report the result has none of, or the mail refused. */
+    owe: { from: ["none", "failed"], to: "pending" },
+    /** Written, for a taker who left no address. */
+    keep: { from: ["pending"], to: "written" },
+    send: { from: ["pending"], to: "sent" },
+    refuse: { from: ["pending"], to: "failed" },
+  },
+});
+
+/** Where a result's report stands. */
+export function quizReportState({
+  report,
+}: {
+  report?: QuizReportState | undefined;
+}): QuizReportState | "none" {
+  return report ?? "none";
+}
 
 type QuizResultFrontmatterSchema = z.ZodObject<
   {

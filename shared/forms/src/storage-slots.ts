@@ -2,6 +2,10 @@ import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
 } from "@brains/sdk/internal/service-runtime";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import { escapeRegExp } from "@brains/utils/string-utils";
 
@@ -63,6 +67,50 @@ const slotSchema: z.ZodPipe<
   z.ZodTransform<Omit<StoredSlot, "expiresAt">, StoredSlot>
 > = storedSlotSchema.transform(({ expiresAt: _expiresAt, ...slot }) => slot);
 export type FormStorageSlot = z.output<typeof slotSchema>;
+
+type FormSlotState =
+  /** Its submission is being stored; a delayed write may still commit. */
+  | "writing"
+  /** Stored, its alert still to be sent. */
+  | "waiting"
+  /** Its alert is being sent. */
+  | "leased"
+  | "sent"
+  | "failed"
+  | "released";
+
+/** One submission's way through: written, then its alert sent or given up. */
+export const formSlotMachine: StateMachine<
+  FormSlotState,
+  "store" | "lease" | "send" | "retry" | "giveUp" | "release" | "forget"
+> = defineStateMachine({
+  name: "form submission",
+  initial: ["writing"],
+  states: ["writing", "waiting", "leased", "sent", "failed", "released"],
+  steps: {
+    store: { from: ["writing"], to: "waiting" },
+    lease: { from: ["waiting"], to: "leased" },
+    /** Sent counts whenever it is learned, also from an attempt given up on. */
+    send: { from: ["waiting", "leased", "failed"], to: "sent" },
+    retry: { from: ["waiting", "leased"], to: "waiting" },
+    giveUp: { from: ["waiting", "leased"], to: "failed" },
+    release: { from: ["sent", "failed"], to: "released" },
+    forget: { from: ["waiting", "leased", "sent", "failed"], to: "released" },
+  },
+});
+
+/** Where a submission is, by its slot; one released has none. */
+export function formSlotState(
+  slot: FormStorageSlot | undefined,
+  now: number,
+): FormSlotState {
+  if (!slot) return "released";
+  if (slot.phase === "writing") return "writing";
+  const { status, leaseUntil } = slot.delivery;
+  if (status !== "pending") return status;
+  return now < leaseUntil ? "leased" : "waiting";
+}
+
 type SlotStateSchema = z.ZodObject<
   {
     revision: z.ZodNumber;
@@ -158,15 +206,21 @@ export class FormStorageSlots {
 
   async assertWritable(id: string): Promise<void> {
     const slot = (await this.store.get("slots"))?.slots[id];
-    if (slot?.phase !== "writing" || this.now() < slot.receivedAt)
+    const now = this.now();
+    if (
+      !slot ||
+      !formSlotMachine.can(formSlotState(slot, now), "store") ||
+      now < slot.receivedAt
+    )
       throw new Error("Form write unavailable");
   }
 
   stored(id: string): Promise<boolean> {
-    return this.mutate((state) => {
+    return this.mutate((state, now) => {
       const slot = state.slots[id];
       if (!slot) return { result: false };
-      if (slot.phase === "stored") return { result: true };
+      if (!formSlotMachine.can(formSlotState(slot, now), "store"))
+        return { result: true };
       return {
         result: true,
         next: {
@@ -187,17 +241,15 @@ export class FormStorageSlots {
   ): Promise<DeliveryClaim> {
     return this.mutate<DeliveryClaim>((state, now) => {
       const slot = state.slots[id];
-      if (slot?.phase !== "stored") return { result: { status: "skipped" } };
+      const at = formSlotState(slot, now);
+      if (!slot || at === "writing" || at === "released")
+        return { result: { status: "skipped" } };
+      if (at === "sent" || at === "failed") return { result: { status: at } };
       const delivery = slot.delivery;
-      if (delivery.status !== "pending")
-        return { result: { status: delivery.status } };
       const expired =
         delivery.firstAttemptAt !== null &&
         now >= delivery.firstAttemptAt + retryWindowSeconds * 1000;
-      if (
-        expired ||
-        (delivery.attempts >= maxAttempts && now >= delivery.leaseUntil)
-      ) {
+      if (expired || (delivery.attempts >= maxAttempts && at === "waiting")) {
         return {
           result: { status: "failed" },
           next: {
@@ -212,7 +264,8 @@ export class FormStorageSlots {
           },
         };
       }
-      if (now < delivery.leaseUntil) return { result: { status: "busy" } };
+      if (!formSlotMachine.can(at, "lease"))
+        return { result: { status: "busy" } };
       const attempt = delivery.attempts + 1;
       return {
         result: {
@@ -250,20 +303,19 @@ export class FormStorageSlots {
     maxAttempts: number,
     failure?: string,
   ): Promise<FormDeliveryStatus | null> {
-    return this.mutate<FormDeliveryStatus | null>((state) => {
+    return this.mutate<FormDeliveryStatus | null>((state, now) => {
       const slot = state.slots[id];
       if (!slot) return { result: null }; // A released slot is never recreated.
       const delivery = slot.delivery;
-      if (
-        delivery.status === "sent" ||
-        (!sent && delivery.attempts !== attempt)
-      )
-        return { result: delivery.status };
-      const status = sent
-        ? "sent"
+      const step = sent
+        ? "send"
         : delivery.attempts >= maxAttempts
-          ? "failed"
-          : "pending";
+          ? "giveUp"
+          : "retry";
+      const to = formSlotMachine.next(formSlotState(slot, now), step);
+      if (to === undefined || (!sent && delivery.attempts !== attempt))
+        return { result: delivery.status };
+      const status = to === "sent" || to === "failed" ? to : "pending";
       return {
         result: status,
         next: {
@@ -288,26 +340,20 @@ export class FormStorageSlots {
   /** Call once the settled alert is recorded on the stored submission. A
    * pending alert or an uncertain write keeps its slot. */
   release(id: string): Promise<boolean> {
-    return this.remove(
-      id,
-      (slot) => slot.phase === "stored" && slot.delivery.status !== "pending",
-    );
+    return this.remove(id, "release");
   }
 
   /** Call only after observing that nothing is left to alert about a stored
    * submission: its owner deleted it, or its form sends no alert. */
   forget(id: string): Promise<boolean> {
-    return this.remove(id, (slot) => slot.phase === "stored");
+    return this.remove(id, "forget");
   }
 
-  private remove(
-    id: string,
-    releasable: (slot: FormStorageSlot) => boolean,
-  ): Promise<boolean> {
-    return this.mutate((state) => {
-      const slot = state.slots[id];
-      if (!slot) return { result: true };
-      if (!releasable(slot)) return { result: false };
+  private remove(id: string, step: "release" | "forget"): Promise<boolean> {
+    return this.mutate((state, now) => {
+      const at = formSlotState(state.slots[id], now);
+      if (at === "released") return { result: true };
+      if (!formSlotMachine.can(at, step)) return { result: false };
       const slots = { ...state.slots };
       delete slots[id];
       return { result: true, next: { ...state, slots } };
