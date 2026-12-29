@@ -144,7 +144,7 @@ export class DoorRelay {
     if (door?.untold) await this.tellStopped(roomId, door, door.untold);
     if (door?.state !== "open") return;
     const why = await this.reasonToStop(roomId);
-    if (why) return this.stop(roomId, door, why);
+    if (why) return this.stop(roomId, why);
     try {
       const { platform, channelId, channel } = door;
       const round: Round = {
@@ -177,8 +177,7 @@ export class DoorRelay {
       if (isBehind || isAlso) return await this.round(roomId);
     } catch (error) {
       if (!(error instanceof DoorClosedError)) throw error;
-      const now = (await this.deps.store.door(roomId)) ?? door;
-      await this.stop(roomId, now, "closed");
+      await this.stop(roomId, "closed");
     }
   }
 
@@ -199,10 +198,11 @@ export class DoorRelay {
       : "outsiders";
   }
 
-  private async stop(roomId: string, door: Door, why: DoorStop): Promise<void> {
-    const stopped: Door = { ...door, state: "stopped", untold: why };
-    await this.deps.store.setDoor(roomId, stopped);
-    await this.tellStopped(roomId, stopped, why);
+  private async stop(roomId: string, why: DoorStop): Promise<void> {
+    const stopped = await this.deps.store.moveDoor(roomId, "stop", {
+      untold: why,
+    });
+    if (stopped) await this.tellStopped(roomId, stopped, why);
   }
 
   private async tellStopped(
@@ -223,7 +223,7 @@ export class DoorRelay {
       type: "m.room.message",
       content: noteContent(platform, name, STOPPED[why]),
     });
-    await this.deps.store.setDoor(roomId, { ...door, untold: undefined });
+    await this.deps.store.noteOnDoor(roomId, door, { untold: undefined });
   }
 
   /** Bring an account the brain holds into the room. */
@@ -243,8 +243,8 @@ export class DoorRelay {
 
   /** A page of what is new; whether there may be more. */
   private async takeIn(round: Round): Promise<boolean> {
-    const { roomId, place, door } = round;
-    const { store, app } = this.deps;
+    const { place, door } = round;
+    const { app } = this.deps;
     const messages = await app.read({
       ...place,
       ...(door.after && { after: door.after }),
@@ -254,8 +254,7 @@ export class DoorRelay {
       await this.orLeaveOut(round, "in", message.id, () =>
         this.takeOne(round, message),
       );
-      round.door = { ...round.door, after: message.id };
-      await store.setDoor(roomId, round.door);
+      await this.keep(round, { after: message.id });
     }, Promise.resolve());
     return messages.length > 0;
   }
@@ -314,8 +313,18 @@ export class DoorRelay {
       mentions: [],
     });
     await store.setNotices(roomId, messageIds);
-    round.door = { ...round.door, toldMissing: now() };
-    await store.setDoor(roomId, round.door);
+    await this.keep(round, { toldMissing: now() });
+  }
+
+  /** How far a round came. Its door may be another brain's to close. */
+  private async keep(
+    round: Round,
+    more: Pick<Door, "after" | "heard" | "toldMissing">,
+  ): Promise<void> {
+    const { roomId, door } = round;
+    const kept = await this.deps.store.noteOnDoor(roomId, door, more);
+    if (!kept) throw new Error("The door was closed while it was in use");
+    round.door = kept;
   }
 
   private hasWaited(round: Round, which: string, ms: number): boolean {
@@ -406,17 +415,18 @@ export class DoorRelay {
         ({ id, isJoined }) => isJoined && id === own.matrixUserId,
       );
     const hasAccount = !isIn || (known?.hasAccount ?? false);
-    if (
-      known?.name !== author.name ||
+    const writer = {
+      name: author.name,
+      hasAccount,
+      userId: person?.userId,
+    };
+    if (!known) await store.addWriter(roomId, author.id, writer);
+    else if (
+      known.name !== writer.name ||
       known.hasAccount !== hasAccount ||
-      known.userId !== person?.userId
+      known.userId !== writer.userId
     )
-      await store.setWriter(roomId, author.id, {
-        name: author.name,
-        hasAccount,
-        userId: person?.userId,
-        hasAsked: known?.hasAsked,
-      });
+      await store.changeWriter(roomId, author.id, writer);
     if (isIn) return own;
     const account = await accounts.ready(
       writerAccount(platform, author.id),
@@ -638,7 +648,6 @@ export class DoorRelay {
 
   /** What is new in the room; whether there may be more. */
   private async sendOut(round: Round): Promise<boolean> {
-    const { roomId } = round;
     const events = [...(await this.since(round, round.door.heard))].reverse();
     const news = events.map((event) => ({ event, news: newsOf(event) }));
     const waits = news.findIndex(
@@ -663,8 +672,7 @@ export class DoorRelay {
         await this.orLeaveOut(round, "out", event.eventId, () =>
           this.sendOne(round, event, one),
         );
-      round.door = { ...round.door, heard: event.eventId };
-      await this.deps.store.setDoor(roomId, round.door);
+      await this.keep(round, { heard: event.eventId });
     }, Promise.resolve());
     return ready.length > 0;
   }

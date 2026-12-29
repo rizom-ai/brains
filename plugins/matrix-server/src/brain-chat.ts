@@ -1,7 +1,12 @@
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import type { BotSession } from "./bot-session";
 import { CLOSED_ROOM_STATE } from "./closed-room";
 import { directRoomsSchema, listAsDirect } from "./direct-chats";
+import { changeStored, type StoredValue } from "./stored-value";
 
 /**
  * What the brain remembers of a person's ready-made chat: that it is being
@@ -28,15 +33,21 @@ export const brainChatStateSchema: z.ZodDiscriminatedUnion<
 
 export type BrainChatState = z.output<typeof brainChatStateSchema>;
 
-export interface BrainChatStore {
-  get(): Promise<BrainChatState | null>;
-  /** Write `value` only while the store still holds `expected`. */
-  claim(
-    expected: BrainChatState | null,
-    value: BrainChatState,
-  ): Promise<boolean>;
-  set(value: BrainChatState): Promise<void>;
-}
+/** Whoever claims it opens it, also after one that stopped halfway. */
+export const brainChatMachine: StateMachine<
+  "none" | BrainChatState["status"],
+  "claim" | "finish"
+> = defineStateMachine({
+  name: "ready-made chat",
+  initial: ["none"],
+  states: ["none", "opening", "done"],
+  steps: {
+    claim: { from: ["none", "opening"], to: "opening" },
+    finish: { from: ["opening"], to: "done" },
+  },
+});
+
+export type BrainChatStore = StoredValue<BrainChatState>;
 
 /** How long a claim holds before the brain that made it counts as stopped. */
 export const BRAIN_CHAT_CLAIM_MS = 60_000;
@@ -126,17 +137,27 @@ export async function openBrainChat(input: {
   const held = await store.get();
   if (held?.status === "done") return "done";
   if (held && input.now() - held.since < BRAIN_CHAT_CLAIM_MS) return "busy";
-  const claimed = await store.claim(held, {
-    status: "opening",
-    since: input.now(),
-    claim: crypto.randomUUID(),
-  });
-  if (!claimed) return "busy";
+  const claim = crypto.randomUUID();
+  const claimed = (): BrainChatState =>
+    brainChatStateSchema.parse({
+      status: brainChatMachine.take(held?.status ?? "none", "claim"),
+      since: input.now(),
+      claim,
+    });
+  if (!(await store.swap(held, claimed()))) return "busy";
 
   const existing = await roomWithBot(request, personUserId, botUserId);
   const invited = existing
     ? undefined
     : await invitedByBot(botRequest, personUserId, botUserId);
+  // Looking may have taken so long that another brain went ahead.
+  const current = await store.get();
+  if (
+    current?.status !== "opening" ||
+    current.claim !== claim ||
+    !(await store.swap(current, claimed()))
+  )
+    return "busy";
   if (invited) {
     // Joined last, so that a brain that stops before finds it pending again.
     await encryptRoom(botRequest, invited);
@@ -157,8 +178,16 @@ export async function openBrainChat(input: {
     // Made before the brain stopped; it may not have been listed yet.
     await listAsDirect(request, personUserId, botUserId, existing);
   }
-  await store.set({ status: "done" });
+  await finish(store);
   return "done";
+}
+
+/** The chat is there, whoever has the claim by now. */
+async function finish(store: BrainChatStore): Promise<void> {
+  await changeStored(store, (state) => {
+    const status = brainChatMachine.next(state.status, "finish");
+    return status && brainChatStateSchema.parse({ status });
+  });
 }
 
 /** A room the person is in with the bot, invited or joined, and nobody else. */
