@@ -1,5 +1,33 @@
 # @brains/core
 
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- [#2113](https://github.com/rizom-ai/brains/pull/2113) [`5590e4a`](https://github.com/rizom-ai/brains/commit/5590e4a81d83bd80de4b7d859a66d1edd3079009) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Background work recovers better when something goes wrong halfway.
+
+  - A batch of jobs whose start broke off reports that it failed. Before, its progress could stay open forever.
+  - Topics, summaries and other derived entries no longer restart from scratch when the brain checks on them at the moment one finishes.
+  - A sync that could not queue all its files stops holding derived entries back at once, instead of after half a minute.
+  - The health page shows a derivation that was stopped for repeating itself as soon as it is stopped, not after a restart.
+  - A brain that was frozen for over a minute registers its database again when it wakes. If a maintenance command took the database meanwhile, the brain stops instead of writing alongside it.
+  - A git process that keeps crashing is restarted after ever longer waits, and after three restarts within an hour the brain exits so its host can restart it whole.
+  - Stopping the brain also stops a recurring check that was still waiting to be queued.
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c), [`5590e4a`](https://github.com/rizom-ai/brains/commit/5590e4a81d83bd80de4b7d859a66d1edd3079009)]:
+  - @brains/plugins@0.2.0-alpha.1287
+  - @brains/recurring-checks@0.2.0-alpha.1287
+  - @brains/image@0.2.0-alpha.1287
+  - @brains/http-host@0.2.0-alpha.1287
+  - @brains/atproto-contracts@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/operation-context@0.2.0-alpha.1287
+  - @brains/site-composition@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+  - @brains/runtime-state@0.2.0-alpha.1287
+  - @brains/scheduler@0.2.0-alpha.1287
+  - @brains/templates@0.2.0-alpha.1287
+
 ## 0.2.0-alpha.1286
 
 ### Patch Changes
