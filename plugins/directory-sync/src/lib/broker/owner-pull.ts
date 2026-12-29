@@ -12,6 +12,7 @@ import {
 } from "../checkout-state";
 import {
   bindingName,
+  bindingText,
   checkoutTarget,
   OwnerGitError,
   type OwnerGitTarget,
@@ -113,10 +114,11 @@ async function attach(
   git: SimpleGit,
   dataDir: string,
   remoteUrl: string,
-  { repo, repositoryId, branch }: OwnerGitTarget,
+  target: OwnerGitTarget,
 ): Promise<void> {
+  const { branch } = target;
   if (!(await checkoutTarget(dataDir))) {
-    const text = JSON.stringify({ repo, repositoryId, branch });
+    const text = bindingText(target);
     // What another repository was seen to hold says nothing about this one.
     if ((await markerText(dataDir, "attaching")) !== text) {
       const seen = await git.raw([

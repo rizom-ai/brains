@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1295
+
+### Patch Changes
+
+- [#2125](https://github.com/rizom-ai/brains/pull/2125) [`ef82165`](https://github.com/rizom-ai/brains/commit/ef821656293a10f59a8c0779cdd8936e095aa2d7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A synced file that was moved to another folder no longer leaves a failing clean-up job behind.
+
+- [#2126](https://github.com/rizom-ai/brains/pull/2126) [`57e9c61`](https://github.com/rizom-ai/brains/commit/57e9c617dba7069a3040370c667e3e88d2b39ebd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The backup before a deploy no longer asks GitHub about a repository the owner connected in Studio: only the running brain has its token. The backup still holds the content, its full Git history and what is not committed yet.
+
+- [#2106](https://github.com/rizom-ai/brains/pull/2106) [`27d83c9`](https://github.com/rizom-ai/brains/commit/27d83c9f14e81f38e5864837519c90fe49e968d7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Seal private canvases and compare project requirements with current evidence. Review a restricted application save, consult precedent and follow sources without briefings.
+
+- [#2124](https://github.com/rizom-ai/brains/pull/2124) [`18ce43d`](https://github.com/rizom-ai/brains/commit/18ce43d3016fca5c0f77ac82ed00dda72354a5af) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Save the last words of a draft that could not be read back, settle a conflict once and say when that is refused, keep saving a file a drive made empty first, name a stored discussion that cannot be read, and keep words written into a reply while it is sent.
+
 ## 0.2.0-alpha.1294
 
 ### Patch Changes

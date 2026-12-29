@@ -5,13 +5,7 @@ import { createSilentLogger } from "@brains/test-utils";
 import { startGitBrokerHost } from "../../src/lib/broker/host";
 import { bindingName } from "../../src/lib/owner-git-policy";
 import { TOKEN } from "./fake-github";
-import {
-  DEPLOYED,
-  ownerBrain,
-  OTHER,
-  REPO,
-  type OwnerBrain,
-} from "./owner-brain";
+import { ownerBrain, OTHER, REPO, type OwnerBrain } from "./owner-brain";
 
 /**
  * The broker of a brain whose operator lets Studio connect a repository, on
@@ -548,23 +542,5 @@ describe("the operator's configuration", () => {
       logger: createSilentLogger(),
     }).catch(String);
     expect(started).toContain("repositories");
-  });
-
-  it("never asks what Studio saved for a repository from brain.yaml", async () => {
-    await brain.stop();
-    brain = await ownerBrain({ deployed: true });
-    // Even with a connection an earlier configuration left behind.
-    await brain.connect();
-    brain.write("first.md", "First\n");
-    expect(await brain.sync().commitAndPush()).toMatchObject({ pushed: true });
-    await brain.sync().pull();
-
-    expect(brain.reads()).toBe(0);
-    expect(brain.github.requests).toEqual([]);
-    expect(await remoteHead()).toBe("");
-    expect(await remoteHead(DEPLOYED)).toBe(await localHead());
-    const status = await brain.sync().getStatus();
-    expect(status).toMatchObject({ connected: true, ahead: 0 });
-    expect(status.notSyncing).toBeUndefined();
   });
 });

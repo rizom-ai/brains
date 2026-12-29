@@ -95,11 +95,8 @@ export async function runGitBrokerChild(
       exitCode: 1,
     };
   }
-  // Studio connects one where brain.yaml names none.
-  const inStudio = !namesGitRemote(gitBlockOf(pluginConfig));
   // A list that is not there would leave the choice to the owner.
   if (
-    inStudio &&
     listsRepositories(config.plugins?.["directory-sync"]) &&
     !listsRepositories(pluginConfig)
   ) {
@@ -118,20 +115,14 @@ export async function runGitBrokerChild(
     cwd,
     dataDir: BRAIN_DEFAULT_DATA_DIR,
     pluginConfig,
-    ...(inStudio
-      ? {
-          ownerGit: (await import("./git-owner-setting")).gitOwnerState(
-            cwd,
-            processImpl.env,
-            authConfig.parse(
-              interpolateEnv(
-                config.plugins?.["auth-service"] ?? {},
-                processImpl.env,
-              ),
-            ).storageDir,
-          ),
-        }
-      : {}),
+    // Studio connects one, or moves the brain from the one in brain.yaml.
+    ownerGit: (await import("./git-owner-setting")).gitOwnerState(
+      cwd,
+      processImpl.env,
+      authConfig.parse(
+        interpolateEnv(config.plugins?.["auth-service"] ?? {}, processImpl.env),
+      ).storageDir,
+    ),
     logger: ConsoleLogger.getInstance(),
   }).then(
     (broker) => ({ broker, error: undefined }),

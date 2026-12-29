@@ -80,6 +80,7 @@ export const gitSyncStatusSchema: z.ZodObject<
     remote: z.ZodOptional<z.ZodString>;
     connected: z.ZodBoolean;
     notSyncing: z.ZodOptional<typeof notSyncingSchema>;
+    moving: z.ZodOptional<typeof notSyncingSchema>;
     files: z.ZodArray<
       z.ZodObject<{ path: z.ZodString; status: z.ZodString }, z.core.$strict>
     >;
@@ -100,6 +101,8 @@ export const gitSyncStatusSchema: z.ZodObject<
   connected: z.boolean(),
   /** Only for a repository connected in Studio; absent while it syncs. */
   notSyncing: notSyncingSchema.optional(),
+  /** Why the brain is not with the repository its owner moves it to yet. */
+  moving: notSyncingSchema.optional(),
   files: z.array(z.strictObject({ path: z.string(), status: z.string() })),
 });
 

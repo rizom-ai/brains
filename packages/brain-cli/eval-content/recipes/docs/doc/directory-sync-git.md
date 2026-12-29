@@ -65,14 +65,14 @@ If `git.branch` is another branch than the local history is on, the history move
 
 ## Connect a private GitHub repository in Studio
 
-A brain without a `git` setting can be connected to a private GitHub repository from Studio, while it runs. The operator sets a stable `BRAIN_ENCRYPTION_KEY`. Who can connect one depends on `brain.yaml` and on whom the brain belongs to; the first matching row counts:
+A brain can be connected to a private GitHub repository from Studio, while it runs. One that has a repository already, also from `brain.yaml`, can be [moved to another](#move-to-another-repository). The operator sets a stable `BRAIN_ENCRYPTION_KEY`. Who can connect one depends on `brain.yaml` and on whom the brain belongs to; the first matching row counts:
 
-| Configuration                                        | Who can connect in Studio                                           |
-| ---------------------------------------------------- | ------------------------------------------------------------------- |
-| `git` names a repository                             | Nobody. The deployment manages it, and Studio offers no connection. |
-| `ownerGit.repositories` lists repositories           | An active Admin, to a repository on the list                        |
-| Neither, and the brain belongs to a person           | That person, to any private repository they can write to            |
-| Neither, and it belongs to a team or an organization | Nobody, until the operator approves a list                          |
+| Configuration                                        | Who can connect in Studio                                 |
+| ---------------------------------------------------- | --------------------------------------------------------- |
+| `ownerGit: false`                                    | Nobody. For a repository that other systems write to too. |
+| `ownerGit.repositories` lists repositories           | An active Admin, to a repository on the list              |
+| Neither, and the brain belongs to a person           | That person, to any private repository they can write to  |
+| Neither, and it belongs to a team or an organization | Nobody, until the operator approves a list                |
 
 A list holds one to four exact GitHub.com repository names. An empty or malformed one is a configuration error, never a free choice.
 
@@ -99,7 +99,7 @@ the push fails, or the brain stops during it
 
 No restart is needed, also not to change the interval, replace the token, pause, resume or disconnect: each holds from the next transfer on, and a stop wins over a transfer that is still being prepared. One that is already running can finish.
 
-**Pause** keeps the token and **Disconnect** forgets it. Both leave the files, their history and the repository as they are, and the brain goes on with local history. Revoke the token separately at GitHub. After a disconnect the same repository can be connected again, and gets what it missed. A connected brain can't switch to another repository or branch.
+**Pause** keeps the token and **Disconnect** forgets it. Both leave the files, their history and the repository as they are, and the brain goes on with local history. Revoke the token separately at GitHub. After a disconnect the same repository can be connected again, and gets what it missed.
 
 The connection belongs to the Admin who saved or resumed it last. Before every fetch, push and purge the brain checks that this person may still connect the repository, and the saved connection, the address and branch in the checkout, and the repository on GitHub. It never forces a push of its content. When something is wrong, nothing is transferred and local commits go on:
 
@@ -117,6 +117,32 @@ Giving somebody their role back, or putting a repository back on the list, does 
 The same reason is in `directory-sync_status` (`git.notSyncing`) and under **Content sync**. A saved connection that can't be used also degrades the `directory-sync:git-connection` check of `/health/operate`.
 
 History the brain [kept without a repository](#local-history) goes to the connected repository. A checkout the brain did not make, or one that still names a former remote, is not connected. The broker notes in `.git/rizom-owner-git.json` which repository the checkout belongs to; where it sends content is decided by the encrypted setting alone, never by a file in the checkout. The [deletion](#purging-deleted-files-from-history) and merge rules below apply here too. Deleted files are not purged while a connected repository is paused or can't be reached, since it would bring them back. When they are purged after a disconnect, the brain lets go of the former repository, and can be connected to another empty one.
+
+### Move to another repository
+
+Choose **Move to another repository** in **Connections → GitHub**, or **Add connection → GitHub** when the brain's repository comes from `brain.yaml`. Enter an empty private repository and a token for it.
+
+```text
+the new repository passes the same checks as a first one
+  -> the brain syncs once more with the current repository, in both directions
+  -> it sends the branch with its history to the new one, and reads back that
+     the new one holds exactly that commit
+  -> only then it switches; Studio shows "Connected"
+anything fails, or the brain stops, before that
+  -> it goes on with the current repository; Studio shows why, and the next
+     sync tries again
+the new repository got content of its own meanwhile
+  -> nothing is sent to it; choose another empty one
+```
+
+The former repository stays as it is, and the brain doesn't contact it any more. Only the brain's branch moves: issues, other branches and settings on GitHub stay behind. To stay after all, enter the current repository again before the move is done; its token is still there.
+
+For a brain with a repository in `brain.yaml`:
+
+- From the switch on, the one from Studio counts, also after a restart. **Pause** keeps changes on the server; it never goes back by itself.
+- **Disconnect** goes back to the repository in `brain.yaml`, and sends what changed since. During a move it cancels the move.
+- Once deleted files were [purged from the history](#purging-deleted-files-from-history) after the move, the repository in `brain.yaml` still holds them. The brain then refuses to go back, unless `whenBothHaveContent` says which side to keep.
+- Taking `git` out of `brain.yaml`, or adding it, changes nothing while a repository from Studio is connected.
 
 ## Deployment-managed startup and repository setup
 

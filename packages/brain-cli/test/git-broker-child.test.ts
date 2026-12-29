@@ -135,7 +135,7 @@ describe("git broker child", () => {
     expect(startHost).not.toHaveBeenCalled();
   });
 
-  it("reads what Studio connected only where brain.yaml names no repository", async () => {
+  it("reads what Studio connected, also where brain.yaml names a repository", async () => {
     const reads = async (
       git?: Record<string, string>,
       ownerGit: unknown = { repositories: ["example/notes"] },
@@ -172,9 +172,9 @@ describe("git broker child", () => {
     expect(await reads(undefined, null)).toBe(true);
     // Settings for the commits name no repository.
     expect(await reads({ authorName: "Brain" })).toBe(true);
-    expect(await reads({ repo: "operator/content" })).toBe(false);
+    expect(await reads({ repo: "operator/content" })).toBe(true);
     expect(await reads({ gitUrl: "https://git.example/content.git" })).toBe(
-      false,
+      true,
     );
   });
 

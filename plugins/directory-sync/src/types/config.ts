@@ -83,7 +83,9 @@ export const directorySyncConfigSchema: z.ZodObject<{
   maxImportFileBytes: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   maxAssetImportBytes: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   git: z.ZodOptional<typeof directorySyncGitConfigSchema>;
-  ownerGit: z.ZodOptional<typeof ownerGitPolicy>;
+  ownerGit: z.ZodOptional<
+    z.ZodUnion<readonly [z.ZodLiteral<false>, typeof ownerGitPolicy]>
+  >;
 }> = z.object({
   syncPath: z
     .string()
@@ -181,7 +183,7 @@ export const directorySyncConfigSchema: z.ZodObject<{
     .default(IMAGE_ASSET_MAX_BYTES),
 
   git: directorySyncGitConfigSchema.optional(),
-  ownerGit: ownerGitPolicy.optional(),
+  ownerGit: z.union([z.literal(false), ownerGitPolicy]).optional(),
 });
 
 export type DirectorySyncConfig = z.output<typeof directorySyncConfigSchema>;

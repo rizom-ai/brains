@@ -101,6 +101,8 @@ const admin: StudioWorkspaceActor = {
 interface Studio {
   call(body?: unknown, origin?: string): Promise<Response>;
   view(): Promise<ConnectionView>;
+  /** How many syncs are queued. */
+  pending(): Promise<number>;
   /** Run the sync the brain queued, as its worker does. */
   work(): Promise<string | undefined>;
   contentSync(): Promise<string>;
@@ -114,15 +116,33 @@ interface Studio {
   loseKey(): void;
 }
 
+async function until(done: () => Promise<boolean>): Promise<void> {
+  for (const _ of Array.from({ length: 100 })) {
+    if (await done()) return;
+    await Bun.sleep(20);
+  }
+  throw new Error("It did not happen");
+}
+
 /** Start a brain with the operator's list, or null for none. */
 async function start(
   repositories: string[] | null = [repo],
   anchor: "person" | "organization" = "person",
+  /** The repository brain.yaml names. */
+  deployed?: string,
 ): Promise<Studio> {
   const socketPath = gitBrokerSocketPath(join(root, "runtime"));
   const pluginConfig = {
     autoSync: false,
     initialSync: false,
+    ...(deployed && {
+      git: {
+        gitUrl: `${github.host.git}/${deployed}.git`,
+        authorName: "Brain",
+        authorEmail: "brain@example.com",
+        bootstrapFromSeed: false,
+      },
+    }),
     ...(repositories && { ownerGit: { repositories } }),
   };
   const harness = createPluginHarness<DirectorySyncPlugin>({
@@ -217,6 +237,10 @@ async function start(
   return {
     call,
     view: async () => connectionViewSchema.parse(await (await call()).json()),
+    pending: async (): Promise<number> =>
+      (await queue.getActiveJobs()).filter(({ type }) =>
+        type.endsWith("sync-request"),
+      ).length,
     work: async (): Promise<string | undefined> => {
       const job = (await queue.getActiveJobs()).find(({ type }) =>
         type.endsWith("sync-request"),
@@ -280,8 +304,8 @@ async function start(
   };
 }
 
-const remoteHead = (): Promise<string> =>
-  github.git(repo, "for-each-ref", "--format=%(objectname)", "refs/heads/main");
+const remoteHead = (of = repo): Promise<string> =>
+  github.git(of, "for-each-ref", "--format=%(objectname)", "refs/heads/main");
 const localHead = async (): Promise<string> =>
   (await runGit(["rev-parse", "HEAD"], checkout)).trim();
 
@@ -521,17 +545,120 @@ describe("connecting GitHub in Studio", () => {
     },
   );
 
-  it("offers nothing where brain.yaml names the repository", () => {
-    for (const git of [{ repo }, { gitUrl: "https://git.example/content.git" }])
+  it("offers nothing where the operator closed it", () => {
+    for (const git of [undefined, { repo }])
       expect(
         connectsInStudio(
-          directorySyncConfigSchema.parse({
-            git,
-            ownerGit: { repositories: [repo] },
-          }),
+          directorySyncConfigSchema.parse({ git, ownerGit: false }),
         ),
       ).toBe(false);
-    expect(connectsInStudio(directorySyncConfigSchema.parse({}))).toBe(true);
+    expect(
+      connectsInStudio(directorySyncConfigSchema.parse({ git: { repo } })),
+    ).toBe(true);
+  });
+
+  it("moves a brain from the repository in brain.yaml, and back on disconnect", async () => {
+    const deployed = "operator/content";
+    await github.create(deployed);
+    await runGit(["init", "--initial-branch=main"], checkout);
+    await runGit(["add", "-A"], checkout);
+    await runGit(
+      ["-c", "user.name=B", "-c", "user.email=b@x.io", "commit", "-m", "one"],
+      checkout,
+    );
+    await runGit(
+      ["push", `${github.host.git}/${deployed}.git`, "main"],
+      checkout,
+    );
+    const studio = await start(null, "person", deployed);
+    expect(await studio.view()).toMatchObject({
+      management: "owner",
+      instances: [],
+    });
+    expect((await studio.call(save)).ok).toBe(true);
+    expect(await studio.view()).toMatchObject({
+      instances: [
+        { status: { ok: true, text: expect.stringContaining("Moving") } },
+      ],
+    });
+    expect(await studio.contentSync()).toContain("Moving to another");
+    expect(await studio.work()).toBeUndefined();
+
+    expect(await remoteHead()).toBe(await localHead());
+    const kept = await remoteHead(deployed);
+    expect(await studio.view()).toMatchObject({
+      instances: [{ status: { ok: true, text: "Connected" } }],
+    });
+    const page = await studio.contentSync();
+    expect(page).toContain(repo);
+    expect(page).not.toContain("Moving to another");
+    expect(await studio.gitStatus()).toMatchObject({ connected: true });
+
+    writeFileSync(join(checkout, "second.md"), "Second\n");
+    const { revision } = await studio.view();
+    expect((await studio.call(on("disconnect", revision))).ok).toBe(true);
+    await until(async () => (await studio.pending()) > 0);
+    expect(await remoteHead(deployed)).toBe(kept);
+    expect(await studio.work()).toBeUndefined();
+    expect(await remoteHead(deployed)).toBe(await localHead());
+    expect(await localHead()).not.toBe(kept);
+  });
+
+  it("moves from one connected repository to another, with a token of its own", async () => {
+    const other = "example/other";
+    await github.create(other);
+    const studio = await start([repo, other]);
+    await studio.call(save);
+    await studio.work();
+    const kept = await remoteHead();
+    const revision = async (): Promise<number> =>
+      (await studio.view()).revision;
+    const change = async (
+      values: Record<string, unknown>,
+    ): Promise<Response> => {
+      const { token: _token, ...rest } = input;
+      return studio.call({
+        ...on("save", await revision()),
+        input: { ...rest, ...values },
+      });
+    };
+
+    const withoutToken = await change({ repo: other });
+    expect(withoutToken.status).toBe(422);
+    expect(await withoutToken.text()).toContain("Enter a GitHub access token");
+    const sameOne = await change({ branch: "other", token: TOKEN });
+    expect(await sameOne.text()).toContain("already, on the branch main");
+
+    expect((await change({ repo: other, token: TOKEN })).ok).toBe(true);
+    // Thinking better of it needs no token again.
+    expect((await change({})).ok).toBe(true);
+    expect(await studio.view()).toMatchObject({
+      instances: [{ status: { ok: true, text: "Connected" } }],
+    });
+    expect((await change({ repo: other, token: TOKEN })).ok).toBe(true);
+    expect(await studio.work()).toBeUndefined();
+    expect(await remoteHead(other)).toBe(await localHead());
+    expect(await remoteHead()).toBe(kept);
+    expect(await studio.view()).toMatchObject({
+      instances: [
+        {
+          identity: `${other} · main`,
+          status: { ok: true, text: "Connected" },
+        },
+      ],
+    });
+  });
+
+  it("tells a team without a list that its operator decides about a move", async () => {
+    const deployed = "operator/content";
+    await github.create(deployed);
+    rmSync(join(checkout, "first.md"));
+    const studio = await start(null, "organization", deployed);
+    expect(await studio.view()).toMatchObject({
+      management: "refused",
+      prerequisite: expect.stringContaining("operator can approve a list"),
+    });
+    expect((await studio.call(save)).status).toBe(422);
   });
 
   it("shows why the first sync failed, and connects at the next one", async () => {

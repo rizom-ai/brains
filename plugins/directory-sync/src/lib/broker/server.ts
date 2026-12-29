@@ -361,7 +361,7 @@ export class GitBrokerServer {
     }
     if (
       // One connected in Studio brings its branch, which a role can't know.
-      (!configured.ownerRemote && configured.branch !== message.branch) ||
+      (!configured.repositoryInUse && configured.branch !== message.branch) ||
       configured.remoteFingerprint !== message.remoteFingerprint
     ) {
       // Identity drift would silently move ownership to a different
