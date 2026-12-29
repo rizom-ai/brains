@@ -40,6 +40,10 @@ export interface ProjectionWaveStore {
   supersedeWave(waveId: string, supersededAt: number): Promise<ProjectionWave>;
   failWave(waveId: string, failedAt: number): Promise<ProjectionWave>;
   failWaveWithIncident(input: ProjectionIncidentInput): Promise<ProjectionWave>;
+  /** Null when the rule is no longer queued with that job. */
+  failStrandedRule(
+    input: ProjectionIncidentInput,
+  ): Promise<ProjectionWave | null>;
 }
 
 export interface ProjectionWaveQueue {
@@ -305,13 +309,19 @@ export class ProjectionWaveScheduler {
     }
     const strandedRule = await this.findStrandedQueuedRule(rules);
     if (strandedRule) {
-      return this.store.failWaveWithIncident({
+      const failed = await this.store.failStrandedRule({
         waveId: wave.id,
         ruleId: strandedRule.rule.ruleId,
         jobId: strandedRule.rule.jobId,
         failureReason: strandedFailureReason(strandedRule),
         failedAt: this.now(),
       });
+      if (failed) return failed;
+      // The worker applied the rule after the rules above were read.
+      const current = await this.store.getWave(wave.id);
+      return current?.status === "running"
+        ? this.advanceWave(current)
+        : (current ?? wave);
     }
 
     const incompleteLevel = Math.min(

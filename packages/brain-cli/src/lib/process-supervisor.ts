@@ -11,6 +11,12 @@ import {
 } from "./matrix-devices-supervisor";
 import { peerEventMessageSchema } from "./peer-event-message";
 import type { SupervisorClock, SupervisorTimer } from "./supervisor-clock";
+import {
+  hadBeenReady,
+  supervisedChildMachine,
+  supervisorMachine,
+  type SupervisedChildState,
+} from "./supervisor-machines";
 import { supervisorConclusion } from "./shutdown-sequence";
 import {
   runtimeSignalProcess,
@@ -178,17 +184,17 @@ function hasMessageType(value: unknown, type: string): boolean {
  * for external cleanup instead (`replaceBrokerWhenGroupIsGone`).
  */
 function brokerExitResult(
-  child: ManagedChild,
+  left: SupervisedChildState,
   code: number | null,
 ): CommandResult {
-  if (child.startupTimedOut) {
+  if (left === "late") {
     return {
       success: false,
       message: "Brain git broker missed its ready deadline",
       exitCode: 1,
     };
   }
-  if (!child.ready) {
+  if (left !== "ready") {
     return {
       success: false,
       message: "Brain git broker exited before it was ready",
@@ -203,17 +209,17 @@ function brokerExitResult(
 }
 
 function webExitResult(
-  child: ManagedChild,
+  left: SupervisedChildState,
   code: number | null,
 ): CommandResult {
-  if (child.startupTimedOut) {
+  if (left === "late") {
     return {
       success: false,
       message: "Brain web child missed its runtime-ready deadline",
       exitCode: 1,
     };
   }
-  if (!child.ready) {
+  if (left !== "ready") {
     return {
       success: false,
       message: "Brain web child exited before runtime-ready",
@@ -256,35 +262,71 @@ type ManagedRole = Exclude<SupervisedChildRole, "matrix-devices">;
 interface ManagedChild {
   readonly role: ManagedRole;
   readonly process: SpawnedProcess;
-  ready: boolean;
-  closed: boolean;
-  startupTimedOut: boolean;
-  heartbeatTimedOut: boolean;
+  state: SupervisedChildState;
   startupTimer: SupervisorTimer | undefined;
   heartbeatTimer: SupervisorTimer | undefined;
   handleMessage(message: unknown): void;
+}
+
+/** The runtime's state, with what belongs to it. */
+type RuntimePhase =
+  | { readonly state: "running" }
+  | {
+      readonly state: "restarting-models";
+      /** Fails the runtime when web and worker have not stopped by then. */
+      readonly deadline: SupervisorTimer;
+    }
+  | {
+      readonly state: "draining";
+      readonly signal: "SIGINT" | "SIGTERM";
+      /** What ended the runtime; none when it was asked to stop. */
+      readonly result: CommandResult | undefined;
+    }
+  | { readonly state: "settled" };
+
+function isAlive(child: ManagedChild | undefined): child is ManagedChild {
+  return child !== undefined && child.state !== "closed";
+}
+
+/** Take a child's step, if it may; false when it may not. */
+function stepChild(
+  child: ManagedChild,
+  step: keyof typeof supervisedChildMachine.steps,
+): boolean {
+  const next = supervisedChildMachine.next(child.state, step);
+  if (next === undefined) return false;
+  child.state = next;
+  return true;
 }
 
 function runRuntimeSupervisor(
   options: RuntimeSupervisorOptions,
 ): Promise<CommandResult> {
   return new Promise((resolve) => {
-    let settled = false;
-    let parentShutdownRequested = false;
-    let modelRestartTimer: SupervisorTimer | undefined;
-    const cancelModelRestart = (): void => {
-      if (modelRestartTimer !== undefined)
-        options.clock.clearTimeout(modelRestartTimer);
-      modelRestartTimer = undefined;
+    let phase: RuntimePhase = { state: "running" };
+    /** Enter a phase, if the runtime may; false when it may not. */
+    const enter = (
+      step: keyof typeof supervisorMachine.steps,
+      next: RuntimePhase,
+    ): boolean => {
+      if (supervisorMachine.next(phase.state, step) !== next.state)
+        return false;
+      if (phase.state === "restarting-models")
+        options.clock.clearTimeout(phase.deadline);
+      phase = next;
+      return true;
     };
-    let shutdownSignal: "SIGINT" | "SIGTERM" | undefined;
-    /** The runtime's outcome once something terminal has decided it. */
-    let finalResult: CommandResult | undefined;
+    /** Whether the runtime is ending, so that nothing starts any more. */
+    const isEnding = (): boolean =>
+      phase.state === "draining" || phase.state === "settled";
     let broker: ManagedChild | undefined;
     let web: ManagedChild | undefined;
     let worker: ManagedChild | undefined;
     let forceKillTimer: SupervisorTimer | undefined;
     let workerRestartTimer: SupervisorTimer | undefined;
+    /** Waits to probe an ended broker's group again, or to replace it. */
+    let brokerTimer: SupervisorTimer | undefined;
+    const brokerReplacements: number[] = [];
     let consecutiveWorkerFailures = 0;
     const workerAttempts: number[] = [];
     /** What the parent hands every role: its environment, and who listens where. */
@@ -314,9 +356,7 @@ function runRuntimeSupervisor(
       });
 
     const activeChildren = (): ManagedChild[] =>
-      [broker, web, worker].filter(
-        (child): child is ManagedChild => child !== undefined && !child.closed,
-      );
+      [broker, web, worker].filter(isAlive);
 
     const clearChildTimers = (child: ManagedChild): void => {
       if (child.startupTimer !== undefined) {
@@ -329,6 +369,17 @@ function runRuntimeSupervisor(
       }
     };
 
+    const cancelRestarts = (): void => {
+      if (workerRestartTimer !== undefined) {
+        options.clock.clearTimeout(workerRestartTimer);
+        workerRestartTimer = undefined;
+      }
+      if (brokerTimer !== undefined) {
+        options.clock.clearTimeout(brokerTimer);
+        brokerTimer = undefined;
+      }
+    };
+
     const cleanup = (): void => {
       options.processImpl.removeListener("SIGINT", handleSigint);
       options.processImpl.removeListener("SIGTERM", handleSigterm);
@@ -336,9 +387,7 @@ function runRuntimeSupervisor(
       if (forceKillTimer !== undefined) {
         options.clock.clearTimeout(forceKillTimer);
       }
-      if (workerRestartTimer !== undefined) {
-        options.clock.clearTimeout(workerRestartTimer);
-      }
+      cancelRestarts();
       devices?.prepareToStop();
       if (broker) clearChildTimers(broker);
       if (web) clearChildTimers(web);
@@ -346,8 +395,7 @@ function runRuntimeSupervisor(
     };
 
     const finish = (result: CommandResult): void => {
-      if (settled) return;
-      settled = true;
+      if (!enter("settle", { state: "settled" })) return;
       cleanup();
       resolve(result);
     };
@@ -367,7 +415,7 @@ function runRuntimeSupervisor(
           options.processImpl.kill(-child.process.pid, signal);
           return;
         }
-        if (child.closed || child.process.exitCode !== null) return;
+        if (!isAlive(child) || child.process.exitCode !== null) return;
         child.process.kill(signal);
       } catch {
         // The child won the race and has already exited.
@@ -375,12 +423,7 @@ function runRuntimeSupervisor(
     };
 
     const armWorkerHeartbeatWatchdog = (child: ManagedChild): void => {
-      if (
-        child.role !== "worker" ||
-        !child.ready ||
-        child.closed ||
-        parentShutdownRequested
-      ) {
+      if (child.role !== "worker" || child.state !== "ready" || isEnding()) {
         return;
       }
       if (child.heartbeatTimer !== undefined) {
@@ -388,14 +431,7 @@ function runRuntimeSupervisor(
       }
       child.heartbeatTimer = options.clock.setTimeout(() => {
         child.heartbeatTimer = undefined;
-        if (
-          child.closed ||
-          child.heartbeatTimedOut ||
-          parentShutdownRequested
-        ) {
-          return;
-        }
-        child.heartbeatTimedOut = true;
+        if (isEnding() || !stepChild(child, "fallSilent")) return;
         options.reportIncident({
           type: "worker-heartbeat-timeout",
           missedBeats: MISSED_WORKER_HEARTBEATS_BEFORE_RESTART,
@@ -413,10 +449,11 @@ function runRuntimeSupervisor(
      * the old broker can still be writing to the checkout. Starting a second
      * owner beside it would put two writers on one repository, which is the
      * failure this whole design exists to remove — so unproven absence fails
-     * the entire runtime for external cleanup instead.
+     * the entire runtime for external cleanup instead. Once it is proven, a
+     * broker that keeps crashing is replaced ever later, like the worker.
      */
     const replaceBrokerWhenGroupIsGone = (pid: number, attempt = 1): void => {
-      if (settled || parentShutdownRequested || finalResult) return;
+      if (isEnding()) return;
 
       const step = brokerReplacementStep(
         isProcessGroupAbsent(
@@ -433,7 +470,7 @@ function runRuntimeSupervisor(
           attempts: attempt,
         });
         broker = undefined;
-        spawnChild("git-broker");
+        scheduleBroker();
         return;
       }
 
@@ -442,26 +479,65 @@ function runRuntimeSupervisor(
           type: "git-broker-group-absence-unproven",
           attempts: attempt,
         });
-        finalResult ??= {
+        failRuntime({
           success: false,
           message:
             "Brain git broker process group could not be proven gone; the runtime is exiting for external cleanup",
           exitCode: 1,
-        };
-        requestParentShutdown("SIGTERM");
+        });
         return;
       }
 
-      options.clock.setTimeout(() => {
+      brokerTimer = options.clock.setTimeout(() => {
+        brokerTimer = undefined;
         replaceBrokerWhenGroupIsGone(pid, attempt + 1);
       }, options.brokerGroupProbeIntervalMs);
+    };
+
+    /**
+     * Start the next broker. Becoming ready is no proof it will last, so what
+     * counts is how many were replaced within the window.
+     */
+    const scheduleBroker = (): void => {
+      const recent = attemptsWithinWindow(
+        brokerReplacements,
+        options.clock.now(),
+        options.workerRestartWindowMs,
+      );
+      brokerReplacements.splice(0, brokerReplacements.length, ...recent);
+      if (
+        isRestartBudgetExhausted(recent.length, options.workerRestartBudget)
+      ) {
+        options.reportIncident({
+          type: "git-broker-supervision-exhausted",
+          attempts: recent.length,
+          windowMs: options.workerRestartWindowMs,
+        });
+        failRuntime({
+          success: false,
+          message: `Brain git broker restart budget exhausted after ${recent.length} attempts`,
+          exitCode: 1,
+        });
+        return;
+      }
+      const replace = (): void => {
+        brokerTimer = undefined;
+        brokerReplacements.push(options.clock.now());
+        spawnChild("git-broker");
+      };
+      const delayMs = restartDelayMs(
+        recent.length,
+        options.workerRestartBaseMs,
+      );
+      if (delayMs === 0) replace();
+      else brokerTimer = options.clock.setTimeout(replace, delayMs);
     };
 
     const maybeFinish = (): void => {
       const conclusion = supervisorConclusion(
         activeChildren().length + (devices?.running ? 1 : 0),
-        finalResult,
-        parentShutdownRequested,
+        phase.state === "draining" ? phase.result : undefined,
+        phase.state === "draining",
       );
       if (conclusion.kind === "resolve") finish(conclusion.result);
     };
@@ -474,9 +550,7 @@ function runRuntimeSupervisor(
      * leaves the recorded result alone.
      */
     const failRuntime = (result: CommandResult): void => {
-      if (parentShutdownRequested) return;
-      finalResult ??= result;
-      requestParentShutdown("SIGTERM");
+      if (!isEnding()) requestParentShutdown("SIGTERM", result);
     };
 
     /**
@@ -490,7 +564,6 @@ function runRuntimeSupervisor(
      * the owner: a role may still be sending through them until then.
      */
     const requestChildrenShutdown = (signal: "SIGINT" | "SIGTERM"): void => {
-      shutdownSignal = signal;
       signalChild(worker, signal);
       signalChild(web, signal);
       stopOwnersWhenRolesAreGone();
@@ -506,35 +579,29 @@ function runRuntimeSupervisor(
     };
 
     const stopOwnersWhenRolesAreGone = (): void => {
-      if (shutdownSignal === undefined) return;
-      const roles = [web, worker].filter(
-        (child): child is ManagedChild => child !== undefined && !child.closed,
-      );
-      if (roles.length > 0) return;
-      signalChild(broker, shutdownSignal);
-      devices?.signal(shutdownSignal);
+      if (phase.state !== "draining") return;
+      if ([web, worker].some(isAlive)) return;
+      signalChild(broker, phase.signal);
+      devices?.signal(phase.signal);
     };
 
-    const requestParentShutdown = (signal: "SIGINT" | "SIGTERM"): void => {
-      parentShutdownRequested = true;
-      cancelModelRestart();
+    const requestParentShutdown = (
+      signal: "SIGINT" | "SIGTERM",
+      failure?: CommandResult,
+    ): void => {
+      const result = phase.state === "draining" ? phase.result : failure;
+      if (!enter("drain", { state: "draining", signal, result })) return;
       devices?.prepareToStop();
-      if (workerRestartTimer !== undefined) {
-        options.clock.clearTimeout(workerRestartTimer);
-        workerRestartTimer = undefined;
-      }
+      cancelRestarts();
       requestChildrenShutdown(signal);
       maybeFinish();
     };
 
     const scheduleWorker = (): void => {
       if (
-        settled ||
-        parentShutdownRequested ||
-        finalResult ||
-        !web?.ready ||
-        web.closed ||
-        (worker !== undefined && !worker.closed) ||
+        isEnding() ||
+        web?.state !== "ready" ||
+        isAlive(worker) ||
         workerRestartTimer !== undefined
       ) {
         return;
@@ -587,8 +654,8 @@ function runRuntimeSupervisor(
       code: number | null,
       signal: NodeJS.Signals | null,
     ): void => {
-      if (child.closed) return;
-      child.closed = true;
+      const left = child.state;
+      if (!stepChild(child, "close")) return;
       clearChildTimers(child);
       child.process.removeListener("message", child.handleMessage);
 
@@ -596,59 +663,54 @@ function runRuntimeSupervisor(
       if (child.role !== "git-broker") stopOwnersWhenRolesAreGone();
 
       if (child.role === "git-broker") {
-        if (!parentShutdownRequested && !finalResult) {
+        if (!isEnding()) {
           options.reportIncident({
             type: "git-broker-exited",
             code,
             signal,
-            ready: child.ready,
+            ready: left === "ready",
           });
         }
         // A broker that never became ready has nothing to replace: the roles
         // that need it were never started, and the runtime is misassembled.
         const pid = child.process.pid;
-        if (
-          !parentShutdownRequested &&
-          child.ready &&
-          pid !== undefined &&
-          !finalResult
-        ) {
+        if (!isEnding() && left === "ready" && pid !== undefined) {
           replaceBrokerWhenGroupIsGone(pid);
           return;
         }
-        failRuntime(brokerExitResult(child, code));
+        failRuntime(brokerExitResult(left, code));
         maybeFinish();
         return;
       }
 
       // Keep the Git owner alive. No replacement may touch the index until
       // both roles have finished draining, including in-flight writes.
-      if (modelRestartTimer !== undefined) {
+      if (phase.state === "restarting-models") {
         if (code !== 0) {
           failRuntime({
             success: false,
             exitCode: 1,
             message: `Brain ${child.role} did not stop cleanly during model restart`,
           });
-        } else if (web?.closed && (!worker || worker.closed)) {
-          cancelModelRestart();
+        } else if (!isAlive(web) && !isAlive(worker)) {
+          enter("resume", { state: "running" });
           web = undefined;
           worker = undefined;
           workerAttempts.length = 0;
           consecutiveWorkerFailures = 0;
           // If the broker is also being replaced its ready event starts web.
-          if (!options.gitBroker || (broker?.ready && !broker.closed))
+          if (!options.gitBroker || broker?.state === "ready")
             spawnChild("web");
         }
         return;
       }
       if (child.role === "web") {
-        failRuntime(webExitResult(child, code));
+        failRuntime(webExitResult(left, code));
         maybeFinish();
         return;
       }
 
-      if (parentShutdownRequested || finalResult) {
+      if (isEnding()) {
         maybeFinish();
         return;
       }
@@ -658,13 +720,13 @@ function runRuntimeSupervisor(
         type: "worker-exited",
         code,
         signal,
-        ready: child.ready,
+        ready: hadBeenReady(left),
       });
       scheduleWorker();
     };
 
     const spawnChild = (role: ManagedRole): void => {
-      if (settled || parentShutdownRequested || finalResult) return;
+      if (isEnding()) return;
       if (role === "worker") workerAttempts.push(options.clock.now());
 
       const brokerEntrypoint =
@@ -686,10 +748,7 @@ function runRuntimeSupervisor(
       const child: ManagedChild = {
         role,
         process: childProcess,
-        ready: false,
-        closed: false,
-        startupTimedOut: false,
-        heartbeatTimedOut: false,
+        state: "starting",
         startupTimer: undefined,
         heartbeatTimer: undefined,
         handleMessage: () => {},
@@ -699,20 +758,19 @@ function runRuntimeSupervisor(
       else worker = child;
 
       child.handleMessage = (message: unknown): void => {
-        if (child.closed) return;
+        if (!isAlive(child)) return;
         // The app roles share one database but not one message bus: each
         // tells the other what it changed, so caches follow either's writes.
         if (role !== "git-broker" && hasMessageType(message, "peer-event")) {
           const relayed = peerEventMessageSchema.safeParse(message);
           const peer = role === "web" ? worker : web;
-          if (relayed.success && peer && !peer.closed) {
+          if (relayed.success && isAlive(peer)) {
             peer.process.send?.(relayed.data);
           }
           return;
         }
         if (role === "git-broker" && hasMessageType(message, "broker-ready")) {
-          if (child.ready) return;
-          child.ready = true;
+          if (!stepChild(child, "becomeReady")) return;
           clearChildTimers(child);
           options.reportReady(role);
           // Only now may a Git-capable role start: there is no app-process
@@ -724,52 +782,54 @@ function runRuntimeSupervisor(
         }
         if (
           role === "web" &&
-          child.ready &&
-          !parentShutdownRequested &&
-          modelRestartTimer === undefined &&
+          child.state === "ready" &&
+          phase.state === "running" &&
           hasMessageType(message, "restart-models")
         ) {
-          modelRestartTimer = options.clock.setTimeout(
-            () =>
-              failRuntime({
-                success: false,
-                exitCode: 1,
-                message: "Timed out waiting for a clean model restart",
-              }),
-            options.startupTimeoutMs + options.shutdownGraceMs,
-          );
+          enter("restartModels", {
+            state: "restarting-models",
+            deadline: options.clock.setTimeout(
+              () =>
+                failRuntime({
+                  success: false,
+                  exitCode: 1,
+                  message: "Timed out waiting for a clean model restart",
+                }),
+              options.startupTimeoutMs + options.shutdownGraceMs,
+            ),
+          });
           if (workerRestartTimer !== undefined) {
             options.clock.clearTimeout(workerRestartTimer);
             workerRestartTimer = undefined;
           }
           // A starting worker may not yet have its signal handlers. Wait for
           // readiness rather than interrupting initialization mid-write.
-          if (worker?.ready) {
+          if (worker?.state === "ready") {
             clearChildTimers(worker);
             signalChild(worker, "SIGTERM");
           }
           signalChild(web, "SIGTERM");
           return;
         }
-        if (modelRestartTimer !== undefined && role === "worker") {
-          if (!child.ready && hasMessageType(message, "worker-ready")) {
-            child.ready = true;
+        if (phase.state === "restarting-models" && role === "worker") {
+          if (
+            hasMessageType(message, "worker-ready") &&
+            stepChild(child, "becomeReady")
+          ) {
             clearChildTimers(child);
             signalChild(child, "SIGTERM");
           }
           return;
         }
         if (role === "web" && hasMessageType(message, "runtime-ready")) {
-          if (child.ready) return;
-          child.ready = true;
+          if (!stepChild(child, "becomeReady")) return;
           clearChildTimers(child);
           options.reportReady(role);
           scheduleWorker();
           return;
         }
         if (role === "worker" && hasMessageType(message, "worker-ready")) {
-          if (child.ready) return;
-          child.ready = true;
+          if (!stepChild(child, "becomeReady")) return;
           consecutiveWorkerFailures = 0;
           if (child.startupTimer !== undefined) {
             options.clock.clearTimeout(child.startupTimer);
@@ -781,16 +841,14 @@ function runRuntimeSupervisor(
         }
         if (
           role === "worker" &&
-          child.ready &&
-          !child.heartbeatTimedOut &&
+          child.state === "ready" &&
           hasMessageType(message, "worker-heartbeat")
         ) {
           armWorkerHeartbeatWatchdog(child);
         }
       };
       child.startupTimer = options.clock.setTimeout(() => {
-        if (child.ready || child.closed) return;
-        child.startupTimedOut = true;
+        if (!stepChild(child, "missDeadline")) return;
         options.reportIncident({
           type: `${role}-startup-timeout`,
           timeoutMs: options.startupTimeoutMs,

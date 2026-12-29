@@ -1551,6 +1551,65 @@ describe("RecurringCheckService refused scheduled runs", () => {
     });
   }, 20_000);
 
+  it("leaves nothing retrying after a stop when two runs were refused at once", async () => {
+    await withTestClock(async (clock) => {
+      const scheduler = new TestSchedulerBackend({ clock });
+      const refusals: Array<() => void> = [];
+      let attempts = 0;
+      const service = new RecurringCheckService({
+        brainId: "brain.example",
+        scheduler,
+        runtimeState: new MemoryRuntimeState(),
+        jobQueue: {
+          enqueue: (): Promise<string> => {
+            attempts += 1;
+            return new Promise((_resolve, reject) => {
+              refusals.push(() => reject(new Error("database is locked")));
+            });
+          },
+          registerHandler: (): void => {},
+          unregisterHandler: (): void => {},
+        },
+        delivery: { deliver: async (): Promise<boolean> => true },
+        logger,
+        clock,
+      });
+      service.namespace("agent").register({
+        id: "directory-scan",
+        cadence: "daily",
+        run: async () => ({}),
+      });
+      const schedule = createRecurringCheckSchedule(
+        "brain.example",
+        "agent:directory-scan",
+        "daily",
+      );
+
+      // The startup catch-up still waits on the queue as the next run is due.
+      const started = service.start();
+      await waitUntil(() => attempts === 1, "the catch-up to be enqueued");
+      await Effect.runPromise(
+        clock.setTime(
+          getPreviousOccurrence(
+            new Date(clock.currentTimeMillisUnsafe()),
+            schedule,
+          ).getTime() + schedule.periodMs,
+        ),
+      );
+      const due = scheduler.runDue();
+      await waitUntil(() => attempts === 2, "the scheduled run to be enqueued");
+      refusals.forEach((refuse) => refuse());
+      await Promise.all([started, due]);
+      await Bun.sleep(RETRY_SETTLE_MS);
+
+      await service.stop();
+      await Effect.runPromise(clock.adjust(10 * 60_000));
+      await Bun.sleep(RETRY_SETTLE_MS);
+
+      expect(attempts).toBe(2);
+    });
+  }, 20_000);
+
   it("stops retrying a refused run when the service stops", async () => {
     await withTestClock(async (clock) => {
       const fixture = await createContendedQueueFixture(clock);

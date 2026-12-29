@@ -22,6 +22,8 @@ import {
 } from "@brains/utils/effect";
 import type { Clock } from "@brains/utils/effect";
 import { OperationContext } from "@brains/operation-context";
+import { LifecycleQueue } from "./lifecycle-queue";
+import { workerMachine, type WorkerState } from "./worker-machine";
 import {
   JobAttemptRunner,
   WorkerShutdownError,
@@ -45,14 +47,16 @@ export interface JobQueueWorkerRuntimeOptions {
 /** How long interrupted jobs get to settle before the worker stops anyway. */
 const SHUTDOWN_INTERRUPT_GRACE_MS = 1_000;
 
-type WorkerTransitionKind = "start" | "stop";
-
-interface WorkerTransition {
-  kind: WorkerTransitionKind;
-  awaitInFlightPoll: boolean;
-  promise: Promise<void>;
-  resolve: () => void;
-  reject: (error: unknown) => void;
+/** What a worker holds from the start of its session until it has stopped. */
+interface WorkerSession {
+  readonly id: string;
+  readonly startedAt: number;
+  readonly scope: Scope.Closeable;
+  readonly jobFibers: FiberMap.FiberMap<string, void, never>;
+  readonly stopHeartbeat: () => Promise<void>;
+  pollFiber: Fiber.Fiber<void, never> | null;
+  /** The poll under way: its dequeue goes on when the fiber is interrupted. */
+  currentPoll: Promise<void> | null;
 }
 
 /** A lane with free slots: the shared slots (no lane), or one type's own. */
@@ -71,26 +75,22 @@ export class JobQueueWorker {
   private jobQueueService: IJobQueueService;
   private progressMonitor: IJobProgressMonitor;
   private config: Required<JobQueueWorkerConfig>;
-  private isRunning: boolean = false;
-  private shouldStop: boolean = false;
+  private state: WorkerState = "stopped";
+  private session: WorkerSession | null = null;
+  private unhealthyReason: string | undefined;
+  private readonly lifecycle = new LifecycleQueue<"start" | "stop">();
   /** Each running job and the lane it runs in: null for the shared slots,
    * else the type whose own slots it fills. */
   private activeJobs: Map<string, string | null> = new Map();
   /** Each running job's cancellation, for interrupting it at shutdown. */
   private readonly jobControllers = new Map<string, AbortController>();
-  private stats: JobQueueWorkerStats;
-  private startTime: number = 0;
-  private pollFiber: Fiber.Fiber<void, never> | null = null;
-  private currentPoll: Promise<void> | null = null;
-  private workerScope: Scope.Closeable | null = null;
-  private jobFibers: FiberMap.FiberMap<string, void, never> | null = null;
-  private activeTransition: WorkerTransition | null = null;
-  private readonly transitionQueue: WorkerTransition[] = [];
+  private readonly stats: Pick<
+    JobQueueWorkerStats,
+    "processedJobs" | "failedJobs" | "lastError"
+  > = { processedJobs: 0, failedJobs: 0 };
   private readonly clock: Clock.Clock | undefined;
   private readonly operationContext: OperationContext;
   private readonly projectionBatchScope: ResettableAmbientScope | undefined;
-  private workerSessionId: string | null = null;
-  private workerHeartbeatStop: (() => Promise<void>) | null = null;
   private readonly attempts: JobAttemptRunner;
 
   public static createFresh(
@@ -162,15 +162,6 @@ export class JobQueueWorker {
       markUnhealthy: (reason): void => this.markUnhealthy(reason),
     });
 
-    this.stats = {
-      processedJobs: 0,
-      failedJobs: 0,
-      activeJobs: 0,
-      uptime: 0,
-      isRunning: false,
-      isHealthy: true,
-    };
-
     this.logger.debug("JobQueueWorker initialized", {
       concurrency: this.config.concurrency,
       pollInterval: this.config.pollInterval,
@@ -189,94 +180,97 @@ export class JobQueueWorker {
    * Start the worker
    */
   public start(): Promise<void> {
-    return this.requestTransition("start", true);
+    return this.lifecycle.request("start", () => this.startWorker());
   }
 
   private async startWorker(): Promise<void> {
-    if (this.isRunning) {
+    if (this.isWorkerRunning()) {
       this.logger.warn("Worker is already running");
       return;
     }
 
     this.logger.debug("Starting JobQueueWorker");
-    const workerSessionId = createId();
-    await this.jobQueueService.startWorkerSession(
-      this.config.workerSlotId,
-      workerSessionId,
-      this.config.workerSessionTimeoutMs,
-    );
-    this.workerSessionId = workerSessionId;
-    this.isRunning = true;
-    this.shouldStop = false;
-    this.startTime = Date.now();
-    this.stats.isRunning = true;
-    this.stats.isHealthy = true;
-    delete this.stats.unhealthyReason;
-    this.startWorkerHeartbeat();
+    this.state = workerMachine.take(this.state, "start");
+    const id = createId();
+    try {
+      await this.jobQueueService.startWorkerSession(
+        this.config.workerSlotId,
+        id,
+        this.config.workerSessionTimeoutMs,
+      );
+    } catch (error) {
+      this.state = workerMachine.take(this.state, "abandonStart");
+      throw error;
+    }
+    this.unhealthyReason = undefined;
 
-    this.workerScope = Effect.runSync(Scope.make());
-    this.jobFibers = Effect.runSync(
-      Scope.provide(FiberMap.make<string, void, never>(), this.workerScope),
-    );
+    const scope = Effect.runSync(Scope.make());
+    const session: WorkerSession = {
+      id,
+      startedAt: Date.now(),
+      scope,
+      jobFibers: Effect.runSync(
+        Scope.provide(FiberMap.make<string, void, never>(), scope),
+      ),
+      stopHeartbeat: this.startWorkerHeartbeat(id),
+      pollFiber: null,
+      currentPoll: null,
+    };
+    this.session = session;
+    this.state = workerMachine.take(this.state, "run");
 
     // Start the supervised polling fiber.
-    this.pollFiber = Effect.runFork(this.runPollingLoop());
+    session.pollFiber = Effect.runFork(this.runPollingLoop(session));
   }
 
   /**
    * Stop the worker gracefully
    */
   public stop(): Promise<void> {
-    return this.requestTransition("stop", true);
+    return this.lifecycle.request("stop", () => this.stopWorker(true));
   }
 
-  private async stopWorker(options: {
-    awaitInFlightPoll: boolean;
-  }): Promise<void> {
+  private async stopWorker(awaitInFlightPoll: boolean): Promise<void> {
     // Register-only CLI boots also run shutdown, without starting a worker.
-    if (!this.isRunning) return;
+    const session = this.session;
+    if (!session) return;
 
     this.logger.debug("Stopping JobQueueWorker");
-    this.shouldStop = true;
+    this.state = workerMachine.take(this.state, "drain");
 
     // Interrupting the polling fiber cancels its sleep immediately. A Promise
     // already dequeuing work may continue underneath, so currentPoll is still
     // awaited below to preserve claim-and-drain semantics.
-    if (options.awaitInFlightPoll && this.pollFiber) {
-      const pollFiber = this.pollFiber;
-      await Effect.runPromise(Fiber.interrupt(pollFiber));
-      this.pollFiber = null;
+    if (awaitInFlightPoll && session.pollFiber) {
+      await Effect.runPromise(Fiber.interrupt(session.pollFiber));
+      session.pollFiber = null;
     }
 
-    // A poll already past its shouldStop check may still claim jobs; wait for
+    // A poll already past its claiming check may still claim jobs; wait for
     // it so those jobs are registered in the FiberMap before we drain.
     // Skipped when the poll itself initiates the stop (maxJobs reached),
     // which would deadlock on its own promise.
-    if (options.awaitInFlightPoll && this.currentPoll) {
-      await this.currentPoll;
-      this.currentPoll = null;
+    if (awaitInFlightPoll && session.currentPoll) {
+      await session.currentPoll;
+      session.currentPoll = null;
     }
 
     // The in-flight poll is settled, so no more fibers can be added.
-    const drained = this.jobFibers
-      ? await this.drainJobs(this.jobFibers)
-      : true;
+    const drained = await this.drainJobs(session.jobFibers);
 
-    await this.closeWorkerScope();
-    await this.stopWorkerHeartbeat();
-    const workerSessionId = this.workerSessionId;
-    this.workerSessionId = null;
+    await Effect.runPromise(Scope.close(session.scope, Exit.void));
+    await session.stopHeartbeat();
     // A job that ignored its interruption may still be running in this
     // process. Its session stays until it expires, so no other worker claims
     // the job before this process is gone.
-    if (workerSessionId && drained) {
+    if (drained) {
       await this.jobQueueService.endWorkerSession(
         this.config.workerSlotId,
-        workerSessionId,
+        session.id,
       );
     }
-    this.isRunning = false;
-    this.stats.isRunning = false;
+    this.session = null;
+    this.state = workerMachine.take(this.state, "stop");
     this.logger.debug("JobQueueWorker stopped");
   }
 
@@ -299,6 +293,7 @@ export class JobQueueWorker {
       return true;
     }
 
+    this.state = workerMachine.take(this.state, "interrupt");
     const running = [...this.jobControllers.keys()];
     this.logger.warn(
       `Job drain passed ${this.config.shutdownDrainMs}ms with ${running.length} job(s) running; interrupting them`,
@@ -328,32 +323,36 @@ export class JobQueueWorker {
     return {
       ...this.stats,
       activeJobs: this.activeJobs.size,
-      uptime: this.isRunning ? Date.now() - this.startTime : 0,
+      uptime: this.session ? Date.now() - this.session.startedAt : 0,
+      isRunning: this.isWorkerRunning(),
+      isHealthy: this.unhealthyReason === undefined,
+      ...(this.unhealthyReason !== undefined && {
+        unhealthyReason: this.unhealthyReason,
+      }),
     };
   }
 
   /**
-   * Check if the worker is running
+   * Check if the worker is running: from its session's start until every
+   * job it drains has settled
    */
   public isWorkerRunning(): boolean {
-    return this.isRunning;
+    return this.session !== null;
   }
 
   /**
-   * Read `shouldStop` via a call so TS doesn't narrow it to `false` across
-   * awaits — stop() can flip it while a poll is suspended on a dequeue.
+   * Whether the worker may claim. Read through a call: it changes while a
+   * poll waits on a dequeue.
    */
-  private isStopRequested(): boolean {
-    return this.shouldStop;
+  private isClaiming(): boolean {
+    return this.state === "running";
   }
 
   /**
    * Process available jobs from the queue
    */
-  private async processAvailableJobs(): Promise<void> {
-    if (!this.isRunning || this.shouldStop) {
-      return;
-    }
+  private async processAvailableJobs(session: WorkerSession): Promise<void> {
+    if (!this.isClaiming()) return;
 
     try {
       const lanes = this.freeLanes();
@@ -376,17 +375,11 @@ export class JobQueueWorker {
             processedJobs: this.stats.processedJobs,
             failedJobs: this.stats.failedJobs,
           });
-          await this.requestTransition("stop", false);
+          await this.lifecycle.request("stop", () => this.stopWorker(false));
           return;
         }
 
         available = Math.min(available, remainingJobs);
-      }
-
-      // Establish supervision before acquiring any durable attempt ownership.
-      const jobFibers = this.jobFibers;
-      if (!jobFibers) {
-        throw new Error("Worker job fiber scope is not available");
       }
 
       await lanes.reduce(async (left, lane) => {
@@ -394,7 +387,7 @@ export class JobQueueWorker {
         const claimed = await this.claimInto(
           lane,
           Math.min(lane.free, remaining),
-          jobFibers,
+          session,
         );
         return remaining - claimed;
       }, Promise.resolve(available));
@@ -430,18 +423,14 @@ export class JobQueueWorker {
   private async claimInto(
     lane: FreeLane,
     count: number,
-    jobFibers: FiberMap.FiberMap<string, void, never>,
+    session: WorkerSession,
   ): Promise<number> {
     // Re-checked before every claim: stop() may have been requested while
     // awaiting a previous dequeue.
-    if (count <= 0 || this.isStopRequested()) return 0;
-    const workerSessionId = this.workerSessionId;
-    if (!workerSessionId) {
-      throw new Error("Worker session is not available");
-    }
+    if (count <= 0 || !this.isClaiming()) return 0;
     const claim = {
       workerSlotId: this.config.workerSlotId,
-      workerSessionId,
+      workerSessionId: session.id,
       leaseDurationMs: this.config.leaseDurationMs,
       executingJobIds: [...this.activeJobs.keys()],
       onTerminalReclaim: (failed: JobInfo): Promise<void> =>
@@ -455,12 +444,12 @@ export class JobQueueWorker {
     this.activeJobs.set(job.id, lane.key);
     await Effect.runPromise(
       FiberMap.run(
-        jobFibers,
+        session.jobFibers,
         job.id,
         Effect.promise(() => this.processJobWrapper(job)),
       ),
     );
-    return 1 + (await this.claimInto(lane, count - 1, jobFibers));
+    return 1 + (await this.claimInto(lane, count - 1, session));
   }
 
   /**
@@ -518,22 +507,19 @@ export class JobQueueWorker {
    * Poll on a spaced schedule until stop is requested. The fiber is
    * interrupted by stop() while waiting or between polls.
    */
-  private runPollingLoop(): Effect.Effect<void> {
+  private runPollingLoop(session: WorkerSession): Effect.Effect<void> {
     const poll = Effect.suspend(() => {
-      if (!this.isWorkerRunning() || this.isStopRequested()) {
-        return Effect.interrupt;
-      }
+      if (!this.isClaiming()) return Effect.interrupt;
 
       // Keep the Promise reference because dequeue itself is not abortable.
       // stop() waits for it before draining any jobs claimed by that poll.
-      this.currentPoll = this.processAvailableJobs();
-      return Effect.promise(() => this.currentPoll ?? Promise.resolve()).pipe(
+      const currentPoll = this.processAvailableJobs(session);
+      session.currentPoll = currentPoll;
+      return Effect.promise(() => currentPoll).pipe(
         Effect.andThen(
           Effect.suspend(() => {
-            this.currentPoll = null;
-            return !this.isWorkerRunning() || this.isStopRequested()
-              ? Effect.interrupt
-              : Effect.void;
+            session.currentPoll = null;
+            return this.isClaiming() ? Effect.void : Effect.interrupt;
           }),
         ),
       );
@@ -548,91 +534,21 @@ export class JobQueueWorker {
     return loop.pipe(
       Effect.ensuring(
         Effect.sync(() => {
-          this.pollFiber = null;
+          session.pollFiber = null;
         }),
       ),
     );
   }
 
-  private requestTransition(
-    kind: WorkerTransitionKind,
-    awaitInFlightPoll: boolean,
-  ): Promise<void> {
-    const tail = this.transitionQueue.at(-1) ?? this.activeTransition;
-    if (tail?.kind === kind) return tail.promise;
-
-    let resolveTransition: () => void = () => undefined;
-    let rejectTransition: (error: unknown) => void = () => undefined;
-    const promise = new Promise<void>((resolve, reject) => {
-      resolveTransition = resolve;
-      rejectTransition = reject;
-    });
-    const transition: WorkerTransition = {
-      kind,
-      awaitInFlightPoll,
-      promise,
-      resolve: resolveTransition,
-      reject: rejectTransition,
-    };
-    this.transitionQueue.push(transition);
-    this.runNextTransition();
-    return promise;
-  }
-
-  private runNextTransition(): void {
-    if (this.activeTransition) return;
-    const transition = this.transitionQueue.shift();
-    if (!transition) return;
-    this.activeTransition = transition;
-
-    const operation =
-      transition.kind === "start"
-        ? this.startWorker()
-        : this.stopWorker({
-            awaitInFlightPoll: transition.awaitInFlightPoll,
-          });
-    void operation.then(
-      () => this.completeTransition(transition, true),
-      (error: unknown) => this.completeTransition(transition, false, error),
-    );
-  }
-
-  private completeTransition(
-    transition: WorkerTransition,
-    succeeded: boolean,
-    error?: unknown,
-  ): void {
-    if (this.activeTransition !== transition) return;
-    this.activeTransition = null;
-    if (succeeded) {
-      transition.resolve();
-    } else {
-      transition.reject(error);
-    }
-    queueMicrotask(() => this.runNextTransition());
-  }
-
-  private async closeWorkerScope(): Promise<void> {
-    const scope = this.workerScope;
-    this.workerScope = null;
-    this.jobFibers = null;
-    if (scope) {
-      await Effect.runPromise(Scope.close(scope, Exit.void));
-    }
-  }
-
-  private startWorkerHeartbeat(): void {
-    this.workerHeartbeatStop = startHeartbeatLoop({
+  private startWorkerHeartbeat(workerSessionId: string): () => Promise<void> {
+    return startHeartbeatLoop({
       intervalMs: this.config.workerHeartbeatIntervalMs,
-      beat: async (): Promise<boolean> => {
-        const workerSessionId = this.workerSessionId;
-        if (!workerSessionId) return true;
-        return this.jobQueueService.heartbeatWorkerSession(
+      beat: () =>
+        this.jobQueueService.heartbeatWorkerSession(
           this.config.workerSlotId,
           workerSessionId,
           this.config.workerSessionTimeoutMs,
-        );
-      },
+        ),
       onStale: () => this.markUnhealthy("Worker session was superseded"),
       onError: (error) =>
         this.markUnhealthy(
@@ -641,17 +557,12 @@ export class JobQueueWorker {
     });
   }
 
-  private async stopWorkerHeartbeat(): Promise<void> {
-    await this.workerHeartbeatStop?.();
-    this.workerHeartbeatStop = null;
-  }
-
   private markUnhealthy(reason: string): void {
-    if (!this.stats.isHealthy) return;
-    this.stats.isHealthy = false;
-    this.stats.unhealthyReason = reason;
+    if (this.unhealthyReason !== undefined) return;
+    this.unhealthyReason = reason;
     this.stats.lastError = reason;
-    this.shouldStop = true;
+    // A worker that is stopping already claims nothing.
+    this.state = workerMachine.next(this.state, "sicken") ?? this.state;
     this.logger.error("Job queue worker is unhealthy", { reason });
     try {
       this.config.onUnhealthy(reason);

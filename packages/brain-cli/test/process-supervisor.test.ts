@@ -530,6 +530,99 @@ describe("bundled process supervisor", () => {
     expect(await supervised).toEqual({ success: true });
   });
 
+  it("replaces a broker that keeps crashing ever later, and then gives up", async () => {
+    const harness = createHarness();
+    harness.processEvents.kill.mockImplementation(
+      (_pid: number, signal?: NodeJS.Signals | 0) => {
+        if (signal !== 0) return true;
+        const gone: NodeJS.ErrnoException = new Error("no such process");
+        gone.code = "ESRCH";
+        throw gone;
+      },
+    );
+    const supervised = superviseWithBroker(harness);
+    const newest = (): TestChild => {
+      const child = harness.children.at(-1);
+      if (!child) throw new Error("Expected a child");
+      return child;
+    };
+    const firstBroker = newest();
+    firstBroker.emit("message", { type: "broker-ready" });
+    const web = newest();
+    web.emit("message", { type: "runtime-ready" });
+    const worker = newest();
+    worker.emit("message", { type: "worker-ready" });
+    expect(harness.children).toHaveLength(3);
+
+    // Each one becomes ready and then crashes.
+    firstBroker.emit("close", 1, null);
+    expect(harness.children).toHaveLength(4);
+    const crash = (): void => {
+      const broker = newest();
+      broker.emit("message", { type: "broker-ready" });
+      broker.emit("close", 1, null);
+    };
+    crash();
+    expect(harness.children).toHaveLength(4);
+    harness.fireTimer(10);
+    expect(harness.children).toHaveLength(5);
+    crash();
+    expect(harness.children).toHaveLength(5);
+    harness.fireTimer(20);
+    expect(harness.children).toHaveLength(6);
+    crash();
+
+    expect(harness.children).toHaveLength(6);
+    expect(harness.reportIncident).toHaveBeenCalledWith({
+      type: "git-broker-supervision-exhausted",
+      attempts: 3,
+      windowMs: 3_600,
+    });
+    worker.emit("close", 0, null);
+    web.emit("close", 0, null);
+    expect(await supervised).toEqual({
+      success: false,
+      message: "Brain git broker restart budget exhausted after 3 attempts",
+      exitCode: 1,
+    });
+  });
+
+  it("replaces a broker at once again when its last crash is long ago", async () => {
+    const harness = createHarness();
+    harness.processEvents.kill.mockImplementation(
+      (_pid: number, signal?: NodeJS.Signals | 0) => {
+        if (signal !== 0) return true;
+        const gone: NodeJS.ErrnoException = new Error("no such process");
+        gone.code = "ESRCH";
+        throw gone;
+      },
+    );
+    const supervised = superviseWithBroker(harness);
+    const broker = harness.children[0];
+    broker?.emit("message", { type: "broker-ready" });
+    const web = harness.children[1];
+    broker?.emit("close", 1, null);
+    const second = harness.children[2];
+    second?.emit("message", { type: "broker-ready" });
+
+    harness.advanceTo(3_600);
+    second?.emit("close", 1, null);
+    const third = harness.children[3];
+    expect(harness.children).toHaveLength(4);
+    third?.emit("message", { type: "broker-ready" });
+
+    // A shutdown while the next one waits starts nothing any more.
+    third?.emit("close", 1, null);
+    expect(harness.children).toHaveLength(4);
+    harness.processEvents.emit("SIGTERM");
+    expect([...harness.timers.values()].map(({ delayMs }) => delayMs)).toEqual(
+      expect.not.arrayContaining([10]),
+    );
+    web?.emit("close", null, "SIGTERM");
+    expect(await supervised).toEqual({ success: true });
+    expect(harness.children).toHaveLength(4);
+  });
+
   it("starts the replacement only once the old group is proven gone", async () => {
     const harness = createHarness();
     // The probe answers "still there" once, then ESRCH — the only evidence

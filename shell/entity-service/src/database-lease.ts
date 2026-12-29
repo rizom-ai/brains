@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 import type { Client } from "@libsql/client";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 
 /** How often a lease holder renews its row. */
@@ -72,7 +76,7 @@ export class DatabaseLeaseConflictError extends Error {
     const described = holders.map((holder) => describeDatabaseLease(holder));
     super(
       role === "brain"
-        ? `Refusing to start: a maintenance command is converting this database (${described.join("; ")}). Start the brain once it finishes.`
+        ? `Refusing to run: a maintenance command is converting this database (${described.join("; ")}). Start the brain once it finishes.`
         : `Refusing to continue: the database is in use (${described.join("; ")}).`,
     );
     this.name = "DatabaseLeaseConflictError";
@@ -108,14 +112,38 @@ export interface DatabaseLeaseOptions {
   ttlMs?: number | undefined;
   /** Serializes the lease's writes with the holder's own. */
   runWrite?: (<T>(write: () => Promise<T>) => Promise<T>) | undefined;
-  /** A renewal failed or found the row gone; renewal keeps trying. */
+  /** A renewal failed; renewal keeps trying. */
   onRenewalProblem?: ((problem: unknown) => void) | undefined;
+  /**
+   * The lease lapsed and a conflicting holder has the database now. This
+   * holder no longer has a lease and must stop using the database.
+   */
+  onLost?: ((conflict: DatabaseLeaseConflictError) => void) | undefined;
 }
+
+export type DatabaseLeaseState = "held" | "lost" | "stopped" | "released";
+
+export type DatabaseLeaseStep = "lose" | "stop" | "release";
+
+/** A lease from the moment it is taken; `renew` keeps a held one held. */
+export const databaseLeaseMachine: StateMachine<
+  DatabaseLeaseState,
+  DatabaseLeaseStep
+> = defineStateMachine({
+  name: "database lease",
+  initial: ["held"],
+  states: ["held", "lost", "stopped", "released"],
+  steps: {
+    lose: { from: ["held"], to: "lost" },
+    stop: { from: ["held"], to: "stopped" },
+    release: { from: ["held"], to: "released" },
+  },
+});
 
 /** A held lease, renewed on a timer until released or stopped. */
 export interface HeldDatabaseLease {
   readonly id: string;
-  /** Renew now; false when the row is gone. */
+  /** Renew now; false when the lease is no longer held. */
   renew(): Promise<boolean>;
   /** Stop renewing and delete the row: a clean stop. */
   release(): Promise<void>;
@@ -131,6 +159,11 @@ export interface HeldDatabaseLease {
  * A brain also removes expired rows, which only a crash leaves: when it
  * starts, and again with each renewal, so a row a killed process left while
  * still fresh is gone within a renewal of expiring.
+ *
+ * A holder that stalls past the TTL loses that protection: its row reads as a
+ * crash, another brain may have pruned it, and a conflicting holder may have
+ * come. Its next renewal registers it again and reads conflicts as taking the
+ * lease did, giving the lease up when there are any.
  */
 export async function acquireDatabaseLease(
   client: LeaseClient,
@@ -143,11 +176,14 @@ export async function acquireDatabaseLease(
   const id = randomUUID();
   const startedAt = now();
 
-  await runWrite(async () => {
-    if (options.role === "brain")
-      await pruneExpiredLeases(client, startedAt, id);
+  let state: DatabaseLeaseState = "held";
+  let expiresAt = startedAt + ttlMs;
+
+  /** Write this holder's row, which may have been pruned since it was taken. */
+  const register = async (at: number): Promise<void> => {
+    if (options.role === "brain") await pruneExpiredLeases(client, at, id);
     await client.execute({
-      sql: "INSERT INTO database_leases (id, role, command, hostname, pid, started_at, heartbeat_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      sql: "INSERT INTO database_leases (id, role, command, hostname, pid, started_at, heartbeat_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET heartbeat_at = excluded.heartbeat_at, expires_at = excluded.expires_at",
       args: [
         id,
         options.role,
@@ -155,41 +191,51 @@ export async function acquireDatabaseLease(
         options.hostname ?? hostname(),
         options.pid ?? process.pid,
         startedAt,
-        startedAt,
-        startedAt + ttlMs,
+        at,
+        at + ttlMs,
       ],
     });
-  });
-
-  const conflicts = (await readDatabaseLeases(client)).filter(
-    (lease) =>
-      lease.id !== id &&
-      isDatabaseLeaseFresh(lease, now()) &&
-      (options.role === "maintenance" || lease.role === "maintenance"),
-  );
-  if (conflicts.length > 0) {
+    expiresAt = at + ttlMs;
+  };
+  /** Give the row up again when another holder's lease conflicts with it. */
+  const findConflict = async (): Promise<
+    DatabaseLeaseConflictError | undefined
+  > => {
+    const conflicts = (await readDatabaseLeases(client)).filter(
+      (lease) =>
+        lease.id !== id &&
+        isDatabaseLeaseFresh(lease, now()) &&
+        (options.role === "maintenance" || lease.role === "maintenance"),
+    );
+    if (conflicts.length === 0) return undefined;
     await runWrite(() => deleteLease(client, id));
-    throw new DatabaseLeaseConflictError(options.role, conflicts);
-  }
+    return new DatabaseLeaseConflictError(options.role, conflicts);
+  };
 
-  const renew = (): Promise<boolean> =>
-    runWrite(async () => {
+  await runWrite(() => register(startedAt));
+  const refused = await findConflict();
+  if (refused) throw refused;
+
+  const renew = async (): Promise<boolean> => {
+    const lapsed = await runWrite(async () => {
+      if (state !== "held") return false;
       const at = now();
-      if (options.role === "brain") await pruneExpiredLeases(client, at, id);
-      const result = await client.execute({
-        sql: "UPDATE database_leases SET heartbeat_at = ?, expires_at = ? WHERE id = ?",
-        args: [at, at + ttlMs, id],
-      });
-      return result.rowsAffected === 1;
+      const past = expiresAt <= at;
+      await register(at);
+      return past;
     });
+    const conflict = lapsed ? await findConflict() : undefined;
+    if (conflict && databaseLeaseMachine.can(state, "lose")) {
+      end("lose");
+      options.onLost?.(conflict);
+    }
+    return state === "held";
+  };
 
   let inFlight: Promise<unknown> | undefined;
   const timer = setInterval(() => {
     if (inFlight) return;
     inFlight = renew()
-      .then((held) => {
-        if (!held) options.onRenewalProblem?.(new Error("Lease row is gone"));
-      })
       .catch((error: unknown) => options.onRenewalProblem?.(error))
       .finally(() => {
         inFlight = undefined;
@@ -197,18 +243,19 @@ export async function acquireDatabaseLease(
   }, options.renewIntervalMs ?? DATABASE_LEASE_RENEW_INTERVAL_MS);
   timer.unref();
 
-  let stopped = false;
-  const stop = (): void => {
-    stopped = true;
+  const end = (step: DatabaseLeaseStep): void => {
+    state = databaseLeaseMachine.take(state, step);
     clearInterval(timer);
   };
   return {
     id,
     renew,
-    stop,
+    stop: (): void => {
+      if (databaseLeaseMachine.can(state, "stop")) end("stop");
+    },
     release: async (): Promise<void> => {
-      if (stopped) return;
-      stop();
+      if (!databaseLeaseMachine.can(state, "release")) return;
+      end("release");
       await inFlight;
       await runWrite(() => deleteLease(client, id));
     },

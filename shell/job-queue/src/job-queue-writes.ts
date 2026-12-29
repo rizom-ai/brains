@@ -9,6 +9,7 @@ import {
   type DeduplicationCandidate,
 } from "./job-deduplicator";
 import { publicFailure } from "./job-queue-write-fragments";
+import { jobMachine } from "./job-machine";
 import type { DeduplicationStrategy } from "./schema/types";
 import { JOB_STATUS } from "./schemas";
 import type { JobInfo } from "./types";
@@ -246,15 +247,15 @@ export class JobQueueWrites {
                 \`lastErrorPublic\` = ?,
                 \`completedAt\` = ?,
                 \`runtimeUpdatedAt\` = max(?, coalesce((SELECT max(\`runtimeUpdatedAt\`) FROM \`job_queue\`), 0) + 1)
-            WHERE \`id\` = ? AND \`status\` = ?`,
+            WHERE \`id\` = ? AND \`status\` IN (${jobMachine.steps.replace.from.map(() => "?").join(", ")})`,
       args: [
-        JOB_STATUS.FAILED,
+        jobMachine.steps.replace.to,
         "Replaced by newer job",
         publicFailure("cancelled"),
         now,
         now,
         duplicate.id,
-        JOB_STATUS.PENDING,
+        ...jobMachine.steps.replace.from,
       ],
     });
     if (replaced.rowsAffected !== 1) {

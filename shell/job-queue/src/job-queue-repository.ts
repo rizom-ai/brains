@@ -37,6 +37,7 @@ import {
   type EnqueueDecision,
   type JobQueueWriteTransactionClient,
 } from "./job-queue-writes";
+import { ACTIVE_JOB_STATES, jobMachine } from "./job-machine";
 import { JobAttemptClaimer, type JobAttemptClaim } from "./job-attempt-claim";
 import {
   attemptWriteGuard,
@@ -253,14 +254,16 @@ export class JobQueueRepository {
       this.db
         .update(jobQueue)
         .set({
-          status: JOB_STATUS.COMPLETED,
+          status: jobMachine.steps.complete.to,
           result,
           lastError: null,
           lastErrorPublic: null,
           completedAt: now,
           runtimeUpdatedAt: nextRuntimeUpdatedAt(now),
         })
-        .where(attemptWriteGuard(jobId, attemptId))
+        .where(
+          attemptWriteGuard(jobId, attemptId, jobMachine.steps.complete.from),
+        )
         .returning({ id: jobQueue.id }),
     );
 
@@ -347,7 +350,7 @@ export class JobQueueRepository {
       this.db
         .update(jobQueue)
         .set({
-          status: JOB_STATUS.PENDING,
+          status: jobMachine.steps.release.to,
           scheduledFor: now,
           startedAt: null,
           attemptId: null,
@@ -356,7 +359,9 @@ export class JobQueueRepository {
           leaseExpiresAt: null,
           attemptHeartbeatAt: null,
         })
-        .where(attemptWriteGuard(jobId, attemptId))
+        .where(
+          attemptWriteGuard(jobId, attemptId, jobMachine.steps.release.from),
+        )
         .returning({ id: jobQueue.id }),
     );
     return updated.length === 1;
@@ -387,6 +392,7 @@ export class JobQueueRepository {
     // A write refused to keep a public entry on the site stays refused.
     const refused = staysHereRefusalIn(error) !== undefined;
     const canRetry = !refused && job.retryCount < job.maxRetries;
+    const step = jobMachine.steps[canRetry ? "retry" : "fail"];
     const nextRetryCount = canRetry ? job.retryCount + 1 : job.retryCount;
     const backoffMs = Math.min(1000 * 2 ** job.retryCount, 60_000);
     const scheduledFor = canRetry ? now + backoffMs : job.scheduledFor;
@@ -394,7 +400,7 @@ export class JobQueueRepository {
       this.db
         .update(jobQueue)
         .set({
-          status: canRetry ? JOB_STATUS.PENDING : JOB_STATUS.FAILED,
+          status: step.to,
           retryCount: nextRetryCount,
           lastError: error.message,
           // The public form is what a caller may be told; the message stays
@@ -414,7 +420,7 @@ export class JobQueueRepository {
         })
         .where(
           and(
-            attemptWriteGuard(jobId, attemptId),
+            attemptWriteGuard(jobId, attemptId, step.from),
             eq(jobQueue.retryCount, job.retryCount),
           ),
         )
@@ -463,7 +469,7 @@ export class JobQueueRepository {
       this.db
         .update(jobQueue)
         .set({
-          status: JOB_STATUS.FAILED,
+          status: jobMachine.steps.fail.to,
           lastError: reason,
           lastErrorPublic: new SdkError("no_handler").toJSON(),
           completedAt: request.now,
@@ -473,10 +479,7 @@ export class JobQueueRepository {
           and(
             eq(jobQueue.id, request.jobId),
             eq(jobQueue.type, request.expectedType),
-            or(
-              eq(jobQueue.status, JOB_STATUS.PENDING),
-              eq(jobQueue.status, JOB_STATUS.PROCESSING),
-            ),
+            inArray(jobQueue.status, [...jobMachine.steps.fail.from]),
             isNull(jobQueue.attemptId),
             isNull(jobQueue.workerSlotId),
             isNull(jobQueue.workerSessionId),
@@ -749,10 +752,7 @@ export class JobQueueRepository {
   }
 
   private activeStatus(): SQL {
-    return inArray(jobQueue.status, [
-      JOB_STATUS.PENDING,
-      JOB_STATUS.PROCESSING,
-    ]);
+    return inArray(jobQueue.status, [...ACTIVE_JOB_STATES]);
   }
 
   public async getActiveJobs(types?: string[]): Promise<JobInfo[]> {

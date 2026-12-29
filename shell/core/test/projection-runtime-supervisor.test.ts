@@ -263,6 +263,41 @@ describe("ProjectionRuntimeSupervisor", () => {
     ).toEqual([]);
   });
 
+  it("shows and honors a circuit another process opened after this one started", async () => {
+    let now = 1_000;
+    const runtimeState = createMemoryRuntimeState();
+    const create = (): ProjectionRuntimeSupervisor =>
+      ProjectionRuntimeSupervisor.createFresh(OperationContext.createFresh(), {
+        now: (): number => now,
+        circuitOpenMs: 500,
+        runtimeState,
+      });
+    const worker = create();
+    const web = create();
+    await worker.initialize(graph());
+    await web.initialize(graph());
+    const repeated = provenance({
+      projectionLineage: ["topics-projection", "topics-projection"],
+      derivationDepth: 2,
+    });
+
+    await expect(worker.reserveJobAdmission(repeated)).rejects.toThrow(
+      "repeats in one causal lineage",
+    );
+
+    expect(await web.getDiagnostics()).toMatchObject({
+      status: "unhealthy",
+      openCircuits: [{ projectionId: "topics-projection", expiresAt: 1_500 }],
+    });
+    await expect(web.reserveJobAdmission(provenance())).rejects.toThrow(
+      "Projection circuit topics-projection is open",
+    );
+
+    now = 1_500;
+    await commitJobAdmission(web, provenance());
+    expect((await web.getDiagnostics()).status).toBe("healthy");
+  });
+
   it("bounds retained root counters deterministically", async () => {
     let now = 1;
     const supervisor = ProjectionRuntimeSupervisor.createFresh(

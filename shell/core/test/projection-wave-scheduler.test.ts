@@ -161,6 +161,14 @@ class MemoryProjectionStore implements ProjectionWaveStore {
     return this.failWave(input.waveId, input.failedAt);
   }
 
+  failStrandedRule(
+    input: ProjectionIncidentInput,
+  ): Promise<ProjectionWave | null> {
+    return this.completedRuleIds.has(input.ruleId)
+      ? Promise.resolve(null)
+      : this.failWaveWithIncident(input);
+  }
+
   completeWave(_waveId: string, _completedAt: number): Promise<ProjectionWave> {
     this.completed = true;
     this.active = false;
@@ -595,6 +603,43 @@ describe("ProjectionWaveScheduler", () => {
     expect(store.claimedWave.id).toBe("wave-2");
     expect(queue.requests.map(({ data }) => data)).toEqual([
       { waveId: "wave-2", ruleId: "topics" },
+    ]);
+  });
+
+  it("carries on when a rule applies its result while its job is being read", async () => {
+    const store = new MemoryProjectionStore(documentInputs(1));
+    store.active = true;
+    store.claimedWave.graphFingerprint = graphFingerprint;
+    store.storedRules = [
+      { ruleId: "topics", targetType: "topic", level: 0 },
+      { ruleId: "skills", targetType: "skill", level: 1 },
+    ];
+    store.queuedRules.push({
+      waveId: "wave-1",
+      ruleId: "topics",
+      jobId: "job-topics",
+    });
+    const queue = new MemoryProjectionQueue();
+    queue.setStatus("job-topics", "completed");
+    spyOn(queue, "getStatus").mockImplementation(async (jobId) => {
+      store.completedRuleIds.add("topics");
+      return queue.statuses.get(jobId) ?? null;
+    });
+    const scheduler = new ProjectionWaveScheduler({
+      store,
+      queue,
+      graph,
+      rules: [topicRule, skillRule],
+      createWaveId: (): string => "unused",
+      now: (): number => 30,
+    });
+
+    expect(await scheduler.startNextWave()).toEqual(
+      expect.objectContaining({ id: "wave-1", status: "running" }),
+    );
+    expect(store.incidents).toEqual([]);
+    expect(queue.requests.map(({ data }) => data)).toEqual([
+      { waveId: "wave-1", ruleId: "skills" },
     ]);
   });
 

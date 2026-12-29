@@ -294,6 +294,7 @@ describe("Shell projection runtime lifecycle", () => {
       stop: () => {},
       registerBatch: async () => {},
       getBatchProgress: async () => [],
+      getInterruptedBatches: async () => [],
       enqueueBatch: async () => "batch-1",
       getBatchStatus: async () => null,
       getActiveBatches: async () => [],
