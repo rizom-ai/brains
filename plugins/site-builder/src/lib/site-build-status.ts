@@ -5,6 +5,7 @@ import {
   type ServiceClassJobs,
 } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
+import { siteBuildMachine, type SiteBuildState } from "./site-build-machine";
 
 export const siteBuildEnvironmentSchema: z.ZodEnum<{
   preview: "preview";
@@ -168,6 +169,62 @@ const jobEnvironmentSchema = z.object({
   environment: z.enum(["preview", "production"]),
 });
 
+type SiteBuildStep = keyof typeof siteBuildMachine.steps;
+
+/** Where a job's build is. Another job's says nothing about it. */
+function buildState(
+  status: StoredEnvironmentStatus,
+  jobId: string,
+): SiteBuildState {
+  const active = status.active;
+  // One without a job yet is the request this job was made for.
+  return active && (active.jobId === undefined || active.jobId === jobId)
+    ? active.state
+    : "idle";
+}
+
+/** Move a job's build a step on, unless it is already past it. */
+function moveBuild(
+  status: StoredEnvironmentStatus,
+  jobId: string,
+  step: Exclude<SiteBuildStep, "request" | "withdraw">,
+  times: { requestedAt?: string; startedAt?: string } = {},
+): void {
+  const state = siteBuildMachine.next(buildState(status, jobId), step);
+  if (state === undefined) return;
+  if (state === "idle") {
+    delete status.active;
+    return;
+  }
+  status.active = {
+    requestedAt:
+      status.active?.requestedAt ??
+      times.requestedAt ??
+      times.startedAt ??
+      new Date().toISOString(),
+    ...(times.startedAt ? { startedAt: times.startedAt } : {}),
+    jobId,
+    state,
+  };
+}
+
+/** When the queue says the job started, or what was recorded of it. */
+function startedTimes(
+  job: JobInfo,
+  recorded?: ActiveSiteBuild,
+): { startedAt?: string } {
+  const startedAt = job.startedAt
+    ? new Date(job.startedAt).toISOString()
+    : recorded?.startedAt;
+  return startedAt ? { startedAt } : {};
+}
+
+/** Drop a request that has no job yet. */
+function withdrawRequest(status: StoredEnvironmentStatus): void {
+  if (siteBuildMachine.can(status.active?.state ?? "idle", "withdraw"))
+    delete status.active;
+}
+
 /**
  * Persists a bounded, browser-safe projection of site-build jobs.
  * The job queue remains the execution authority; this service adds site-domain meaning.
@@ -208,7 +265,7 @@ export class SiteBuildStatusService {
       if (!active.jobId) {
         // A debounced request without a job only survives inside the process
         // that owns its timer; after a restart nothing can ever queue it.
-        if (clearStaleDebounce) delete current.active;
+        if (clearStaleDebounce) withdrawRequest(current);
         continue;
       }
 
@@ -216,22 +273,16 @@ export class SiteBuildStatusService {
       if (!job) {
         // The queue no longer knows this job; keeping the entry would freeze
         // the UI on a phantom build until the next restart.
-        delete current.active;
+        moveBuild(current, active.jobId, "end");
         continue;
       }
 
       if (job.status === "pending") {
-        current.active = { ...active, state: "queued" };
+        moveBuild(current, job.id, "requeue");
         continue;
       }
       if (job.status === "processing") {
-        current.active = {
-          ...active,
-          state: "building",
-          ...(job.startedAt
-            ? { startedAt: new Date(job.startedAt).toISOString() }
-            : {}),
-        };
+        moveBuild(current, job.id, "start", startedTimes(job, active));
         continue;
       }
 
@@ -261,14 +312,16 @@ export class SiteBuildStatusService {
       if (!latest) continue;
 
       if (latest.status === "pending" || latest.status === "processing") {
-        state[environment].active ??= {
-          jobId: latest.id,
-          state: latest.status === "processing" ? "building" : "queued",
-          requestedAt: new Date(latest.createdAt).toISOString(),
-          ...(latest.startedAt
-            ? { startedAt: new Date(latest.startedAt).toISOString() }
-            : {}),
-        };
+        if (state[environment].active) continue;
+        moveBuild(
+          state[environment],
+          latest.id,
+          latest.status === "processing" ? "start" : "queue",
+          {
+            requestedAt: new Date(latest.createdAt).toISOString(),
+            ...startedTimes(latest),
+          },
+        );
         continue;
       }
 
@@ -367,23 +420,16 @@ export class SiteBuildStatusService {
     requestedAt: string = new Date().toISOString(),
   ): Promise<void> {
     return this.mutate((state: StoredSiteBuildStatus) => {
-      const active = state[environment].active;
-      if (active?.state === "queued" || active?.state === "building") return;
-      state[environment].active = {
-        state: "debouncing",
-        requestedAt,
-      };
+      const status = state[environment];
+      const from = status.active?.state ?? "idle";
+      if (siteBuildMachine.can(from, "request"))
+        status.active = { state: "debouncing", requestedAt };
     });
   }
 
   markQueued(environment: SiteBuildEnvironment, jobId: string): Promise<void> {
     return this.mutate((state: StoredSiteBuildStatus) => {
-      const existing = state[environment].active;
-      state[environment].active = {
-        jobId,
-        state: "queued",
-        requestedAt: existing?.requestedAt ?? new Date().toISOString(),
-      };
+      moveBuild(state[environment], jobId, "queue");
     });
   }
 
@@ -393,13 +439,7 @@ export class SiteBuildStatusService {
     startedAt: string = new Date().toISOString(),
   ): Promise<void> {
     return this.mutate((state: StoredSiteBuildStatus) => {
-      const existing = state[environment].active;
-      state[environment].active = {
-        jobId,
-        state: "building",
-        requestedAt: existing?.requestedAt ?? startedAt,
-        startedAt,
-      };
+      moveBuild(state[environment], jobId, "start", { startedAt });
     });
   }
 
@@ -463,9 +503,10 @@ export class SiteBuildStatusService {
     return state[environment].lastFailure !== undefined;
   }
 
-  clearActive(environment: SiteBuildEnvironment): Promise<void> {
+  /** The build asked for will not be made, as it could not be queued. */
+  withdrawRequest(environment: SiteBuildEnvironment): Promise<void> {
     return this.mutate((state: StoredSiteBuildStatus) => {
-      delete state[environment].active;
+      withdrawRequest(state[environment]);
     });
   }
 
@@ -504,7 +545,7 @@ export class SiteBuildStatusService {
     state[environment].lastSuccess = success;
     delete state[environment].lastFailure;
     delete state[environment].lastCancellation;
-    this.clearMatchingActive(state, environment, jobId);
+    moveBuild(state[environment], jobId, "end");
     this.prependRecent(state, {
       jobId,
       environment,
@@ -522,7 +563,7 @@ export class SiteBuildStatusService {
     completedAt: string,
     routesBuilt: number,
   ): void {
-    this.clearMatchingActive(state, environment, jobId);
+    moveBuild(state[environment], jobId, "end");
     this.prependRecent(state, {
       jobId,
       environment,
@@ -543,7 +584,7 @@ export class SiteBuildStatusService {
     const failure: SiteBuildFailure = { jobId, completedAt, message };
     state[environment].lastFailure = failure;
     delete state[environment].lastCancellation;
-    this.clearMatchingActive(state, environment, jobId);
+    moveBuild(state[environment], jobId, "end");
     this.prependRecent(state, {
       jobId,
       environment,
@@ -560,9 +601,9 @@ export class SiteBuildStatusService {
     completedAt: string,
     message: string,
   ): void {
+    // A failure before it stands: nothing was rendered since.
     state[environment].lastCancellation = { jobId, completedAt, message };
-    delete state[environment].lastFailure;
-    this.clearMatchingActive(state, environment, jobId);
+    moveBuild(state[environment], jobId, "end");
     this.prependRecent(state, {
       jobId,
       environment,
@@ -570,16 +611,6 @@ export class SiteBuildStatusService {
       completedAt,
       message,
     });
-  }
-
-  private clearMatchingActive(
-    state: StoredSiteBuildStatus,
-    environment: SiteBuildEnvironment,
-    jobId: string,
-  ): void {
-    if (state[environment].active?.jobId === jobId) {
-      delete state[environment].active;
-    }
   }
 
   private prependRecent(

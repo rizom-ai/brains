@@ -5,6 +5,10 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { EmailEntityService } from "./lib/email-context";
 import { KeyedSerialQueue, SerialQueue } from "@brains/utils/serial-queue";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import { mailItemAdapter } from "./entity/adapters/mail-item-adapter";
 import {
@@ -33,6 +37,21 @@ export const threadOrdinalStateSchema: ThreadOrdinalStateSchema =
   ]);
 
 export type ThreadOrdinalState = z.output<typeof threadOrdinalStateSchema>;
+
+/** The index of thread positions: built once, by the serving process. */
+const threadOrdinalMachine: StateMachine<
+  "absent" | ThreadOrdinalState["kind"],
+  "build" | "finish"
+> = defineStateMachine({
+  name: "thread ordinal index",
+  initial: ["absent"],
+  states: ["absent", "building", "ready"],
+  steps: {
+    /** One that stopped halfway is built again from its start. */
+    build: { from: ["absent", "building"], to: "building" },
+    finish: { from: ["building"], to: "ready" },
+  },
+});
 
 interface MailThreadOrdinalCoordinatorOptions {
   entityService: EmailEntityService;
@@ -74,7 +93,17 @@ export class MailThreadOrdinalCoordinator {
   }
 
   async isReady(): Promise<boolean> {
-    return (await this.state.get(THREAD_ORDINAL_STATE_KEY))?.kind === "ready";
+    return (await this.indexState()) === "ready";
+  }
+
+  private async indexState(): Promise<"absent" | ThreadOrdinalState["kind"]> {
+    return (await this.state.get(THREAD_ORDINAL_STATE_KEY))?.kind ?? "absent";
+  }
+
+  private async moveIndex(step: "build" | "finish"): Promise<void> {
+    const kind = threadOrdinalMachine.take(await this.indexState(), step);
+    if (kind !== "absent")
+      await this.state.set(THREAD_ORDINAL_STATE_KEY, { kind });
   }
 
   async persist(
@@ -99,7 +128,7 @@ export class MailThreadOrdinalCoordinator {
 
   private async initializeOnce(): Promise<void> {
     if (await this.isReady()) return;
-    await this.state.set(THREAD_ORDINAL_STATE_KEY, { kind: "building" });
+    await this.moveIndex("build");
     const initialCount = await this.entityService.countEntities({
       entityType: "mail-item",
       options: {
@@ -119,7 +148,7 @@ export class MailThreadOrdinalCoordinator {
         },
       });
       await this.reindex(finalCount);
-      await this.state.set(THREAD_ORDINAL_STATE_KEY, { kind: "ready" });
+      await this.moveIndex("finish");
     });
   }
 

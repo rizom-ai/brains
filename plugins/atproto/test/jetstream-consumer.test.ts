@@ -1,5 +1,5 @@
 import { createMockShell } from "@brains/plugins/test";
-import { describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { createServicePluginContext } from "@brains/plugins";
 
 import { atprotoConfigSchema } from "../src/config";
@@ -107,6 +107,109 @@ function createConfig(
     },
   }).jetstream;
 }
+
+/** A consumer whose first checkpoint the store refuses. */
+function consumerWithFailingCheckpoint(
+  shell: ReturnType<typeof createMockShell>,
+): { consumer: JetstreamConsumer; socket: FakeSocket } {
+  const context = createServicePluginContext(shell, "atproto");
+  const scoped = context.runtimeState.scoped.bind(context.runtimeState);
+  spyOn(context.runtimeState, "scoped").mockImplementation((options) => {
+    const store = scoped(options);
+    spyOn(store, "set").mockImplementationOnce(async () => {
+      throw new Error("database is locked");
+    });
+    return store;
+  });
+  const socket = new FakeSocket();
+  const consumer = new JetstreamConsumer({
+    context,
+    config: createConfig(),
+    callbacks: {
+      discover: mock(async () => discoveredOutcome()),
+      markUnavailable: mock(async () => {}),
+      publishHeartbeat: mock(async () => {}),
+    },
+    createSocket: (): FakeSocket => socket,
+    now: (): number => 1_750_000_000_000,
+  });
+  return { consumer, socket };
+}
+
+/** Where a consumer started now would go on from. */
+async function savedCursor(
+  shell: ReturnType<typeof createMockShell>,
+): Promise<string | null> {
+  const urls: string[] = [];
+  const consumer = new JetstreamConsumer({
+    context: createServicePluginContext(shell, "atproto"),
+    config: createConfig(),
+    callbacks: {
+      discover: mock(async () => discoveredOutcome()),
+      markUnavailable: mock(async () => {}),
+      publishHeartbeat: mock(async () => {}),
+    },
+    createSocket: (url): FakeSocket => {
+      urls.push(url);
+      return new FakeSocket();
+    },
+    now: (): number => 1_750_000_000_000,
+  });
+  await consumer.start();
+  await consumer.stop();
+  return new URL(urls[0] ?? "").searchParams.get("cursor");
+}
+
+describe("a checkpoint that could not be written", () => {
+  const unhandled = mock((_error: unknown) => {});
+  afterEach(() => {
+    process.off("unhandledRejection", unhandled);
+    unhandled.mockClear();
+  });
+
+  it("is written with the next one, and stays inside the consumer", async () => {
+    process.on("unhandledRejection", unhandled);
+    const shell = createMockShell();
+    const { consumer, socket } = consumerWithFailingCheckpoint(shell);
+    await consumer.start();
+
+    // Nothing the consumer acts on, which only moves its cursor.
+    socket.emitMessage(
+      JSON.stringify(
+        commitEvent({ rkey: "other", timeUs: 1_750_000_000_000_001 }),
+      ),
+    );
+    await Bun.sleep(20);
+    socket.emitMessage(
+      JSON.stringify(
+        commitEvent({ rkey: "other", timeUs: 1_750_000_000_000_002 }),
+      ),
+    );
+    await Bun.sleep(20);
+
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(await savedCursor(shell)).toBe("1750000000000002");
+    await consumer.stop();
+  });
+
+  it("is written when the consumer stops, if nothing came after it", async () => {
+    process.on("unhandledRejection", unhandled);
+    const shell = createMockShell();
+    const { consumer, socket } = consumerWithFailingCheckpoint(shell);
+    await consumer.start();
+    socket.emitMessage(
+      JSON.stringify(
+        commitEvent({ rkey: "other", timeUs: 1_750_000_000_000_001 }),
+      ),
+    );
+    await Bun.sleep(20);
+
+    await consumer.stop();
+
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(await savedCursor(shell)).toBe("1750000000000001");
+  });
+});
 
 describe("JetstreamConsumer", () => {
   it("uses a matching commit only as a DID signal for authoritative discovery", async () => {
