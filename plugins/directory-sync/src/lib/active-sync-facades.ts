@@ -32,7 +32,8 @@ export function createDirectorySyncFacade(
       ),
     exportEntitiesWithProgress: (entityTypes, reporter, batchSize) =>
       getActive().exportEntitiesWithProgress(entityTypes, reporter, batchSize),
-    importEntities: (paths) => getActive().importEntities(paths),
+    importEntities: (paths, projectionBatch) =>
+      getActive().importEntities(paths, projectionBatch),
     removeOrphanedEntities: (projectionBatch) =>
       getActive().removeOrphanedEntities(projectionBatch),
     get fileOps(): IFileOperations {
@@ -79,7 +80,7 @@ export function createGitSyncFacade(getActive: () => IGitSync): IGitSync {
     commit: (message) => getActive().commit(message),
     commitAndPush: () => getActive().commitAndPush(),
     push: (signal) => getActive().push(signal),
-    pull: (signal) => getActive().pull(signal),
+    pull: (signal, onProgress) => getActive().pull(signal, onProgress),
     acknowledgePullConflicts: (ids) =>
       getActive().acknowledgePullConflicts(ids),
     getReconciliationDelta: (checkpoint) =>
