@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import type { Sealer } from "@brains/sdk/internal/service-runtime";
 import type { ZodType } from "@brains/utils/zod";
 
@@ -62,7 +61,7 @@ export function sealedFields<T extends object>(
       const stored = await store.get(key);
       return (
         stored !== null &&
-        isDeepStrictEqual(open(stored), expected) &&
+        Bun.deepEquals(open(stored), expected) &&
         store.compareAndSet(key, stored, seal(value))
       );
     },
