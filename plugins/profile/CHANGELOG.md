@@ -1,5 +1,14 @@
 # @brains/profile
 
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1290
+  - @brains/contracts@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+
 ## 0.2.0-alpha.1289
 
 ### Patch Changes
