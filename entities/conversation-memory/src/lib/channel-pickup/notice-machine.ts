@@ -2,6 +2,7 @@ import {
   defineStateMachine,
   type StateMachine,
 } from "@brains/utils/state-machine";
+import type { SpaceNoticeContent } from "@brains/contracts";
 import type { ChannelNotice } from "./bookmark";
 
 /**
@@ -51,6 +52,27 @@ export function claimNotice(
     : undefined;
 }
 
+/**
+ * The notice about to go out with this text. From here on it may be in the
+ * channel, whatever its drain lives to record.
+ */
+export function noteTry(
+  notice: ChannelNotice,
+  postingAt: string,
+  { title, lines }: Pick<SpaceNoticeContent, "title" | "lines">,
+): ChannelNotice | undefined {
+  if (!isPosting(notice, postingAt)) return undefined;
+  const { at, posts } = notice.tried ?? { at: postingAt, posts: [] };
+  const isNew = !posts.some(
+    (post) =>
+      post.title === title && post.lines.join("\n") === lines.join("\n"),
+  );
+  return {
+    ...notice,
+    tried: { at, posts: isNew ? [...posts, { title, lines }] : posts },
+  };
+}
+
 /** Whether a notice is still the one a drain took at `postingAt`. */
 export function isPosting(notice: ChannelNotice, postingAt: string): boolean {
   return !notice.postedMessageId && notice.postingAt === postingAt;
@@ -66,7 +88,11 @@ export function settleNotice(
 ): ChannelNotice | undefined {
   if (!isPosting(notice, postingAt)) return undefined;
   const { postingAt: _postingAt, failedAt: _failedAt, ...rest } = notice;
-  return outcome.step === "post"
-    ? { ...rest, cards: outcome.cards, postedMessageId: outcome.messageId }
-    : { ...rest, failedAt: postingAt };
+  if (outcome.step === "fail") return { ...rest, failedAt: postingAt };
+  const { tried: _tried, ...posted } = rest;
+  return {
+    ...posted,
+    cards: outcome.cards,
+    postedMessageId: outcome.messageId,
+  };
 }

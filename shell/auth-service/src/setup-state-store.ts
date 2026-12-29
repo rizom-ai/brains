@@ -1,5 +1,5 @@
 import { sha256Hex } from "@brains/utils/hash";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { AuthAuditStore } from "./audit-store";
 import { registerPasskeyIn, type AddPasskeyInput } from "./credential-store";
 import { AuthIdentityStore } from "./identity-store";
@@ -44,11 +44,22 @@ export interface SetupStatePersistence {
     nowSeconds: number,
   ): Promise<HandedOutSetupLink | undefined>;
   hasValidSetupToken(token: string, nowSeconds: number): Promise<boolean>;
+  /**
+   * Stores a new first-passkey link in place of the ones before it. Only the
+   * operator's ends one that may be in the owner's mailbox.
+   */
   saveSetupToken(
     setupToken: StoredSetupToken,
     options?: SaveSetupTokenOptions,
   ): Promise<void>;
   clearSetupState(): Promise<void>;
+  /**
+   * Notes that the link's mail is about to leave for this recipient, and ends
+   * a link that may have been mailed to anyone else.
+   */
+  beginMailing(setupTokenIdValue: string, recipient: string): Promise<void>;
+  /** The link's mail never left. */
+  cancelMailing(setupTokenIdValue: string): Promise<void>;
   hasDelivery(setupTokenIdValue: string, recipient: string): Promise<boolean>;
   recordDelivery(
     setupTokenIdValue: string,
@@ -70,8 +81,8 @@ export interface TargetedSetupStatePersistence extends SetupStatePersistence {
     { targetUserId: string | null; deliveryClaimId: string | null } | undefined
   >;
   /**
-   * Uses up the first-passkey link and stores the passkey made with it, as one
-   * change. False, with nothing stored, when the link no longer works.
+   * Uses up every first-passkey link and stores the passkey made with this
+   * one, as one change. False, with nothing stored, when the link no longer works.
    */
   registerFirstPasskey(
     token: string,
@@ -133,7 +144,7 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
   async handedOutSetupLink(
     nowSecondsValue: number,
   ): Promise<HandedOutSetupLink | undefined> {
-    const [row] = await this.database.db
+    const rows = await this.database.db
       .select({
         operatorIssued: setupTokens.operatorIssued,
         mailedToken: setupTokenDeliveries.tokenHash,
@@ -143,10 +154,11 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
         setupTokenDeliveries,
         eq(setupTokenDeliveries.tokenHash, setupTokens.tokenHash),
       )
-      .where(and(firstPasskeyLink, isActiveSetupToken(nowSecondsValue)))
-      .limit(1);
-    if (row?.operatorIssued) return "operator";
-    return row?.mailedToken ? "mailed" : undefined;
+      .where(and(firstPasskeyLink, isActiveSetupToken(nowSecondsValue)));
+    if (rows.some(({ operatorIssued }) => operatorIssued)) return "operator";
+    return rows.some(({ mailedToken }) => mailedToken !== null)
+      ? "mailed"
+      : undefined;
   }
 
   async hasValidSetupToken(
@@ -173,7 +185,13 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
   ): Promise<void> {
     const now = Math.floor(Date.now() / 1000);
     await this.database.db.transaction(async (tx) => {
-      await consumeSetupTokens(tx, firstPasskeyLink, now);
+      await consumeSetupTokens(
+        tx,
+        operatorIssued
+          ? firstPasskeyLink
+          : allOf(firstPasskeyLink, isNull(setupTokens.mailingTo)),
+        now,
+      );
       await tx.insert(setupTokens).values({
         tokenHash: setupTokenId(setupToken.token),
         purpose: PASSKEY_SETUP_PURPOSE,
@@ -255,6 +273,7 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
         now,
       );
       if (consumed.length === 0) return false;
+      await consumeSetupTokens(tx, firstPasskeyLink, now);
       await registerPasskeyIn(tx, new AuthIdentityStore(db), passkey);
       return true;
     });
@@ -267,6 +286,35 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
       firstPasskeyLink,
       Math.floor(Date.now() / 1000),
     );
+  }
+
+  async beginMailing(
+    setupTokenIdValue: string,
+    recipient: string,
+  ): Promise<void> {
+    const mailingTo = setupDeliveryRecipientHash(recipient);
+    await this.database.db.transaction(async (tx) => {
+      await consumeSetupTokens(
+        tx,
+        allOf(
+          firstPasskeyLink,
+          isNotNull(setupTokens.mailingTo),
+          ne(setupTokens.mailingTo, mailingTo),
+        ),
+        Math.floor(Date.now() / 1000),
+      );
+      await tx
+        .update(setupTokens)
+        .set({ mailingTo })
+        .where(eq(setupTokens.tokenHash, setupTokenIdValue));
+    });
+  }
+
+  async cancelMailing(setupTokenIdValue: string): Promise<void> {
+    await this.database.db
+      .update(setupTokens)
+      .set({ mailingTo: null })
+      .where(eq(setupTokens.tokenHash, setupTokenIdValue));
   }
 
   async hasDelivery(

@@ -35,11 +35,32 @@ export const spaceNoticeContentSchema: SpaceNoticeContentSchema = z.object({
 
 export type SpaceNoticeContent = z.output<typeof spaceNoticeContentSchema>;
 
+type SpaceNoticeTriedSchema = z.ZodObject<{
+  at: z.ZodString;
+  posts: z.ZodArray<
+    z.ZodObject<Pick<SpaceNoticeContentSchema["shape"], "title" | "lines">>
+  >;
+  postIfUnsure: z.ZodOptional<z.ZodBoolean>;
+}>;
+
+/** Earlier tries to post a notice whose outcome its poster never learned. */
+export const spaceNoticeTriedSchema: SpaceNoticeTriedSchema = z.object({
+  /** When the first one began. */
+  at: z.string().min(1),
+  /** What each read. */
+  posts: z
+    .array(spaceNoticeContentSchema.pick({ title: true, lines: true }))
+    .min(1),
+  /** A person asked: post it even where nobody can tell if it is there. */
+  postIfUnsure: z.boolean().optional(),
+});
+
 type SpaceNoticeRequestSchema = z.ZodObject<
   SpaceNoticeContentSchema["shape"] & {
     channelId: z.ZodString;
     interfaceType: z.ZodString;
     groupId: z.ZodOptional<z.ZodString>;
+    tried: z.ZodOptional<SpaceNoticeTriedSchema>;
     reactions: z.ZodArray<
       z.ZodObject<{ messageId: z.ZodString; emoji: z.ZodString }>
     >;
@@ -58,10 +79,17 @@ export const spaceNoticeRequestSchema: SpaceNoticeRequestSchema =
     interfaceType: z.string().min(1),
     /** A group notice may only be delivered to this group's current room. */
     groupId: z.string().min(1).optional(),
+    /**
+     * It may be in the space already. The chat interface looks for it there
+     * and answers with that message instead of posting it twice.
+     */
+    tried: spaceNoticeTriedSchema.optional(),
     reactions: z.array(
       z.object({ messageId: z.string().min(1), emoji: z.string().min(1) }),
     ),
   });
+
+export type SpaceNoticeTried = z.output<typeof spaceNoticeTriedSchema>;
 
 export type SpaceNoticeRequest = z.output<typeof spaceNoticeRequestSchema>;
 

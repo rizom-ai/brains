@@ -16,7 +16,7 @@ import { BRAIN_VOLUME_DIRECTORIES } from "../src/deploy-scripts/prepare-brain-vo
 
 /** Killed as if the server lost power, when the command names this. */
 const killedAt = (what: string): string =>
-  `if [ -e "$ROOT/kill" ] && [[ "$0 $*" == *"$(cat "$ROOT/kill")"* ]]; then rm "$ROOT/kill"; kill -9 "$PPID"; sleep 1; fi\n${what}`;
+  `if [ -e "$ROOT/kill" ] && [[ "$0 $*" == *"$(cat "$ROOT/kill")"* ]]; then rm "$ROOT/kill"; kill -9 "$(cat "$ROOT/pid")"; sleep 1; fi\n${what}`;
 
 /** Stand-ins for what the script asks of a server; everything is under ROOT. */
 const COMMANDS: Record<string, string> = {
@@ -37,9 +37,11 @@ rm "$ROOT/mounted"; rm -rf "$ROOT/opt/brain-volume"; mkdir "$ROOT/opt/brain-volu
   rsync:
     'args=("${@: -2}"); mkdir -p "${args[1]}"; cp -a "${args[0]}." "${args[1]}"',
   systemctl: killedAt('echo "$*" >>"$ROOT/systemctl"'),
-  docker: `case "$*" in
+  docker: `${killedAt("")}
+case "$*" in
   ps*label*service*) echo brain ;;
-  ps*) echo abc ;;
+  ps*) [ -e "$ROOT/not-ready" ] || echo abc ;;
+  start*) [ ! -e "$ROOT/breaks" ] || touch "$ROOT/not-ready" ;;
   inspect*) echo "$ROOT/opt/brain-data" ;;
 esac`,
 };
@@ -69,7 +71,10 @@ async function server(): Promise<Server> {
     /(?<![\w}])\/(opt|etc)\//g,
     `${root}/$1/`,
   );
-  await writeFile(join(root, "move"), script);
+  await writeFile(
+    join(root, "move"),
+    script.replace("\n", () => `\necho $$ >"${root}/pid"\n`),
+  );
   return {
     root,
     lock: join(root, ".kamal/lock-brain"),
@@ -125,6 +130,59 @@ describe("a move that was killed", () => {
 
     await run();
     expect(existsSync(lock)).toBe(true);
+  });
+
+  /** Killed once the brain runs on the new volume, which it then wrote to. */
+  async function killedOnceStarted(): Promise<Server & { notes: string }> {
+    const moving = await server();
+    await moving.run("docker start");
+    const notes = join(
+      moving.root,
+      "opt/brain-volume/brain/brain-data/brain.db",
+    );
+    await writeFile(notes, "notes written since");
+    return { ...moving, notes };
+  }
+
+  it("once the brain started on the new volume, is finished with what it wrote since", async () => {
+    const { lock, run, notes } = await killedOnceStarted();
+
+    const again = await run();
+    expect(again.stderr).toBe("");
+    expect(again.exitCode).toBe(0);
+    expect(again.stdout).toContain("finished the interrupted move");
+    expect(await readFile(notes, "utf8")).toBe("notes written since");
+    expect(existsSync(lock)).toBe(false);
+    expect((await run()).stdout).toContain("already in place");
+  });
+
+  it("once the brain started on the new volume, changes nothing when it is not ready", async () => {
+    const { root, lock, run, notes } = await killedOnceStarted();
+    await writeFile(join(root, "not-ready"), "");
+
+    const again = await run();
+    expect(again.exitCode).not.toBe(0);
+    expect(again.stderr).toContain("nothing was changed");
+    expect(await readFile(notes, "utf8")).toBe("notes written since");
+    expect(existsSync(lock)).toBe(true);
+
+    await rm(join(root, "not-ready"));
+    expect((await run()).stdout).toContain("finished the interrupted move");
+  });
+
+  it("while it was undone because the brain never got ready, is undone by the next run", async () => {
+    const { root, lock, run } = await server();
+    await writeFile(join(root, "breaks"), "");
+    await run("start docker.socket");
+    expect(existsSync(lock)).toBe(true);
+    await rm(join(root, "breaks"));
+    await rm(join(root, "not-ready"));
+
+    expect((await run()).stderr).toContain("undid an interrupted move");
+    expect(existsSync(lock)).toBe(false);
+    expect(await readFile(join(root, "opt/brain-data/brain.db"), "utf8")).toBe(
+      "notes",
+    );
   });
 
   it("before the brain runs from the new volume, is undone by the next run", async () => {

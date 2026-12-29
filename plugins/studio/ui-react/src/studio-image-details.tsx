@@ -129,7 +129,15 @@ function ImageDetailsPanel(
         baseContentHash: details.contentHash,
         ...(audience && { audience }),
       });
-      const reloaded = await api.media.fetchImageDetails(details.id);
+      // Saved, whether or not it can be read back.
+      const reloaded = await api.media
+        .fetchImageDetails(details.id)
+        .catch((): ImageDetails => ({
+          ...details,
+          title,
+          alt,
+          altSource: "owner",
+        }));
       setShared(undefined);
       move("rest", {
         kind: "ready",

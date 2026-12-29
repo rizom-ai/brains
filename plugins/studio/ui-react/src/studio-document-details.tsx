@@ -266,16 +266,27 @@ export function StudioDocumentDetails(props: {
         ...audienceField(acknowledgement, loaded.audience),
       });
     },
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: (_saved, { loaded }) => {
+      // Saved, whether or not it can be read back.
+      queryClient.setQueryData<DocumentDetails>(queryKey, {
+        ...loaded,
+        title,
+        description,
+        ...(description !== (loaded.description ?? "") && {
+          descriptionSource: "owner",
+        }),
+      });
+      return Promise.all([
         queryClient.invalidateQueries({ queryKey }),
         queryClient.invalidateQueries({
           queryKey: ["studio", "document-library"],
         }),
-      ]),
+      ]);
+    },
   });
 
-  if (details.error)
+  // A later read that failed leaves the document that was opened.
+  if (details.error && !details.data)
     return (
       <p {...stylex.props(shared.source)}>
         This document is not available here.

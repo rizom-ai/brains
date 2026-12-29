@@ -475,6 +475,7 @@ export class MockChatSdk {
       adapter: channelId.startsWith("matrix:")
         ? (state().matrixAdapter ?? { name: "matrix" })
         : { name: channelId.split(":")[0] ?? "" },
+      messages: said([]),
       post: mock((_message: MockPostMessage) =>
         Promise.resolve(createSentMessage(`posted-${this.channels.size}`)),
       ),
@@ -487,7 +488,24 @@ export class MockChatSdk {
 export interface MockChannel {
   id: string;
   adapter: { name: string };
+  /** What was said there, newest first. */
+  messages: AsyncIterable<MockSaidMessage>;
   post: Mock<(message: MockPostMessage) => Promise<MockSentMessage>>;
+}
+
+/** A message as a channel's history gives it back. */
+export interface MockSaidMessage {
+  id: string;
+  text: string;
+  raw: unknown;
+  author: { isMe: boolean };
+  metadata: { dateSent: Date };
+}
+
+export async function* said(
+  messages: MockSaidMessage[],
+): AsyncGenerator<MockSaidMessage> {
+  yield* messages;
 }
 
 void mock.module("chat", () => ({

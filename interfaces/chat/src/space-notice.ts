@@ -14,6 +14,7 @@ import type { ChatSdkApp } from "./chat-sdk-app";
 import { addDiscordReaction } from "./discord-message-components";
 import { getSpaceThreadId } from "./discord-routing";
 import type { Place } from "./place-level";
+import { findPostedNotice, type NoticeSearch } from "./posted-notice";
 
 export interface SpaceNoticeDeps {
   app: Pick<ChatSdkApp, "channel"> | undefined;
@@ -85,6 +86,28 @@ export function noticeFitsPlace(
   });
 }
 
+/**
+ * The message an earlier try left in the space, if any. Posting late is better
+ * than posting twice: where nobody can tell, it is not posted again unless a
+ * person asked for that.
+ */
+async function alreadyPosted(
+  app: Pick<ChatSdkApp, "channel">,
+  { channelId, tried }: SpaceNoticeRequest,
+): Promise<string | undefined> {
+  if (!tried) return undefined;
+  const search = await findPostedNotice(app.channel(channelId), tried).catch(
+    (error: unknown): NoticeSearch => {
+      if (tried.postIfUnsure) return { outcome: "unsure" };
+      throw error;
+    },
+  );
+  if (search.outcome === "found") return search.messageId;
+  if (search.outcome === "unsure" && !tried.postIfUnsure)
+    throw new Error("The notice may be in the space already");
+  return undefined;
+}
+
 /** Post a space notice and react to the messages it is about. */
 export async function postSpaceNotice(
   deps: SpaceNoticeDeps,
@@ -92,13 +115,17 @@ export async function postSpaceNotice(
 ): Promise<SpaceNoticeResult> {
   if (!deps.app) throw new Error("The chat app is not built");
   // Matrix shows neither cards nor buttons, so there it is a message.
-  const sent = await deps.app
-    .channel(request.channelId)
-    .post(
-      request.interfaceType === "matrix"
-        ? { markdown: spaceNoticeText(request) }
-        : { card: spaceNoticeCard(request) },
-    );
+  const messageId =
+    (await alreadyPosted(deps.app, request)) ??
+    (
+      await deps.app
+        .channel(request.channelId)
+        .post(
+          request.interfaceType === "matrix"
+            ? { markdown: spaceNoticeText(request) }
+            : { card: spaceNoticeCard(request) },
+        )
+    ).id;
   const botToken = deps.discordBotToken;
   if (request.interfaceType === "discord" && botToken) {
     await Promise.all(
@@ -114,7 +141,7 @@ export async function postSpaceNotice(
       ),
     );
   }
-  return { messageId: sent.id };
+  return { messageId };
 }
 
 /** Ask the plugin that posted a notice about a click; its answer, if any. */

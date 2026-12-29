@@ -78,9 +78,9 @@ export function channelNoticeInboxSource(deps: ChannelNoticeDeps): InboxSource {
             const entry = notice.cards.find((card) => card.kind);
             return {
               id: itemId(conversation.id, notice),
-              title: `${placeOf(conversation)} was not told about ${count} ${count === 1 ? "entry" : "entries"}`,
+              title: `${placeOf(conversation)} may not have been told about ${count} ${count === 1 ? "entry" : "entries"}`,
               summary:
-                "The brain could not post its notice in the channel, so nobody there has seen what it picked up or could undo it.",
+                "The brain could not confirm that its notice is in the channel, so people there may not have seen what it picked up or could undo it. If it is not there, post it.",
               receivedAt: notice.failedAt ?? new Date(0).toISOString(),
               urgency: "normal",
               ...(entry
@@ -115,7 +115,9 @@ export function channelNoticeInboxSource(deps: ChannelNoticeDeps): InboxSource {
     act: async (id, actionId): Promise<void> => {
       if (actionId !== POST) throw new Error(`Unknown action: ${actionId}`);
       const { conversation, notice } = await find(deps, id);
-      if (!(await postNotice(deps, conversation, notice.key))) {
+      if (
+        !(await postNotice(deps, conversation, notice.key, { asked: true }))
+      ) {
         throw new Error(
           `The notice could not be posted in ${placeOf(conversation)}.`,
         );

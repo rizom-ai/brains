@@ -181,7 +181,8 @@ export class SetupFlow {
         token,
         passkey,
       );
-      if (this.setupToken?.token === token) {
+      // Registering ends every link, whichever one was used.
+      if (registered || this.setupToken?.token === token) {
         this.setupToken = undefined;
       }
       return registered;
@@ -320,6 +321,15 @@ export class SetupFlow {
       recipient,
       options,
     );
+  }
+
+  /** Call before the mail leaves: the link then outlives a restart. */
+  beginSetupEmail(setupTokenIdValue: string, recipient: string): Promise<void> {
+    return this.setupStateStore.beginMailing(setupTokenIdValue, recipient);
+  }
+
+  cancelSetupEmail(setupTokenIdValue: string): Promise<void> {
+    return this.setupStateStore.cancelMailing(setupTokenIdValue);
   }
 
   async hasSetupEmailDelivery(
