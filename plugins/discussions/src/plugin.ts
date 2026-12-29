@@ -59,9 +59,26 @@ function entityStore(runtime: ServiceRuntime): DiscussionStore {
         },
         discussionSchema,
       ),
-    save: async (entity): Promise<void> => {
-      await runtime.entityWrites.upsertEntity({ entity });
+    create: async (entity): Promise<boolean> => {
+      try {
+        await runtime.entityWrites.createEntity({
+          entity,
+          options: { conditionalWrite: { expectedRevision: null } },
+        });
+        return true;
+      } catch (error) {
+        // The store and this package can carry separate copies of the error
+        // class: match its stable name, not its constructor.
+        if (error instanceof Error && error.name === "EntityWriteConflictError")
+          return false;
+        throw error;
+      }
     },
+    update: (entity, expectedContentHash) =>
+      runtime.entityWrites.updateEntity({
+        entity,
+        options: { expectedContentHash },
+      }),
   };
 }
 

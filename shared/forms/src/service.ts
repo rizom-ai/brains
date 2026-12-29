@@ -34,6 +34,7 @@ import {
   parseMarkdown,
 } from "@brains/utils/markdown-frontmatter";
 import { isRecord } from "@brains/utils/is-record";
+import { writeStored } from "@brains/utils/write-stored";
 import { readContentForms, readStoredVersions } from "./content-forms";
 import { z } from "@brains/utils/zod";
 import { FormAdmission } from "./admission";
@@ -61,6 +62,13 @@ import type {
   FormServiceOptions,
 } from "./service-options";
 import { formEntityStarters } from "./starters";
+import {
+  formServiceMachine,
+  isRecovered,
+  maintenanceStatusSchema,
+  type FormServiceState,
+  type MaintenanceStatus,
+} from "./service-state";
 import { trialOf } from "./trial";
 import type { FormInboxTarget, FormTarget } from "./target";
 
@@ -88,14 +96,6 @@ const notificationJobSchema = z.strictObject({
     .optional(),
   id: z.string().regex(/^[a-z][a-z0-9-]{0,63}[-:][a-f0-9]{64}$/),
 });
-const MAX_MAINTENANCE_AGE_MS = 26 * 60 * 60 * 1000;
-/** Shared across processes: a separate worker runs the daily maintenance the
- * web process's intake depends on. */
-const maintenanceStatusSchema = z.strictObject({
-  at: z.number().int().nonnegative(),
-  failed: z.boolean(),
-});
-type MaintenanceStatus = z.output<typeof maintenanceStatusSchema>;
 
 /** One form as it runs: its definition and its own admission, ledger,
  * intake, delivery and pages. */
@@ -141,7 +141,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
   private maintenance: Promise<void> | undefined;
   private maintenanceStatus: IRuntimeStateStore<MaintenanceStatus> | undefined;
   private report: FormMaintenanceReport | undefined;
-  private readyState = false;
+  private state: FormServiceState = "starting";
   private siteTheme: "light" | "dark" | "system" | undefined;
 
   constructor(options: FormServiceOptions<E>) {
@@ -749,7 +749,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     transport?: WebRouteTransportContext,
   ): Promise<Response> {
     if (!http) return new Response("Not found", { status: 404 });
-    if (!this.readyState || !(await this.maintenanceFresh()))
+    if ((await this.serviceState()) !== "open")
       return http.unavailable(request);
     return http.handle(request, transport);
   }
@@ -770,7 +770,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     await this.moving;
     await this.maintain(this.stop.signal);
     this.stop.signal.throwIfAborted();
-    this.readyState = true;
+    this.state = formServiceMachine.take(this.state, "open");
   }
 
   /** Where the alerts point: the unified-inbox workspace under Studio's
@@ -832,34 +832,39 @@ export class FormService<E extends BaseEntity = BaseEntity> {
         failed: false,
       });
     } catch {
-      await this.recordMaintenanceFailure();
+      // Stopped by a shutdown, it did not fail: the last outcome stands.
+      if (!signal.aborted) await this.recordMaintenanceFailure();
       throw new Error(`${this.label} maintenance unavailable`);
     }
   }
 
   private async recordMaintenanceFailure(): Promise<void> {
+    const store = this.maintenanceStatus;
+    if (!store) return;
     try {
-      const previous = await this.maintenanceStatus?.get("status");
-      await this.maintenanceStatus?.set("status", {
-        at: previous?.at ?? 0,
-        failed: true,
-      });
+      if (await store.setIfNotExists("status", { at: 0, failed: true })) return;
+      await writeStored(store, "status", ({ at }) => ({ at, failed: true }));
     } catch {
       // The status store itself failed; an unreadable status already keeps
       // intake closed, and the caller reports the maintenance failure.
     }
   }
 
+  /** Where the service is now: open until the last maintenance says otherwise. */
+  private async serviceState(): Promise<FormServiceState> {
+    if (this.state === "starting" || this.state === "stopped")
+      return this.state;
+    const step = (await this.maintenanceFresh()) ? "open" : "close";
+    this.state = formServiceMachine.next(this.state, step) ?? this.state;
+    return this.state;
+  }
+
   private async maintenanceFresh(): Promise<boolean> {
-    if (this.stop.signal.aborted || !this.maintenanceStatus) return false;
+    if (this.state === "stopped" || !this.maintenanceStatus) return false;
     try {
-      const status = await this.maintenanceStatus.get("status");
-      const now = Date.now();
-      return (
-        status !== null &&
-        !status.failed &&
-        now >= status.at &&
-        now - status.at <= MAX_MAINTENANCE_AGE_MS
+      return isRecovered(
+        await this.maintenanceStatus.get("status"),
+        Date.now(),
       );
     } catch {
       // An unreadable status cannot show that recovery ran; keep intake closed.
@@ -933,7 +938,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
   }
 
   async shutdown(): Promise<void> {
-    this.readyState = false;
+    this.state = formServiceMachine.take(this.state, "stop");
     this.stop.abort();
     await this.maintenance?.catch(() => {
       // The initiating lifecycle/check caller received the sanitized failure;

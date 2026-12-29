@@ -1,6 +1,11 @@
 import type { DiscussionObservation } from "@brains/contracts";
 import { computeContentHash } from "@brains/utils/hash";
 import {
+  writeOnCurrent,
+  type WriteOnCurrentOutcome,
+} from "@brains/utils/write-on-current";
+import { discussionMachine, discussionState } from "./discussion-machine";
+import {
   DISCUSSION_ENTITY_TYPE,
   discussionIdOf,
   type DiscussionEntity,
@@ -11,7 +16,13 @@ import {
 export interface DiscussionStore {
   get(id: string): Promise<DiscussionEntity | undefined>;
   listUndismissed(): Promise<DiscussionEntity[]>;
-  save(entity: DiscussionEntity): Promise<void>;
+  /** False when a discussion with this id is there already. */
+  create(entity: DiscussionEntity): Promise<boolean>;
+  /** Write only over the version with this hash. */
+  update(
+    entity: DiscussionEntity,
+    expectedContentHash: string,
+  ): Promise<{ skipReason?: "content-conflict" | undefined }>;
 }
 
 export interface DiscussionKeeperDeps {
@@ -72,56 +83,75 @@ export class DiscussionKeeper {
 
   async observe(observation: DiscussionObservation): Promise<void> {
     const id = discussionIdOf(observation.source, observation.externalId);
-    const stored = await this.deps.store.get(id);
-    const metadata: DiscussionMetadata = {
-      ...observedFields(observation),
-      ...(stored?.metadata.seenCommentCount !== undefined && {
-        seenCommentCount: stored.metadata.seenCommentCount,
-      }),
-      dismissed: stored?.metadata.dismissed ?? false,
-    };
-    if (stored && sameFields(stored.metadata, metadata)) return;
-    await this.write(id, metadata, stored);
+    const observed = observedFields(observation);
+    const outcome = await this.change(id, (stored) => {
+      const { seenCommentCount, dismissed } = stored;
+      const metadata: DiscussionMetadata = {
+        ...observed,
+        ...(seenCommentCount !== undefined && { seenCommentCount }),
+        dismissed,
+      };
+      return sameFields(stored, metadata) ? undefined : metadata;
+    });
+    if (outcome !== "gone") return;
+    const now = this.now();
+    const created = await this.deps.store.create({
+      id,
+      entityType: DISCUSSION_ENTITY_TYPE,
+      content: "",
+      contentHash: computeContentHash(""),
+      created: now,
+      updated: now,
+      visibility: "restricted",
+      metadata: { ...observed, dismissed: false },
+    });
+    // Another reading made it meanwhile: this one is its next.
+    if (!created) await this.observe(observation);
   }
 
   /** The Anchor has seen every comment the thread has now. */
-  async markSeen(id: string): Promise<void> {
-    const stored = await this.required(id);
-    await this.write(
-      id,
-      { ...stored.metadata, seenCommentCount: stored.metadata.commentCount },
-      stored,
-    );
+  markSeen(id: string): Promise<void> {
+    return this.mark(id, "see", ({ commentCount }) => ({
+      seenCommentCount: commentCount,
+    }));
   }
 
   /** The Anchor never wants to hear about the thread again. */
-  async dismiss(id: string): Promise<void> {
-    const stored = await this.required(id);
-    await this.write(id, { ...stored.metadata, dismissed: true }, stored);
+  dismiss(id: string): Promise<void> {
+    return this.mark(id, "dismiss", () => ({ dismissed: true }));
   }
 
-  private async required(id: string): Promise<DiscussionEntity> {
-    const stored = await this.deps.store.get(id);
-    if (!stored) throw new Error("Discussion unavailable");
-    return stored;
-  }
-
-  private async write(
+  private async mark(
     id: string,
-    metadata: DiscussionMetadata,
-    stored: DiscussionEntity | undefined,
+    step: "see" | "dismiss",
+    fields: (stored: DiscussionMetadata) => Partial<DiscussionMetadata>,
   ): Promise<void> {
-    const now = this.deps.now?.() ?? new Date().toISOString();
-    const content = stored?.content ?? "";
-    await this.deps.store.save({
-      id,
-      entityType: DISCUSSION_ENTITY_TYPE,
-      content,
-      contentHash: stored?.contentHash ?? computeContentHash(content),
-      created: stored?.created ?? now,
-      updated: now,
-      visibility: "restricted",
-      metadata,
+    const outcome = await this.change(id, (stored) =>
+      discussionMachine.can(discussionState(stored), step)
+        ? { ...stored, ...fields(stored) }
+        : undefined,
+    );
+    if (outcome === "gone") throw new Error("Discussion unavailable");
+  }
+
+  /** Change a thread's fields, over the version they were changed from. */
+  private change(
+    id: string,
+    next: (stored: DiscussionMetadata) => DiscussionMetadata | undefined,
+  ): Promise<WriteOnCurrentOutcome> {
+    const { store } = this.deps;
+    return writeOnCurrent<DiscussionEntity>({
+      read: async () => (await store.get(id)) ?? null,
+      change: (stored) => {
+        const metadata = next(stored.metadata);
+        return metadata && { ...stored, updated: this.now(), metadata };
+      },
+      write: (entity, expectedContentHash) =>
+        store.update(entity, expectedContentHash),
     });
+  }
+
+  private now(): string {
+    return this.deps.now?.() ?? new Date().toISOString();
   }
 }

@@ -14,7 +14,6 @@ import {
 } from "@brains/paperstage-format";
 import type {
   IRuntimeStateNamespace,
-  IRuntimeStateStore,
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import type {
@@ -23,7 +22,8 @@ import type {
 } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { DrawAccess } from "./access";
-import { DRAW_LIMITS, DRAWS_NAMESPACE, drawRecordSchema } from "./draw";
+import { DRAW_LIMITS } from "./draw";
+import { DrawRecords } from "./draw-records";
 import {
   PAID_CALL_COST_MICRO_USD,
   busPaidCalls,
@@ -145,7 +145,7 @@ export interface ShelfPlan {
 export class PieceRedrawing {
   private readonly runtime: RedrawRuntime;
   private readonly ledger: VisitorLedger;
-  private readonly draws: IRuntimeStateStore<z.output<typeof drawRecordSchema>>;
+  private readonly draws: DrawRecords;
   private readonly now: () => number;
   private readonly access: RedrawAccess | undefined;
 
@@ -165,10 +165,16 @@ export class PieceRedrawing {
       now,
       runtime.paid,
     );
-    this.draws = runtime.state.scoped({
-      namespace: DRAWS_NAMESPACE,
-      schema: drawRecordSchema,
-    });
+    this.draws = new DrawRecords(
+      runtime.state,
+      {
+        jobStatus: (jobId): Promise<string | null> => runtime.jobStatus(jobId),
+        drawn: async (id): Promise<boolean> =>
+          (await runtime.piece(id)) !== null,
+      },
+      now,
+      access,
+    );
   }
 
   /** `POST /paperstage/redraw`. */
@@ -243,14 +249,6 @@ export class PieceRedrawing {
     return answer(200, { pieces: await this.families(ids) });
   }
 
-  /** Whether a drawing is already on its way. */
-  private async underway(id: string): Promise<boolean> {
-    const draw = await this.draws.get(id);
-    if (!draw) return false;
-    const status = await this.runtime.jobStatus(draw.jobId);
-    return status !== null && status !== "failed" && status !== "completed";
-  }
-
   /**
    * `POST /paperstage/redraw` `{ids, family, stage?}`: queue a drawing in `family`
    * for each named piece the brain serves that is in another family and
@@ -285,12 +283,13 @@ export class PieceRedrawing {
         asked.push({ from, id, status: "drawn", url });
         continue;
       }
-      if (await this.underway(id)) {
-        asked.push({ from, id, status: "drawing" });
-        continue;
+      if (await this.draws.ask(id, person)) {
+        stopped = await this.queueOne(network, person, from, family, stage);
+        if (stopped) {
+          await this.draws.refused(id);
+          break;
+        }
       }
-      stopped = await this.queueOne(network, person, from, family, stage);
-      if (stopped) break;
       asked.push({ from, id, status: "drawing" });
     }
     return answer(202, {
@@ -300,7 +299,7 @@ export class PieceRedrawing {
     });
   }
 
-  /** One redraw through the gate and into the queue; why it stopped, if it did. */
+  /** One asked redraw through the gate and into the queue; why it stopped, if it did. */
   private async queueOne(
     network: string,
     person: string | undefined,
@@ -308,10 +307,11 @@ export class PieceRedrawing {
     family: DrawnFamily,
     stage: string | undefined,
   ): Promise<string | undefined> {
+    const countedAt = this.now();
     if (this.access && person && (await this.access.take(person)) !== "allowed")
       return "allowance";
     const giveBack = async (): Promise<void> => {
-      if (this.access && person) await this.access.refund(person);
+      if (this.access && person) await this.access.refund(person, countedAt);
     };
     const admitted = await this.ledger.admit(network, "redraw");
     if (admitted.status !== "allowed") {
@@ -331,11 +331,7 @@ export class PieceRedrawing {
       await giveBack();
       return "unavailable";
     }
-    await this.draws.set(familyDrawingId(from, family), {
-      jobId,
-      at: this.now(),
-      ...(person !== undefined && { person }),
-    });
+    await this.draws.queued(familyDrawingId(from, family), jobId, person);
     return undefined;
   }
 
@@ -372,9 +368,14 @@ export class PieceRedrawing {
     const queued = await Promise.all(
       plan.missing.map(async ({ from, family }) => {
         const id = familyDrawingId(from, family);
-        if (await this.underway(id)) return 0;
-        const jobId = await this.runtime.queue({ from, family });
-        await this.draws.set(id, { jobId, at: this.now() });
+        if (!(await this.draws.ask(id))) return 0;
+        const jobId = await this.runtime
+          .queue({ from, family })
+          .catch(async (error: unknown) => {
+            await this.draws.refused(id);
+            throw error;
+          });
+        await this.draws.queued(id, jobId);
         return 1;
       }),
     );

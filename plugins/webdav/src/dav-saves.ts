@@ -208,7 +208,7 @@ async function updateEntityFile(
       base:
         request.onlyIfAbsent || request.ifMatch === null
           ? undefined
-          : { hash: request.ifMatch.replace(/^"|"$/g, "") },
+          : { state: "based", hash: request.ifMatch.replace(/^"|"$/g, "") },
       text: document.text,
       declared: document.parsed.visibility,
     });
@@ -291,7 +291,7 @@ async function keepAsConflict(
 ): Promise<WriteOutcome> {
   const { existing, base, text, declared } = lost;
   const edit = computeContentHash(text);
-  if (base?.conflictEdit === edit) {
+  if (base?.state === "conflict" && base.edit === edit) {
     return { status: 204, conflictId: base.conflictId };
   }
   const conflictId = await deps.recordConflict({
@@ -299,7 +299,7 @@ async function keepAsConflict(
     entityId: existing.id,
     origin: "drive",
     actor: request.grant.principal.userId,
-    ...(base !== undefined && { base: base.hash }),
+    ...(base?.hash !== undefined && { base: base.hash }),
     current: existing.contentHash,
     text,
     targetVisibility: existing.visibility,
@@ -308,7 +308,7 @@ async function keepAsConflict(
   });
   // Nothing holds a conflict: refusing is the only way not to lose the edit.
   if (conflictId === undefined) return stale();
-  await deps.mount.conflictKept(edit, conflictId);
+  await deps.mount.conflictKept(base, { edit, conflictId });
   return { status: 204, conflictId };
 }
 
