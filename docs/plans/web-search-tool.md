@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed.
+Proposed. Phase 0 is done: the dead `webSearch` flag is gone.
 
 ## Background
 
@@ -14,7 +14,7 @@ Users keep asking for current web information. Vercel AI SDK and some model prov
 - shell services should not depend on a specific model provider;
 - privacy, budget, and audit policy belong at the tool/runtime layer, not hidden inside model options.
 
-The current `AIModelConfig.webSearch?: boolean` path is **not a working spike — it is dead code that silently no-ops** (verified against the installed SDK; see [Dead code path to remove](#dead-code-path-to-remove)). Removing it is part of this work, not a fallback to preserve.
+The old `AIModelConfig.webSearch?: boolean` path was **not a working spike — it was dead code that silently no-oped**: it set `providerOptions.anthropic.webSearch`, a key the Anthropic provider does not read, since its web search is a provider-defined tool. Phase 0 removed it.
 
 ## Scope
 
@@ -39,23 +39,6 @@ Add web search as a normal first-party plugin/tool capability:
 - Do not add crawling, indexing, long-term page storage, or RAG ingestion in the first slice.
 - Do not require all models/providers to support native search.
 - Do not answer from raw snippets without URLs when search was used.
-
-## Dead code path to remove
-
-The existing `webSearch` flag defaults to `true` and is wired through to one sink, which is a no-op and never reaches a real web search. The generation options `aiService.ts` spreads into `generateText` / `generateObject` no longer carry `webSearch`, and `aiService.test.ts` asserts those calls have none.
-
-`brain-agent.ts` sets `providerOptions: { anthropic: { webSearch: true } }`. The installed `@ai-sdk/anthropic` provider-options schema (verified against 3.0.58; the tree now pins `^3.0.84` — re-confirm at Phase 0) has **no `webSearch` key** (it recognizes `thinking`, `effort`, `cacheControl`, `mcpServers`, `disableParallelToolUse`, `sendReasoning`, `structuredOutputMode`, `container`, `toolStreaming`, `speed`, `anthropicBeta`, `contextManagement`). Unknown keys are dropped. In this SDK, Anthropic web search is a **provider-defined tool** (`anthropic.tools.webSearch_20260209()` / `webSearch_20250305()`), not a provider option — so the flag never enables anything.
-
-So the README's claim that web search defaults to on is false; remove that too. Full removal list (verified, non-test):
-
-- `shell/ai-service/src/types.ts` — `AIModelConfig.webSearch`
-- `shell/ai-service/src/generation-options.ts` — the `?? true` default in `withAIModelDefaults`
-- `shell/ai-service/src/brain-agent.ts` — `webSearch` param + the `providerOptions.anthropic.webSearch` spread
-- `shell/core/src/initialization/service-config.ts` and `identity-agent-services.ts` — the `webSearch` pass-through
-- `shell/core/src/config/shellConfig.ts` — the `webSearch: z.boolean().default(true)` schema field and its override default
-- `shell/ai-service/README.md` — the `webSearch` config row and the `webSearch: true` default note
-
-This removal is **Phase 0** (below): land it before, or as the first commit of, the plugin work, so there is never a live no-op flag competing with the real tool. It is independent of provider choice and can ship on its own.
 
 ## Design principles
 
@@ -133,7 +116,7 @@ webSearch:
     allowConversationContext: false
 ```
 
-This is **plugin config**, matching every other plugin (e.g. `stock-photo` takes `{ provider, apiKey }` and returns no tools when `apiKey` is unset — the same gate works here). Do not route it under `ai.capabilities.webSearch`: that would thread config back through `shell/ai-service`, re-introducing the exact provider/model coupling Phase 0 removes. Config enables a plugin tool, never a model option.
+This is **plugin config**, matching every other plugin (e.g. `stock-photo` takes `{ provider, apiKey }` and returns no tools when `apiKey` is unset — the same gate works here). Do not route it under `ai.capabilities.webSearch`: that would thread config back through `shell/ai-service`, re-introducing the exact provider/model coupling Phase 0 removed. Config enables a plugin tool, never a model option.
 
 ## Architecture
 
@@ -159,8 +142,6 @@ assistant answers with cited URLs
 
 - New plugin package, likely `plugins/web-search` or `shell/core` system plugin if treated as core capability.
 - Shared provider contract near the plugin, not in `shell/ai-service`.
-- `shell/ai-service/src/types.ts`: deprecate or remove `AIModelConfig.webSearch` once the tool path exists.
-- `shell/ai-service/src/brain-agent.ts`: remove provider-specific web-search injection from the general agent factory, or keep it only behind an explicitly named experimental/native adapter.
 - Interface work should be minimal because existing tool lifecycle events already cover status.
 
 ## Provider adapter contract
@@ -224,14 +205,14 @@ providerOptions: {
 }
 ```
 
-as the long-term user-facing feature, because it is provider-specific and bypasses normal tool policy. Note this exact shape is also simply **wrong** in the current SDK — it is the dead path Phase 0 removes. A real native adapter would register the provider-defined tool (`anthropic.tools.webSearch_20260209()`) into the ToolSet, not set a provider option; even then it executes server-side at Anthropic, so it would not flow through `convertToSDKTools` lifecycle events or permission filtering — which is exactly why it stays a backend detail, not the contract.
+as the long-term user-facing feature, because it is provider-specific and bypasses normal tool policy. Note this exact shape is also simply **wrong** in the current SDK — it is the dead path Phase 0 removed. A real native adapter would register the provider-defined tool (`anthropic.tools.webSearch_20260209()`) into the ToolSet, not set a provider option; even then it executes server-side at Anthropic, so it would not flow through `convertToSDKTools` lifecycle events or permission filtering — which is exactly why it stays a backend detail, not the contract.
 
 ## Implementation phases
 
-### Phase 0 — remove the dead flag
+### Phase 0 — remove the dead flag (done)
 
-- Delete every site in [Dead code path to remove](#dead-code-path-to-remove); drop the `webSearch: true` inputs from the `aiService.test.ts` and `guest-model-boundary.check.ts` cases rather than deleting those cases.
-- Pure subtraction, no behavior change (the flag never did anything). Ships independently of the rest of the plan.
+- The `webSearch` flag is gone from `AIModelConfig`, the shell config schema, the agent factory, and the AI service README.
+- Pure subtraction, no behavior change (the flag never did anything).
 
 ### Phase 1 — contract and mock
 
@@ -257,7 +238,6 @@ as the long-term user-facing feature, because it is provider-specific and bypass
 
 - Evaluate AI SDK provider-native search only after the separate tool works.
 - Keep it only if it can preserve traceability, citations, permissions, and budgets.
-- Remove or deprecate the existing boolean flag path if it remains less controllable.
 
 ## Validation
 

@@ -32,7 +32,6 @@ export function createAIModelConfig(config: ShellConfig): AIModelConfig {
     ...(config.disableDefaultImageModel && { disableDefaultImageModel: true }),
     model: config.ai.model,
     temperature: config.ai.temperature,
-    webSearch: config.ai.webSearch,
     ...(config.ai.reasoningEffort && {
       reasoningEffort: config.ai.reasoningEffort,
     }),
