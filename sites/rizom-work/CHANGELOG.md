@@ -1,5 +1,12 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.288
+
+### Patch Changes
+
+- Updated dependencies [[`fabe7ba`](https://github.com/rizom-ai/brains/commit/fabe7ba4c43b8e582fef1dc5d7db17bd2a58a6ec)]:
+  - @rizom/site-rizom-ai@0.2.0-alpha.345
+
 ## 0.2.0-alpha.287
 
 ### Patch Changes
