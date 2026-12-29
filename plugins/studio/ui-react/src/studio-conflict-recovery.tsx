@@ -85,7 +85,11 @@ export function StudioConflictRecovery(props: {
     action: "apply" | "keep-current",
     keepHere = false,
   ): Promise<void> => {
-    if (conflictId === undefined) return;
+    if (
+      conflictId === undefined ||
+      !conflictRecoveryMachine.can(recovery.kind, "resolve")
+    )
+      return;
     const generation = ++request.current;
     move("resolve", { kind: "resolving", asked: question });
     try {
@@ -112,6 +116,8 @@ export function StudioConflictRecovery(props: {
         getErrorMessage(cause, "The conflict could not be resolved") ||
           "The conflict could not be resolved",
       );
+      // The card has no room for why; the comparison shows it.
+      setOpen(true);
     }
   };
   const request = useRef(0);
@@ -303,6 +309,7 @@ export function StudioConflictRecovery(props: {
           mark="↩"
           cancelLabel="Keep my draft"
           confirmLabel="Replace with latest"
+          pending={resolving}
           onCancel={() => rest()}
           onConfirm={() => {
             // With a kept version, taking the latest also drops it.
@@ -331,6 +338,7 @@ export function StudioConflictRecovery(props: {
           mark="↑"
           cancelLabel="Not now"
           confirmLabel="Save over latest"
+          pending={resolving}
           onCancel={() => rest()}
           onConfirm={() => void resolve(asked, "apply")}
         >
@@ -347,6 +355,7 @@ export function StudioConflictRecovery(props: {
           mark="↑"
           cancelLabel="Not now"
           confirmLabel="Save anyway"
+          pending={resolving}
           onCancel={() => rest()}
           onConfirm={() => void resolve(asked, "apply", true)}
         >

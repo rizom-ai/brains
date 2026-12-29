@@ -378,9 +378,12 @@ async function createEntityFile(
   );
   if (!result.ok) return createFailure(result.error);
   await audit(writes, request.grant, "create", "allowed", entity);
+  const saved = await tree.entityAt(segments);
+  // The mount's next save or delete is over the version it made here.
+  if (saved) await deps.mount.held(saved.entity.contentHash);
   return {
     status: 201,
-    etag: await etagIfStoredAsSent(deps, request, document.text),
+    etag: saved?.entity.content === document.text ? saved.file.etag : undefined,
   };
 }
 

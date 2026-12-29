@@ -316,6 +316,21 @@ describe("A client that empties a file and then writes it", () => {
     expect(await (await dav("GET", NOTE)).text()).toBe(EDITED);
   });
 
+  it("goes on saving a file it made that way, and can delete it", async () => {
+    const brain = files();
+    const dav = drive(brain);
+    const path = "/dav/titled/new.md";
+
+    const saves = [];
+    for (const body of ["", doc("One"), doc("Two")])
+      saves.push((await dav("PUT", path, { body })).status);
+
+    expect(saves).toEqual([201, 201, 204]);
+    expect(stored(brain, "new")).toBe(doc("Two"));
+    expect(brain.conflicts).toEqual([]);
+    expect((await dav("DELETE", path)).status).toBe(204);
+  });
+
   it("answers the text it had before as saved", async () => {
     const brain = library();
     const dav = drive(brain);
