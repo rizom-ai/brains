@@ -7,10 +7,8 @@ import {
   type ChannelNoticeDeps,
 } from "../../../src/lib/channel-pickup/notice";
 import { channelNoticeInboxSource } from "../../../src/lib/channel-pickup/notice-inbox";
-import {
-  channelBookmarks,
-  type ChannelNotice,
-} from "../../../src/lib/channel-pickup/pickup";
+import type { ChannelNotice } from "../../../src/lib/channel-pickup/bookmark";
+import { channelBookmarks } from "../../../src/lib/channel-pickup/pickup";
 
 const ROOM = "discord-discord:guild-1:1466";
 const NOW = new Date("2026-11-28T14:03:00.000Z");

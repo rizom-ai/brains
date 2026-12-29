@@ -15,11 +15,8 @@ import {
   noticeState,
   settleNotice,
 } from "./notice-machine";
-import {
-  updateBookmark,
-  type ChannelBookmark,
-  type ChannelNotice,
-} from "./pickup";
+import type { ChannelBookmark, ChannelNotice } from "./bookmark";
+import { updateBookmark } from "./pickup";
 
 const PIN = "📌";
 const LABEL_LIMIT = 80;

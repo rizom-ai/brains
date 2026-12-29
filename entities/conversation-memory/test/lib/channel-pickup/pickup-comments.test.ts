@@ -7,10 +7,10 @@ import {
   entryLinkedIn,
   type CommentPickupDeps,
 } from "../../../src/lib/channel-pickup/comments";
+import type { ChannelBookmark } from "../../../src/lib/channel-pickup/bookmark";
 import {
   channelBookmarks,
   pickUpChannel,
-  type ChannelBookmark,
   type ChannelPickupDeps,
 } from "../../../src/lib/channel-pickup/pickup";
 import { installConversationMemory } from "../../conversation-memory-plugins";

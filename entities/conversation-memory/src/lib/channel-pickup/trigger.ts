@@ -9,7 +9,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { SUMMARY_PLUGIN_ID } from "../constants";
-import type { ChannelBookmark } from "./pickup";
+import type { ChannelBookmark } from "./bookmark";
 import { pickupState } from "./pickup-machine";
 
 export const CHANNEL_ACTION_ITEMS_JOB_TYPE = "channel-action-items";

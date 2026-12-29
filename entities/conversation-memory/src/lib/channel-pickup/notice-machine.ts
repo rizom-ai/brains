@@ -2,7 +2,7 @@ import {
   defineStateMachine,
   type StateMachine,
 } from "@brains/utils/state-machine";
-import type { ChannelNotice } from "./pickup";
+import type { ChannelNotice } from "./bookmark";
 
 /**
  * Where a batch's notice is: `lost` when the drain that was posting it never

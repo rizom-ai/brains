@@ -17,10 +17,10 @@ import type {
   ChannelExtractionResult,
   FoundActionItem,
 } from "../../../src/lib/channel-pickup/extractor";
+import type { ChannelBookmark } from "../../../src/lib/channel-pickup/bookmark";
 import {
   channelBookmarks,
   pickUpChannel,
-  type ChannelBookmark,
   type ChannelPickupDeps,
 } from "../../../src/lib/channel-pickup/pickup";
 

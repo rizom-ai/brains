@@ -2,7 +2,7 @@ import {
   defineStateMachine,
   type StateMachine,
 } from "@brains/utils/state-machine";
-import type { ChannelBookmark } from "./pickup";
+import type { ChannelBookmark } from "./bookmark";
 
 /**
  * How far a conversation's pickup is: `read` when every message is handled,
