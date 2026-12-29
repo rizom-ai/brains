@@ -1,9 +1,13 @@
 import { writeOnCurrent } from "@brains/utils/write-on-current";
+import { createAgentContent, parseAgentEntity } from "./agent-content";
 import {
-  createAgentContent,
-  parseAgentEntity,
-  rewriteAgentContent,
-} from "./agent-content";
+  cardRefreshStore,
+  cardState,
+  recordApplied,
+  recordFailure,
+  recordUnavailable,
+} from "./card-refresh-state";
+import { standingAfter } from "./contact-standing";
 import {
   atprotoBrainCardConflictChannel,
   atprotoBrainCardDiscoveredChannel,
@@ -24,7 +28,6 @@ import { slugifyUrl } from "@brains/utils/string-utils";
 import { internalFullScope } from "@brains/sdk/internal/service-runtime";
 import type { AgentContext } from "./agent-context";
 import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
-import type { ClassRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
 
 import { z } from "@brains/utils/zod";
 import type { FetchLike } from "@brains/utils/fetch-like";
@@ -34,46 +37,6 @@ import {
   type AgentSkill,
   type AgentStatus,
 } from "../schemas/agent";
-
-const CARD_UNAVAILABLE_FAILURE_THRESHOLD = 3;
-
-export const CARD_REFRESH_STATE_NAMESPACE = "agent-discovery.card-refresh";
-
-/** The refresh loop's record for one agent. Nothing else reads it, so it stays out of the entity. */
-export const cardRefreshStateSchema: z.ZodObject<{
-  cid: z.ZodOptional<z.ZodString>;
-  lastError: z.ZodOptional<z.ZodString>;
-  failureCount: z.ZodOptional<z.ZodNumber>;
-  unavailableAt: z.ZodOptional<z.ZodString>;
-  staleAfter: z.ZodOptional<z.ZodString>;
-}> = z.object({
-  /** The card snapshot last applied to the agent. */
-  cid: z.string().optional(),
-  lastError: z.string().optional(),
-  failureCount: z.number().int().nonnegative().optional(),
-  unavailableAt: z.string().optional(),
-  /** When a never-approved unavailable candidate may be archived. */
-  staleAfter: z.string().optional(),
-});
-
-export type CardRefreshState = z.output<typeof cardRefreshStateSchema>;
-
-type CardRefreshStore = ClassRuntimeStateStore<CardRefreshState>;
-
-function cardRefreshStore(context: AgentContext): CardRefreshStore {
-  return context.runtimeState.scoped({
-    namespace: CARD_REFRESH_STATE_NAMESPACE,
-    schema: cardRefreshStateSchema,
-  });
-}
-
-/** An agent's refresh record; none yet means it was never checked. */
-async function readRefreshState(
-  store: CardRefreshStore,
-  agent: AgentEntity,
-): Promise<CardRefreshState> {
-  return (await store.get(agent.id)) ?? {};
-}
 
 const pdsRecordResponseSchema = z.looseObject({
   uri: z.string().min(1),
@@ -263,8 +226,10 @@ export async function upsertAgentFromCard(
   };
   const { content, metadata } = project(existing);
 
-  // Applying a snapshot clears any failure the refresh record held.
-  await cardRefreshStore(context).set(agentId, { cid: input.cid });
+  // Recorded once the agent holds the snapshot: one that could not be
+  // written is applied by the next check.
+  const applied = (): Promise<void> =>
+    recordApplied(cardRefreshStore(context), agentId, input.cid);
 
   if (existing) {
     // Over the version read only. An agent that changed meanwhile is
@@ -274,7 +239,7 @@ export async function upsertAgentFromCard(
     const written: { agent: AgentEntity } = {
       agent: { ...existing, content, metadata, updated: now },
     };
-    await writeOnCurrent({
+    const outcome = await writeOnCurrent({
       from: existing,
       read: () =>
         context.entityService.getEntity(
@@ -303,6 +268,7 @@ export async function upsertAgentFromCard(
           options: { expectedContentHash, carriesNoReadContent: true },
         }),
     });
+    if (outcome === "written") await applied();
     return { agent: written.agent, created: false };
   }
 
@@ -320,34 +286,8 @@ export async function upsertAgentFromCard(
     entity: agent,
     options: { carriesNoReadContent: true },
   });
+  await applied();
   return { agent, created: true };
-}
-
-async function markAgentCardUnavailable(
-  store: CardRefreshStore,
-  agent: AgentEntity,
-  input: {
-    observedAt: string;
-    reason: "deleted" | "refresh-failed";
-    staleAfter?: string | undefined;
-    error?: string | undefined;
-  },
-): Promise<void> {
-  const state = await readRefreshState(store, agent);
-  const error =
-    input.error ??
-    (input.reason === "deleted"
-      ? "ATProto brain card was deleted"
-      : "ATProto brain card refresh failed");
-  // An event without a stale deadline keeps the one already recorded.
-  const staleAfter = input.staleAfter ?? state.staleAfter;
-  await store.set(agent.id, {
-    ...state,
-    lastError: error,
-    failureCount: state.failureCount ?? 0,
-    unavailableAt: input.observedAt,
-    ...(staleAfter && { staleAfter }),
-  });
 }
 
 export interface RefreshKnownAgentCardsResult {
@@ -435,34 +375,14 @@ async function fetchBrainCardSnapshot(input: {
   return parsed;
 }
 
-async function markAgentCardRefreshFailure(
-  store: CardRefreshStore,
-  agent: AgentEntity,
-  state: CardRefreshState,
-  error: unknown,
-  now: string,
-): Promise<void> {
-  const failureCount = (state.failureCount ?? 0) + 1;
-  const unavailableAt =
-    failureCount >= CARD_UNAVAILABLE_FAILURE_THRESHOLD
-      ? (state.unavailableAt ?? now)
-      : state.unavailableAt;
-  await store.set(agent.id, {
-    ...state,
-    lastError: getErrorMessage(error),
-    failureCount,
-    ...(unavailableAt && { unavailableAt }),
-  });
-}
-
 async function archiveExpiredStaleCandidate(
   context: AgentContext,
   agent: AgentEntity,
   now: string,
 ): Promise<void> {
   // The agent was read before a round of network lookups. One whose status
-  // changed since, approved by a person for instance, is no longer the
-  // stale candidate this was decided for, and stays as it is.
+  // changed since, approved by a person for instance, cannot expire, and
+  // stays as it is.
   await writeOnCurrent({
     from: agent,
     read: () =>
@@ -476,17 +396,10 @@ async function archiveExpiredStaleCandidate(
         },
         agentEntitySchema,
       ),
-    change: (current): AgentEntity | undefined =>
-      current.metadata.status === agent.metadata.status
-        ? {
-            ...current,
-            content: rewriteAgentContent(parseAgentEntity(current), {
-              status: "archived",
-            }),
-            metadata: { ...current.metadata, status: "archived" },
-            updated: now,
-          }
-        : undefined,
+    change: (current): AgentEntity | undefined => {
+      const expired = standingAfter(current, "expire");
+      return expired && { ...current, ...expired, updated: now };
+    },
     write: (entity, expectedContentHash) =>
       context.entityService.updateEntity({
         entity,
@@ -530,7 +443,7 @@ export async function refreshKnownAgentCards(
     if (!repoDid || !cardUri) continue;
 
     result.checked += 1;
-    const state = await readRefreshState(store, agent);
+    const record = (await store.get(agent.id)) ?? {};
     try {
       const snapshot = await fetchBrainCardSnapshot({
         repoDid,
@@ -538,36 +451,21 @@ export async function refreshKnownAgentCards(
         fetchFn: resolvedFetch,
         ...(signal && { signal }),
       });
-      if (snapshot.cid === state.cid) {
-        if (
-          state.lastError ||
-          state.failureCount !== undefined ||
-          state.unavailableAt
-        ) {
-          await upsertAgentFromCard(context, snapshot, now);
-          result.refreshed += 1;
-        } else {
-          result.unchanged += 1;
-        }
+      if (snapshot.cid === record.cid && cardState(record, now) === "fresh") {
+        result.unchanged += 1;
         continue;
       }
       await upsertAgentFromCard(context, snapshot, now);
       result.refreshed += 1;
     } catch (error) {
       if (signal?.aborted) throw error;
-      await markAgentCardRefreshFailure(store, agent, state, error, now);
+      await recordFailure(store, agent.id, getErrorMessage(error), now);
       result.failed += 1;
     }
   }
 
-  const nowMs = Date.parse(now);
   for (const agent of agents) {
-    const { staleAfter } = await readRefreshState(store, agent);
-    if (
-      agent.metadata.status === "discovered" &&
-      staleAfter !== undefined &&
-      Date.parse(staleAfter) <= nowMs
-    ) {
+    if (cardState((await store.get(agent.id)) ?? {}, now) === "stale") {
       await archiveExpiredStaleCandidate(context, agent, now);
     }
   }
@@ -613,7 +511,15 @@ export function registerAtprotoBrainCardHandlers(
     );
     const store = cardRefreshStore(context);
     for (const agent of matching) {
-      await markAgentCardUnavailable(store, agent, payload);
+      await recordUnavailable(store, agent.id, {
+        observedAt: payload.observedAt,
+        staleAfter: payload.staleAfter,
+        error:
+          payload.error ??
+          (payload.reason === "deleted"
+            ? "ATProto brain card was deleted"
+            : "ATProto brain card refresh failed"),
+      });
     }
   });
 }

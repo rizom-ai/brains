@@ -13,7 +13,7 @@ export const foundationStyles = `
 .asked-once__question { margin-top: 0.7rem; color: var(--color-text); font: 560 1.22rem/1.3 var(--font-display); text-wrap: balance; }
 .asked-once blockquote { margin: 0.75rem 0 0; padding: 0; border: 0; color: var(--color-text); font: 400 1.08rem/1.5 var(--font-body); font-style: normal; text-wrap: pretty; }
 .asked-once__source { margin-top: 0.9rem; color: var(--color-accent-text); font: 400 0.98rem/1.4 var(--font-body); }
-/* The opening: the name's two halves, each in one bracket of the mark. */
+/* The opening: the promise's two halves, each in one bracket of the mark. */
 #foundation-opening.chapter { border: none; display: flex; flex-direction: column; justify-content: center; min-height: calc(100svh - var(--bar-height, 4.6rem)); padding-block: 2rem; }
 #foundation-opening h1 { container-type: inline-size; font-weight: 560; line-height: 1.055; letter-spacing: -0.014em; }
 #foundation-opening h1 :is(span, em) { display: block; position: relative; font-style: normal; font-size: min(14.55cqi, clamp(2.65rem, 8.65svh, 5.4rem)); padding-inline-start: 0.76em; inline-size: min-content; min-inline-size: min(6.15em, 100%); max-inline-size: 100%; overflow-wrap: break-word; }
@@ -23,17 +23,10 @@ export const foundationStyles = `
 #foundation-opening .lede { margin-top: 1.8rem; max-width: 26rem; color: var(--color-text); font: 400 clamp(1.08rem, min(5.05vw, 3.65svh), 1.375rem)/1.415 var(--font-body); text-wrap: pretty; }
 #foundation-opening .doors-in a { display: inline-flex; min-height: 44px; align-items: center; color: var(--color-text); text-decoration: none; border-bottom: 2px solid var(--rizom-artwork); font: 520 1.1rem/1.2 var(--font-display); }
 #foundation-opening .doors-in a:hover { color: var(--color-accent-text); }
-#foundation-hero .eyebrow { color: var(--color-heading); }
-#foundation-hero h1 { font-size: clamp(1.9rem, min(5.1cqi, 8.8svh), 4.6rem); font-weight: 540; line-height: 1.055; letter-spacing: -0.016em; }
-#foundation-hero h1 span { display: block; }
-#foundation-hero .lede { color: var(--color-text); font: 400 clamp(1.2rem, 1.75cqi, 1.56rem)/1.4 var(--font-body); }
-#foundation-hero .doors-in a { display: inline-flex; min-height: 44px; align-items: center; font: 550 1.125rem/1.35 var(--font-body); text-decoration: underline; text-underline-offset: 0.25em; }
-.story:has(#foundation-hero) .chapter h2 { font-weight: 520; letter-spacing: -0.014em; text-wrap: pretty; }
+.story:has(#foundation-opening) .chapter h2 { font-weight: 520; letter-spacing: -0.014em; text-wrap: pretty; }
 @media (width <= 60rem) and (height > 30rem), (width < 38rem) {
-  #foundation-hero h1 { font-size: min(10.5cqi, 3.25rem); }
-  #foundation-hero .lede { font-size: clamp(1.14rem, 4.9cqi, 1.35rem); }
-  .story:has(#foundation-hero) .chapter { width: 100%; max-width: 36rem; margin-inline: auto; }
-  .story:has(#foundation-hero) .chapter h2 { font-size: min(11.5cqi, clamp(2rem, 3.4vw, 3rem)); }
+  .story:has(#foundation-opening) .chapter { width: 100%; max-width: 36rem; margin-inline: auto; }
+  .story:has(#foundation-opening) .chapter h2 { font-size: min(11.5cqi, clamp(2rem, 3.4vw, 3rem)); }
 }
 
 /* A ruled register takes the full measure once the drawing has finished. */
@@ -48,7 +41,7 @@ export const foundationStyles = `
 #board .people span { margin: 0; font: 400 clamp(1.04rem, 1.36cqi, 1.22rem)/1.35 var(--font-body); color: var(--color-text-muted); }
 #board .board__words h2 { margin-bottom: 0; }
 #board .board__words p { margin-top: 1rem; }
-#newsletter .signup--chapter { max-width: 30rem; }
+#newsletter .signup--chapter { max-width: 30rem; margin-top: 1.6rem; }
 #follow .follow { display: flex; flex-wrap: wrap; gap: 0.5rem 1.55rem; }
 #follow .follow a { display: flex; align-items: center; min-height: 44px; font: 560 1.2rem/1.3 var(--font-body); text-decoration: underline; text-underline-offset: 0.22em; text-decoration-thickness: 1px; color: var(--color-accent-text); border: none; }
 #follow .follow a:hover { text-decoration-thickness: 2px; }

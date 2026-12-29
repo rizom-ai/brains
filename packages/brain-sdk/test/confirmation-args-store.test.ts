@@ -53,15 +53,15 @@ describe("a tool's pending confirmations", () => {
     });
   });
 
-  it("forgets a confirmation after its time to live, ten minutes by default", () => {
+  it("forgets a confirmation after its time to live, thirty minutes by default", () => {
     const { store, advance } = storeAt();
     const kept = pending(store, "https://peer.example");
-    advance(10 * 60 * 1000);
+    advance(30 * 60 * 1000);
     expect(store.validate(kept.confirmationToken, kept)).toEqual({
       status: "ok",
     });
     const expired = pending(store, "https://peer.example");
-    advance(10 * 60 * 1000 + 1);
+    advance(30 * 60 * 1000 + 1);
     expect(store.validate(expired.confirmationToken, expired)).toEqual({
       status: "missing",
     });

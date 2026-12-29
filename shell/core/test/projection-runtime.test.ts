@@ -164,6 +164,10 @@ class MemoryRuntimeStore implements ProjectionRuntimeStore {
     return this.failWave(input.waveId, input.failedAt);
   }
 
+  failStrandedRule(input: ProjectionIncidentInput): Promise<ProjectionWave> {
+    return this.failWaveWithIncident(input);
+  }
+
   supersedeWave(
     _waveId: string,
     supersededAt: number,

@@ -193,8 +193,10 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
   The approval lives in the `a2a.contact-approvals` runtime-state namespace,
   not in the agent's file. An agent is content: anyone who can write the
   content repo can edit its `status`, so the status shows the approval and
-  never decides it. An entry edited to `approved` without one is put back to
-  `discovered`.
+  never gives it. An entry edited to `approved` without one is put back to
+  `discovered`, and an approved one edited back to `discovered` loses its
+  approval, so nobody is contacted whom the directory shows as still to be
+  approved.
 
 - **Approval** is `agent_set_standing` with `contact: "approved"` (and
   `"archived"` to stop contacting a peer), an admin-only tool that confirms

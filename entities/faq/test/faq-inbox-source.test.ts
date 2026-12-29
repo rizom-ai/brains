@@ -182,6 +182,14 @@ describe("FAQ inbox", () => {
     expect(await read("visitor-draft")).toBeNull();
   });
 
+  it("keeps a question published since it was listed when an old item declines it", async () => {
+    await source.act("visitor-draft", "publish", owner);
+    await expect(source.act("visitor-draft", "decline", owner)).rejects.toThrow(
+      "Invalid FAQ inbox action",
+    );
+    expect(await read("visitor-draft")).toMatchObject({ status: "published" });
+  });
+
   it("settles a FAQ on the chosen answer, or the current one", async () => {
     await source.act("answered-twice", "use-alternative-1", owner);
     expect(await read("answered-twice")).toEqual({

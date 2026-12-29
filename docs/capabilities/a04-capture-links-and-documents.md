@@ -12,5 +12,5 @@ bundles: [core, media]
 docs: [docs/entity-types-reference]
 maturity: Production
 # Uploaded documents are not older generated copies or empty attempts.
-checkedAt: 0.2.0-alpha.1242 # Uploads are not render versions and keep their extracted text. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
+checkedAt: 0.2.0-alpha.1283 # Declared states review: a link that could not be captured says failed, and one published during its capture stays published; what can be captured is unchanged. Uploads are not render versions and keep their extracted text. Writes that only set a link, a flag or a status name no other brain; comments, lost edits and answers applied in Studio carry the brains they quote.
 ---

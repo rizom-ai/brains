@@ -1,5 +1,5 @@
 /**
- * When the supervisor restarts a crashed worker, and when it gives up.
+ * When the supervisor restarts a crashed worker or git broker, and when it gives up.
  *
  * The policy is separated from the timers that enact it because it is a set of
  * decisions, not machinery: given what has already been attempted and how long

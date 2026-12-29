@@ -39,7 +39,7 @@ export const writingCopySchema: WritingCopySchema = z.object({
 
 const DEFAULT_COPY = {
   cap: "Writing",
-  headline: "The Foundation chooses; *the author keeps it.*",
+  headline: "The thinking *behind the work.*",
   intro:
     "The Foundation's own essays and a curated selection from the people in the network. Every member's article stays published on its author's own Brain, and the Foundation points to it there.",
   more: "All writing →",

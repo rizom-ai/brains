@@ -1,5 +1,50 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1288
+  - @brains/contracts@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c)]:
+  - @brains/sdk@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- [#2110](https://github.com/rizom-ai/brains/pull/2110) [`85fc42f`](https://github.com/rizom-ai/brains/commit/85fc42fafc701390cbec31295e6218b1ce8af590) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What the brain was doing in Matrix when it stopped is picked up again, and two brains side by side no longer do it twice.
+
+  - The brain's own account keeps its encryption when the brain stops while setting it up. A brain whose encrypted chat stayed off for that reason gets it back at the next start.
+  - An invitation from another team can still be answered when the brain stopped before anyone came in.
+  - A Discord or Slack channel connects to one room, also when two rooms ask for it at once.
+  - Someone you take out of a connected channel's room stays out when they ask for that themselves at the same moment.
+  - Your ready-made chat with the brain is made once, however long making it takes.
+  - Approving a new device goes on when a message to it is lost, instead of waiting for the five minutes to run out.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
 ## 0.2.0-alpha.1285
 
 ### Patch Changes

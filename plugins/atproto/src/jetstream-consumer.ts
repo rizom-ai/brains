@@ -1,6 +1,10 @@
 import type { ClassRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
 import type { AtprotoContext } from "./atproto-context";
 import { getErrorMessage } from "@brains/utils/error";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import type { AtprotoJetstreamConfig } from "./config";
 
@@ -116,6 +120,36 @@ interface TerminalSequence {
   dedupeKey: string;
 }
 
+type JetstreamConnection =
+  | { state: "idle" }
+  | { state: "connecting" | "open"; socket: JetstreamSocket }
+  /** Its socket closed, or could not be made; the timer makes the next. */
+  | { state: "reconnecting"; timer: ReturnType<typeof setTimeout> }
+  | { state: "stopped" };
+
+/** A consumer's one connection. A stopped consumer never connects again. */
+export const jetstreamConnectionMachine: StateMachine<
+  JetstreamConnection["state"],
+  "connect" | "opened" | "lost" | "stop"
+> = defineStateMachine({
+  name: "Jetstream connection",
+  initial: ["idle"],
+  states: ["idle", "connecting", "open", "reconnecting", "stopped"],
+  steps: {
+    connect: { from: ["idle", "reconnecting"], to: "connecting" },
+    opened: { from: ["connecting"], to: "open" },
+    /** There is no socket any more, or none could be made. */
+    lost: {
+      from: ["idle", "connecting", "open", "reconnecting"],
+      to: "reconnecting",
+    },
+    stop: {
+      from: ["idle", "connecting", "open", "reconnecting", "stopped"],
+      to: "stopped",
+    },
+  },
+});
+
 function defaultState(): JetstreamState {
   return {
     dedupe: [],
@@ -182,12 +216,12 @@ export class JetstreamConsumer {
   private nextSequence = 1;
   private nextCheckpointSequence = 1;
   private activeCount = 0;
-  private socket: JetstreamSocket | undefined;
-  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  private connection: JetstreamConnection = { state: "idle" };
   private heartbeatTimer: ReturnType<typeof setTimeout> | undefined;
   private reconnectAttempt = 0;
-  private stopping = false;
   private persistTail: Promise<void> = Promise.resolve();
+  /** The last checkpoint could not be written; the next holds it too. */
+  private checkpointUnsaved = false;
 
   constructor(options: JetstreamConsumerOptions) {
     this.context = options.context;
@@ -203,7 +237,7 @@ export class JetstreamConsumer {
   }
 
   async start(): Promise<void> {
-    if (this.stopping || this.socket) return;
+    if (this.connection.state !== "idle") return;
     this.state = (await this.store.get(STATE_KEY)) ?? defaultState();
     this.pruneState();
     const earliestRetained = Math.max(
@@ -231,19 +265,19 @@ export class JetstreamConsumer {
   }
 
   async stop(): Promise<void> {
-    this.stopping = true;
-    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    const connection = this.connection;
+    this.connection = { state: "stopped" };
+    if (connection.state === "reconnecting") clearTimeout(connection.timer);
     if (this.heartbeatTimer) clearTimeout(this.heartbeatTimer);
-    this.reconnectTimer = undefined;
     this.heartbeatTimer = undefined;
-    this.socket?.close(1000, "shutdown");
-    this.socket = undefined;
+    if ("socket" in connection) connection.socket.close(1000, "shutdown");
 
     // Queued events stay behind the durable cursor and replay after restart.
     this.queue.length = 0;
     this.queuedByDid.clear();
     await Promise.allSettled(this.activeTasks);
     await this.persistTail;
+    if (this.checkpointUnsaved) await this.persistCheckpoint();
   }
 
   getSubscriptionUrl(): string {
@@ -355,24 +389,30 @@ export class JetstreamConsumer {
   }
 
   private connect(): void {
-    if (this.stopping) return;
+    if (!this.can("connect")) return;
     const url = this.getSubscriptionUrl();
     try {
       const socket = this.createSocket(url);
-      this.socket = socket;
+      this.connection = { state: "connecting", socket };
       socket.onOpen(() => {
+        if (!this.holds(socket) || !this.can("opened")) return;
+        this.connection = { state: "open", socket };
         this.reconnectAttempt = 0;
         this.context.logger.info("ATProto Jetstream connected", { url });
       });
       socket.onMessage((event) => {
-        void this.handleRawMessage(event.data);
+        this.handleRawMessage(event.data).catch((error: unknown) => {
+          this.context.logger.error("Jetstream event could not be handled", {
+            error: getErrorMessage(error),
+          });
+        });
       });
       socket.onError(() => {
         this.context.logger.warn("ATProto Jetstream websocket error");
       });
       socket.onClose(() => {
-        if (this.socket === socket) this.socket = undefined;
-        if (!this.stopping) this.scheduleReconnect();
+        // An earlier socket's close says nothing about the one after it.
+        if (this.holds(socket)) this.scheduleReconnect();
       });
     } catch (error) {
       this.context.logger.warn("ATProto Jetstream connection failed", {
@@ -382,19 +422,28 @@ export class JetstreamConsumer {
     }
   }
 
+  private can(step: keyof typeof jetstreamConnectionMachine.steps): boolean {
+    return jetstreamConnectionMachine.can(this.connection.state, step);
+  }
+
+  /** Whether this is the socket the consumer now runs on. */
+  private holds(socket: JetstreamSocket): boolean {
+    return "socket" in this.connection && this.connection.socket === socket;
+  }
+
   private scheduleReconnect(): void {
-    if (this.reconnectTimer || this.stopping) return;
+    if (!this.can("lost")) return;
     const exponent = Math.min(this.reconnectAttempt++, 8);
     const base = Math.min(60_000, 1_000 * 2 ** exponent);
     const delay = Math.floor(base * (0.8 + this.random() * 0.4));
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = undefined;
-      this.connect();
-    }, delay);
+    this.connection = {
+      state: "reconnecting",
+      timer: setTimeout(() => this.connect(), delay),
+    };
   }
 
   private scheduleHeartbeat(): void {
-    if (this.stopping) return;
+    if (this.connection.state === "stopped") return;
     const base = this.config.heartbeatIntervalHours * 60 * 60 * 1000;
     const delay = Math.floor(base * (0.9 + this.random() * 0.2));
     this.heartbeatTimer = setTimeout(() => {
@@ -413,7 +462,7 @@ export class JetstreamConsumer {
 
   private pump(): void {
     while (
-      !this.stopping &&
+      this.connection.state !== "stopped" &&
       this.activeCount < this.config.concurrency &&
       this.queue.length > 0
     ) {
@@ -556,11 +605,28 @@ export class JetstreamConsumer {
     if (!advanced) return;
 
     this.pruneState();
+    await this.persistCheckpoint();
+  }
+
+  /**
+   * Checkpoints are written in order, each holding all before it. One that
+   * cannot be written costs a replay at most, so it stops nothing: the next
+   * one is written in its place.
+   */
+  private persistCheckpoint(): Promise<void> {
     const snapshot = jetstreamStateSchema.parse(structuredClone(this.state));
-    this.persistTail = this.persistTail.then(() =>
-      this.store.set(STATE_KEY, snapshot),
-    );
-    await this.persistTail;
+    this.persistTail = this.persistTail.then(async () => {
+      try {
+        await this.store.set(STATE_KEY, snapshot);
+        this.checkpointUnsaved = false;
+      } catch (error) {
+        this.checkpointUnsaved = true;
+        this.context.logger.error("Jetstream checkpoint could not be saved", {
+          error: getErrorMessage(error),
+        });
+      }
+    });
+    return this.persistTail;
   }
 
   private pruneState(): void {

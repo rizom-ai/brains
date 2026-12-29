@@ -11,7 +11,7 @@ import {
   postNotice,
   type ChannelNoticeDeps,
 } from "./notice";
-import type { ChannelNotice } from "./pickup";
+import type { ChannelNotice } from "./bookmark";
 
 const POST = "post";
 

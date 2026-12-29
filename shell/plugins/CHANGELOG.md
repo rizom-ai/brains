@@ -1,5 +1,118 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1289
+  - @brains/content-formatters@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/operation-context@0.2.0-alpha.1289
+  - @brains/site-composition@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+  - @brains/ai-service@0.2.0-alpha.1289
+  - @brains/content-service@0.2.0-alpha.1289
+  - @brains/conversation-service@0.2.0-alpha.1289
+  - @brains/entity-service@0.2.0-alpha.1289
+  - @brains/identity-service@0.2.0-alpha.1289
+  - @brains/job-queue@0.2.0-alpha.1289
+  - @brains/mcp-service@0.2.0-alpha.1289
+  - @brains/messaging-service@0.2.0-alpha.1289
+  - @brains/recurring-checks@0.2.0-alpha.1289
+  - @brains/runtime-state@0.2.0-alpha.1289
+  - @brains/templates@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- [#2114](https://github.com/rizom-ai/brains/pull/2114) [`dbef380`](https://github.com/rizom-ai/brains/commit/dbef38043d2f1704edb6b51dca06b62e3911debf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connections and chats that change while the brain is busy with them no longer undo each other.
+
+  - Google Calendar: connecting again while an older sync is still running keeps the new connection. After you disconnect, a sync that was still running no longer stores a renewed token. Two syncs asked for at the same time copy a new event to Google once.
+  - Followed calendars: when you stop following a calendar and follow another one under the same name, a slow read of the old one no longer replaces the new one's events.
+  - LinkedIn posting: when an Admin replaces the LinkedIn app while the Anchor is connecting, the connection fails and asks to connect again. Before, it said it was connected and posting failed.
+  - Slack and Matrix: when a changed connection cannot start and the settings from before cannot start either, the brain keeps trying those. Before, the bot stayed silent until someone resumed it or the brain restarted.
+  - Chats answered at the same time: a finished job's message waits for the answer in its own chat only. Before, the first answer to finish sent the messages of the other chats too early, and a chat nobody was being answered in had to wait.
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1288
+  - @brains/content-formatters@0.2.0-alpha.1288
+  - @brains/contracts@0.2.0-alpha.1288
+  - @brains/operation-context@0.2.0-alpha.1288
+  - @brains/site-composition@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+  - @brains/ai-service@0.2.0-alpha.1288
+  - @brains/content-service@0.2.0-alpha.1288
+  - @brains/conversation-service@0.2.0-alpha.1288
+  - @brains/entity-service@0.2.0-alpha.1288
+  - @brains/identity-service@0.2.0-alpha.1288
+  - @brains/job-queue@0.2.0-alpha.1288
+  - @brains/mcp-service@0.2.0-alpha.1288
+  - @brains/messaging-service@0.2.0-alpha.1288
+  - @brains/recurring-checks@0.2.0-alpha.1288
+  - @brains/runtime-state@0.2.0-alpha.1288
+  - @brains/templates@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- [#2117](https://github.com/rizom-ai/brains/pull/2117) [`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Work the brain does in the background no longer passes over what you did meanwhile, or stays unfinished without saying so:
+
+  - A chat message you ask the brain to forget is forgotten in an ordinary reading of the conversation too.
+  - A contact set back to discovered in its file can no longer be contacted. Before, its approval stayed. A contact whose entry already says discovered loses a leftover approval when the brain starts; approve it again to contact it.
+  - A copy of a peer's entry that you drop while it is being refreshed stays dropped.
+  - A peer's new card is applied by the next check when saving it failed.
+  - A link you publish or delete while it is being captured stays as you left it. A link that could not be captured now says `failed` instead of `pending`; ask for it again to try again.
+  - An entry, image or document whose generation never started is marked failed instead of generating forever, and a good image or document draft stays a draft when a later step fails.
+  - You can approve an action for the whole fifteen minutes its request is shown.
+  - A guide that comes back to an earlier step checks that step again.
+  - A question from another brain is answered once when it is delivered twice, and one that ran out of time stays failed.
+  - Declining a captured question from an old Inbox view no longer deletes it when it was published since.
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c), [`5590e4a`](https://github.com/rizom-ai/brains/commit/5590e4a81d83bd80de4b7d859a66d1edd3079009)]:
+  - @brains/ai-service@0.2.0-alpha.1287
+  - @brains/entity-service@0.2.0-alpha.1287
+  - @brains/mcp-service@0.2.0-alpha.1287
+  - @brains/job-queue@0.2.0-alpha.1287
+  - @brains/recurring-checks@0.2.0-alpha.1287
+  - @brains/content-service@0.2.0-alpha.1287
+  - @brains/identity-service@0.2.0-alpha.1287
+  - @brains/atproto-contracts@0.2.0-alpha.1287
+  - @brains/content-formatters@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/operation-context@0.2.0-alpha.1287
+  - @brains/site-composition@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+  - @brains/conversation-service@0.2.0-alpha.1287
+  - @brains/messaging-service@0.2.0-alpha.1287
+  - @brains/runtime-state@0.2.0-alpha.1287
+  - @brains/templates@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- Updated dependencies [[`89ca9a3`](https://github.com/rizom-ai/brains/commit/89ca9a32b6029312f379b8fe18e97a775693a1f1)]:
+  - @brains/entity-service@0.2.0-alpha.1286
+  - @brains/ai-service@0.2.0-alpha.1286
+  - @brains/content-service@0.2.0-alpha.1286
+  - @brains/identity-service@0.2.0-alpha.1286
+  - @brains/atproto-contracts@0.2.0-alpha.1286
+  - @brains/content-formatters@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/operation-context@0.2.0-alpha.1286
+  - @brains/site-composition@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+  - @brains/conversation-service@0.2.0-alpha.1286
+  - @brains/job-queue@0.2.0-alpha.1286
+  - @brains/mcp-service@0.2.0-alpha.1286
+  - @brains/messaging-service@0.2.0-alpha.1286
+  - @brains/recurring-checks@0.2.0-alpha.1286
+  - @brains/runtime-state@0.2.0-alpha.1286
+  - @brains/templates@0.2.0-alpha.1286
+
 ## 0.2.0-alpha.1285
 
 ### Patch Changes

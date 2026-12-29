@@ -16,7 +16,8 @@ import { DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE } from "../constants";
 import type { ClaimKind } from "./claim-extractor";
 import type { MemoryEntityService } from "../memory-context";
 import { claimEntityType, rewriteOwnClaim } from "./own-claims";
-import { updateBookmark, type ChannelBookmark } from "./pickup";
+import type { ChannelBookmark } from "./bookmark";
+import { updateBookmark } from "./pickup";
 
 export interface ChannelUndoDeps {
   bookmarks: ClassRuntimeStateStore<ChannelBookmark>;
@@ -84,7 +85,7 @@ async function restoreSuperseded(
         deps.entityService,
         own[claim.id],
         claim,
-        { status: "active" },
+        { step: "restore" },
       );
       return rewritten ? [[claim.id, rewritten.hash] as const] : [];
     }),

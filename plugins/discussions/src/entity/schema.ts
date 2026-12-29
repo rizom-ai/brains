@@ -61,15 +61,3 @@ export function discussionIdOf(source: string, externalId: string): string {
   const slug = externalId.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return `${source}-${slug.replace(/^-+|-+$/g, "")}`;
 }
-
-/**
- * Open while the Anchor has not dismissed it and has not seen it, or more
- * comments arrived since they last marked it done.
- */
-export function isOpen(metadata: DiscussionMetadata): boolean {
-  if (metadata.dismissed) return false;
-  return (
-    metadata.seenCommentCount === undefined ||
-    metadata.commentCount > metadata.seenCommentCount
-  );
-}

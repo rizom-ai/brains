@@ -2,6 +2,11 @@ import {
   DOCUMENT_EXTENSIONS,
   IMAGE_EXTENSIONS,
 } from "@brains/entity-placement";
+import { KeyedSerialQueue } from "@brains/utils/serial-queue";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { posix } from "path";
 import {
   isKeptPath,
@@ -31,6 +36,48 @@ interface StoredScratchFile extends ScratchFile {
   touched: number;
 }
 
+export type KeptFoldersState = "unopened" | "opening" | "open";
+
+/**
+ * Whether one person's kept folders are in memory. A read or a write that
+ * failed leaves them unopened, so the next request reads what is stored and
+ * not what was never written.
+ */
+export const keptFoldersMachine: StateMachine<
+  KeptFoldersState,
+  "open" | "opened" | "readFailed" | "writeFailed"
+> = defineStateMachine({
+  name: "kept drive folders",
+  initial: ["unopened"],
+  states: ["unopened", "opening", "open"],
+  steps: {
+    open: { from: ["unopened"], to: "opening" },
+    opened: { from: ["opening"], to: "open" },
+    readFailed: { from: ["opening"], to: "unopened" },
+    /** While opening, the read runs again after the write instead. */
+    writeFailed: { from: ["open"], to: "unopened" },
+  },
+});
+
+/** One person's kept folders: how far they are, and what waits for them. */
+interface KeptFolders {
+  state: KeptFoldersState;
+  /** Settles when the read that opens them has ended. */
+  ready: Promise<void>;
+  /** How many changes were made, to notice one made during a read. */
+  changes: number;
+}
+
+/** What every request's view of the store has in common. */
+interface ScratchMemory {
+  files: Map<string, Map<string, StoredScratchFile>>;
+  /** Folders a person made and has not saved into yet, by path, with their last use. */
+  folders: Map<string, Map<string, number>>;
+  kept: Map<string, KeptFolders>;
+  /** Each person's reads and writes of the kept store, in order. */
+  queue: KeyedSerialQueue;
+}
+
 /** A kept path never goes idle; anything else does. */
 const idle = (key: string, touched: number, now: number): boolean =>
   !isKeptPath(key.split("/")) && now - touched >= SCRATCH_IDLE_MS;
@@ -55,22 +102,34 @@ export function isScratchName(name: string): boolean {
  * their last use and on restart, and one person holds 16 MiB at most.
  */
 export class ScratchStore {
-  private readonly files = new Map<string, Map<string, StoredScratchFile>>();
-  /** Folders a person made and has not saved into yet, by path, with their last use. */
-  private readonly folders = new Map<string, Map<string, number>>();
+  private readonly memory: ScratchMemory;
+  private readonly files: ScratchMemory["files"];
+  private readonly folders: ScratchMemory["folders"];
   private readonly now: () => number;
   private readonly kept: KeptStore;
-  /** The people whose kept folders are in memory. */
-  private readonly opened = new Map<string, Promise<void>>();
-  /** Writes to the kept store that have not finished yet, in order. */
-  private pending: Promise<void> = Promise.resolve();
+  /** What this view wrote to the kept store. */
+  private readonly writes: Array<Promise<void>> = [];
 
   constructor(
     now: () => number = Date.now,
     kept: KeptStore = memoryKeptStore(),
+    memory: ScratchMemory = {
+      files: new Map(),
+      folders: new Map(),
+      kept: new Map(),
+      queue: new KeyedSerialQueue(),
+    },
   ) {
     this.now = now;
     this.kept = kept;
+    this.memory = memory;
+    this.files = memory.files;
+    this.folders = memory.folders;
+  }
+
+  /** The same files, for one request: it settles what that request wrote. */
+  forRequest(): ScratchStore {
+    return new ScratchStore(this.now, this.kept, this.memory);
   }
 
   /**
@@ -78,34 +137,78 @@ export class ScratchStore {
    * theirs waits for it, so a kept file is there before it is asked for.
    */
   open(userId: string): Promise<void> {
-    const opened =
-      this.opened.get(userId) ??
-      this.kept.load(userId).then((entries) => {
-        entries.forEach(({ path, bytes, modified }) => {
-          const segments = path.split("/");
-          if (bytes === undefined) {
-            this.foldersOf(userId).set(path, modified);
-          } else {
-            this.filesOf(userId).set(path, {
-              segments,
-              bytes,
-              modified: new Date(modified),
-              touched: modified,
-            });
-          }
+    const kept = this.keptOf(userId);
+    const opening = keptFoldersMachine.next(kept.state, "open");
+    if (opening === undefined) return kept.ready;
+    kept.state = opening;
+    kept.ready = this.load(userId, kept).then(
+      () => {
+        kept.state = keptFoldersMachine.take(kept.state, "opened");
+      },
+      (error: unknown) => {
+        kept.state = keptFoldersMachine.take(kept.state, "readFailed");
+        throw error;
+      },
+    );
+    return kept.ready;
+  }
+
+  /** Read them until no change was made during the read. */
+  private async load(userId: string, kept: KeptFolders): Promise<void> {
+    const changes = kept.changes;
+    const entries = await this.memory.queue.run(userId, () =>
+      this.kept.load(userId),
+    );
+    if (kept.changes !== changes) return this.load(userId, kept);
+    const files = this.filesOf(userId);
+    const folders = this.foldersOf(userId);
+    [files, folders].forEach((held) =>
+      [...held.keys()]
+        .filter((key) => isKeptPath(key.split("/")))
+        .forEach((key) => held.delete(key)),
+    );
+    entries.forEach(({ path, bytes, modified }) => {
+      if (bytes === undefined) {
+        folders.set(path, modified);
+      } else {
+        files.set(path, {
+          segments: path.split("/"),
+          bytes,
+          modified: new Date(modified),
+          touched: modified,
         });
-      });
-    this.opened.set(userId, opened);
-    return opened;
+      }
+    });
   }
 
-  /** Wait until every change to a kept folder is stored. */
-  settle(): Promise<void> {
-    return this.pending;
+  /**
+   * Wait until every change this view made to a kept folder is stored.
+   * Fails when one of them was not.
+   */
+  async settle(): Promise<void> {
+    await Promise.all(this.writes);
   }
 
-  private persist(write: () => Promise<void>): void {
-    this.pending = this.pending.then(write);
+  private persist(userId: string, write: () => Promise<void>): void {
+    const kept = this.keptOf(userId);
+    kept.changes += 1;
+    const written = this.memory.queue.run(userId, write);
+    this.writes.push(written);
+    // The view that made the change hears of the failure when it settles.
+    written.catch(() => {
+      kept.state =
+        keptFoldersMachine.next(kept.state, "writeFailed") ?? kept.state;
+    });
+  }
+
+  private keptOf(userId: string): KeptFolders {
+    const kept = this.memory.kept.get(userId) ?? {
+      state: "unopened",
+      ready: Promise.resolve(),
+      changes: 0,
+    };
+    this.memory.kept.set(userId, kept);
+    return kept;
   }
 
   get(userId: string, segments: string[]): ScratchFile | undefined {
@@ -157,7 +260,7 @@ export class ScratchStore {
         .forEach((_, index) =>
           this.makeFolder(userId, segments.slice(0, index + 1)),
         );
-      this.persist(() =>
+      this.persist(userId, () =>
         this.kept.put(userId, { path: key, bytes, modified: now }),
       );
     }
@@ -168,7 +271,7 @@ export class ScratchStore {
     const key = segments.join("/");
     const deleted = this.live(userId).delete(key);
     if (deleted && isKeptPath(segments)) {
-      this.persist(() => this.kept.remove(userId, [key]));
+      this.persist(userId, () => this.kept.remove(userId, [key]));
     }
     return deleted;
   }
@@ -202,7 +305,9 @@ export class ScratchStore {
     folders.set(key, now);
     this.folders.set(userId, folders);
     if (!known && isKeptPath(segments)) {
-      this.persist(() => this.kept.put(userId, { path: key, modified: now }));
+      this.persist(userId, () =>
+        this.kept.put(userId, { path: key, modified: now }),
+      );
     }
   }
 
@@ -220,7 +325,7 @@ export class ScratchStore {
       files.delete(name);
     });
     if (isKeptPath(segments)) {
-      this.persist(() => this.kept.remove(userId, gone));
+      this.persist(userId, () => this.kept.remove(userId, gone));
     }
     return true;
   }

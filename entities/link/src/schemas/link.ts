@@ -20,15 +20,17 @@ export type LinkSource = z.output<typeof linkSourceSchema>;
 
 /**
  * Link status
- * - pending: extraction in progress or failed, awaiting completion
+ * - pending: capture in progress
+ * - failed: nothing complete could be captured; asking again tries again
  * - draft: extraction complete, awaiting review/publication
  * - published: user explicitly published the link
  */
 export const linkStatusSchema: z.ZodEnum<{
   pending: "pending";
+  failed: "failed";
   draft: "draft";
   published: "published";
-}> = z.enum(["pending", "draft", "published"]);
+}> = z.enum(["pending", "failed", "draft", "published"]);
 
 export type LinkStatus = z.output<typeof linkStatusSchema>;
 

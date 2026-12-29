@@ -25,6 +25,7 @@ import { MAX_PAYLOAD_BYTES } from "./protocol";
 import { gitBrokerSocketPath } from "./paths";
 
 export { gitBrokerRuntimeDir, gitBrokerSocketPath } from "./paths";
+import { admissionMachine, type AdmissionState } from "./admission-machine";
 import { BrokerJournal } from "./journal";
 import type { AmbiguousRequest, JournalStart } from "./journal";
 
@@ -136,12 +137,11 @@ export class GitBrokerServer {
    * predecessor left a whole record with nothing outstanding has nothing
    * to reconcile, and waiting there would be cost without safety.
    */
-  #admitsMutations: boolean;
-  #recoveryPending: boolean;
+  #admission: AdmissionState;
   readonly #journal: GitBrokerJournal | null;
   readonly #scope = Effect.runSync(Scope.make());
   #socketIdentity: { dev: number; ino: number } | undefined;
-  #stopping: Promise<void> | undefined;
+  #stopped: Promise<void> | undefined;
 
   private constructor(
     socketPath: string,
@@ -158,20 +158,18 @@ export class GitBrokerServer {
     // A settled broker record proves only that Git returned to the broker. It
     // cannot prove the role received that answer and advanced its durable
     // checkpoint, so every inherited generation reconciles before mutation.
-    this.#recoveryPending = journal?.inheritedGeneration ?? false;
-    this.#admitsMutations = !this.#recoveryPending;
+    this.#admission = journal?.inheritedGeneration ? "reconciling" : "open";
   }
 
   /** Reconciliation is complete; this owner may change the checkout again. */
   openAdmission(): void {
-    this.#recoveryPending = false;
-    this.#admitsMutations = true;
+    this.#stepAdmission("reconciled");
   }
 
-  /** Stopping, or a durable-boundary failure, makes mutation unsafe. */
-  #closeAdmission(): void {
-    this.#recoveryPending = true;
-    this.#admitsMutations = false;
+  /** Once stopping, neither a late failure nor a late role changes that. */
+  #stepAdmission(step: "doubt" | "reconciled" | "stop"): void {
+    this.#admission =
+      admissionMachine.next(this.#admission, step) ?? this.#admission;
   }
 
   /**
@@ -241,10 +239,9 @@ export class GitBrokerServer {
   }
 
   stop(): Promise<void> {
-    if (this.#stopping) return this.#stopping;
-    this.#closeAdmission();
-    this.#stopping = this.#stopTransport();
-    return this.#stopping;
+    this.#stepAdmission("stop");
+    this.#stopped ??= this.#stopTransport();
+    return this.#stopped;
   }
 
   async #stopTransport(): Promise<void> {
@@ -324,8 +321,8 @@ export class GitBrokerServer {
         (request) => request.requestId,
       ),
       evidenceComplete: this.#journal?.evidenceComplete ?? true,
-      recoveryPending: this.#recoveryPending,
-      admitsMutations: this.#admitsMutations,
+      recoveryPending: this.#admission !== "open",
+      admitsMutations: this.#admission === "open",
     };
   }
 
@@ -413,8 +410,12 @@ export class GitBrokerServer {
       }
       return existing;
     }
-    if (this.#stopping) throw new Error("Git broker is stopping");
-    if (!this.#admitsMutations && isMutatingOperation(message.operation)) {
+    if (this.#admission === "stopping")
+      throw new Error("Git broker is stopping");
+    if (
+      this.#admission === "reconciling" &&
+      isMutatingOperation(message.operation)
+    ) {
       throw new Error(
         "Git admission is closed while the previous owner's work is reconciled",
       );
@@ -481,7 +482,7 @@ export class GitBrokerServer {
       // Nothing may execute unless ownership is durable. More importantly,
       // the correlated error keeps the caller from waiting forever on a
       // request the broker silently abandoned.
-      this.#closeAdmission();
+      this.#stepAdmission("doubt");
       return {
         ok: false,
         error: new Error(
@@ -535,7 +536,7 @@ export class GitBrokerServer {
       // Git may already have changed the checkout. Without a durable settle
       // record its outcome is ambiguous, so fail closed and make that fact a
       // terminal correlated answer rather than losing completion again.
-      this.#closeAdmission();
+      this.#stepAdmission("doubt");
       return {
         ok: false,
         error: new Error(

@@ -204,8 +204,8 @@ export class ChatRequestHandler {
       startProcessingInput: (id: string): void => {
         streamContext.messages.startProcessingInput(id);
       },
-      endProcessingInput: (): void => {
-        streamContext.messages.endProcessingInput();
+      endProcessingInput: (id: string): void => {
+        streamContext.messages.endProcessingInput(id);
       },
       handleAgentResponseToolStatuses: (
         response: Pick<AgentResponse, "cards" | "pendingConfirmations">,

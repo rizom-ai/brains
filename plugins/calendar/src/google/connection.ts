@@ -15,26 +15,30 @@ import type {
   ConnectionType,
 } from "@brains/contracts/owner-connection";
 import { getErrorMessage } from "@brains/utils/error";
+import { createId } from "@brains/utils/id";
+import { SerialQueue } from "@brains/utils/serial-queue";
 import {
   CONSENT_STATE_LIFETIME,
   SingleUseStore,
 } from "@brains/utils/single-use-store";
+import { writeStored } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
 import type { CalendarSource } from "../agenda";
-import {
-  fromStoredEntry,
-  keptEntries,
-  toStoredEntry,
-  type CalendarEntry,
-} from "../model";
+import { fromStoredEntry, keptEntries, type CalendarEntry } from "../model";
+import { nextSnapshot, type ReadOutcome, type Snapshot } from "../snapshot";
 import type { Kept } from "../store";
-import type { Snapshot } from "../subscriptions";
 import {
   GoogleCalendarApi,
   GoogleOAuthClient,
   GoogleRevokedError,
   type GoogleFetch,
 } from "./client";
+import {
+  googleConnectionMachine,
+  googleConnectionState,
+  isSameConnection,
+  type ConnectedAccount,
+} from "./connection-machine";
 import { syncGoogle } from "./sync";
 
 export const GOOGLE_PATHS = {
@@ -113,22 +117,6 @@ const tokenFields = {
   accessToken: { label: "Access token", secret: true },
   expiresAt: { label: "Expires (ISO date and time)" },
 } as const;
-
-type ConnectedAccountSchema = z.ZodObject<{
-  userId: z.ZodString;
-  clientId: z.ZodString;
-  revoked: z.ZodOptional<z.ZodBoolean>;
-}>;
-/**
- * Who connected, so a refresh finds their token with no one signed in, and
- * the app Google issued it for. `revoked` once Google stops honoring it.
- */
-export const connectedAccountSchema: ConnectedAccountSchema = z.object({
-  userId: z.string().min(1),
-  clientId: z.string().min(1),
-  revoked: z.boolean().optional(),
-});
-export type ConnectedAccount = z.output<ConnectedAccountSchema>;
 
 type GoogleStatusSchema = z.ZodObject<{
   status: z.ZodEnum<{
@@ -284,60 +272,94 @@ export function googleConnection(deps: GoogleConnectionDeps): GoogleConnection {
       : undefined;
   };
 
+  /** Orders the changes to the connection: its account, token and snapshot. */
+  const changes = new SerialQueue();
+  /** A sync calls Google between its changes, so two of them never overlap. */
+  const syncs = new SerialQueue();
+
+  /**
+   * Work of a sync on the connection it started with; nothing when the Anchor
+   * disconnected or connected again while Google was answering.
+   */
+  const whileConnected = <T>(
+    started: ConnectedAccount,
+    work: () => Promise<T>,
+  ): Promise<T | undefined> =>
+    changes.run(async () => {
+      const held = await account.get(KEY);
+      return held &&
+        googleConnectionState(held) === "connected" &&
+        isSameConnection(held, started)
+        ? work()
+        : undefined;
+    });
+
   /** An access token that still works, renewed when it is about to end. */
   const accessToken = async (
     active: GoogleApp,
-    userId: string,
+    started: ConnectedAccount,
   ): Promise<string | undefined> => {
-    const stored = await runtime.accountSettings.getForActor(tokens, userId);
+    const { userId } = started;
+    const stored = await whileConnected(started, () =>
+      runtime.accountSettings.getForActor(tokens, userId),
+    );
     if (!stored) return undefined;
     if (Date.parse(stored.expiresAt) - nowMs() > RENEW_BEFORE_MS) {
       return stored.accessToken;
     }
     const renewed = await oauthOf(active).refresh(stored.refreshToken, nowMs());
-    await runtime.accountSettings.save(tokens.id, userId, { ...renewed });
-    return renewed.accessToken;
-  };
-
-  const keep = async (
-    entries: readonly CalendarEntry[] | undefined,
-    error?: string,
-  ): Promise<void> => {
-    const previous = await synced.get(KEY);
-    await synced.set(KEY, {
-      checkedAt: deps.now().toISOString(),
-      ...(error ? { error: error.slice(0, MAX_ERROR_LENGTH) } : {}),
-      // A failed round keeps what the last good one read.
-      entries: entries
-        ? keptEntries(entries, deps.now()).map(toStoredEntry)
-        : (previous?.entries ?? []),
+    return whileConnected(started, async () => {
+      await runtime.accountSettings.save(tokens.id, userId, { ...renewed });
+      return renewed.accessToken;
     });
   };
 
-  const sync = async (): Promise<void> => {
+  const keep = (
+    started: ConnectedAccount,
+    outcome: ReadOutcome,
+  ): Promise<void> =>
+    whileConnected(started, async () =>
+      synced.set(KEY, nextSnapshot(await synced.get(KEY), outcome, deps.now())),
+    );
+
+  /** Google stopped honoring the connection: its token is worth nothing. */
+  const revoke = (started: ConnectedAccount): Promise<void> =>
+    changes.run(async () => {
+      const { outcome } = await writeStored(account, KEY, (held) =>
+        isSameConnection(held, started) &&
+        googleConnectionMachine.can(googleConnectionState(held), "revoke")
+          ? { ...held, revoked: true }
+          : undefined,
+      );
+      if (outcome !== "written") return;
+      await runtime.accountSettings.delete(tokens.id, started.userId);
+      await synced.delete(KEY);
+    });
+
+  const syncOnce = async (): Promise<void> => {
     const current = await connected();
-    if (!current || current.account.revoked) return;
-    const { userId } = current.account;
+    if (!current) return;
+    const started = current.account;
+    if (googleConnectionState(started) !== "connected") return;
     try {
-      const token = await accessToken(current.app, userId);
+      const token = await accessToken(current.app, started);
       if (!token) return;
       const { entries } = await syncGoogle(
         new GoogleCalendarApi(token, deps.fetch),
         keptEntries(await deps.planned(), deps.now()),
       );
-      await keep(entries);
+      await keep(started, { step: "fetch", entries });
     } catch (error) {
-      if (error instanceof GoogleRevokedError) {
-        // Google stopped honoring the connection: its token is worth nothing.
-        await runtime.accountSettings.delete(tokens.id, userId);
-        await account.set(KEY, { ...current.account, revoked: true });
-        await synced.delete(KEY);
-        return;
-      }
-      runtime.logger.warn(`Google Calendar: ${getErrorMessage(error)}`);
-      await keep(undefined, getErrorMessage(error));
+      if (error instanceof GoogleRevokedError) return revoke(started);
+      const message = getErrorMessage(error);
+      runtime.logger.warn(`Google Calendar: ${message}`);
+      await keep(started, {
+        step: "fail",
+        error: message.slice(0, MAX_ERROR_LENGTH),
+      });
     }
   };
+  const sync = (): Promise<void> => syncs.run(syncOnce);
 
   const status = async (): Promise<GoogleStatus> => {
     if (!(await app.active())) {
@@ -420,9 +442,19 @@ export function googleConnection(deps: GoogleConnectionDeps): GoogleConnection {
     if (!code || !active) return back("failed");
     try {
       const token = await oauthOf(active).exchange(code, nowMs());
-      await runtime.accountSettings.save(tokens.id, userId, { ...token });
-      await account.set(KEY, { userId, clientId: active.clientId });
-      await synced.delete(KEY);
+      await changes.run(async () => {
+        googleConnectionMachine.take(
+          googleConnectionState(await account.get(KEY)),
+          "connect",
+        );
+        await runtime.accountSettings.save(tokens.id, userId, { ...token });
+        await account.set(KEY, {
+          userId,
+          clientId: active.clientId,
+          connectionId: createId(),
+        });
+        await synced.delete(KEY);
+      });
     } catch (error) {
       runtime.logger.warn(
         `Google Calendar connection failed: ${getErrorMessage(error)}`,
@@ -446,14 +478,23 @@ export function googleConnection(deps: GoogleConnectionDeps): GoogleConnection {
     ],
     status,
     sync,
-    disconnect: async (): ReturnType<GoogleConnection["disconnect"]> => {
-      const held = await account.get(KEY);
-      if (!held) return { disconnected: false };
-      await runtime.accountSettings.delete(tokens.id, held.userId);
-      await account.delete(KEY);
-      await synced.delete(KEY);
-      return { disconnected: true };
-    },
+    disconnect: () =>
+      changes.run(async (): ReturnType<GoogleConnection["disconnect"]> => {
+        const held = await account.get(KEY);
+        if (
+          !held ||
+          !googleConnectionMachine.can(
+            googleConnectionState(held),
+            "disconnect",
+          )
+        ) {
+          return { disconnected: false };
+        }
+        await runtime.accountSettings.delete(tokens.id, held.userId);
+        await account.delete(KEY);
+        await synced.delete(KEY);
+        return { disconnected: true };
+      }),
     sources: async (): Promise<CalendarSource[]> => {
       const snapshot = await synced.get(KEY);
       if (!snapshot || !(await connected())) return [];

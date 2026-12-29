@@ -603,6 +603,35 @@ describe("ProjectionStore", () => {
     ).toEqual(expect.objectContaining({ id: "wave-worker-recovered" }));
   });
 
+  it("releases waves once an enqueue that failed has no job left to wait for", async () => {
+    let now = 0;
+    const failedStore = new ProjectionStore(
+      connection.db,
+      undefined,
+      () => now,
+    );
+    const prepare = (operationId: string): Promise<void> =>
+      failedStore.prepareDurableBulkMutation({
+        source: "directory-sync",
+        operationId,
+        rootJobId: operationId,
+        expectedChildren: 2,
+      });
+    await prepare("slow-root");
+    await prepare("failed-root");
+    await failedStore.failDurableBulkMutationEnqueue("failed-root");
+
+    now = 1;
+    expect(await failedStore.recoverProjectionBatches(async () => [])).toEqual({
+      fencedCallbacks: 0,
+      releasedDurableRoots: 1,
+    });
+    // The other may still be queueing its jobs.
+    expect(await failedStore.getProjectionBatchDiagnostics()).toEqual(
+      expect.objectContaining({ preparing: 1, open: 0 }),
+    );
+  });
+
   it("abandons a partial durable enqueue only after its bound jobs settle", async () => {
     let now = 0;
     const partialStore = new ProjectionStore(
@@ -666,6 +695,125 @@ describe("ProjectionStore", () => {
     expect(await partialStore.getProjectionBatchDiagnostics()).toEqual(
       expect.objectContaining({ open: 0, preparing: 0, abandoned: 1 }),
     );
+  });
+
+  describe("with web and worker on one wave", () => {
+    let peerConnection: ReturnType<typeof createEntityDatabase>;
+    let worker: ProjectionStore;
+    const rules = [{ ruleId: "topics", targetType: "topic", level: 0 }];
+
+    beforeEach(async () => {
+      peerConnection = createEntityDatabase(database.config);
+      worker = new ProjectionStore(peerConnection.db);
+      await store.markDirty({
+        sourceType: "document",
+        sourceId: "doc-shared",
+        revision: "hash-shared",
+        operation: "upsert",
+        markedAt: 10,
+      });
+      await store.claimPendingWave({
+        waveId: "wave-shared",
+        graphFingerprint: "graph-1",
+        startedAt: 20,
+      });
+    });
+
+    afterEach(() => {
+      peerConnection.client.close();
+    });
+
+    const complete = (): Promise<unknown> =>
+      worker.applyRuleResult({
+        waveId: "wave-shared",
+        ruleId: "topics",
+        ruleVersion: "1",
+        inputFingerprint: "input-1",
+        writeIntents: [],
+        completedAt: 30,
+      });
+
+    it("plans the wave once when both plan it", async () => {
+      await Promise.all([
+        store.putWaveRules("wave-shared", rules),
+        worker.putWaveRules("wave-shared", rules),
+      ]);
+      await worker.queueWaveRule("wave-shared", "topics", "job-1");
+      await store.putWaveRules("wave-shared", rules);
+
+      expect(await store.listWaveRules("wave-shared")).toEqual([
+        expect.objectContaining({
+          ruleId: "topics",
+          status: "queued",
+          jobId: "job-1",
+        }),
+      ]);
+    });
+
+    it("does not fail a stranded rule the worker has completed since", async () => {
+      await store.putWaveRules("wave-shared", rules);
+      await store.queueWaveRule("wave-shared", "topics", "job-1");
+      await complete();
+
+      expect(
+        await store.failStrandedRule({
+          waveId: "wave-shared",
+          ruleId: "topics",
+          jobId: "job-1",
+          failureReason: "Projection rule job completed without its result",
+          failedAt: 31,
+        }),
+      ).toBeNull();
+      expect(await store.getWave("wave-shared")).toEqual(
+        expect.objectContaining({ status: "running" }),
+      );
+      expect((await store.listWaveRules("wave-shared"))[0]?.status).toBe(
+        "completed",
+      );
+      expect(
+        (await store.getUnresolvedProjectionIncidentDiagnostics()).total,
+      ).toBe(0);
+    });
+
+    it("fails a stranded rule that is still queued with its lost job", async () => {
+      await store.putWaveRules("wave-shared", rules);
+      await store.queueWaveRule("wave-shared", "topics", "job-1");
+      const input = {
+        waveId: "wave-shared",
+        ruleId: "topics",
+        failureReason: "Projection rule job is missing",
+        failedAt: 31,
+      };
+
+      expect(
+        await store.failStrandedRule({ ...input, jobId: "job-other" }),
+      ).toBeNull();
+      expect(
+        await store.failStrandedRule({ ...input, jobId: "job-1" }),
+      ).toEqual(expect.objectContaining({ status: "failed" }));
+      expect((await store.listWaveRules("wave-shared"))[0]?.status).toBe(
+        "failed",
+      );
+    });
+
+    it("keeps a completed rule completed when its job fails after it", async () => {
+      await store.putWaveRules("wave-shared", rules);
+      await store.queueWaveRule("wave-shared", "topics", "job-1");
+      await complete();
+
+      expect(
+        await worker.failWaveWithIncident({
+          waveId: "wave-shared",
+          ruleId: "topics",
+          jobId: "job-1",
+          failureReason: "Projection rule job exhausted retries",
+          failedAt: 31,
+        }),
+      ).toEqual(expect.objectContaining({ status: "failed" }));
+      expect((await store.listWaveRules("wave-shared"))[0]?.status).toBe(
+        "completed",
+      );
+    });
   });
 
   it("bounds retained terminal projection batch records by age and count", async () => {

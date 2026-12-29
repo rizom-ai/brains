@@ -359,6 +359,46 @@ describe("brain vault --json, through trouble", () => {
     expect(states(other.events)).toContain("retrying");
     expect(states(other.events.slice(before))).toContain("in-step");
   }, 30_000);
+
+  it("stays retrying, whatever else works, until everything was compared", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    const other = editor();
+    let failing = false;
+    const { running } = jsonRun(other, async (request) =>
+      failing && request.method === "PROPFIND" && !request.url.endsWith("/dav/")
+        ? { status: 500, headers: {}, body: new Uint8Array() }
+        : brain.fetch(request),
+    );
+    await until(() => states(other.events).includes("in-step"));
+    failing = true;
+    other.send({ type: "sync" });
+    await until(() => states(other.events).includes("retrying"));
+
+    // Neither the conflicts asked for nor one file sent is that compare.
+    const before = other.events.length;
+    other.send({ type: "conflicts", id: 7 });
+    writeFileSync(join(folder, "tea.md"), "# Tea\n\nThree minutes.\n");
+    other.send({ type: "saved", path: "tea.md" });
+    await until(async () =>
+      ((await brain.get("note", "tea"))?.content ?? "").includes(
+        "Three minutes.",
+      ),
+    );
+    await until(() => ofType(other.events.slice(before), "report").length > 0);
+    await until(() => states(other.events).at(-1) !== "syncing");
+    const meanwhile = states(other.events.slice(before));
+
+    failing = false;
+    other.send({ type: "sync" });
+    await until(() => states(other.events).at(-1) === "in-step");
+    const after = states(other.events).at(-1);
+    other.close();
+    await running;
+
+    expect(meanwhile).not.toContain("in-step");
+    expect(meanwhile.at(-1)).toBe("retrying");
+    expect(after).toBe("in-step");
+  }, 30_000);
 });
 
 describe("brain vault --json and conflicts", () => {

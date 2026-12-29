@@ -790,7 +790,7 @@ html:has(.brain-org):has(:focus-visible) {
     }
   }
   /* The two long reads on rizom.ai share the same quiet index. */
-  .rail:has(+ .brain-org, + .story #foundation-hero) {
+  .rail:has(+ .brain-org, + .story #foundation-opening) {
     display: block;
     left: max(0.35rem, (100vw - 90rem) / 2);
     width: 3.7rem;

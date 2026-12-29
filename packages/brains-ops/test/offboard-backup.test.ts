@@ -20,6 +20,7 @@ interface Call {
 function hetzner(serverStatus = "running"): {
   calls: Call[];
   images: Array<Record<string, unknown>>;
+  actions: Array<{ command: string; started: string }>;
   server: { status: string };
   fetch: (
     input: string | URL | Request,
@@ -29,6 +30,10 @@ function hetzner(serverStatus = "running"): {
   const calls: Call[] = [];
   const images: Array<Record<string, unknown>> = [];
   const server = { status: serverStatus };
+  const actions = [
+    { command: "create_server", started: "2026-10-01T08:00:00+00:00" },
+    { command: "start_server", started: "2026-10-01T08:00:20+00:00" },
+  ];
   // Each image reports "creating" once before it becomes available.
   const reads = new Map<number, number>();
   const fetch = async (
@@ -47,8 +52,23 @@ function hetzner(serverStatus = "running"): {
     });
     if (method === "GET" && path === "servers/42")
       return Response.json({ server: { id: 42, status: server.status } });
+    if (method === "GET" && path === "servers/42/actions") {
+      const page = Number(url.searchParams.get("page") ?? 1);
+      return Response.json({
+        actions: actions.slice((page - 1) * 2, page * 2),
+        meta: {
+          pagination: {
+            next_page: page * 2 < actions.length ? page + 1 : null,
+          },
+        },
+      });
+    }
     if (method === "POST" && path === "servers/42/actions/shutdown") {
       server.status = "off";
+      actions.push({
+        command: "shutdown_server",
+        started: "2026-12-20T08:00:00+00:00",
+      });
       return Response.json({ action: { id: 1, status: "running" } });
     }
     if (method === "POST" && path === "servers/42/actions/create_image") {
@@ -58,10 +78,15 @@ function hetzner(serverStatus = "running"): {
         id: 900 + images.length,
         type: "snapshot",
         status: "creating",
+        created: "2026-12-20T08:01:00+00:00",
         description: body["description"],
         labels: body["labels"],
       };
       images.push(image);
+      actions.push({
+        command: "create_image",
+        started: "2026-12-20T08:01:00+00:00",
+      });
       return Response.json({ image, action: { id: 2, status: "running" } });
     }
     const one = /^images\/(\d+)$/.exec(path);
@@ -107,7 +132,7 @@ function hetzner(serverStatus = "running"): {
     }
     throw new Error(`unexpected ${method} ${path}`);
   };
-  return { calls, images, server, fetch };
+  return { calls, images, actions, server, fetch };
 }
 
 function store(
@@ -229,6 +254,82 @@ describe("Hetzner image offboard backups", () => {
     expect((await backups.find(subject))?.id).toBe("961");
   });
 
+  it("finds the image taken last of two deleted on the same day", async () => {
+    const provider = hetzner("off");
+    const backups = store(provider.fetch);
+    const first = await backups.capture(subject, "2027-01-19");
+    const second = await backups.capture(subject, "2027-01-19");
+    if (provider.images[1])
+      provider.images[1]["created"] = "2026-12-20T19:00:00+00:00";
+    expect((await backups.find(subject))?.id).toBe(second.id);
+    expect(first.id).not.toBe(second.id);
+  });
+
+  it("fails when the server is started while its image is made", async () => {
+    const provider = hetzner();
+    const started: typeof provider.fetch = async (input, init) => {
+      const response = await provider.fetch(input, init);
+      if (String(input).endsWith("/actions/create_image"))
+        provider.server.status = "running";
+      return response;
+    };
+    await expect(store(started).capture(subject, "2027-01-19")).rejects.toThrow(
+      "nothing was deleted",
+    );
+  });
+
+  describe("the server since its backup", () => {
+    const taken = async (): Promise<{
+      provider: ReturnType<typeof hetzner>;
+      ranSince: () => Promise<boolean>;
+    }> => {
+      const provider = hetzner();
+      const backups = store(provider.fetch);
+      const backup = await backups.capture(subject, "2027-01-19");
+      return {
+        provider,
+        ranSince: (): Promise<boolean> => backups.ranSince(subject, backup),
+      };
+    };
+
+    it("did not run when it stayed off", async () => {
+      const { ranSince } = await taken();
+      expect(await ranSince()).toBe(false);
+    });
+
+    it("may have run when it is on", async () => {
+      const { provider, ranSince } = await taken();
+      provider.server.status = "running";
+      expect(await ranSince()).toBe(true);
+    });
+
+    it("ran when it was started and stopped again", async () => {
+      const { provider, ranSince } = await taken();
+      provider.actions.push(
+        { command: "start_server", started: "2026-12-20T12:00:00+00:00" },
+        { command: "shutdown_server", started: "2026-12-20T18:00:00+00:00" },
+      );
+      expect(await ranSince()).toBe(true);
+    });
+
+    it("may have run when the provider no longer tells what was done since", async () => {
+      const { provider, ranSince } = await taken();
+      provider.actions.splice(0, provider.actions.length, {
+        command: "shutdown_server",
+        started: "2026-12-21T18:00:00+00:00",
+      });
+      expect(await ranSince()).toBe(true);
+      provider.actions.splice(0);
+      expect(await ranSince()).toBe(true);
+    });
+
+    it("may have run when the image does not say when it was made", async () => {
+      const { provider, ranSince } = await taken();
+      if (provider.images[0]) delete provider.images[0]["created"];
+      expect(await ranSince()).toBe(true);
+    });
+  });
+
   it("lists every expired backup across pages and deletes only those", async () => {
     const provider = hetzner();
     const dates = [
@@ -266,6 +367,7 @@ describe("pruneOffboardBackups", () => {
   ): OffboardBackupStore => ({
     kind: "Hetzner image",
     find: async (): Promise<undefined> => undefined,
+    ranSince: async (): Promise<boolean> => false,
     capture: async (): Promise<never> => {
       throw new Error("not used");
     },

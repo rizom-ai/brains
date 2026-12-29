@@ -4,6 +4,7 @@ import type { ProjectionGraph, RegisteredProjection } from "@brains/plugins";
 import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
+  RuntimeStateRecordValue,
 } from "@brains/runtime-state";
 import { z } from "@brains/utils/zod";
 
@@ -73,15 +74,41 @@ const DEFAULT_CIRCUIT_OPEN_MS = 10 * 60_000;
 const DEFAULT_MAX_TRACKED_ROOTS = 1_000;
 const CIRCUIT_STATE_NAMESPACE = "shell.projection-circuits";
 
+/**
+ * Where open circuits are kept: runtime state, which web and worker share, or
+ * this process alone when there is none.
+ */
+type ProjectionCircuitStore = Pick<
+  IRuntimeStateStore<ProjectionCircuitDiagnostic>,
+  "list" | "set" | "delete"
+>;
+
+function createMemoryCircuitStore(): ProjectionCircuitStore {
+  const circuits = new Map<string, ProjectionCircuitDiagnostic>();
+  return {
+    list: async (): Promise<
+      RuntimeStateRecordValue<ProjectionCircuitDiagnostic>[]
+    > =>
+      Array.from(circuits, ([key, value]) => ({
+        key,
+        value,
+        createdAt: new Date(value.openedAt),
+        updatedAt: new Date(value.openedAt),
+      })),
+    set: async (key, value): Promise<void> => {
+      circuits.set(key, value);
+    },
+    delete: async (key): Promise<boolean> => circuits.delete(key),
+  };
+}
+
 /** App-scoped causal budgets and durable circuits for projection execution. */
 export class ProjectionRuntimeSupervisor {
   private readonly operationContext: OperationContext;
   private readonly options: ResolvedSupervisorOptions;
-  private readonly circuitStore:
-    IRuntimeStateStore<ProjectionCircuitDiagnostic> | undefined;
+  private readonly circuitStore: ProjectionCircuitStore;
   private readonly roots = new Map<string, RootCounters>();
   private readonly reservedJobs = new Map<string, number>();
-  private readonly circuits = new Map<string, ProjectionCircuitDiagnostic>();
   private projections: ReadonlyMap<string, RegisteredProjection> | undefined;
 
   public static createFresh(
@@ -115,33 +142,27 @@ export class ProjectionRuntimeSupervisor {
         throw new Error(`${name} must be a positive integer`);
       }
     }
-    this.circuitStore = options.runtimeState?.scoped({
-      namespace: CIRCUIT_STATE_NAMESPACE,
-      schema: ProjectionCircuitStateSchema,
-    });
+    this.circuitStore =
+      options.runtimeState?.scoped({
+        namespace: CIRCUIT_STATE_NAMESPACE,
+        schema: ProjectionCircuitStateSchema,
+      }) ?? createMemoryCircuitStore();
   }
 
   public async initialize(graph: ProjectionGraph): Promise<void> {
     if (this.projections) {
       throw new Error("Projection runtime supervisor is already initialized");
     }
-    this.projections = new Map(
+    const projections = new Map(
       graph.projections.map((projection) => [projection.id, projection]),
     );
+    this.projections = projections;
 
-    if (!this.circuitStore) return;
     const now = this.options.now();
-    for (const record of await this.circuitStore.list()) {
-      const circuit = record.value;
-      if (
-        circuit.expiresAt <= now ||
-        !this.projections.has(circuit.projectionId)
-      ) {
-        await this.circuitStore.delete(record.key);
-        continue;
-      }
-      this.circuits.set(circuit.projectionId, circuit);
-    }
+    await this.deleteCircuits(
+      (circuit) =>
+        circuit.expiresAt <= now || !projections.has(circuit.projectionId),
+    );
   }
 
   public async reserveJobAdmission(
@@ -151,9 +172,9 @@ export class ProjectionRuntimeSupervisor {
     if (!projectionId) return this.createNoopJobReservation();
 
     const now = this.options.now();
-    await this.prune(now);
-    await this.requireProjection(projectionId, now);
+    this.pruneRoots(now);
     await this.assertCircuitClosed(projectionId, now);
+    await this.requireProjection(projectionId, now);
     await this.assertDepth(provenance, now);
 
     const repeats = provenance.projectionLineage.filter(
@@ -206,9 +227,9 @@ export class ProjectionRuntimeSupervisor {
     if (!current || !projectionId) return;
 
     const now = this.options.now();
-    await this.prune(now);
-    await this.requireProjection(projectionId, now);
+    this.pruneRoots(now);
     await this.assertCircuitClosed(projectionId, now);
+    await this.requireProjection(projectionId, now);
 
     const counters = this.getRootCounters(current.rootJobId, now);
     counters.mutations++;
@@ -235,12 +256,11 @@ export class ProjectionRuntimeSupervisor {
 
   public async getDiagnostics(): Promise<ProjectionRuntimeDiagnostics> {
     const now = this.options.now();
-    await this.prune(now);
-    const openCircuits = Array.from(this.circuits.values())
-      .sort((left, right) =>
-        left.projectionId.localeCompare(right.projectionId),
-      )
-      .map((circuit) => ({ ...circuit }));
+    this.pruneRoots(now);
+    await this.deleteCircuits((circuit) => circuit.expiresAt <= now);
+    const openCircuits = (await this.openCircuits(now)).sort((left, right) =>
+      left.projectionId.localeCompare(right.projectionId),
+    );
     return {
       status: openCircuits.length > 0 ? "unhealthy" : "healthy",
       initialized: this.projections !== undefined,
@@ -253,10 +273,7 @@ export class ProjectionRuntimeSupervisor {
     projectionId: string,
     now: number,
   ): Promise<RegisteredProjection> {
-    if (!this.projections) {
-      throw new Error("Projection runtime supervisor is not initialized");
-    }
-    const projection = this.projections.get(projectionId);
+    const projection = this.projections?.get(projectionId);
     if (!projection) {
       await this.rejectAndOpen(
         projectionId,
@@ -287,13 +304,13 @@ export class ProjectionRuntimeSupervisor {
     projectionId: string,
     now: number,
   ): Promise<void> {
-    const circuit = this.circuits.get(projectionId);
-    if (!circuit) return;
-    if (circuit.expiresAt <= now) {
-      this.circuits.delete(projectionId);
-      await this.circuitStore?.delete(projectionId);
-      return;
+    if (!this.projections) {
+      throw new Error("Projection runtime supervisor is not initialized");
     }
+    const circuit = (await this.openCircuits(now)).find(
+      (open) => open.projectionId === projectionId,
+    );
+    if (!circuit) return;
     throw new Error(
       `Projection circuit ${projectionId} is open: ${circuit.reason}`,
     );
@@ -310,9 +327,8 @@ export class ProjectionRuntimeSupervisor {
       openedAt: now,
       expiresAt: now + this.options.circuitOpenMs,
     };
-    this.circuits.set(projectionId, circuit);
     try {
-      await this.circuitStore?.set(projectionId, circuit);
+      await this.circuitStore.set(`${projectionId}@${now}`, circuit);
     } catch (error) {
       throw new Error(
         `Projection ${projectionId} was rejected but its circuit could not be persisted`,
@@ -320,6 +336,36 @@ export class ProjectionRuntimeSupervisor {
       );
     }
     throw new Error(reason);
+  }
+
+  /** One circuit per projection, the one that opened last. */
+  private async openCircuits(
+    now: number,
+  ): Promise<ProjectionCircuitDiagnostic[]> {
+    const open = (await this.circuitStore.list())
+      .map(({ value }) => value)
+      .filter((circuit) => circuit.expiresAt > now)
+      .sort((left, right) => left.openedAt - right.openedAt);
+    return [
+      ...new Map(
+        open.map((circuit) => [circuit.projectionId, circuit]),
+      ).values(),
+    ];
+  }
+
+  /**
+   * Each opening has a key of its own, so deleting one that expired cannot
+   * take away a circuit another process has opened since.
+   */
+  private async deleteCircuits(
+    isOver: (circuit: ProjectionCircuitDiagnostic) => boolean,
+  ): Promise<void> {
+    const records = await this.circuitStore.list();
+    await Promise.all(
+      records
+        .filter(({ value }) => isOver(value))
+        .map(({ key }) => this.circuitStore.delete(key)),
+    );
   }
 
   private createNoopJobReservation(): ProjectionJobAdmissionReservation {
@@ -360,16 +406,10 @@ export class ProjectionRuntimeSupervisor {
     return counters;
   }
 
-  private async prune(now: number): Promise<void> {
+  private pruneRoots(now: number): void {
     for (const [rootJobId, counters] of this.roots) {
       if (now - counters.updatedAt >= this.options.retentionMs) {
         this.roots.delete(rootJobId);
-      }
-    }
-    for (const [projectionId, circuit] of this.circuits) {
-      if (circuit.expiresAt <= now) {
-        this.circuits.delete(projectionId);
-        await this.circuitStore?.delete(projectionId);
       }
     }
   }

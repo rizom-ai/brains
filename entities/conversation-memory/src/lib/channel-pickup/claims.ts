@@ -329,7 +329,7 @@ export async function pickUpClaims(
       deps.entityService,
       batch.own[replaced.id],
       replaced,
-      { status: "superseded", supersededBy: id },
+      { step: "supersede", supersededBy: id },
     );
     return rewritten
       ? [

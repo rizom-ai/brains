@@ -9,9 +9,9 @@ import type {
   InboxSource,
 } from "@brains/sdk/internal/service-runtime";
 import { truncateText } from "@brains/utils/string-utils";
+import { isOpen } from "./discussion-machine";
 import {
   DISCUSSION_ENTITY_TYPE,
-  isOpen,
   type DiscussionMetadata,
 } from "./entity/schema";
 import type { DiscussionKeeper } from "./keeper";

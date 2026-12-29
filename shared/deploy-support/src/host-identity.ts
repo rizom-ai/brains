@@ -2,12 +2,38 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import {
   hetznerRequest,
   type HetznerConnection,
 } from "./deploy-scripts/hetzner-api";
 import { hardenedSshOptions, sshConfigLines } from "./ssh-options";
+
+/**
+ * A server's pin, in `deploy/hosts/<instance>.json`. People take these steps,
+ * each in a reviewed change to that file; provisioning a new server writes its
+ * pin as active, having proved its key. A deploy accepts an active pin only,
+ * and a revoked one permits retiring the server.
+ */
+export const hostPinMachine: StateMachine<
+  "pending" | "active" | "revoked" | "retired",
+  "prove" | "revoke" | "retire"
+> = defineStateMachine({
+  name: "server pin",
+  initial: ["pending", "active"],
+  states: ["pending", "active", "revoked", "retired"],
+  steps: {
+    prove: { from: ["pending"], to: "active" },
+    /** The key or the server is no longer trusted; never undone. */
+    revoke: { from: ["pending", "active"], to: "revoked" },
+    /** The server is gone; the pin stays for audit. */
+    retire: { from: ["revoked"], to: "retired" },
+  },
+});
 
 // An OpenSSH Ed25519 wire key: length-prefixed type and 32-byte public key.
 // Never interpolate comments, host patterns, or unvalidated lines into SSH config.
@@ -19,7 +45,7 @@ const fields = z.strictObject({
   instance,
   project: z.string().trim().min(1),
   serverId: z.number().int().positive(),
-  state: z.enum(["pending", "active", "revoked", "retired"]),
+  state: z.enum(hostPinMachine.states),
   approvedBy: z.string().trim().min(1),
   key: publicKey,
   previous: z

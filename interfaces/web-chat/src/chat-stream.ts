@@ -28,7 +28,7 @@ interface StreamDeps {
   /** The two calls this stream makes, not the whole agent namespace. */
   agent: Pick<InterfaceRuntime["agent"], "chat" | "confirmPendingAction">;
   startProcessingInput(conversationId: string): void;
-  endProcessingInput(): void;
+  endProcessingInput(conversationId: string): void;
   handleAgentResponseToolStatuses(
     response: Pick<AgentResponse, "cards" | "pendingConfirmations">,
     conversationId: string,
@@ -182,7 +182,7 @@ export async function handleStreamedChat(
     }
     writePlanCards(input.writer, plan);
   } finally {
-    deps.endProcessingInput();
+    deps.endProcessingInput(input.conversationId);
     // Someone else in a shared chat may have asked since.
     if (deps.activeStreams.get(input.conversationId) === stream)
       deps.activeStreams.delete(input.conversationId);
@@ -251,7 +251,7 @@ export async function handleStreamedConfirmations(
     // then let the SDK report a sanitized stream error rather than success.
     if (failure !== undefined) throw new Error(failure);
   } finally {
-    deps.endProcessingInput();
+    deps.endProcessingInput(input.conversationId);
     // Someone else in a shared chat may have asked since.
     if (deps.activeStreams.get(input.conversationId) === stream)
       deps.activeStreams.delete(input.conversationId);

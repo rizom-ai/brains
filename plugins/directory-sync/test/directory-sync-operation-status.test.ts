@@ -97,7 +97,7 @@ describe("DirectorySyncOperationStatusService", () => {
 
     const pulled = await service.startRun("periodic", "pulling");
     if (!pulled) throw new Error("Expected a tracked run");
-    await service.markPhase(pulled, "scanning");
+    await service.markScanning(pulled);
     expect(await service.connectionRefusal()).toBeUndefined();
   });
 
@@ -401,7 +401,7 @@ describe("DirectorySyncOperationStatusService", () => {
     );
 
     now = 1_125;
-    await service.markPhase(runId, "scanning");
+    await service.markScanning(runId);
     expect((await service.getSnapshot()).activeRun).toMatchObject({
       state: "scanning",
       lastProgressAt: "1970-01-01T00:00:01.125Z",

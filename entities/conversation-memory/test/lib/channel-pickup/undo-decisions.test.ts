@@ -6,10 +6,8 @@ import {
   type DecisionEntity,
   type InsightEntity,
 } from "../../../src";
-import {
-  channelBookmarks,
-  type ChannelNotice,
-} from "../../../src/lib/channel-pickup/pickup";
+import type { ChannelNotice } from "../../../src/lib/channel-pickup/bookmark";
+import { channelBookmarks } from "../../../src/lib/channel-pickup/pickup";
 import {
   undoNoticeCard,
   type ChannelUndoDeps,

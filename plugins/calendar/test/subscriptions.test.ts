@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "bun:test";
+import { deferred } from "@brains/utils/deferred";
 import type { z } from "@brains/utils/zod";
 import { listOutput } from "../src/reading";
 import {
@@ -179,5 +180,55 @@ describe("calendars the brain subscribes to", () => {
     });
     expect(JSON.stringify(subscribed)).not.toContain("abc123");
     expect(JSON.stringify(await list())).not.toContain("abc123");
+  });
+});
+
+// An address may be slow, and the Admin may change what the brain follows
+// before it answers.
+describe("a read that ends after the subscription changed", () => {
+  const OLD = "https://holidays.example/old.ics";
+  const NEW = "https://holidays.example/new.ics";
+  const named = (title: string): string =>
+    HOLIDAYS.replace("SUMMARY:King's Day", `SUMMARY:${title}`);
+
+  it("does not put the calendar left over the one followed now", async () => {
+    const slow = deferred<string>();
+    let followed = false;
+    const reached = deferred();
+    const brain = await calendarBrain({
+      fetchCalendar: async (url) => {
+        if (url === NEW) return named("New");
+        if (!followed) return named("Old");
+        reached.resolve();
+        return slow.promise;
+      },
+    });
+    const act = async (
+      action: string,
+      item: Record<string, unknown>,
+    ): Promise<void> => {
+      const asked = await brain.call("calendar_act", { action, items: [item] });
+      if (asked.needsConfirmation) {
+        await brain.call("calendar_act", asked.args ?? {});
+      }
+    };
+    await act("subscribe", { url: OLD, name: "Days off" });
+    followed = true;
+    const reading = act("refresh", {});
+    await reached.promise;
+    await act("unsubscribe", { id: "days-off" });
+    await act("subscribe", { url: NEW, name: "Days off" });
+    slow.resolve(named("Old"));
+    await reading;
+
+    const listed = listOutput.parse(
+      (
+        await brain.call("calendar_list", {
+          from: "2027-04-01",
+          to: "2027-05-01",
+        })
+      ).data,
+    );
+    expect(listed.events.map(({ title }) => title)).toEqual(["New"]);
   });
 });

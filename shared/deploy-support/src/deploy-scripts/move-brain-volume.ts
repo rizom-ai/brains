@@ -9,6 +9,26 @@ import {
 const UNIT = "brains-move-volume";
 
 /**
+ * How far a move is, told from what is on the server, so a run knows what one
+ * that was killed left. A generated repository holds this file on its own, so
+ * the steps are declared here without the library that checks them.
+ */
+export const VOLUME_MOVE = {
+  name: "brain volume move",
+  initial: ["apart"],
+  states: ["apart", "moving", "moved", "settled"],
+  steps: {
+    /** `moving` exists from the first change to the server. */
+    begin: { from: ["apart"], to: "moving" },
+    undo: { from: ["moving"], to: "apart" },
+    /** The brain answers from the volume; the deploy lock is still held. */
+    finish: { from: ["moving"], to: "moved" },
+    /** `lock` goes last, after the lock it names. */
+    release: { from: ["moved"], to: "settled" },
+  },
+} as const;
+
+/**
  * Move a running brain's durable directories into a btrfs subvolume, so
  * `brain backup --live` can snapshot them. The volume is a file on the
  * server's own disk, with its whole size reserved up front.
@@ -18,6 +38,8 @@ const UNIT = "brains-move-volume";
  * - Undoes everything unless the brain answers ready from the new volume.
  * - `/opt/brain-before-volume/moving` exists from the first change to the
  *   last: a run that finds it undoes what an interrupted one left.
+ * - `/opt/brain-before-volume/lock` exists while the deploy lock is held: a
+ *   run that finds only that one releases the lock.
  * - The old directories stay in `/opt/brain-before-volume`.
  * - Reserved space must stay reserved: Ubuntu's weekly fstrim punches holes in
  *   the file, and on a full disk the brain's writes would then fail. So the
@@ -85,20 +107,41 @@ undo() {
   release
   rm -rf "$before"
 }
+lock_details="$(echo "Moving the brain to its backup volume" | base64)"
 release() {
+  local lock
   systemctl start brains-health-watchdog.timer 2>/dev/null || true
-  if [ -s "$before/lock" ]; then rm -rf "$(cat "$before/lock")"; fi
+  if [ -s "$before/lock" ]; then
+    lock="$(cat "$before/lock")"
+    # A deploy may have taken the lock since: that one is left.
+    if [ ! -e "$lock/details" ] || [ "$(cat "$lock/details")" = "$lock_details" ]; then rm -rf "$lock"; fi
+    rm -f "$before/lock"
+  fi
+}
+move_state() {
+  if [ -e "$before/moving" ]; then echo moving
+  elif [ "$(findmnt --noheadings --output FSTYPE --mountpoint "$volume" || true)" != btrfs ]; then echo apart
+  elif [ -e "$before/lock" ]; then echo moved
+  else echo settled; fi
 }
 
-if [ -e "$before/moving" ]; then
-  undo
-  ready || fail "undid an interrupted move, but the brain is not ready"
-  fail "undid an interrupted move; the brain runs from its old directories. Run this again"
-fi
-if [ "$(findmnt --noheadings --output FSTYPE --mountpoint "$volume" || true)" = btrfs ]; then
-  echo "brain volume: already in place"
-  exit 0
-fi
+case "$(move_state)" in
+  moving)
+    undo
+    ready || fail "undid an interrupted move, but the brain is not ready"
+    fail "undid an interrupted move; the brain runs from its old directories. Run this again"
+    ;;
+  moved)
+    release
+    echo "brain volume: already in place; finished the cleanup of the move"
+    exit 0
+    ;;
+  settled)
+    echo "brain volume: already in place"
+    exit 0
+    ;;
+  apart) ;;
+esac
 
 # Refuse before changing anything.
 [ ! -e "$before" ] || fail "$before exists"
@@ -133,7 +176,7 @@ lock="$HOME/.kamal/lock-$service"
 mkdir -p "$HOME/.kamal"
 mkdir "$lock" 2>/dev/null || fail "a deploy holds $lock"
 echo "$lock" >"$before/lock"
-echo "Moving the brain to its backup volume" | base64 >"$lock/details"
+echo "$lock_details" >"$lock/details"
 cp /etc/fstab "$before/fstab"
 
 fallocate --length "\${size_gb}G" "$image"

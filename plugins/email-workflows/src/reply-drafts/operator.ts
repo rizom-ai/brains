@@ -8,6 +8,7 @@ import {
 import type { InboxActor } from "@brains/sdk/entities";
 import type { EmailSourceMessage } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
+import { writeOnCurrent } from "@brains/utils/write-on-current";
 import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
 import type { EmailWorkflowsSourceReader } from "../source-read";
@@ -15,6 +16,7 @@ import { emailReplyDraftAdapter } from "./entity/adapter";
 import {
   emailReplyDraftSchema,
   emailReplyTextSchema,
+  replyDraftMachine,
   type EmailReplyDraftEntity,
 } from "./entity/schema";
 import {
@@ -229,7 +231,7 @@ export class EmailReplyDraftOperator {
       const sentAt = this.now().toISOString();
       const frontmatter = {
         ...parsed.frontmatter,
-        status: "sent" as const,
+        status: replyDraftMachine.take(view.status, "send"),
         sentAt,
         ...(result.providerDeliveryId
           ? { providerDeliveryId: result.providerDeliveryId }
@@ -239,14 +241,20 @@ export class EmailReplyDraftOperator {
         frontmatter,
         parsed.replyText,
       );
-      await this.context.entityService.updateEntity({
-        entity: {
-          ...current,
-          content,
-          metadata: frontmatter,
-          updated: sentAt,
-        },
-        options: { carriesNoReadContent: true },
+      await writeOnCurrent<EmailReplyDraftEntity>({
+        from: current,
+        read: async () => (await this.load(mailItemId, actor)) ?? null,
+        // A revision saved meanwhile stays a draft: it is not what was sent.
+        change: (latest) =>
+          latest.metadata.revision === expectedRevision &&
+          replyDraftMachine.can(latest.metadata.status, "send")
+            ? { ...latest, content, metadata: frontmatter, updated: sentAt }
+            : undefined,
+        write: (entity, expectedContentHash) =>
+          this.context.entityService.updateEntity({
+            entity,
+            options: { carriesNoReadContent: true, expectedContentHash },
+          }),
       });
       return {
         text: parsed.replyText,
@@ -294,7 +302,9 @@ export class EmailReplyDraftOperator {
     const frontmatter = {
       mailItemId,
       revision,
-      status: "draft" as const,
+      status: current
+        ? replyDraftMachine.take(current.metadata.status, "save")
+        : ("draft" as const),
     };
     const content = emailReplyDraftAdapter.createContent(
       frontmatter,
@@ -306,14 +316,17 @@ export class EmailReplyDraftOperator {
         "update",
         actor,
       );
-      await this.context.entityService.updateEntity({
+      const saved = await this.context.entityService.updateEntity({
         entity: {
           ...current,
           content,
           metadata: frontmatter,
           updated: updatedAt,
         },
+        options: { expectedContentHash: current.contentHash },
       });
+      if (saved.skipReason === "content-conflict")
+        throw new DraftRevisionConflictError();
     } else {
       this.context.permissions.assertEntityActionAllowed(
         "email-reply-draft",

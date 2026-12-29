@@ -505,6 +505,34 @@ describe("contact runtime", () => {
       await web.plugin.shutdown();
     }
   });
+  it("stays open when a shutdown stops a maintenance run halfway", async () => {
+    const web = await setup();
+    const worker = await setup(true, web.h);
+    await web.plugin.ready();
+    expect((await submit(web.plugin)).status).toBe(303);
+    const maintenance = worker.checks[0];
+    if (!maintenance) throw new Error("Missing maintenance");
+    const stopping = new AbortController();
+    const read = spyOn(
+      worker.h.getEntityService(),
+      "getEntity",
+    ).mockImplementation(async () => {
+      stopping.abort(new Error("Recurring check service stopped"));
+      return null;
+    });
+    try {
+      expect(
+        await maintenance
+          .run({ signal: stopping.signal })
+          .catch((error: unknown) => error),
+      ).toEqual(new Error("Contact maintenance unavailable"));
+      expect(read).toHaveBeenCalled();
+      expect((await submit(web.plugin)).status).toBe(303);
+    } finally {
+      await worker.plugin.shutdown();
+      await web.plugin.shutdown();
+    }
+  });
   it("fails closed on startup without the configured authenticated Inbox destination", async () => {
     const f = await setup();
     spyOn(f.shell, "getPluginWebRoutes").mockReturnValue([]);

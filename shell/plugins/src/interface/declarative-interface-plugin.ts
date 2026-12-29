@@ -768,8 +768,8 @@ class DeclarativeTransportInterfacePlugin<
       startProcessingInput: (channelId?: string | null): void => {
         this.progress.startProcessingInput(channelId);
       },
-      endProcessingInput: (): void => {
-        this.progress.endProcessingInput();
+      endProcessingInput: (channelId?: string | null): void => {
+        this.progress.endProcessingInput(channelId);
       },
       registerProgressCallback: (
         callback: (events: JobProgressEvent[]) => void,

@@ -514,7 +514,7 @@ class DeclarativeMessageInterfacePlugin<
         conversationId,
       );
     } finally {
-      this.progress.endProcessingInput();
+      this.progress.endProcessingInput(input.channel.id);
     }
   }
 }

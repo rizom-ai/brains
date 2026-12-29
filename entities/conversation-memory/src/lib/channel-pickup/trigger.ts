@@ -9,7 +9,8 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { SUMMARY_PLUGIN_ID } from "../constants";
-import type { ChannelBookmark } from "./pickup";
+import type { ChannelBookmark } from "./bookmark";
+import { pickupState } from "./pickup-machine";
 
 export const CHANNEL_ACTION_ITEMS_JOB_TYPE = "channel-action-items";
 
@@ -126,7 +127,9 @@ export async function catchUpChannels(
         deps.conversations.countMessages(conversation.id),
         deps.bookmarks.get(conversation.id),
       ]);
-      if (count <= (bookmark?.processedThrough ?? 0)) return [];
+      if (pickupState(bookmark, count, { now: new Date() }) === "read") {
+        return [];
+      }
       const [latest] = await deps.conversations.getMessages(conversation.id, {
         range: { start: count, end: count },
       });

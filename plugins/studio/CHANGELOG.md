@@ -1,5 +1,66 @@
 # @brains/studio
 
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1289
+  - @brains/app-ui-react@0.2.0-alpha.1289
+  - @brains/brand-rizom@0.2.0-alpha.1289
+  - @brains/console-theme@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/document@0.2.0-alpha.1289
+  - @brains/installable@0.2.0-alpha.1289
+  - @brains/operator-view-react@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1288
+  - @brains/operator-view-react@0.2.0-alpha.1288
+  - @brains/app-ui-react@0.2.0-alpha.1288
+  - @brains/brand-rizom@0.2.0-alpha.1288
+  - @brains/console-theme@0.2.0-alpha.1288
+  - @brains/contracts@0.2.0-alpha.1288
+  - @brains/document@0.2.0-alpha.1288
+  - @brains/installable@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c)]:
+  - @brains/sdk@0.2.0-alpha.1287
+  - @brains/document@0.2.0-alpha.1287
+  - @brains/operator-view-react@0.2.0-alpha.1287
+  - @brains/app-ui-react@0.2.0-alpha.1287
+  - @brains/brand-rizom@0.2.0-alpha.1287
+  - @brains/console-theme@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/installable@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- [#2109](https://github.com/rizom-ai/brains/pull/2109) [`89ca9a3`](https://github.com/rizom-ai/brains/commit/89ca9a32b6029312f379b8fe18e97a775693a1f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Protect separate Studio drafts across tabs and interruptions, check missing save confirmations without repeating writes, and hide entries when access is withdrawn. Undo now catches up with saved work, Library matches accented letters across case, and save and recovery notices are easier to read.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1286
+  - @brains/document@0.2.0-alpha.1286
+  - @brains/operator-view-react@0.2.0-alpha.1286
+  - @brains/app-ui-react@0.2.0-alpha.1286
+  - @brains/brand-rizom@0.2.0-alpha.1286
+  - @brains/console-theme@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/installable@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
 ## 0.2.0-alpha.1285
 
 ### Patch Changes

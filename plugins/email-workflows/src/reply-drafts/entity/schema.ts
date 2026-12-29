@@ -1,5 +1,9 @@
 import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
 import { inboxItemIdSchema } from "@brains/sdk/internal/service-runtime";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 
 export const emailReplyDraftStatusSchema: z.ZodEnum<{
@@ -14,6 +18,21 @@ type EmailReplyDraftFrontmatterSchema = z.ZodObject<{
   sentAt: z.ZodOptional<z.ZodISODateTime>;
   providerDeliveryId: z.ZodOptional<z.ZodString>;
 }>;
+
+/** A reply is saved as often as the operator likes, and each revision sent once. */
+export const replyDraftMachine: StateMachine<
+  EmailReplyDraftStatus,
+  "save" | "send"
+> = defineStateMachine({
+  name: "email reply draft",
+  initial: ["draft"],
+  states: ["draft", "sent"],
+  steps: {
+    /** Saved again after it was sent, it is a new revision to send. */
+    save: { from: ["draft", "sent"], to: "draft" },
+    send: { from: ["draft"], to: "sent" },
+  },
+});
 
 export const emailReplyDraftFrontmatterSchema: EmailReplyDraftFrontmatterSchema =
   z.strictObject({

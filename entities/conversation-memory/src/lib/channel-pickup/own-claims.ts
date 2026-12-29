@@ -4,11 +4,11 @@ import {
   insightSchema,
   type DecisionEntity,
   type InsightEntity,
-  type MemorySource,
 } from "../../schemas/conversation-memory";
 import { DECISION_ENTITY_TYPE, INSIGHT_ENTITY_TYPE } from "../constants";
 import type { MemoryEntityService } from "../memory-context";
 import type { ClaimKind } from "./claim-extractor";
+import { claimMachine, claimState } from "./claim-machine";
 
 /** The entity type a kind of claim is stored as. */
 export function claimEntityType(
@@ -64,20 +64,23 @@ export async function rewriteOwnClaim(
   entityService: Pick<MemoryEntityService, "getEntity" | "updateEntity">,
   written: string | undefined,
   claim: { kind: ClaimKind; id: string },
-  standing: Pick<MemorySource, "status" | "supersededBy">,
+  change: { step: "supersede"; supersededBy: string } | { step: "restore" },
 ): Promise<{ title: string; hash: string } | undefined> {
   if (!written) return undefined;
   const entity = await storedClaim(entityService, claim.kind, claim.id);
-  if (entity?.contentHash !== written) return undefined;
+  const status = claimMachine.next(claimState(entity, written), change.step);
+  if (!entity || (status !== "active" && status !== "superseded")) {
+    return undefined;
+  }
   const { supersededBy: _replaced, ...metadata } = entity.metadata;
   const result = await entityService.updateEntity({
     entity: {
       ...entity,
       metadata: {
         ...metadata,
-        status: standing.status,
-        ...(standing.supersededBy !== undefined && {
-          supersededBy: standing.supersededBy,
+        status,
+        ...(change.step === "supersede" && {
+          supersededBy: change.supersededBy,
         }),
       },
     },

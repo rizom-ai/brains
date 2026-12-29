@@ -1,5 +1,84 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- [#2118](https://github.com/rizom-ai/brains/pull/2118) [`2022a91`](https://github.com/rizom-ai/brains/commit/2022a9127e0a3bd4390d4d5e91067499d6a49a9c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing, content sync, site builds and peer discovery recover from a failure in the middle of their work.
+
+  - An entry you queued for publishing stays in the queue until its turn has ended. Before, a failure during its turn could leave it marked as queued while nothing would ever publish it.
+  - A file that could not be imported stays listed until that file is imported or gone. Before, a clean import of other files removed it from the list.
+  - Connecting an empty repository to a brain that has content carries on after a restart in the middle of it. Before, the brain could not start again until somebody removed the half-made checkout.
+  - Content sync resumes by itself after the disk was full or unwritable for a while. Before, it refused every change until the brain was restarted.
+  - Canceling a site build no longer hides that the build before it failed, so the next build renders the site again.
+  - A brief database failure while listening for other brains no longer stops the brain.
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- [#2114](https://github.com/rizom-ai/brains/pull/2114) [`dbef380`](https://github.com/rizom-ai/brains/commit/dbef38043d2f1704edb6b51dca06b62e3911debf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connections and chats that change while the brain is busy with them no longer undo each other.
+
+  - Google Calendar: connecting again while an older sync is still running keeps the new connection. After you disconnect, a sync that was still running no longer stores a renewed token. Two syncs asked for at the same time copy a new event to Google once.
+  - Followed calendars: when you stop following a calendar and follow another one under the same name, a slow read of the old one no longer replaces the new one's events.
+  - LinkedIn posting: when an Admin replaces the LinkedIn app while the Anchor is connecting, the connection fails and asks to connect again. Before, it said it was connected and posting failed.
+  - Slack and Matrix: when a changed connection cannot start and the settings from before cannot start either, the brain keeps trying those. Before, the bot stayed silent until someone resumed it or the brain restarted.
+  - Chats answered at the same time: a finished job's message waits for the answer in its own chat only. Before, the first answer to finish sent the messages of the other chats too early, and a chat nobody was being answered in had to wait.
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- [#2117](https://github.com/rizom-ai/brains/pull/2117) [`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Work the brain does in the background no longer passes over what you did meanwhile, or stays unfinished without saying so:
+
+  - A chat message you ask the brain to forget is forgotten in an ordinary reading of the conversation too.
+  - A contact set back to discovered in its file can no longer be contacted. Before, its approval stayed. A contact whose entry already says discovered loses a leftover approval when the brain starts; approve it again to contact it.
+  - A copy of a peer's entry that you drop while it is being refreshed stays dropped.
+  - A peer's new card is applied by the next check when saving it failed.
+  - A link you publish or delete while it is being captured stays as you left it. A link that could not be captured now says `failed` instead of `pending`; ask for it again to try again.
+  - An entry, image or document whose generation never started is marked failed instead of generating forever, and a good image or document draft stays a draft when a later step fails.
+  - You can approve an action for the whole fifteen minutes its request is shown.
+  - A guide that comes back to an earlier step checks that step again.
+  - A question from another brain is answered once when it is delivered twice, and one that ran out of time stays failed.
+  - Declining a captured question from an old Inbox view no longer deletes it when it was published since.
+
+- [#2113](https://github.com/rizom-ai/brains/pull/2113) [`5590e4a`](https://github.com/rizom-ai/brains/commit/5590e4a81d83bd80de4b7d859a66d1edd3079009) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Background work recovers better when something goes wrong halfway.
+
+  - A batch of jobs whose start broke off reports that it failed. Before, its progress could stay open forever.
+  - Topics, summaries and other derived entries no longer restart from scratch when the brain checks on them at the moment one finishes.
+  - A sync that could not queue all its files stops holding derived entries back at once, instead of after half a minute.
+  - The health page shows a derivation that was stopped for repeating itself as soon as it is stopped, not after a restart.
+  - A brain that was frozen for over a minute registers its database again when it wakes. If a maintenance command took the database meanwhile, the brain stops instead of writing alongside it.
+  - A git process that keeps crashing is restarted after ever longer waits, and after three restarts within an hour the brain exits so its host can restart it whole.
+  - Stopping the brain also stops a recurring check that was still waiting to be queued.
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- [#2110](https://github.com/rizom-ai/brains/pull/2110) [`85fc42f`](https://github.com/rizom-ai/brains/commit/85fc42fafc701390cbec31295e6218b1ce8af590) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What the brain was doing in Matrix when it stopped is picked up again, and two brains side by side no longer do it twice.
+
+  - The brain's own account keeps its encryption when the brain stops while setting it up. A brain whose encrypted chat stayed off for that reason gets it back at the next start.
+  - An invitation from another team can still be answered when the brain stopped before anyone came in.
+  - A Discord or Slack channel connects to one room, also when two rooms ask for it at once.
+  - Someone you take out of a connected channel's room stays out when they ask for that themselves at the same moment.
+  - Your ready-made chat with the brain is made once, however long making it takes.
+  - Approving a new device goes on when a message to it is lost, instead of waiting for the five minutes to run out.
+
+- [#2111](https://github.com/rizom-ai/brains/pull/2111) [`f29a741`](https://github.com/rizom-ai/brains/commit/f29a7418faeeb6432aee7c9c6981dfc8a4781799) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in, inviting and revoking hold when two things happen at once or one of them fails.
+
+  - An invitation you resend or cancel while the brain marks it as expired keeps the new link, or stays cancelled.
+  - Cancelling an invitation no longer suspends someone who already came in through another setup link.
+  - Resending an invitation closes the delivery it replaces in the history.
+  - When you invited someone through an external peer and their link ran out, inviting the same peer again gives them a new link.
+  - Revoking a passkey ends its sessions and connections in the same step. If that fails nothing is revoked, and you can try again.
+  - Suspending someone, or giving them another role, ends their sessions in the same step. If that fails nothing changes, and you can try again.
+  - A passkey is stored only when the setup it belongs to completes, so a setup that fails can be tried again on the same device.
+  - An app that ends its connection with an older refresh token now ends the connection, also when the token was renewed since.
+  - After a failed sign-in service call, interrupted invitations are sent again without a restart.
+
+- [#2109](https://github.com/rizom-ai/brains/pull/2109) [`89ca9a3`](https://github.com/rizom-ai/brains/commit/89ca9a32b6029312f379b8fe18e97a775693a1f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Protect separate Studio drafts across tabs and interruptions, check missing save confirmations without repeating writes, and hide entries when access is withdrawn. Undo now catches up with saved work, Library matches accented letters across case, and save and recovery notices are easier to read.
+
 ## 0.2.0-alpha.1285
 
 ### Patch Changes

@@ -564,18 +564,21 @@ export class EntityCreateRouter {
     } catch (error) {
       // No job will fill a placeholder this create wrote; left behind it
       // would stay generating forever.
-      if (allocated.written) {
-        await context.entityService
-          .deleteEntity({ entityType: this.entityType, id: allocated.written })
-          .catch((cleanupError: unknown) => {
-            context.logger.warn("Failed to remove an unqueued placeholder", {
-              entityId: allocated.written,
-              error: cleanupError,
-            });
-          });
-      }
+      if (allocated.written) await this.discardUnqueued(allocated.written);
       return createFailure(getErrorMessage(error));
     }
+  }
+
+  /** Remove a placeholder this create wrote and no job will fill. */
+  private async discardUnqueued(entityId: string): Promise<void> {
+    await this.context.entityService
+      .deleteEntity({ entityType: this.entityType, id: entityId })
+      .catch((error: unknown) => {
+        this.context.logger.warn("Failed to remove an unqueued placeholder", {
+          entityId,
+          error,
+        });
+      });
   }
 
   private async allocate(
@@ -675,8 +678,14 @@ export class EntityCreateRouter {
           `Existing ${this.entityType} visibility "${pending.existingEntity.visibility}" does not match requested visibility "${placeholder.visibility}".`,
         );
       }
+      return this.queueFill(
+        queued,
+        executionContext,
+        queued.entityId,
+        pending.created,
+      );
     }
-    return this.queueFill(queued, executionContext, queued.entityId);
+    return this.queueFill(queued, executionContext, queued.entityId, false);
   }
 
   /**
@@ -713,7 +722,7 @@ export class EntityCreateRouter {
         }),
       },
     });
-    return this.queueFill(queued, executionContext, created.entityId);
+    return this.queueFill(queued, executionContext, created.entityId, true);
   }
 
   /** The record a queued create's job fills, as it is stored now. */
@@ -735,15 +744,45 @@ export class EntityCreateRouter {
     return { entityId: written.id, contentHash: written.contentHash };
   }
 
-  /** Queue a queued create's job and answer generating. */
+  /**
+   * Queue a queued create's job and answer generating. A placeholder this
+   * create wrote goes again when the job is refused.
+   */
   private async queueFill(
     queued: QueuedCreate,
     executionContext: CreateExecutionContext,
     entityId: string,
+    written: boolean,
   ): Promise<CreateResult> {
+    const jobId = await this.enqueueFill(
+      queued,
+      executionContext,
+      entityId,
+    ).catch(async (error: unknown) => {
+      if (written) await this.discardUnqueued(entityId);
+      throw error;
+    });
+    return {
+      success: true,
+      data: {
+        entityId,
+        status: "generating",
+        jobId,
+        ...(queued.attachment !== undefined && {
+          attachment: createResultAttachmentSchema.parse(queued.attachment),
+        }),
+      },
+    };
+  }
+
+  private async enqueueFill(
+    queued: QueuedCreate,
+    executionContext: CreateExecutionContext,
+    entityId: string,
+  ): Promise<string> {
     const { data } = queued.job;
     // Input built from the placeholder reads it back as it was stored.
-    const jobId = await this.context.jobs.enqueue(
+    return this.context.jobs.enqueue(
       queued.job.contract,
       typeof data === "function"
         ? data(await this.writtenPlaceholder(entityId))
@@ -762,17 +801,6 @@ export class EntityCreateRouter {
           ]
         : []),
     );
-    return {
-      success: true,
-      data: {
-        entityId,
-        status: "generating",
-        jobId,
-        ...(queued.attachment !== undefined && {
-          attachment: createResultAttachmentSchema.parse(queued.attachment),
-        }),
-      },
-    };
   }
 
   /**

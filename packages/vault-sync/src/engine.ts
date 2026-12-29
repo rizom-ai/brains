@@ -18,6 +18,7 @@ import type {
   ResolveAnswer,
   SearchAnswer,
 } from "./brain-answers";
+import { fileMachine, fileState, isRenaming } from "./file-state";
 import { FileTransfer } from "./file-transfer";
 import { sha256Hex, textOf } from "./hash";
 import { imageFilesOf } from "./images";
@@ -268,7 +269,13 @@ export class SyncEngine {
     const file = localFile(placement.flavor, stat, bytes);
     const hash = await sha256Hex(bytes);
     const known = context.state.paths[path];
-    if (known?.hash === hash) return;
+    // The brain is not listed: compared with its version last agreed on.
+    const found = fileState(path, context.state, {
+      known,
+      etag: known?.etag,
+      file: { hash },
+    });
+    if (!fileMachine.can(found, "send")) return;
     await this.transfer.loadVaultImages(context);
     await this.transfer.upload(
       context,
@@ -349,6 +356,13 @@ export class SyncEngine {
         if (!context.state.initialized) return;
         await this.moves.replayRenames(context);
         await this.uploadChanged(context, path);
+        if (isRenaming(context.state, path)) {
+          answer = {
+            status: "unsent",
+            reason: "The brain has not made the file's rename yet.",
+          };
+          return;
+        }
         // Asked only for a file the brain holds, as the version here.
         const known = context.state.paths[path];
         if (!known) return;
@@ -722,14 +736,13 @@ export class SyncEngine {
     /** Only these paths, when given: the rest was not listed. */
     inScope: (path: string) => boolean = (): boolean => true,
   ): Promise<void> {
-    const paired = await this.moves.pairMoves(
+    // A move the brain refused was undone in the vault: listed again.
+    const local = (await this.moves.pairMoves(
       context,
       remote,
       scanned,
       inScope,
-    );
-    // A move the brain refused was undone in the vault: listed again.
-    const local = paired.rescan
+    ))
       ? await this.listing.scanLocal(context)
       : scanned;
     const { state } = context;
@@ -755,8 +768,8 @@ export class SyncEngine {
     const downloads: { path: string; file: LocalFile | undefined }[] = [];
 
     for (const path of paths) {
-      // A move waiting for the brain: neither half is compared until it is made.
-      if (paired.waiting.has(path)) continue;
+      // A rename waiting for the brain: neither name is compared until it is made.
+      if (isRenaming(state, path)) continue;
       // Gone while the vault was read: what became of it is not known yet.
       if (context.vanished.has(path)) continue;
       const known = state.paths[path];
@@ -782,44 +795,29 @@ export class SyncEngine {
           );
           continue;
         }
-        if (!known) {
-          if (file && etag !== undefined) {
-            await this.transfer.meetNew(context, path, file, etag);
-          } else if (file) {
-            await this.transfer.upload(context, path, file, { ifAbsent: true });
-          } else if (etag !== undefined) {
-            downloads.push({ path, file: undefined });
-          }
-          continue;
-        }
-        const localChanged = file !== undefined && file.hash !== known.hash;
-        const remoteChanged = etag !== undefined && etag !== known.etag;
-        if (file && etag !== undefined) {
-          if (localChanged) {
-            // Over the version it was edited from; when that moved on, the
-            // brain keeps this one as a conflict.
-            await this.transfer.upload(context, path, file, {
-              ifMatch: known.etag,
-            });
-          } else if (remoteChanged) {
-            downloads.push({ path, file });
-          }
-        } else if (file) {
-          if (localChanged) {
-            // Deleted in the brain, edited here: the edit survives as a new entry.
-            await this.transfer.upload(context, path, file, { ifAbsent: true });
-          } else {
-            remoteGone.push(path);
-          }
-        } else if (etag !== undefined) {
-          if (remoteChanged) {
-            downloads.push({ path, file: undefined });
-          } else if (state.deletes.includes(path)) {
-            seenDeletes.push(path);
-          } else {
-            localMissing.push(path);
-          }
-        } else {
+        const found = fileState(path, state, { known, etag, file });
+        if (found === "met" && file && etag !== undefined) {
+          await this.transfer.meetNew(context, path, file, etag);
+        } else if (fileMachine.can(found, "send") && file) {
+          // Over the version it was edited from; when that moved on, the
+          // brain keeps this one as a conflict.
+          await this.transfer.upload(
+            context,
+            path,
+            file,
+            known && found !== "new-here"
+              ? { ifMatch: known.etag }
+              : { ifAbsent: true },
+          );
+        } else if (found === "missing-here") {
+          localMissing.push(path);
+        } else if (found === "deleted-here") {
+          seenDeletes.push(path);
+        } else if (found === "deleted-in-brain") {
+          remoteGone.push(path);
+        } else if (fileMachine.can(found, "fetch")) {
+          downloads.push({ path, file });
+        } else if (found === "gone") {
           delete state.paths[path];
         }
       } catch (error) {
