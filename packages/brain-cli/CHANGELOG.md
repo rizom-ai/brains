@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- [#2122](https://github.com/rizom-ai/brains/pull/2122) [`af3eca9`](https://github.com/rizom-ai/brains/commit/af3eca9043f6a33ef718970ddadb5297630a5d26) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A GitHub repository connected in Studio now belongs to the Admin who approved it. Before every transfer the brain checks that this person is still an active Admin and that the operator still approves the repository. When not, nothing is transferred and Studio shows "Paused, approval required", until an Admin approves the connection again with **Resume**. Restoring a role or the list does not resume it by itself. A connection made before this change names no approver, so it is paused once in the same way. Brains with a repository in `plugins.directory-sync.git` are unchanged.
+
+- [#2122](https://github.com/rizom-ai/brains/pull/2122) [`cdb2fa4`](https://github.com/rizom-ai/brains/commit/cdb2fa43be6d47f8010cec13ef041adb89bd15fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The person a personal brain belongs to can connect their own private GitHub repository in Studio, without a setting in `brain.yaml`. Everybody else sees who can. A brain of a team or an organization still needs a list of approved repositories from its operator (`plugins.directory-sync.ownerGit`), and an empty, malformed or missing list is never taken for a free choice. Brains with a repository in `plugins.directory-sync.git` are unchanged.
+
 ## 0.2.0-alpha.1293
 
 ### Patch Changes
