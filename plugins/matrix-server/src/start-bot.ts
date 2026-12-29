@@ -8,7 +8,6 @@ import {
   BotKeys,
   botInstanceSchema,
   botKeysStateSchema,
-  type BotKeysState,
   type KeysDevice,
   type KeysOutcome,
 } from "./bot-keys";
@@ -22,6 +21,7 @@ import type {
 } from "./matrix-server-config";
 import type { PersonSession } from "./person-sign-in";
 import { sealedFields } from "./sealed-state";
+import { storedValue } from "./stored-value";
 
 /** How long to wait before asking a homeserver that is still starting again. */
 const BOT_RETRY_DELAY_MS = 15_000;
@@ -122,10 +122,7 @@ export function startBotEncryption(input: StartBotEncryptionInput): void {
     botKeysStateSchema,
   );
   const botKeys = new BotKeys({
-    store: {
-      get: (): Promise<BotKeysState | null> => botKeysState.get("bot"),
-      set: (value): Promise<void> => botKeysState.set("bot", value),
-    },
+    store: storedValue(botKeysState, "bot"),
     login: (deviceId): Promise<PersonSession> =>
       signInBot({
         homeserverUrl: config.homeserverUrl,
@@ -141,15 +138,16 @@ export function startBotEncryption(input: StartBotEncryptionInput): void {
         headers: { authorization: `Bearer ${accessToken}` },
       });
     },
-    setUpKeys: async ({
-      session,
-      recoveryKey,
-    }): Promise<{ outcome: KeysOutcome; device: KeysDevice }> =>
+    setUpKeys: async (
+      keys,
+    ): Promise<{ outcome: KeysOutcome; device: KeysDevice }> =>
       (deps.setUpBotKeys ?? setUpBotKeys)({
         homeserverUrl: config.homeserverUrl,
-        session,
-        recoveryKey,
+        password: held.botPassword,
+        ...keys,
       }),
+    identitySigners: async (): Promise<string[]> =>
+      (await botSession)?.identitySigners() ?? [],
     listDeviceIds: async (): Promise<string[]> =>
       (await botSession)?.listDeviceIds() ?? [],
     deleteDevice: async (deviceId): Promise<void> => {
@@ -162,6 +160,7 @@ export function startBotEncryption(input: StartBotEncryptionInput): void {
       schema: botInstanceSchema,
     }),
     now: Date.now,
+    wait: (ms): Promise<void> => Bun.sleep(ms),
     logger: runtime.logger,
   });
   // In the background: the set-up may wait on the homeserver, and the

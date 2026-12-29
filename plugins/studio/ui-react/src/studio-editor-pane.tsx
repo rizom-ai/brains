@@ -250,6 +250,7 @@ export function StudioEditorPane(
   const { needsReview } = editor;
   const [reviewing, setReviewing] = useState<typeof editor | null>(null);
   const autosaving =
+    saveState.kind !== "unconfirmed" &&
     !needsReview &&
     !changingAudience &&
     savesAsYouType({

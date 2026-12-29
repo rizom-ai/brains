@@ -77,23 +77,26 @@ export function SaveStateNotice(props: {
       </section>
     );
   }
-  if (state.kind === "error") {
+  if (state.kind === "error" || state.kind === "unconfirmed") {
+    const unconfirmed = state.kind === "unconfirmed";
+    const issues = unconfirmed ? undefined : state.issues;
     return (
       <div
         {...stylex.props(s.validationSummary)}
         ref={summary}
         tabIndex={-1}
         role="group"
-        aria-label="Save failed"
+        data-save-unconfirmed={unconfirmed ? true : undefined}
+        aria-label={unconfirmed ? "Save not confirmed" : "Save failed"}
       >
         <StudioStatus tone="error" save>
-          {state.issues?.length
-            ? `${state.issues.length === 1 ? "1 field needs" : `${state.issues.length} fields need`} a change; your edits are still here.`
+          {issues?.length
+            ? `${issues.length === 1 ? "1 field needs" : `${issues.length} fields need`} a change; your edits are still here.`
             : state.message}
         </StudioStatus>
-        {state.issues && state.issues.length > 0 && (
+        {issues && issues.length > 0 && (
           <details>
-            <summary>Review last save errors ({state.issues.length})</summary>
+            <summary>Review last save errors ({issues.length})</summary>
             <div
               {...stylex.props(s.validationDetails)}
               tabIndex={0}
@@ -105,7 +108,7 @@ export function SaveStateNotice(props: {
                 read-only here must be corrected through their owning tool.
               </p>
               <ul>
-                {state.issues.map((issue, index) => (
+                {issues.map((issue, index) => (
                   <li key={index}>
                     {issue.path.length ? `${issue.path.join(".")}: ` : ""}
                     {issue.message}
@@ -128,6 +131,7 @@ export function editorSaveLabel(
 ): string {
   if (saveUnderWay(state.kind)) return "Saving…";
   if (state.kind === "conflict") return "Conflict — your changes are not saved";
+  if (state.kind === "unconfirmed") return "Save not confirmed";
   if (state.kind === "error") return "Save failed — your changes are not saved";
   // Stored, whatever the form was opened as.
   if (state.kind === "unread") return dirty ? "Unsaved changes" : "Saved";

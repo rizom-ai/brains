@@ -20,6 +20,11 @@ export class HomeserverError extends Error {
     this.code = code;
   }
 
+  /** The same request would be refused again. */
+  get isFinal(): boolean {
+    return this.status >= 400 && this.status < 500 && this.status !== 429;
+  }
+
   /** The device was signed out, or removed. */
   get signedOut(): boolean {
     return this.status === 401 && this.code === "M_UNKNOWN_TOKEN";

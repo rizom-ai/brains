@@ -53,7 +53,8 @@ export function StudioEditorSaveBar(
     !saveBlockReason &&
     !site &&
     saveState.kind !== "conflict" &&
-    saveState.kind !== "error";
+    saveState.kind !== "error" &&
+    saveState.kind !== "unconfirmed";
   return (
     <footer
       className={editorClass(

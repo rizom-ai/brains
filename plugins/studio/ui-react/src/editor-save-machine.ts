@@ -4,7 +4,14 @@ import {
 } from "@brains/utils/state-machine";
 
 export type SaveKind =
-  "idle" | "saving" | "reading" | "unread" | "saved" | "conflict" | "error";
+  | "idle"
+  | "saving"
+  | "reading"
+  | "unread"
+  | "unconfirmed"
+  | "saved"
+  | "conflict"
+  | "error";
 
 /**
  * How the open document stands to what is stored. A document opens idle, or
@@ -19,14 +26,27 @@ export const saveMachine: StateMachine<
   | "settle"
   | "keepTyping"
   | "edit"
+  | "doubt"
   | "refuse"
   | "review"
 > = defineStateMachine({
   name: "document save",
   initial: ["idle", "saved"],
-  states: ["idle", "saving", "reading", "unread", "saved", "conflict", "error"],
+  states: [
+    "idle",
+    "saving",
+    "reading",
+    "unread",
+    "unconfirmed",
+    "saved",
+    "conflict",
+    "error",
+  ],
   steps: {
-    start: { from: ["idle", "saved", "conflict", "error"], to: "saving" },
+    start: {
+      from: ["idle", "unconfirmed", "saved", "conflict", "error"],
+      to: "saving",
+    },
     /** The write is stored; what it stored is being read back. */
     land: { from: ["saving"], to: "reading" },
     /** That read failed, so the version to save over is not known. */
@@ -35,7 +55,15 @@ export const saveMachine: StateMachine<
     /** Read back, with words typed since: they are not saved yet. */
     keepTyping: { from: ["reading", "unread"], to: "idle" },
     /** The draft was changed in a way that answers how the last save ended. */
-    edit: { from: ["idle", "saved", "conflict", "error"], to: "idle" },
+    edit: {
+      from: ["idle", "unconfirmed", "saved", "conflict", "error"],
+      to: "idle",
+    },
+    /** The answer to the write went missing, here or before a reload. */
+    doubt: {
+      from: ["idle", "saving", "unconfirmed", "saved", "conflict", "error"],
+      to: "unconfirmed",
+    },
     /** A save, a part of one, or a delete was refused. */
     refuse: {
       from: [
@@ -43,6 +71,7 @@ export const saveMachine: StateMachine<
         "saving",
         "reading",
         "unread",
+        "unconfirmed",
         "saved",
         "conflict",
         "error",
@@ -56,6 +85,7 @@ export const saveMachine: StateMachine<
         "saving",
         "reading",
         "unread",
+        "unconfirmed",
         "saved",
         "conflict",
         "error",

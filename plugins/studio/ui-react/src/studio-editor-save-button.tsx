@@ -42,7 +42,9 @@ export function StudioEditorSaveButton(props: {
     >
       {saveUnderWay(saveState.kind) ? (
         "Saving…"
-      ) : saveState.kind === "error" || saveState.kind === "conflict" ? (
+      ) : saveState.kind === "error" ||
+        saveState.kind === "unconfirmed" ||
+        saveState.kind === "conflict" ? (
         "Not saved"
       ) : hasUnsavedChanges ? (
         docked ? (

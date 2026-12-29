@@ -10,6 +10,7 @@ import {
   initialEditorWorkflowState,
   type EditorWorkflowState,
   type SaveOutcome,
+  unconfirmedSave,
 } from "./editor-workflow";
 
 function entity(contentHash = "hash-1"): EntityDetail {
@@ -576,6 +577,49 @@ describe("editorWorkflowReducer", () => {
     expect(editorWorkflowReducer(editing, { type: "deleteSucceeded" })).toBe(
       initialEditorWorkflowState,
     );
+  });
+});
+
+describe("a save whose answer went missing", () => {
+  const typed = { ...editingState(), body: "Changed" };
+  const unconfirmed = editorWorkflowReducer(
+    editorWorkflowReducer(typed, { type: "saveStarted" }),
+    { type: "saveFailed", save: unconfirmedSave(false) },
+  );
+
+  it("stays unconfirmed while more is typed", () => {
+    const next = editorWorkflowReducer(unconfirmed, {
+      type: "bodyChanged",
+      body: "Changed again",
+    });
+    expect(next.save.kind).toBe("unconfirmed");
+    expect(hasUnsavedEditorChanges(next)).toBe(true);
+  });
+
+  it("can be saved again by hand", () => {
+    expect(
+      editorWorkflowReducer(unconfirmed, { type: "saveStarted" }).save.kind,
+    ).toBe("saving");
+  });
+
+  it("is settled once the entry is read with what was sent", () => {
+    const next = editorWorkflowReducer(unconfirmed, {
+      type: "documentOpened",
+      document: createEditorDocument({ ...entity("hash-2"), body: "Changed" }),
+      keepEdits: true,
+    });
+    expect(next.save.kind).toBe("idle");
+    expect(hasUnsavedEditorChanges(next)).toBe(false);
+  });
+
+  it("stays unconfirmed when the entry is read without it", () => {
+    const next = editorWorkflowReducer(unconfirmed, {
+      type: "documentOpened",
+      document: createEditorDocument(entity()),
+      keepEdits: true,
+    });
+    expect(next.save.kind).toBe("unconfirmed");
+    expect(next.body).toBe("Changed");
   });
 });
 

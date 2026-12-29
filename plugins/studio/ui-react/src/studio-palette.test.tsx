@@ -44,25 +44,31 @@ afterEach(async () => {
 
 async function mount(
   onCommand: (command: PaletteCommand) => void | Promise<void>,
+  allowed: () => boolean = () => true,
 ): Promise<void> {
   const api = new StudioApi({
     basePath: "/studio",
     fetch: async (): Promise<Response> =>
       Response.json({
-        groups: [
-          {
-            id: "actions",
-            label: "Actions",
-            items: [
+        groups: !allowed()
+          ? []
+          : [
               {
-                id: "rebuild",
-                title: "Rebuild the site",
-                href: "/studio/site",
-                run: { workspaceId: "site-builder:site", actionId: "rebuild" },
+                id: "actions",
+                label: "Actions",
+                items: [
+                  {
+                    id: "rebuild",
+                    title: "Rebuild the site",
+                    href: "/studio/site",
+                    run: {
+                      workspaceId: "site-builder:site",
+                      actionId: "rebuild",
+                    },
+                  },
+                ],
               },
             ],
-          },
-        ],
       }),
   });
   await act(async () =>
@@ -128,5 +134,27 @@ describe("a page's action run from the palette", () => {
     await act(async () => running.resolve());
     expect(palette()).not.toBeNull();
     expect(palette()?.textContent).not.toContain("Running…");
+  });
+});
+
+describe("a change to what the person may open", () => {
+  it("takes the last answer away at once and asks again", async () => {
+    const access = { allowed: true, refusals: 0 };
+    await mount(
+      () => undefined,
+      () => {
+        if (!access.allowed) access.refusals += 1;
+        return access.allowed;
+      },
+    );
+    await reopen();
+    access.allowed = false;
+    await act(async () => {
+      window.dispatchEvent(new Event("studio:recheck-access"));
+    });
+    expect(action()).toBeNull();
+    await untilShown(() => access.refusals > 0, "the question asked again");
+    expect(action()).toBeNull();
+    expect(palette()).not.toBeNull();
   });
 });

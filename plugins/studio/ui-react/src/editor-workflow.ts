@@ -42,6 +42,8 @@ export type SaveState =
   | { kind: "saved"; noop?: boolean }
   /** conflictId: the conflict that holds the refused save, when one does. */
   | { kind: "conflict"; message: string; conflictId?: string }
+  /** The answer to the write went missing: it may or may not be stored. */
+  | { kind: "unconfirmed"; message: string }
   | {
       kind: "error";
       message: string;
@@ -142,6 +144,7 @@ export type EditorWorkflowAction =
   /** Unsaved edits kept in this browser, brought back over the open entry. */
   | {
       type: "draftRestored";
+      unconfirmed?: boolean;
       inboxId?: string;
       needsReview?: boolean;
       writtenFrom?: string[] | undefined;
@@ -161,7 +164,7 @@ export type EditorWorkflowAction =
   | { type: "readBackFailed"; message: string }
   | {
       type: "saveFailed";
-      save: Extract<SaveState, { kind: "conflict" | "error" }>;
+      save: Extract<SaveState, { kind: "conflict" | "error" | "unconfirmed" }>;
     }
   | { type: "deleteRequested" }
   | { type: "deleteCancelled" }
@@ -290,6 +293,17 @@ export function entryChanged(state: EditorWorkflowState): boolean {
   );
 }
 
+export function unconfirmedSave(
+  creating: boolean,
+): Extract<SaveState, { kind: "unconfirmed" }> {
+  return {
+    kind: "unconfirmed",
+    message: creating
+      ? "Check Library before trying again."
+      : "Check the saved entry before trying again.",
+  };
+}
+
 const reviewDraft: SaveState = {
   kind: "conflict",
   message:
@@ -382,7 +396,9 @@ function readAgain(
     };
   if (!hasUnsavedEditorChanges(next)) return opened;
   if (needsReview) return { ...next, needsReview, save: reviewDraft };
-  return state.save.kind === "conflict" || state.save.kind === "error"
+  return state.save.kind === "conflict" ||
+    state.save.kind === "error" ||
+    state.save.kind === "unconfirmed"
     ? { ...next, save: state.save }
     : next;
 }
@@ -500,8 +516,9 @@ function landed(
 }
 
 function failStep(
-  save: Extract<SaveState, { kind: "conflict" | "error" }>,
-): "review" | "refuse" {
+  save: Extract<SaveState, { kind: "conflict" | "error" | "unconfirmed" }>,
+): "review" | "refuse" | "doubt" {
+  if (save.kind === "unconfirmed") return "doubt";
   return save.kind === "conflict" ? "review" : "refuse";
 }
 
@@ -654,8 +671,16 @@ export function editorWorkflowReducer(
               }),
               ...(action.needsReview && { needsReview: true }),
             },
-            action.needsReview ? "review" : "edit",
-            action.needsReview ? reviewDraft : { kind: "idle" },
+            action.needsReview
+              ? "review"
+              : action.unconfirmed
+                ? "doubt"
+                : "edit",
+            action.needsReview
+              ? reviewDraft
+              : action.unconfirmed
+                ? unconfirmedSave(state.mode.kind === "create")
+                : { kind: "idle" },
           );
     case "compoundFieldStateChanged":
       return state.mode.kind === "browse"

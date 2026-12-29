@@ -46,7 +46,14 @@ export async function readAgain(
         ]
       : []),
     ...(recheck
-      ? [refreshSoon(client, studioKeys.entityLists())]
+      ? [
+          refreshSoon(client, studioKeys.entityLists()),
+          // A private change carries no id. Reauthorise only mounted details.
+          client.refetchQueries({
+            queryKey: ["studio", "entity"],
+            type: "active",
+          }),
+        ]
       : [...types].map((type) =>
           refreshSoon(client, studioKeys.entities(type)),
         )),
@@ -133,14 +140,23 @@ export function useLiveEntry(
   stored: EntityDetail | undefined,
   dispatch: Dispatch<EditorWorkflowAction>,
 ): void {
-  const shown = useRef(editor);
-  shown.current = editor;
+  // A live read may finish while the writer is typing. Reconsider it on
+  // Undo to the same base, not after an explicit replacement or a new open.
+  const dirty = hasUnsavedEditorChanges(editor);
+  const base = editor.mode.kind === "edit" ? editor.mode.entity : null;
+  const lastRead = useRef<EntityDetail | undefined>(undefined);
+  const deferred = useRef<EntityDetail | null>(null);
   useEffect(() => {
-    if (!takesNewer(shown.current, stored)) return;
-    dispatch({
-      type: "documentOpened",
-      document: createEditorDocument(stored),
-      ifUnchanged: shown.current,
-    });
-  }, [stored, dispatch]);
+    if (stored !== lastRead.current) {
+      lastRead.current = stored;
+      deferred.current = dirty ? base : null;
+    } else if (!deferred.current || deferred.current !== base) return;
+    if (!dirty) deferred.current = null;
+    if (!dirty && takesNewer(editor, stored))
+      dispatch({
+        type: "documentOpened",
+        document: createEditorDocument(stored),
+        ifUnchanged: editor,
+      });
+  }, [dirty, base, stored, dispatch]);
 }
