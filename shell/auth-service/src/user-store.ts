@@ -2,6 +2,7 @@ import {
   and,
   eq,
   exists,
+  inArray,
   isNotNull,
   ne,
   notExists,
@@ -11,6 +12,11 @@ import {
 import { alias } from "drizzle-orm/sqlite-core";
 import { createPrefixedId } from "@brains/utils/id";
 import type { AuthRuntimeDB } from "./runtime-db";
+import {
+  stepToStatus,
+  userStatusMachine,
+  type AuthUserStatus,
+} from "./user-status-machine";
 import {
   authBrainAnchor,
   authPeople,
@@ -43,7 +49,7 @@ async function findAuthUser(
 }
 
 export type AuthUserRole = AuthUser["role"];
-export type AuthUserStatus = AuthUser["status"];
+export type { AuthUserStatus } from "./user-status-machine";
 
 export interface CreateAuthPersonInput {
   displayName: string;
@@ -505,17 +511,24 @@ export class AuthUserStore {
           eq(otherUsers.status, "active"),
         ),
       );
+    const step =
+      mutation.kind === "status"
+        ? userStatusMachine.steps[stepToStatus[mutation.value]]
+        : undefined;
     const values =
       mutation.kind === "role"
-        ? { role: mutation.value, updatedAt: Date.now() }
-        : { status: mutation.value, updatedAt: Date.now() };
+        ? { role: mutation.value }
+        : { status: mutation.value };
 
     await this.db
       .update(authUsers)
-      .set(values)
+      .set({ ...values, updatedAt: Date.now() })
       .where(
         and(
           eq(authUsers.id, userId),
+          step
+            ? inArray(authUsers.status, step.from)
+            : ne(authUsers.status, "suspended"),
           relaxing ? undefined : notExists(isPersonalAnchor),
           relaxing
             ? undefined
@@ -531,6 +544,9 @@ export class AuthUserStore {
     const updatedValue =
       mutation.kind === "role" ? updated.role : updated.status;
     if (updatedValue !== mutation.value) {
+      if (mutation.kind === "role" && updated.status === "suspended") {
+        throw new Error("Suspended auth users cannot change roles");
+      }
       await this.throwAdminInvariantError(existing);
     }
     return updated;

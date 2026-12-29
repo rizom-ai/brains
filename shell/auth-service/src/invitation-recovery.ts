@@ -3,6 +3,7 @@ import {
   authInvitationDeliveryAttempts,
   authInvitations,
 } from "./invitation-schema";
+import { invitationMachine } from "./invitation-machine";
 import type { AuthRuntimeDB } from "./runtime-db";
 
 /**
@@ -47,7 +48,6 @@ export function isInterruptedDelivery(
 
 export interface InterruptedDeliveryCandidate {
   attemptId: string;
-  attemptState: "queued" | "sending";
   invitationId: string;
   providerId: string;
   queuedAt: number;
@@ -61,20 +61,10 @@ export interface InterruptedDeliveryCandidate {
 export function selectInterruptedDeliveries(
   db: AuthRuntimeDB,
   cutoff: number,
-): Promise<
-  {
-    attemptId: string;
-    attemptState: string;
-    invitationId: string;
-    providerId: string;
-    queuedAt: number;
-    startedAt: number | null;
-  }[]
-> {
+): Promise<InterruptedDeliveryCandidate[]> {
   return db
     .select({
       attemptId: authInvitationDeliveryAttempts.id,
-      attemptState: authInvitationDeliveryAttempts.state,
       invitationId: authInvitationDeliveryAttempts.invitationId,
       providerId: authInvitationDeliveryAttempts.providerId,
       queuedAt: authInvitationDeliveryAttempts.queuedAt,
@@ -87,7 +77,7 @@ export function selectInterruptedDeliveries(
     )
     .where(
       and(
-        inArray(authInvitations.state, ["pending", "sending"]),
+        inArray(authInvitations.state, invitationMachine.steps.recover.from),
         or(
           and(
             eq(authInvitationDeliveryAttempts.state, "queued"),

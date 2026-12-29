@@ -566,7 +566,7 @@ describe("AuthRuntime lifecycle", () => {
     }
   });
 
-  it.each(["clearSetupState", "consumeSetupToken"] as const)(
+  it.each(["clearSetupState", "registerFirstPasskey"] as const)(
     "does not let pending token creation overtake %s",
     async (method) => {
       const runtime = await createRuntime();
@@ -583,11 +583,18 @@ describe("AuthRuntime lifecycle", () => {
       );
       const initialization = runtime.initialize();
       const token = await entered.promise;
+      const admin = await runtime.getUserStore().ensureFirstAdminUser();
       let cleared = false;
-      const clearing = (
+      const clearing: Promise<unknown> = (
         method === "clearSetupState"
           ? runtime.setupFlow.clearSetupState()
-          : runtime.setupFlow.consumeSetupToken(token)
+          : runtime.setupFlow.registerFirstPasskey(token, {
+              id: "cred-id",
+              userId: admin.id,
+              publicKey: "public-key",
+              counter: 0,
+              credentialBackedUp: false,
+            })
       ).then(() => {
         cleared = true;
       });

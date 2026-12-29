@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SerialQueue } from "@brains/utils/serial-queue";
+import type { AddPasskeyInput } from "./credential-store";
 import type { PasskeyService } from "./passkey-service";
 import {
   setupTokenId,
@@ -170,13 +171,20 @@ export class SetupFlow {
     return sessionUserId !== undefined && sessionUserId !== setup.targetUserId;
   }
 
-  /** Consume the supplied setup token once registration completes. */
-  consumeSetupToken(token: string): Promise<void> {
+  /** Lets the first person in: false when their link no longer works. */
+  registerFirstPasskey(
+    token: string,
+    passkey: AddPasskeyInput,
+  ): Promise<boolean> {
     return this.setupOperations.run(async () => {
+      const registered = await this.setupStateStore.registerFirstPasskey(
+        token,
+        passkey,
+      );
       if (this.setupToken?.token === token) {
         this.setupToken = undefined;
       }
-      await this.setupStateStore.consumeSetupToken(token);
+      return registered;
     });
   }
 

@@ -7,7 +7,7 @@ import {
   inArray,
   isNull,
   ne,
-  or,
+  sql,
   type SQL,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
@@ -17,6 +17,7 @@ import {
   hashIdentityKey,
   matchesIdentity,
   normalizeIdentityKey,
+  revokeIdentityClaims,
   verifiedEvidence,
 } from "./identity-store";
 import type { RefreshTokenPersistence } from "./refresh-token-store";
@@ -29,6 +30,7 @@ import {
   type AuthIdentity,
 } from "./runtime-schema";
 import type { AuthSessionPersistence } from "./session-store";
+import { allOf } from "./stored-state";
 
 /** What removing a linked brain ended. */
 export interface LinkedBrainRemoval {
@@ -74,10 +76,7 @@ function isLinkedBrain(db: AuthRuntimeDB): SQL | undefined {
 }
 
 /** Whether a user signs in through a brain they linked, as a condition. */
-export function hasLinkedBrain(
-  db: AuthRuntimeDB,
-  userId: string,
-): SQL | undefined {
+export function hasLinkedBrain(db: AuthRuntimeDB, userId: string): SQL {
   return exists(
     db
       .select({ id: authIdentities.id })
@@ -141,12 +140,7 @@ export async function detachIdentitiesFromLinks(
         .delete(authIdentityEvidence)
         .where(and(eq(authIdentityEvidence.claimId, claimId), fromLinks));
     } else {
-      await tx
-        .update(authIdentities)
-        .set({ revokedAt: Date.now() })
-        .where(
-          and(eq(authIdentities.id, claimId), isNull(authIdentities.revokedAt)),
-        );
+      await revokeIdentityClaims(tx, eq(authIdentities.id, claimId));
     }
   }
 }
@@ -217,47 +211,42 @@ export class LinkedBrains {
         )
         .limit(1);
       if (!link) return undefined;
-      const revoked = await tx
-        .update(authIdentities)
-        .set({ revokedAt: Date.now() })
-        .where(
-          and(
-            eq(authIdentities.id, linkId),
-            isNull(authIdentities.revokedAt),
-            or(
-              exists(
-                tx
-                  .select({ id: passkeyCredentials.id })
-                  .from(passkeyCredentials)
-                  .where(
-                    and(
-                      eq(passkeyCredentials.userId, userId),
-                      isNull(passkeyCredentials.revokedAt),
-                    ),
-                  ),
-              ),
-              exists(
-                tx
-                  .select({ id: other.id })
-                  .from(other)
-                  .innerJoin(
-                    authIdentityEvidence,
-                    eq(authIdentityEvidence.claimId, other.id),
-                  )
-                  .where(
-                    and(
-                      eq(other.type, "oauth"),
-                      eq(other.personId, link.personId),
-                      ne(other.id, linkId),
-                      isNull(other.revokedAt),
-                      verifiedEvidence(),
-                    ),
-                  ),
-              ),
+      const hasPasskey = exists(
+        tx
+          .select({ id: passkeyCredentials.id })
+          .from(passkeyCredentials)
+          .where(
+            and(
+              eq(passkeyCredentials.userId, userId),
+              isNull(passkeyCredentials.revokedAt),
             ),
           ),
-        )
-        .returning({ id: authIdentities.id });
+      );
+      const hasOtherLink = exists(
+        tx
+          .select({ id: other.id })
+          .from(other)
+          .innerJoin(
+            authIdentityEvidence,
+            eq(authIdentityEvidence.claimId, other.id),
+          )
+          .where(
+            and(
+              eq(other.type, "oauth"),
+              eq(other.personId, link.personId),
+              ne(other.id, linkId),
+              isNull(other.revokedAt),
+              verifiedEvidence(),
+            ),
+          ),
+      );
+      const revoked = await revokeIdentityClaims(
+        tx,
+        allOf(
+          eq(authIdentities.id, linkId),
+          sql`(${hasPasskey} or ${hasOtherLink})`,
+        ),
+      );
       if (revoked.length === 0) throw lastWayInError();
       await detachIdentitiesFromLinks(tx, [linkId]);
       await this.authCodes.revokeCodesForSubject(userId, tx);

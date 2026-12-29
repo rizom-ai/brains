@@ -297,9 +297,10 @@ export class AuthRuntime {
           setup,
         );
       },
-      completeTargetedRegistration: async (setup): Promise<void> => {
+      completeTargetedRegistration: async (setup, passkey): Promise<void> => {
         await this.getPasskeySetupCoordinator().completeTargetedRegistration(
           setup,
+          { passkey },
         );
       },
       registrationUserProvider: async (

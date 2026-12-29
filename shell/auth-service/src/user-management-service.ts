@@ -3,6 +3,7 @@ import type { AuthorizationCodePersistence } from "./auth-code-store";
 import type { AuthAuditStore } from "./audit-store";
 import { auditActor } from "./mutation-context";
 import type { RefreshTokenPersistence } from "./refresh-token-store";
+import type { AuthRuntimeWriter } from "./runtime-db";
 import type { AuthUser } from "./runtime-schema";
 import type { AuthSessionPersistence } from "./session-store";
 import type {
@@ -136,16 +137,33 @@ export class AuthUserManagementService {
     return deleted;
   }
 
+  /**
+   * Ends a person's sessions and connections. Pass a transaction to end them
+   * with the change they depend on.
+   */
+  async endAccess(
+    userId: string,
+    writer?: AuthRuntimeWriter,
+  ): Promise<{ sessions: number; refreshTokens: number }> {
+    this.endPendingBrainSignIns(userId);
+    const sessions = await this.sessions.revokeSessionsForSubject(
+      userId,
+      writer,
+    );
+    // Codes before tokens: a code still there could give a token after.
+    await this.authCodes.revokeCodesForSubject(userId, writer);
+    const refreshTokens = await this.refreshTokens.revokeTokensForSubject(
+      userId,
+      writer,
+    );
+    return { sessions, refreshTokens };
+  }
+
   async revokeGrants(
     userId: string,
     context: AuthMutationContext = {},
   ): Promise<{ sessions: number; refreshTokens: number }> {
-    this.endPendingBrainSignIns(userId);
-    const sessions = await this.sessions.revokeSessionsForSubject(userId);
-    // Codes before tokens: a code still there could give a token after.
-    await this.authCodes.revokeCodesForSubject(userId);
-    const refreshTokens =
-      await this.refreshTokens.revokeTokensForSubject(userId);
+    const { sessions, refreshTokens } = await this.endAccess(userId);
     if (context.actorUserId) {
       await this.audit.append({
         ...auditActor(context),

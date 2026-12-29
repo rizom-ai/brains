@@ -1,13 +1,33 @@
 import { hashToken } from "./token-hash";
 import type { AuthenticatorTransportFuture } from "@simplewebauthn/server";
-import { and, eq, exists, gt, isNull, lte, ne, or, sql } from "drizzle-orm";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import {
+  and,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import type { AuthRuntimeDB } from "./runtime-db";
+import type { AuthRuntimeDB, AuthTransaction } from "./runtime-db";
 import { passkeyCredentials, webauthnChallenges } from "./runtime-schema";
 import { AuthIdentityStore } from "./identity-store";
 import { AuthAuditStore } from "./audit-store";
 import { hasLinkedBrain, lastWayInError } from "./linked-brains";
 import type { AuthRuntimeDatabase } from "./runtime-db";
+import {
+  allOf,
+  inStates,
+  timedStates,
+  type StoredStates,
+} from "./stored-state";
 
 export type WebAuthnChallengeKind = "registration" | "authentication";
 
@@ -53,7 +73,107 @@ export interface StoredPasskey {
   revokedAt?: number;
 }
 
+export type PasskeyState = "active" | "revoked";
+
+/** A stored passkey. It is stored only with the setup or account it is for. */
+export const passkeyMachine: StateMachine<PasskeyState, "revoke"> =
+  defineStateMachine({
+    name: "passkey",
+    initial: ["active"],
+    states: ["active", "revoked"],
+    steps: { revoke: { from: ["active"], to: "revoked" } },
+  });
+
+const storedPasskeys: StoredStates<PasskeyState> = {
+  active: () => isNull(passkeyCredentials.revokedAt),
+  revoked: () => isNotNull(passkeyCredentials.revokedAt),
+};
+
+export type WebAuthnChallengeState = "open" | "expired" | "consumed";
+
+/** A challenge answers one registration or sign-in, for a short time. */
+export const webAuthnChallengeMachine: StateMachine<
+  WebAuthnChallengeState,
+  "expire" | "consume"
+> = defineStateMachine({
+  name: "passkey challenge",
+  initial: ["open"],
+  states: ["open", "expired", "consumed"],
+  steps: {
+    expire: { from: ["open"], to: "expired" },
+    consume: { from: ["open"], to: "consumed" },
+  },
+});
+
+const timedChallenges = timedStates({
+  endedAt: webauthnChallenges.consumedAt,
+  expiresAt: webauthnChallenges.expiresAt,
+});
+const storedChallenges: StoredStates<WebAuthnChallengeState> = {
+  open: timedChallenges.active,
+  expired: timedChallenges.expired,
+  consumed: timedChallenges.ended,
+};
+
 const CHALLENGE_TTL_MS = 10 * 60 * 1000;
+
+/** What else a passkey's revocation ends, in the same change. */
+export type AlongsideRevocation = (
+  tx: AuthTransaction,
+  revoked: StoredPasskey,
+) => Promise<void>;
+
+/**
+ * Stores a new passkey with the identity it signs in as and its audit entry,
+ * as part of the change that lets its person register it.
+ */
+export async function registerPasskeyIn(
+  tx: AuthTransaction,
+  identities: AuthIdentityStore,
+  input: AddPasskeyInput,
+): Promise<void> {
+  const credential = await insertPasskey(tx, input);
+  await identities.attachIdentityIn(tx, {
+    userId: credential.userId,
+    type: "passkey",
+    subject: credential.id,
+    label: "Passkey credential",
+    verifiedAt: credential.createdAt,
+    source: { kind: "provider", id: "webauthn" },
+  });
+  await new AuthAuditStore(tx).append({
+    action: "auth.passkey.registered",
+    targetType: "passkey",
+    targetId: credential.id,
+    metadata: { userId: credential.userId },
+  });
+}
+
+async function insertPasskey(
+  writer: Pick<AuthRuntimeDB, "insert">,
+  input: AddPasskeyInput,
+): Promise<StoredPasskey> {
+  const now = Date.now();
+  const [row] = await writer
+    .insert(passkeyCredentials)
+    .values({
+      id: input.id,
+      userId: input.userId,
+      publicKey: input.publicKey,
+      counter: input.counter,
+      transportsJson: input.transports
+        ? JSON.stringify(input.transports)
+        : null,
+      credentialDeviceType: input.credentialDeviceType ?? null,
+      credentialBackedUp: input.credentialBackedUp,
+      createdAt: input.createdAt ?? now,
+      updatedAt: input.updatedAt ?? input.createdAt ?? now,
+      revokedAt: null,
+    })
+    .returning();
+  if (!row) throw new Error("Passkey credential was not stored");
+  return passkeyFromRow(row);
+}
 
 export class RuntimePasskeyStore {
   private readonly database: AuthRuntimeDatabase;
@@ -75,21 +195,10 @@ export class RuntimePasskeyStore {
   }
 
   async addCredential(input: AddPasskeyInput): Promise<void> {
-    const credential = await this.store().addPasskey(input);
-    await new AuthIdentityStore(this.database.db).ensureIdentity({
-      userId: credential.userId,
-      type: "passkey",
-      subject: credential.id,
-      label: "Passkey credential",
-      verifiedAt: credential.createdAt,
-      source: { kind: "provider", id: "webauthn" },
-    });
-    await new AuthAuditStore(this.database.db).append({
-      action: "auth.passkey.registered",
-      targetType: "passkey",
-      targetId: credential.id,
-      metadata: { userId: credential.userId },
-    });
+    const { db } = this.database;
+    await db.transaction((tx) =>
+      registerPasskeyIn(tx, new AuthIdentityStore(db), input),
+    );
   }
 
   updateCredentialCounter(id: string, counter: number): Promise<void> {
@@ -140,27 +249,8 @@ export class AuthCredentialStore {
     this.db = db;
   }
 
-  async addPasskey(input: AddPasskeyInput): Promise<StoredPasskey> {
-    const now = Date.now();
-    await this.db.insert(passkeyCredentials).values({
-      id: input.id,
-      userId: input.userId,
-      publicKey: input.publicKey,
-      counter: input.counter,
-      transportsJson: input.transports
-        ? JSON.stringify(input.transports)
-        : null,
-      credentialDeviceType: input.credentialDeviceType ?? null,
-      credentialBackedUp: input.credentialBackedUp,
-      createdAt: input.createdAt ?? now,
-      updatedAt: input.updatedAt ?? input.createdAt ?? now,
-      revokedAt: null,
-    });
-    const stored = await this.getPasskey(input.id);
-    if (!stored) {
-      throw new Error("Passkey credential was not stored");
-    }
-    return stored;
+  addPasskey(input: AddPasskeyInput): Promise<StoredPasskey> {
+    return insertPasskey(this.db, input);
   }
 
   async getPasskey(id: string): Promise<StoredPasskey | undefined> {
@@ -234,16 +324,43 @@ export class AuthCredentialStore {
     return passkeyFromRow(renamed);
   }
 
-  async revokePasskey(id: string): Promise<void> {
-    await this.db
-      .update(passkeyCredentials)
-      .set({ revokedAt: Date.now(), updatedAt: Date.now() })
-      .where(
-        and(
-          eq(passkeyCredentials.id, id),
-          isNull(passkeyCredentials.revokedAt),
-        ),
-      );
+  /**
+   * Revokes a passkey and whatever ends alongside it, as one change: when a
+   * part fails the passkey stands, and revoking it again ends everything.
+   * Answers undefined when there is no such passkey to revoke.
+   */
+  async revokePasskey(
+    id: string,
+    alongside?: AlongsideRevocation,
+  ): Promise<StoredPasskey | undefined> {
+    return this.revokeWhere(eq(passkeyCredentials.id, id), alongside);
+  }
+
+  private revokeWhere(
+    which: SQL,
+    alongside: AlongsideRevocation | undefined,
+  ): Promise<StoredPasskey | undefined> {
+    const revokedAt = Date.now();
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(passkeyCredentials)
+        .set({ revokedAt, updatedAt: revokedAt })
+        .where(
+          and(
+            which,
+            inStates(
+              storedPasskeys,
+              passkeyMachine.steps.revoke.from,
+              revokedAt,
+            ),
+          ),
+        )
+        .returning();
+      if (!row) return undefined;
+      const revoked = passkeyFromRow(row);
+      await alongside?.(tx, revoked);
+      return revoked;
+    });
   }
 
   /**
@@ -253,36 +370,30 @@ export class AuthCredentialStore {
   async revokeOwnedPasskeyIfWayInRemains(
     id: string,
     userId: string,
+    alongside?: AlongsideRevocation,
   ): Promise<StoredPasskey> {
     const otherPasskey = alias(passkeyCredentials, "other_active_passkey");
-    const revokedAt = Date.now();
-    const [revoked] = await this.db
-      .update(passkeyCredentials)
-      .set({ revokedAt, updatedAt: revokedAt })
-      .where(
-        and(
-          eq(passkeyCredentials.id, id),
-          eq(passkeyCredentials.userId, userId),
-          isNull(passkeyCredentials.revokedAt),
-          or(
-            exists(
-              this.db
-                .select({ id: otherPasskey.id })
-                .from(otherPasskey)
-                .where(
-                  and(
-                    eq(otherPasskey.userId, userId),
-                    ne(otherPasskey.id, id),
-                    isNull(otherPasskey.revokedAt),
-                  ),
-                ),
-            ),
-            hasLinkedBrain(this.db, userId),
+    const hasOtherPasskey = exists(
+      this.db
+        .select({ id: otherPasskey.id })
+        .from(otherPasskey)
+        .where(
+          and(
+            eq(otherPasskey.userId, userId),
+            ne(otherPasskey.id, id),
+            isNull(otherPasskey.revokedAt),
           ),
         ),
-      )
-      .returning();
-    if (revoked) return passkeyFromRow(revoked);
+    );
+    const revoked = await this.revokeWhere(
+      allOf(
+        eq(passkeyCredentials.id, id),
+        eq(passkeyCredentials.userId, userId),
+        sql`(${hasOtherPasskey} or ${hasLinkedBrain(this.db, userId)})`,
+      ),
+      alongside,
+    );
+    if (revoked) return revoked;
 
     const owned = await this.getPasskey(id);
     if (owned?.userId !== userId) {
@@ -319,8 +430,11 @@ export class AuthCredentialStore {
         and(
           eq(webauthnChallenges.challengeHash, hashToken(challenge)),
           eq(webauthnChallenges.kind, kind),
-          isNull(webauthnChallenges.consumedAt),
-          gt(webauthnChallenges.expiresAt, now),
+          inStates(
+            storedChallenges,
+            webAuthnChallengeMachine.steps.consume.from,
+            now,
+          ),
         ),
       )
       .returning();
