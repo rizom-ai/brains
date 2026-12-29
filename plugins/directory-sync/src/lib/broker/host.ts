@@ -81,22 +81,27 @@ export async function startGitBrokerHost(
     timeoutMs: DEFAULT_GIT_TIMEOUT_MS,
   };
   const local = git ?? directorySyncGitConfigSchema.parse({});
-  const checkout = delegated
-    ? await approvedCheckout(base, delegated.policy, delegated.read)
-    : {
-        ...base,
-        // Without a remote the checkout keeps local history, on the branch
-        // it is on.
-        branch: remoteUrl
-          ? local.branch
-          : await checkoutBranch(checkoutPath, local.branch),
-        remoteUrl,
-        ...(authToken === undefined ? {} : { authToken }),
-        remoteFingerprint: getGitRemoteFingerprint(remoteUrl),
-        authorName: local.authorName,
-        authorEmail: local.authorEmail,
-        whenBothHaveContent: local.whenBothHaveContent,
-      };
+  // Until Studio connects a repository, and while its connection can't be
+  // read or used, the checkout keeps local history.
+  const connected =
+    delegated &&
+    (await approvedCheckout(base, delegated.policy, delegated.read).catch(
+      () => undefined,
+    ));
+  const checkout = connected ?? {
+    ...base,
+    // Without a remote the checkout keeps local history, on the branch
+    // it is on.
+    branch: remoteUrl
+      ? local.branch
+      : await checkoutBranch(checkoutPath, local.branch),
+    remoteUrl,
+    ...(authToken === undefined ? {} : { authToken }),
+    remoteFingerprint: getGitRemoteFingerprint(remoteUrl),
+    authorName: local.authorName,
+    authorEmail: local.authorEmail,
+    whenBothHaveContent: local.whenBothHaveContent,
+  };
 
   // The broker binds the address its runtime dir derives. A handed socket
   // that does not match would leave the owner and its clients on different

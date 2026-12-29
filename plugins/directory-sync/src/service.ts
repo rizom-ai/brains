@@ -685,8 +685,6 @@ export class DirectorySyncService {
     return (
       gitBrokerSocket !== undefined &&
       gitBrokerCheckout !== undefined &&
-      // Studio's connection decides for itself when its checkout exists.
-      this.config.ownerGit === undefined &&
       // Never move a brain's content to where the owner happens to look.
       resolve(this.config.syncPath ?? dataDir) === resolve(gitBrokerCheckout)
     );

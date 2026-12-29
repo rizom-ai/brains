@@ -51,7 +51,6 @@ export function resolveGitBrokerEntrypointPath(
  */
 const brokerRelevantConfigSchema = z.object({
   syncPath: z.string().optional(),
-  ownerGit: z.unknown().optional(),
   git: z
     .object({
       repo: z.string().optional(),
@@ -59,24 +58,6 @@ const brokerRelevantConfigSchema = z.object({
     })
     .optional(),
 });
-
-/** Only a full supervised start activates a Studio selection. In particular,
- * don't leave a broker recovery journal before a repository exists. */
-export async function supervisedGitBrokerSpec(
-  cwd: string,
-  config: BrainYamlConfig,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<GitBrokerSpec | undefined> {
-  const plugin = brokerRelevantConfigSchema.parse(
-    config.plugins?.["directory-sync"] ?? {},
-  );
-  if (plugin.git || !plugin.ownerGit) return resolveGitBrokerSpec(cwd, config);
-  const spec = brokerPaths(cwd, plugin.syncPath);
-  const { hasActiveGit } = await import("./git-owner-setting");
-  return (await hasActiveGit(cwd, env, spec.checkoutPath, plugin.ownerGit))
-    ? spec
-    : undefined;
-}
 
 export function resolveGitBrokerSpec(
   cwd: string,
@@ -88,11 +69,7 @@ export function resolveGitBrokerSpec(
   if (namesGitRemote(pluginConfig.git)) {
     return brokerPaths(cwd, pluginConfig.syncPath);
   }
-  // Studio attaches its connection to a directory without a checkout, so
-  // none is started there before it connects.
-  if (pluginConfig.ownerGit !== undefined || !runsDirectorySync(config)) {
-    return undefined;
-  }
+  if (!runsDirectorySync(config)) return undefined;
   // Without a remote nothing asks for a checkout here, so a brain whose
   // directory cannot be one, or whose owner has no address to listen on,
   // keeps its files as they are, without history.

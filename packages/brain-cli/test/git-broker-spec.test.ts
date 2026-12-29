@@ -7,7 +7,6 @@ import {
   BRAIN_DEFAULT_DATA_DIR,
   resolveGitBrokerEntrypointPath,
   resolveGitBrokerSpec,
-  supervisedGitBrokerSpec,
 } from "../src/lib/git-broker-spec";
 
 /**
@@ -100,30 +99,19 @@ describe("git broker spec", () => {
     }
   });
 
-  it("doesn't start an idle broker before Studio connects or displace a deployment remote", async () => {
-    const cwd = mkdtempSync(join(tmpdir(), "git-broker-delegation-"));
-    const ownerGit = { repositories: ["example/content"] };
-    const config = {
-      brain: "brain",
-      plugins: { "directory-sync": { ownerGit } },
-    };
-    try {
-      expect(resolveGitBrokerSpec(cwd, config)).toBeUndefined();
-      expect(
-        await supervisedGitBrokerSpec(cwd, config, { XDG_DATA_HOME: cwd }),
-      ).toBeUndefined();
-      const deployment = {
+  it("owns the content directory before Studio connects a repository", () => {
+    expect(
+      resolveGitBrokerSpec("/brain", {
         brain: "brain",
+        bundles: ["core"],
         plugins: {
-          "directory-sync": { ownerGit, git: { repo: "operator/data" } },
+          "directory-sync": { ownerGit: { repositories: ["example/content"] } },
         },
-      };
-      expect(await supervisedGitBrokerSpec(cwd, deployment)).toEqual(
-        resolveGitBrokerSpec(cwd, deployment),
-      );
-    } finally {
-      rmSync(cwd, { recursive: true, force: true });
-    }
+      }),
+    ).toEqual({
+      socketPath: join("/brain", ".brain-runtime", "git-broker.sock"),
+      checkoutPath: join("/brain", "brain-data"),
+    });
   });
 
   it("derives one socket per instance, outside the checkout", () => {

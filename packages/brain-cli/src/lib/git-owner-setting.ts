@@ -4,30 +4,8 @@ import { ownerSettingsFor } from "@brains/plugins/internal/owner-setting";
 import { createSealing } from "@brains/plugins/internal/sealing";
 import {
   ownerGitSetting,
-  ownerGitPolicy,
-  checkoutBound,
   type ReadOwnerGit,
 } from "@brains/directory-sync/owner-git-policy";
-import { interpolateEnv } from "@brains/utils/string-utils";
-
-export async function hasActiveGit(
-  cwd: string,
-  env: NodeJS.ProcessEnv,
-  dir: string,
-  delegation: unknown,
-): Promise<boolean> {
-  const policy = ownerGitPolicy.parse(interpolateEnv(delegation, env));
-  try {
-    const account = await gitOwnerReader(cwd, env)();
-    if (!account || !policy.repositories.includes(account.repo)) return false;
-    // Absence is expected on first activation. Refuse an existing unrelated checkout.
-    await checkoutBound(dir, account);
-    return true;
-  } catch {
-    // Leave the Studio routes available for recovery, never fall back to a different grant.
-    return false;
-  }
-}
 
 /** Read the same encrypted row as Studio, without booting a Brain or
  * transferring credentials over the checkout protocol. Never cache a grant. */
