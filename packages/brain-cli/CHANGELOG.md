@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1296
+
+### Patch Changes
+
+- [#2128](https://github.com/rizom-ai/brains/pull/2128) [`ac1949a`](https://github.com/rizom-ai/brains/commit/ac1949aa065dd8dd138d0485baf54bc1985b3dea) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Move a brain to another private GitHub repository in Studio, also when `brain.yaml` names one. The new repository gets the content and its history first, and only then the brain leaves the former one, which stays as it is. Disconnecting goes back to the repository in `brain.yaml`. A personal brain's owner chooses freely; a team or an organization needs the operator's list in `ownerGit.repositories`. Set `ownerGit: false` to close this for a brain whose repository other systems write to.
+
 ## 0.2.0-alpha.1295
 
 ### Patch Changes
