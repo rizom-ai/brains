@@ -10,9 +10,9 @@ import type { PlaybookState, PlaybookTransition } from "../entity";
 import type { ParsedPlaybook } from "../parsed-playbook";
 import type { PlaybookRun, PlaybookRunStore } from "../run-store";
 import type { ManageCaller, ManageResult } from "./manage-call";
-import { appendUnique, type RunEngine } from "./run-engine";
+import type { RunEngine } from "./run-engine";
 import type { RunLocks } from "./run-locks";
-import { getState } from "./run-machine";
+import { appendUnique, dismissRun, enterStep, getState } from "./run-machine";
 import type { CallerLevel, RunRequest, RunResolver } from "./run-resolver";
 import {
   sanitizeRunForModelOutput,
@@ -182,7 +182,7 @@ export class RunEvents {
       };
     }
     if (event === "EXIT_PLAYBOOK") {
-      const closed = await this.store.upsert({ ...run, status: "dismissed" });
+      const closed = await this.store.upsert(dismissRun(run));
       return {
         success: true,
         data: { activeRun: sanitizeRunForModelOutput(closed) },
@@ -210,13 +210,8 @@ export class RunEvents {
       return { success: false, error: result.error };
     }
 
-    const reachedFinalState = playbook.body.finalStates.includes(
-      result.currentState,
-    );
     const nextRun = await this.store.upsert({
-      ...run,
-      currentState: result.currentState,
-      completedStates: appendUnique(run.completedStates, run.currentState),
+      ...enterStep(run, playbook.body, result.currentState),
       ...(event === "SKIP"
         ? {
             skippedStates: appendUnique(
@@ -227,12 +222,6 @@ export class RunEvents {
         : {}),
       gateVerdicts: result.gateVerdicts,
       context: { ...run.context, ...(options.context ?? {}) },
-      ...(reachedFinalState
-        ? {
-            status: "completed" as const,
-            completedAt: new Date().toISOString(),
-          }
-        : {}),
     });
     // Other runs are those of the run's own conversation.
     const { data } = await this.status.getStatus({

@@ -104,8 +104,7 @@ interface RunResolverDeps<TGuide extends RunGuide> {
   isReview: (playbookId: string) => boolean;
 }
 
-const isOpen = ({ run }: ResolvedRun): boolean =>
-  run.status === "active" || run.status === "offered";
+const isOpen = ({ run }: ResolvedRun): boolean => run.status === "active";
 
 export class RunResolver<TGuide extends RunGuide = RunGuide> {
   private readonly deps: RunResolverDeps<TGuide>;

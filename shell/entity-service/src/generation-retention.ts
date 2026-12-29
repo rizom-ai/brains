@@ -1,4 +1,13 @@
-import { and, asc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { computeContentHash } from "@brains/utils/hash";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import {
@@ -13,6 +22,8 @@ import { entities, type Entity } from "./schema/entities";
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const PAGE_SIZE = 50;
+/** How long a queue has to take a new placeholder's job. */
+const ORPHAN_AFTER_MS = 60 * 60 * 1000;
 const failureSchema = z.object({
   revision: z.string(),
   failedAt: z.number().int().positive(),
@@ -168,6 +179,22 @@ export async function canRemoveStub(
     ? row.generationStub === guard.expiredStub &&
         failure.failedAt <= Date.now() - RETENTION_MS
     : failure.proof === guard.reviewedStub;
+}
+
+/** Placeholders allocated long enough ago that a job should be on its way. */
+export async function waitingStubs(
+  db: EntityDB,
+): Promise<Array<Pick<Entity, "entityType" | "id">>> {
+  return db
+    .select({ entityType: entities.entityType, id: entities.id })
+    .from(entities)
+    .where(
+      and(
+        isNotNull(entities.generationStub),
+        sql`json_extract(${entities.generationStub}, '$.failedAt') IS NULL`,
+        lte(entities.created, Date.now() - ORPHAN_AFTER_MS),
+      ),
+    );
 }
 
 /** Cycle through bounded pages so referenced failures cannot starve later ones. */

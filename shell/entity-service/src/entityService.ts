@@ -315,6 +315,10 @@ export class EntityService
         entitySerializer: this.entitySerializer,
         entityQueries: this.entityQueries,
         jobQueueService: this.jobQueueService,
+        getEntity: (request): Promise<BaseEntity | null> =>
+          this.getEntity(request),
+        updateEntity: (request): ReturnType<EntityService["updateEntity"]> =>
+          this.updateEntity(request),
         deleteEntity: (request): Promise<boolean> => this.deleteEntity(request),
       });
 

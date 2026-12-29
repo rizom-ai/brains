@@ -284,6 +284,46 @@ describe("DocumentGenerationJobHandler", () => {
     });
   });
 
+  it("marks a pending document failed when its job is refused before rendering", async () => {
+    await context.entityService.createEntity({
+      entity: {
+        id: "carousel",
+        entityType: "document",
+        content: createPdfDataUrl(Buffer.from("%PDF-1.4\n%pending")),
+        metadata: {
+          title: "carousel",
+          mimeType: "application/pdf",
+          filename: "carousel.pdf",
+          status: "pending",
+        },
+      },
+    });
+
+    await expect(
+      DocumentGenerationJob(createSilentLogger(), context, {}).process(
+        {
+          renderUrl: "http://localhost/_media/carousel/template/post-1",
+          sourceEntityType: "social-post",
+          sourceEntityId: "post-1",
+          attachmentType: "carousel",
+          filename: "carousel.pdf",
+          pageCount: 21,
+        },
+        "job-1",
+        progressReporter(),
+      ),
+    ).rejects.toThrow("Refusing to render 21 page PDF");
+
+    expect(
+      (
+        await context.entityService.getEntity({
+          entityType: "document",
+          id: "carousel",
+        })
+      )?.metadata["status"],
+    ).toBe("failed");
+  });
+
   it("reuses an existing document with the same dedup key", async () => {
     await context.entityService.createEntity({
       entity: {
@@ -555,6 +595,13 @@ describe("DocumentGenerationJobHandler", () => {
       await expect(
         run({ targetEntityType: "social-post", targetEntityId: "missing" }),
       ).rejects.toThrow("Target entity not found");
+      // The file is good; only the link to it was not made.
+      const saved = (
+        await context.entityService.listEntities({ entityType: "document" })
+      ).filter(({ id }) => id !== "original");
+      expect(saved.map(({ metadata }) => metadata["status"])).toEqual([
+        "draft",
+      ]);
       await run({ documentId: "pinned" });
       expect(await read("original")).not.toBeNull();
     });

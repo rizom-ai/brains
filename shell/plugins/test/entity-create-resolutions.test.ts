@@ -267,6 +267,33 @@ describe("a queued create", () => {
     });
   });
 
+  it("leaves no placeholder behind when its job is refused, and keeps a record it reused", async () => {
+    const { shell, service } = await install();
+    const queue = shell.getJobQueueService();
+    const enqueue = queue.enqueue;
+    queue.enqueue = async (): Promise<string> => {
+      throw new Error("database is locked");
+    };
+    const read = (): Promise<unknown> =>
+      service.getEntity({ entityType: "scan", id: "dot" });
+    answer = (context): { readonly refuse: string } => queued(context);
+
+    await expect(create(shell)).rejects.toThrow("database is locked");
+    expect(await read()).toBeNull();
+
+    await service.createEntity({
+      entity: {
+        id: "dot",
+        entityType: "scan",
+        content: "done",
+        metadata: { title: "Dot", status: "draft" },
+      },
+    });
+    await expect(create(shell)).rejects.toThrow("database is locked");
+    expect(await read()).not.toBeNull();
+    queue.enqueue = enqueue;
+  });
+
   it("attributes the job to the caller when asked", async () => {
     const { shell } = await install();
     answer = (context): { readonly refuse: string } =>
@@ -348,6 +375,40 @@ describe("a queued create attributed as data processing in the caller's channel"
 });
 
 describe("a queued create that lands beside a taken id", () => {
+  it("removes only what it wrote when its job is refused", async () => {
+    const { shell, service } = await install();
+    shell.getJobQueueService().enqueue = async (): Promise<string> => {
+      throw new Error("database is locked");
+    };
+    await service.createEntity({
+      entity: {
+        id: "dot",
+        entityType: "scan",
+        content: "done",
+        metadata: { title: "Dot", status: "draft" },
+      },
+    });
+    answer = (context): { readonly refuse: string } =>
+      entityRuntime(context).queued({
+        entityId: "dot",
+        placeholder: {
+          content: "pending",
+          metadata: { title: "Dot", status: "pending" },
+          deduplicate: true,
+        },
+        job: {
+          contract: scanContract,
+          data: { scanId: "dot", prompt: "A dot" },
+        },
+      });
+
+    await expect(create(shell)).rejects.toThrow("database is locked");
+
+    expect(
+      (await service.listEntities({ entityType: "scan" })).map(({ id }) => id),
+    ).toEqual(["dot"]);
+  });
+
   const importContract = defineJobContract({
     type: "scans:scan",
     input: z.object({

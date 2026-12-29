@@ -73,7 +73,9 @@ export interface PublicAskAllowance {
   count(caller: string | null): Promise<PublicAskCount>;
   /**
    * Settle a hold to the tokens its answer used: 0 releases it, for a turn
-   * that failed or stopped without an answer.
+   * that failed, or that its caller canceled or left, without an answer. A
+   * turn stopped for running out of time counts at least the whole hold,
+   * since what it used is not known.
    */
   settle(hold: PublicAskHold, tokens: number): Promise<void>;
 }

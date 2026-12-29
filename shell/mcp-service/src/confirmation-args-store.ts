@@ -14,7 +14,14 @@ function stableForConfirmation(value: unknown): unknown {
 export type ConfirmationArgsValidationResult =
   { status: "ok" } | { status: "missing" } | { status: "mismatch" };
 
-const DEFAULT_CONFIRMATION_TTL_MS = 10 * 60 * 1000;
+/** How long a shown approval may be answered. */
+export const APPROVAL_LIFETIME_MS: number = 15 * 60_000;
+
+/**
+ * A token outlives the approval it is for. The approval's time starts when
+ * the turn that asked for it ends, which is after the token was made.
+ */
+const DEFAULT_CONFIRMATION_TTL_MS = 2 * APPROVAL_LIFETIME_MS;
 const DEFAULT_MAX_PENDING = 1000;
 
 export interface ConfirmationArgsStoreOptions {

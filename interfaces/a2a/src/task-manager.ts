@@ -1,4 +1,11 @@
-import type { Task, TaskState, Message, Part } from "@a2a-js/sdk";
+import type { Task, Message, Part } from "@a2a-js/sdk";
+import { KeyedSerialQueue } from "@brains/utils/serial-queue";
+import {
+  hasEnded,
+  taskMachine,
+  type HeldTaskState,
+  type TaskStep,
+} from "./task-machine";
 
 /** Default TTL for completed tasks: 1 hour */
 const DEFAULT_TTL_MS = 60 * 60 * 1000;
@@ -12,12 +19,10 @@ const DEFAULT_MAX_TASKS = 1_000;
 /** Name of the task artifact that carries an answer's source citations. */
 export const SOURCES_ARTIFACT_NAME = "sources";
 
-export const TERMINAL_STATES: Set<string> = new Set<string>([
-  "completed",
-  "failed",
-  "canceled",
-  "rejected",
-]);
+/** A task as it is held here, in one of the states this brain puts it in. */
+export type HeldTask = Task & {
+  status: Task["status"] & { state: HeldTaskState };
+};
 
 /** No task can be held: every one of the bound is still in flight. */
 export class TaskCapacityError extends Error {
@@ -31,7 +36,7 @@ export class TaskCapacityError extends Error {
  * A failed task that was never accepted: what a refused caller is answered
  * with. It is built for the answer only and held nowhere.
  */
-export function refusedTask(reason: string, contextId?: string): Task {
+export function refusedTask(reason: string, contextId?: string): HeldTask {
   const taskId = crypto.randomUUID();
   const resolvedContextId = contextId ?? crypto.randomUUID();
   return {
@@ -39,7 +44,7 @@ export function refusedTask(reason: string, contextId?: string): Task {
     contextId: resolvedContextId,
     kind: "task",
     status: {
-      state: "failed",
+      state: taskMachine.take("submitted", "fail"),
       timestamp: new Date().toISOString(),
       message: {
         kind: "message",
@@ -57,7 +62,7 @@ export function refusedTask(reason: string, contextId?: string): Task {
  * Internal task record — tracks a task's lifecycle and maps to AgentService conversations
  */
 export interface TaskRecord {
-  task: Task;
+  task: HeldTask;
   conversationId: string;
   createdAt: string;
   updatedAt: string;
@@ -67,6 +72,8 @@ export interface TaskRecord {
   clientMessageId?: string;
   /** Timestamp when task entered "working" state (for stale detection) */
   workingStartedAt?: string;
+  /** Stops the task's turn once it has run past the processing timeout. */
+  onTimeout?: () => void;
 }
 
 /**
@@ -82,6 +89,7 @@ export interface TaskRecord {
 export class TaskManager {
   private tasks: Map<string, TaskRecord> = new Map<string, TaskRecord>();
   private clientMessageIndex: Map<string, string> = new Map<string, string>();
+  private readonly arrivals = new KeyedSerialQueue();
   private readonly ttlMs: number;
   private readonly processingTimeoutMs: number;
   private readonly maxTasks: number;
@@ -105,7 +113,7 @@ export class TaskManager {
     const excess = this.tasks.size - this.maxTasks + 1;
     if (excess <= 0) return true;
     [...this.tasks]
-      .filter(([, record]) => TERMINAL_STATES.has(record.task.status.state))
+      .filter(([, record]) => hasEnded(record.task.status.state))
       .slice(0, excess)
       .forEach(([id]) => this.removeTask(id));
     return this.tasks.size < this.maxTasks;
@@ -116,16 +124,12 @@ export class TaskManager {
    * updatedAt exceeds the TTL
    */
   private evictExpired(): void {
-    for (const [id, record] of this.tasks) {
-      if (this.isOverdueWorking(record)) {
-        this.updateState(id, "failed", "Processing timed out");
-      }
-    }
+    for (const record of this.tasks.values()) this.failOverdue(record);
 
     const now = Date.now();
     for (const [id, record] of this.tasks) {
       if (
-        TERMINAL_STATES.has(record.task.status.state) &&
+        hasEnded(record.task.status.state) &&
         now - new Date(record.updatedAt).getTime() >= this.ttlMs
       ) {
         this.removeTask(id);
@@ -153,6 +157,13 @@ export class TaskManager {
     return this.tasks.delete(taskId);
   }
 
+  /** Fail a task whose turn ran past the timeout, and stop that turn. */
+  private failOverdue(record: TaskRecord): void {
+    if (!this.isOverdueWorking(record)) return;
+    this.take(record.task.id, "fail", "Processing timed out");
+    record.onTimeout?.();
+  }
+
   private isOverdueWorking(record: TaskRecord): boolean {
     return (
       record.task.status.state === "working" &&
@@ -169,14 +180,18 @@ export class TaskManager {
   createTask(
     messageText: string,
     contextId?: string,
-    options: { callerDomain?: string | null; messageId?: string } = {},
+    options: {
+      callerDomain?: string | null;
+      messageId?: string;
+      onTimeout?: (taskId: string) => void;
+    } = {},
   ): TaskRecord {
     if (!this.hasRoom()) throw new TaskCapacityError();
     const taskId = crypto.randomUUID();
     const resolvedContextId = contextId ?? crypto.randomUUID();
     const now = new Date().toISOString();
     const callerDomain = options.callerDomain ?? null;
-    const clientMessageId = options.messageId;
+    const { messageId: clientMessageId, onTimeout } = options;
 
     const userMessage: Message = {
       kind: "message",
@@ -187,7 +202,7 @@ export class TaskManager {
       taskId,
     };
 
-    const task: Task = {
+    const task: HeldTask = {
       id: taskId,
       contextId: resolvedContextId,
       kind: "task",
@@ -205,6 +220,7 @@ export class TaskManager {
       updatedAt: now,
       callerDomain,
       ...(clientMessageId ? { clientMessageId } : {}),
+      ...(onTimeout && { onTimeout: (): void => onTimeout(taskId) }),
     };
 
     this.tasks.set(taskId, record);
@@ -225,6 +241,23 @@ export class TaskManager {
   }
 
   /**
+   * Accept one message of a caller at a time: another delivery of it waits
+   * until this one is accepted or refused, and then finds what became of it.
+   */
+  oneArrival<T>(
+    callerDomain: string | null,
+    messageId: string | undefined,
+    accept: () => Promise<T>,
+  ): Promise<T> {
+    return messageId
+      ? this.arrivals.run(
+          this.clientMessageKey(callerDomain, messageId),
+          accept,
+        )
+      : accept();
+  }
+
+  /**
    * Get a task by the client message id scoped to the verified caller.
    */
   getTaskByClientMessageId(
@@ -239,15 +272,17 @@ export class TaskManager {
   }
 
   /**
-   * Update task state with optional agent response message
+   * Move a task by a step, with an optional agent message. Undefined when
+   * there is no such task, or it has already ended.
    */
-  updateState(
+  take(
     taskId: string,
-    state: TaskState,
+    step: TaskStep,
     messageText?: string,
   ): TaskRecord | undefined {
     const record = this.tasks.get(taskId);
-    if (!record) return undefined;
+    const state = record && taskMachine.next(record.task.status.state, step);
+    if (!record || !state) return undefined;
 
     const now = new Date().toISOString();
     record.task.status = {
@@ -309,9 +344,7 @@ export class TaskManager {
     if (!record) return undefined;
 
     // Auto-fail stale working tasks
-    if (this.isOverdueWorking(record)) {
-      this.updateState(taskId, "failed", "Processing timed out");
-    }
+    this.failOverdue(record);
 
     if (historyLength === undefined || !record.task.history) {
       return record.task;

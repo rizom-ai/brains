@@ -64,22 +64,32 @@ describe("TaskManager", () => {
     });
   });
 
-  describe("updateState", () => {
+  describe("take", () => {
     it("should update task state", () => {
       const record = tm.createTask("Hello");
-      const updated = tm.updateState(record.task.id, "working");
+      const updated = tm.take(record.task.id, "start");
       expect(updated?.task.status.state).toBe("working");
     });
 
     it("should add agent message when text is provided", () => {
       const record = tm.createTask("Hello");
-      tm.updateState(record.task.id, "completed", "Done!");
+      tm.take(record.task.id, "start");
+      tm.take(record.task.id, "complete", "Done!");
       expect(record.task.history).toHaveLength(2);
       expect(record.task.status.message?.role).toBe("agent");
     });
 
+    it("leaves a task that has ended as it is", () => {
+      const record = tm.createTask("Hello");
+      tm.take(record.task.id, "fail", "No answer");
+      expect(tm.take(record.task.id, "start")).toBeUndefined();
+      expect(tm.take(record.task.id, "cancel")).toBeUndefined();
+      expect(record.task.status.state).toBe("failed");
+      expect(record.task.history).toHaveLength(2);
+    });
+
     it("should return undefined for unknown task", () => {
-      expect(tm.updateState("nonexistent", "working")).toBeUndefined();
+      expect(tm.take("nonexistent", "start")).toBeUndefined();
     });
   });
 
@@ -88,7 +98,8 @@ describe("TaskManager", () => {
       const tm = new TaskManager(60 * 60 * 1000, 5 * 60 * 1000, 3);
       const sizes = ["a", "b", "c", "d", "e", "f"].map((text) => {
         const record = tm.createTask(text);
-        tm.updateState(record.task.id, "completed", "done");
+        tm.take(record.task.id, "start");
+        tm.take(record.task.id, "complete", "done");
         return { id: record.task.id, size: tm.size };
       });
 
@@ -107,16 +118,17 @@ describe("TaskManager", () => {
     it("takes no new task while every held task is still in flight", () => {
       const tm = new TaskManager(60 * 60 * 1000, 5 * 60 * 1000, 2);
       const first = tm.createTask("a");
-      tm.updateState(first.task.id, "working");
+      tm.take(first.task.id, "start");
       const second = tm.createTask("b");
-      tm.updateState(second.task.id, "working");
+      tm.take(second.task.id, "start");
 
       expect(tm.hasRoom()).toBe(false);
       expect(() => tm.createTask("c")).toThrow(TaskCapacityError);
       expect(tm.size).toBe(2);
 
       // A finished task makes room again.
-      tm.updateState(first.task.id, "completed", "done");
+      tm.take(first.task.id, "start");
+      tm.take(first.task.id, "complete", "done");
       expect(tm.hasRoom()).toBe(true);
       expect(tm.createTask("c").task.status.state).toBe("submitted");
       expect(tm.size).toBe(2);
@@ -129,7 +141,8 @@ describe("TaskManager", () => {
       const tm = new TaskManager(0); // 0ms TTL — immediate eviction
 
       const record = tm.createTask("First");
-      tm.updateState(record.task.id, "completed", "Done");
+      tm.take(record.task.id, "start");
+      tm.take(record.task.id, "complete", "Done");
 
       // Creating a new task triggers eviction
       tm.createTask("Second");
@@ -142,7 +155,8 @@ describe("TaskManager", () => {
       const tm = new TaskManager(60_000); // 1 minute TTL
 
       const record = tm.createTask("First");
-      tm.updateState(record.task.id, "completed", "Done");
+      tm.take(record.task.id, "start");
+      tm.take(record.task.id, "complete", "Done");
 
       tm.createTask("Second");
 
@@ -154,7 +168,7 @@ describe("TaskManager", () => {
       const tm = new TaskManager(0);
 
       const record = tm.createTask("First");
-      tm.updateState(record.task.id, "working");
+      tm.take(record.task.id, "start");
 
       tm.createTask("Second");
 
@@ -166,9 +180,10 @@ describe("TaskManager", () => {
       const tm = new TaskManager(0);
 
       const r1 = tm.createTask("One");
-      tm.updateState(r1.task.id, "completed", "Done");
+      tm.take(r1.task.id, "start");
+      tm.take(r1.task.id, "complete", "Done");
       const r2 = tm.createTask("Two");
-      tm.updateState(r2.task.id, "failed", "Error");
+      tm.take(r2.task.id, "fail", "Error");
 
       // Third task triggers eviction of both
       tm.createTask("Three");
@@ -183,7 +198,7 @@ describe("TaskManager", () => {
     it("should fail overdue working tasks during the eviction sweep", () => {
       const tm = new TaskManager(60_000, 100); // 100ms processing timeout
       const record = tm.createTask("Hello");
-      tm.updateState(record.task.id, "working");
+      tm.take(record.task.id, "start");
 
       const start = Date.now();
       while (Date.now() - start < 150) {
@@ -199,7 +214,7 @@ describe("TaskManager", () => {
     it("should evict overdue working tasks once the terminal TTL has also passed", () => {
       const tm = new TaskManager(0, 100); // immediate TTL, 100ms timeout
       const record = tm.createTask("Hello");
-      tm.updateState(record.task.id, "working");
+      tm.take(record.task.id, "start");
 
       const start = Date.now();
       while (Date.now() - start < 150) {
@@ -215,7 +230,7 @@ describe("TaskManager", () => {
     it("should auto-fail working tasks that exceed processing timeout", () => {
       const tm = new TaskManager(60_000, 100); // 100ms processing timeout
       const record = tm.createTask("Hello");
-      tm.updateState(record.task.id, "working");
+      tm.take(record.task.id, "start");
 
       // Before timeout: task is still working
       const beforeTask = tm.getTaskWithHistory(record.task.id);
@@ -235,7 +250,7 @@ describe("TaskManager", () => {
     it("should not auto-fail working tasks within timeout", () => {
       const tm = new TaskManager(60_000, 5000); // 5s timeout
       const record = tm.createTask("Hello");
-      tm.updateState(record.task.id, "working");
+      tm.take(record.task.id, "start");
 
       const task = tm.getTaskWithHistory(record.task.id);
       expect(task?.status.state).toBe("working");
@@ -244,8 +259,8 @@ describe("TaskManager", () => {
     it("should not affect completed tasks", () => {
       const tm = new TaskManager(60_000, 100);
       const record = tm.createTask("Hello");
-      tm.updateState(record.task.id, "working");
-      tm.updateState(record.task.id, "completed", "Done");
+      tm.take(record.task.id, "start");
+      tm.take(record.task.id, "complete", "Done");
 
       const start = Date.now();
       while (Date.now() - start < 150) {
@@ -259,7 +274,7 @@ describe("TaskManager", () => {
     it("should use default 5 minute timeout when not specified", () => {
       const tm = new TaskManager();
       const record = tm.createTask("Hello");
-      tm.updateState(record.task.id, "working");
+      tm.take(record.task.id, "start");
 
       // Should still be working (5 min hasn't passed)
       const task = tm.getTaskWithHistory(record.task.id);

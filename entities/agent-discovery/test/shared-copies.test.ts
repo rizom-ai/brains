@@ -96,7 +96,7 @@ async function brain(
     a2aSharedEntityContract.name,
     async (message) => {
       asked.push(message.payload);
-      return { success: true, data: answer(message.payload) };
+      return { success: true, data: await answer(message.payload) };
     },
   );
   harness.subscribe<{ agent: string }, unknown>(
@@ -537,6 +537,63 @@ describe("keeping a copy current", () => {
           withdrawnAt: expect.any(String),
         },
       },
+    ]);
+    await harness.reset();
+  });
+
+  it("does not bring back a copy dropped while its owner was asked", async () => {
+    const during: { act?: () => Promise<void> } = {};
+    let answer = served(pricing);
+    const { harness } = await brain(async () => {
+      await during.act?.();
+      return answer;
+    });
+    await take(harness);
+    answer = served(pricing, "hash-2");
+    during.act = async (): Promise<void> => {
+      await harness
+        .getEntityService()
+        .deleteEntity({ entityType: "shared-copy", id: COPY_ID });
+    };
+
+    await refresh(harness);
+
+    expect(await copies(harness)).toEqual([]);
+    await harness.reset();
+  });
+
+  it("leaves a copy erased while its owner was asked a stub", async () => {
+    const during: { act?: () => Promise<void> } = {};
+    let answer = served(pricing);
+    const { harness } = await brain(async () => {
+      await during.act?.();
+      return answer;
+    });
+    await take(harness);
+    const entities = harness.getEntityService();
+    answer = served(pricing, "hash-2");
+    during.act = async (): Promise<void> => {
+      const [copy] = await entities.listEntities({
+        entityType: "shared-copy",
+        options: { filter: { visibilityScope: "restricted" } },
+      });
+      if (!copy) throw new Error("Expected a copy");
+      await entities.updateEntity({
+        entity: {
+          ...copy,
+          content: "",
+          metadata: { ...copy.metadata, sourceState: "withdrawn" },
+        },
+      });
+    };
+
+    await refresh(harness);
+
+    expect(await copies(harness)).toEqual([
+      expect.objectContaining({
+        content: "",
+        metadata: expect.objectContaining({ sourceState: "withdrawn" }),
+      }),
     ]);
     await harness.reset();
   });
