@@ -307,10 +307,9 @@ describe("the Ask box on a phone", () => {
       expect(pageHidden()).toBe(true);
     });
 
-    it("falls away before it closes when its stylesheet animates it", async () => {
-      await render();
+    /** happy-dom runs no animations: say the sheet has one, as guest.css gives it. */
+    function animateSheet(): () => void {
       const computed = window.getComputedStyle;
-      // happy-dom runs no animations: say the sheet has one, as guest.css gives it.
       Object.assign(window, {
         getComputedStyle: (
           element: Element,
@@ -319,6 +318,39 @@ describe("the Ask box on a phone", () => {
             ? { animationName: "brain-ask-fall" }
             : computed(element),
       });
+      return () => {
+        Object.assign(window, { getComputedStyle: computed });
+      };
+    }
+
+    it("opened again while it falls away, covers the page and takes Back as at first", async () => {
+      await render();
+      const restore = animateSheet();
+      await act(async (): Promise<void> => {
+        window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+      });
+      expect(host.hasAttribute(ASK_CLOSING_ATTRIBUTE)).toBe(true);
+      const before = history.length;
+      await focusComposer();
+      expect(host.hasAttribute(ASK_CLOSING_ATTRIBUTE)).toBe(false);
+      expect(pageLocked()).toBe(true);
+      expect(pageHidden()).toBe(true);
+      expect(history.length).toBe(before + 1);
+      // The fall it interrupted closes nothing any more; Back does.
+      await act(async (): Promise<void> => {
+        host.dispatchEvent(new Event("animationend"));
+      });
+      expect(host.hasAttribute(ASK_SHEET_ATTRIBUTE)).toBe(true);
+      await act(async (): Promise<void> => {
+        window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+      });
+      expect(host.hasAttribute(ASK_CLOSING_ATTRIBUTE)).toBe(true);
+      restore();
+    });
+
+    it("falls away before it closes when its stylesheet animates it", async () => {
+      await render();
+      const restore = animateSheet();
       await click("Close conversation");
       expect(host.hasAttribute(ASK_CLOSING_ATTRIBUTE)).toBe(true);
       expect(host.hasAttribute(ASK_SHEET_ATTRIBUTE)).toBe(true);
@@ -330,7 +362,7 @@ describe("the Ask box on a phone", () => {
       expect(host.hasAttribute(ASK_CLOSING_ATTRIBUTE)).toBe(false);
       expect(host.hasAttribute(ASK_SHEET_ATTRIBUTE)).toBe(false);
       expect(pageLocked()).toBe(false);
-      Object.assign(window, { getComputedStyle: computed });
+      restore();
     });
 
     it("fits the space above the keyboard and says when the keyboard is open", async () => {

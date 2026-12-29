@@ -3,7 +3,10 @@ import type { GuestBoxState } from "./guest-box-types";
 
 /** Where a turned-away question leaves the visitor. */
 export interface GuestRefusalOutcome {
-  state: GuestBoxState;
+  state: Extract<
+    GuestBoxState,
+    "conversation-limit" | "closed" | "paused" | "limit"
+  >;
   /** The status line, which the full page shows. */
   status: string;
   /** Seconds until asking is possible again, where the brain said. */
