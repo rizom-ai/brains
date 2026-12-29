@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- Updated dependencies [[`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164)]:
+  - @brains/contracts@0.2.0-alpha.1292
+  - @brains/atproto-contracts@0.2.0-alpha.1292
+  - @brains/content-formatters@0.2.0-alpha.1292
+  - @brains/operation-context@0.2.0-alpha.1292
+  - @brains/site-composition@0.2.0-alpha.1292
+  - @brains/ai-service@0.2.0-alpha.1292
+  - @brains/content-service@0.2.0-alpha.1292
+  - @brains/conversation-service@0.2.0-alpha.1292
+  - @brains/entity-service@0.2.0-alpha.1292
+  - @brains/identity-service@0.2.0-alpha.1292
+  - @brains/job-queue@0.2.0-alpha.1292
+  - @brains/mcp-service@0.2.0-alpha.1292
+  - @brains/messaging-service@0.2.0-alpha.1292
+  - @brains/templates@0.2.0-alpha.1292
+  - @brains/recurring-checks@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+  - @brains/runtime-state@0.2.0-alpha.1292
+
 ## 0.2.0-alpha.1291
 
 ### Patch Changes

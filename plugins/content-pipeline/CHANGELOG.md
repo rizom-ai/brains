@@ -1,5 +1,14 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- Updated dependencies [[`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164)]:
+  - @brains/contracts@0.2.0-alpha.1292
+  - @brains/sdk@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+
 ## 0.2.0-alpha.1291
 
 ### Patch Changes
