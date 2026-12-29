@@ -13,7 +13,11 @@ import {
   type EnabledGuestPolicy,
   type GuestPolicy,
 } from "./guest-policy";
-import { GuestIssuance, type GuestIssuanceTicket } from "./guest-issuance";
+import {
+  GuestIssuance,
+  guestCredentialMachine,
+  type GuestIssuanceTicket,
+} from "./guest-issuance";
 
 import {
   guestInterfaceType,
@@ -193,7 +197,7 @@ export class GuestVisitorStore {
       const removed = await records.reduce(
         async (count, record) =>
           (await count) +
-          (record.state !== "pending" &&
+          (guestCredentialMachine.can(record.state, "delete") &&
           (record.state === "deleting" || record.expiresAt <= now) &&
           (await this.deleteCredential(record))
             ? 1
