@@ -70,6 +70,7 @@ describe("the email-workflows package's registered surface", () => {
             name: tool.name,
             visibility: tool.visibility,
             sideEffects: tool.sideEffects,
+            agentTool: tool.agentTool,
             cli: tool.cli,
             input: Object.keys(tool.inputSchema),
           })),
@@ -79,6 +80,8 @@ describe("the email-workflows package's registered surface", () => {
           name: "email_triage_list",
           visibility: "admin",
           sideEffects: "none",
+          // The agent lists mail with system_list, as any other entry.
+          agentTool: false,
           cli: undefined,
           input: [
             "category",

@@ -17,6 +17,25 @@ export class ChatConfigurationError extends Error {
 }
 
 /**
+ * A delegated listener that did not start. It names no cause: what a
+ * platform said about a saved credential stays out of the log. It does say
+ * whether another try could work.
+ */
+export class ChatListenerStartError extends Error {
+  readonly retryable: boolean;
+  constructor(retryable: boolean) {
+    super("Could not start chat listener");
+    this.name = "ChatListenerStartError";
+    this.retryable = retryable;
+  }
+}
+
+/** Whether a delegated listener stays down until its settings change. */
+export function isListenerRefused(error: unknown): boolean {
+  return !(error instanceof ChatListenerStartError && error.retryable);
+}
+
+/**
  * Slack's answers that mean the token itself is refused: the list its own
  * Socket Mode client gives up on instead of reconnecting.
  */

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { guestBoxMachine } from "./guest-box-machine";
 import type { GuestBoxState } from "./guest-box-types";
 
 export interface GuestGate {
@@ -10,7 +11,8 @@ export interface GuestGate {
   /** When a paused box can be asked again, in epoch milliseconds. */
   boxReopensAt: number | undefined;
   setStatus: (value: string) => void;
-  setBoxState: (value: GuestBoxState) => void;
+  /** Moves the box, where `guestBoxMachine` lets it; else it stays. */
+  setBoxState: (value: Exclude<GuestBoxState, "connecting">) => void;
   setBoxNotice: (value: string | undefined) => void;
   setBoxReopensAt: (value: number | undefined) => void;
   /** False once the component has unmounted; async work must check it. */
@@ -59,12 +61,16 @@ export interface GuestGate {
 export function useGuestGate(): GuestGate {
   const [busy, setBusy] = useState(true);
   const [status, setStatus] = useState("Connecting…");
-  const [boxState, setBoxState] = useState<GuestBoxState>("connecting");
+  const [boxState, moveBox] = useState<GuestBoxState>("connecting");
   const [boxNotice, setBoxNotice] = useState<string>();
   const [boxReopensAt, setBoxReopensAt] = useState<number>();
   // Held from mount: the session is not open yet, so nothing may run.
   const lock = useRef(true);
   const mounted = useRef(true);
+
+  const setBoxState = useCallback<GuestGate["setBoxState"]>((value): void => {
+    moveBox((current) => guestBoxMachine.next(current, value) ?? current);
+  }, []);
 
   const release = useCallback((): void => {
     lock.current = false;

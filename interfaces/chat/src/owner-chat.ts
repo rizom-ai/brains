@@ -20,7 +20,9 @@ import type { ConnectionDetails } from "@brains/contracts/owner-connection";
 import { MatrixDelivery } from "./matrix-delivery";
 import {
   CHAT_START_RETRY_MAX_MS,
+  ChatListenerStartError,
   isChatConfigurationError,
+  isListenerRefused,
 } from "./chat-start-errors";
 import { RetryingStart, type RetrySchedule } from "./retrying-start";
 
@@ -216,20 +218,6 @@ function matchesPolicy(
   policy: ChatConfig["ownerMatrix"],
 ): boolean {
   return policy?.baseUrl === value.baseUrl && policy.userId === value.userId;
-}
-
-/**
- * A delegated listener that did not start. It names no cause: what a
- * platform said about a saved credential stays out of the log. It does say
- * whether another try could work.
- */
-export class ChatListenerStartError extends Error {
-  readonly retryable: boolean;
-  constructor(retryable: boolean) {
-    super("Could not start chat listener");
-    this.name = "ChatListenerStartError";
-    this.retryable = retryable;
-  }
 }
 
 export interface ChatSession {
@@ -430,8 +418,7 @@ export function chatConnections(
       },
       baseDelayMs: Math.max(1, config.gatewayRestartDelayMs),
       maxDelayMs: CHAT_START_RETRY_MAX_MS,
-      isPermanent: (error): boolean =>
-        !(error instanceof ChatListenerStartError && error.retryable),
+      isPermanent: isListenerRefused,
       onFailure: (_error, retryInMs): void =>
         runtime.logger.warn(
           retryInMs === undefined

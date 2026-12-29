@@ -161,6 +161,7 @@ export function createChatInterface(
         config,
         fetch: deps.fetch,
         clearThreads: (id): void => threadRegistry.clearOwner(id),
+        schedule: deps.scheduleRetry,
         operatorListening: (): boolean => state.gatewayLoop.isRunning(),
         build: (adapter): DiscordSession => {
           const listener = new DiscordGatewayLoop({
