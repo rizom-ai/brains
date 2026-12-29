@@ -2,10 +2,25 @@ import {
   defineStateMachine,
   type StateMachine,
 } from "@brains/utils/state-machine";
-import type {
-  DirectorySyncRunOutcome,
-  DirectorySyncRunState,
-} from "./directory-sync-operation-status";
+import { z } from "@brains/utils/zod";
+
+export const directorySyncRunStateSchema: z.ZodEnum<{
+  pulling: "pulling";
+  scanning: "scanning";
+  importing: "importing";
+}> = z.enum(["pulling", "scanning", "importing"]);
+export type DirectorySyncRunState = z.output<
+  typeof directorySyncRunStateSchema
+>;
+
+export const directorySyncRunOutcomeSchema: z.ZodEnum<{
+  succeeded: "succeeded";
+  attention: "attention";
+  failed: "failed";
+}> = z.enum(["succeeded", "attention", "failed"]);
+export type DirectorySyncRunOutcome = z.output<
+  typeof directorySyncRunOutcomeSchema
+>;
 
 /** A run's phase while it is active, or how it ended. */
 export type DirectorySyncRunPhase =

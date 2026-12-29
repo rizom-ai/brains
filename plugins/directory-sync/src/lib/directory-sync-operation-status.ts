@@ -12,7 +12,13 @@ import { access } from "fs/promises";
 import { isAbsolute, join, relative } from "path";
 import type { ExportResult, ImportResult } from "../types";
 import { DEFAULT_GIT_TIMEOUT_MS } from "./git-options";
-import { directorySyncRunMachine } from "./directory-sync-run-machine";
+import {
+  directorySyncRunMachine,
+  directorySyncRunOutcomeSchema,
+  directorySyncRunStateSchema,
+  type DirectorySyncRunOutcome,
+  type DirectorySyncRunState,
+} from "./directory-sync-run-machine";
 import { GIT_CONNECT_REFUSED_AT_SYNC } from "./git-connect-refusal";
 
 const runSourceSchema: z.ZodEnum<{
@@ -23,20 +29,6 @@ const runSourceSchema: z.ZodEnum<{
   startup: "startup";
 }> = z.enum(["manual", "periodic", "watcher", "save", "startup"]);
 export type DirectorySyncRunSource = z.output<typeof runSourceSchema>;
-
-const runStateSchema: z.ZodEnum<{
-  pulling: "pulling";
-  scanning: "scanning";
-  importing: "importing";
-}> = z.enum(["pulling", "scanning", "importing"]);
-export type DirectorySyncRunState = z.output<typeof runStateSchema>;
-
-const runOutcomeSchema: z.ZodEnum<{
-  succeeded: "succeeded";
-  attention: "attention";
-  failed: "failed";
-}> = z.enum(["succeeded", "attention", "failed"]);
-export type DirectorySyncRunOutcome = z.output<typeof runOutcomeSchema>;
 
 const issueKindSchema: z.ZodEnum<{
   quarantined: "quarantined";
@@ -78,7 +70,7 @@ type ActiveRunSchema = z.ZodObject<
   RunMetricsSchema["shape"] & {
     id: z.ZodString;
     source: typeof runSourceSchema;
-    state: typeof runStateSchema;
+    state: typeof directorySyncRunStateSchema;
     startedAt: z.ZodString;
     lastProgressAt: z.ZodString;
     jobId: z.ZodOptional<z.ZodString>;
@@ -103,7 +95,7 @@ export const activeDirectorySyncRunSchema: z.ZodPreprocess<ActiveRunSchema> =
     z.object({
       id: z.string().min(1),
       source: runSourceSchema,
-      state: runStateSchema,
+      state: directorySyncRunStateSchema,
       startedAt: z.string().datetime(),
       lastProgressAt: z.string().datetime(),
       jobId: z.string().min(1).optional(),
@@ -119,7 +111,7 @@ export const recentDirectorySyncRunSchema: z.ZodObject<
   RunMetricsSchema["shape"] & {
     id: z.ZodString;
     source: typeof runSourceSchema;
-    outcome: typeof runOutcomeSchema;
+    outcome: typeof directorySyncRunOutcomeSchema;
     startedAt: z.ZodString;
     completedAt: z.ZodString;
     summary: z.ZodString;
@@ -127,7 +119,7 @@ export const recentDirectorySyncRunSchema: z.ZodObject<
 > = z.object({
   id: z.string().min(1),
   source: runSourceSchema,
-  outcome: runOutcomeSchema,
+  outcome: directorySyncRunOutcomeSchema,
   startedAt: z.string().datetime(),
   completedAt: z.string().datetime(),
   summary: z.string().min(1).max(240),
@@ -341,7 +333,7 @@ export class DirectorySyncOperationStatusService {
     return this.mutate((status) => {
       const active = status.activeRun;
       if (active?.id !== runId) return;
-      const state = runStateSchema.safeParse(
+      const state = directorySyncRunStateSchema.safeParse(
         directorySyncRunMachine.next(active.state, step),
       );
       if (!state.success) return;
@@ -752,7 +744,7 @@ export class DirectorySyncOperationStatusService {
     step: "succeed" | "attend" | "fail",
     summary: string,
   ): void {
-    const outcome = runOutcomeSchema.parse(
+    const outcome = directorySyncRunOutcomeSchema.parse(
       directorySyncRunMachine.take(active.state, step),
     );
     this.prependRecent(status, active, outcome, summary);
