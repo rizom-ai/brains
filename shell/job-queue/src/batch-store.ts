@@ -2,6 +2,7 @@ import type { Client, InStatement, Transaction } from "@libsql/client";
 import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import { JobContextSchema, type JobContext } from "./schema/types";
+import { batchMachine, batchState, inBatchStates } from "./batch-machine";
 import {
   BatchOperationSchema,
   type Batch,
@@ -11,6 +12,19 @@ import {
 // A producer renews even when validation or enqueue is stalled. Expiry and
 // append compete under the queue write lock; a fenced producer cannot resume.
 export const ADMISSION_LEASE_MS = 60_000;
+const INTERRUPTED_PAGE_SIZE = 100;
+
+/** The place of a batch among those that ended by interruption. */
+export interface BatchEndCursor {
+  endedAt: number;
+  batchId: string;
+}
+
+export interface InterruptedBatch {
+  batch: BatchJobStatus;
+  cursor: BatchEndCursor;
+}
+
 export interface BatchSlot {
   batchId: string;
   admissionId: string;
@@ -57,6 +71,7 @@ const header = z.object({
 type Header = z.output<typeof header>;
 
 function statusOf(row: Header): BatchJobStatus {
+  const state = batchState(row);
   const errors = z.array(z.string()).parse(JSON.parse(row.errors));
   if (row.admissionError) errors.push(row.admissionError);
   return {
@@ -65,12 +80,7 @@ function statusOf(row: Header): BatchJobStatus {
     completedOperations: row.completed,
     failedOperations: row.failed,
     errors,
-    status:
-      row.terminalAt === null
-        ? "processing"
-        : row.failed
-          ? "failed"
-          : "completed",
+    status: state === "completed" || state === "failed" ? state : "processing",
     currentOperation: row.currentType
       ? `Processing ${row.currentType}`
       : undefined,
@@ -152,6 +162,12 @@ export class BatchStore {
     );
   }
 
+  /**
+   * Close the admission of a batch whose producer broke off, or of every
+   * batch whose producer let its lease lapse. One with no job left to finish
+   * ends here, at a time later than every end before it, so a reader that
+   * keeps its place finds it.
+   */
   async interrupt(
     owner?: Pick<BatchSlot, "batchId" | "admissionId">,
   ): Promise<void> {
@@ -160,8 +176,10 @@ export class BatchStore {
       this.client.execute({
         sql: `UPDATE job_batches SET admissionError = 'Batch admission interrupted', expiresAt = NULL,
         failed = failed + expected - admitted,
-        terminalAt = CASE WHEN completed + failed = admitted THEN ? END
-        WHERE ${owner ? "id = ? AND admissionId = ? AND expiresAt IS NOT NULL" : "expiresAt <= ?"}`,
+        terminalAt = CASE WHEN completed + failed = admitted
+          THEN max(?, coalesce((SELECT max(terminalAt) FROM job_batches), 0) + 1) END
+        WHERE ${inBatchStates(batchMachine.steps.interrupt.from)}
+          AND ${owner ? "id = ? AND admissionId = ?" : "expiresAt <= ?"}`,
         args: owner ? [now, owner.batchId, owner.admissionId] : [now, now],
       }),
     );
@@ -221,6 +239,28 @@ export class BatchStore {
       args: [JSON.stringify(jobIds)],
     });
     return result.rows.map((row) => statusOf(header.parse(row)));
+  }
+
+  /**
+   * The batches that ended by interruption after `cursor`, oldest first. No
+   * job settled last in them, so `progress` never reports their end. One
+   * that had admitted no job is left out: nobody was told it had begun.
+   */
+  async interrupted(cursor: BatchEndCursor): Promise<InterruptedBatch[]> {
+    const result = await this.client.execute({
+      sql: `${selectHeaders("status")}
+        WHERE (b.terminalAt, b.id) > (?, ?) AND b.terminalJobId IS NULL
+          AND b.admissionError IS NOT NULL AND b.admitted > 0
+        ORDER BY b.terminalAt, b.id LIMIT ${INTERRUPTED_PAGE_SIZE}`,
+      args: [cursor.endedAt, cursor.batchId],
+    });
+    return result.rows.map((raw) => {
+      const row = header.parse(raw);
+      return {
+        batch: statusOf(row),
+        cursor: { endedAt: row.terminalAt ?? cursor.endedAt, batchId: row.id },
+      };
+    });
   }
 
   async active(): Promise<Batch[]> {

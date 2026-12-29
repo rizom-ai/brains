@@ -255,6 +255,31 @@ describe("JobQueueWorker", () => {
   });
 
   describe("Fenced worker lifecycle", () => {
+    it("is stopped, and may start again, when its session cannot be registered", async () => {
+      spyOn(mockService, "startWorkerSession").mockRejectedValueOnce(
+        new Error("no session"),
+      );
+      const claim = spyOn(mockService, "dequeue");
+      await expect(worker.start()).rejects.toThrow("no session");
+      expect(worker.getStats()).toMatchObject({ isRunning: false, uptime: 0 });
+      expect(claim).not.toHaveBeenCalled();
+      await worker.start();
+      expect(worker.isWorkerRunning()).toBe(true);
+      await worker.stop();
+    });
+
+    it("takes a stop up again when its session could not be ended", async () => {
+      const end = spyOn(mockService, "endWorkerSession").mockRejectedValueOnce(
+        new Error("queue is busy"),
+      );
+      await worker.start();
+      await expect(worker.stop()).rejects.toThrow("queue is busy");
+      expect(worker.isWorkerRunning()).toBe(true);
+      await worker.stop();
+      expect(worker.isWorkerRunning()).toBe(false);
+      expect(end).toHaveBeenCalledTimes(2);
+    });
+
     it("processes an earlier claim even when the next dequeue fails", async () => {
       const handler = createMockHandler();
       mockService = createMockJobQueueService({

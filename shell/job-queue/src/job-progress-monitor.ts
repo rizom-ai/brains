@@ -12,6 +12,7 @@ import { broadcastChannel, type IMessageBus } from "@brains/messaging-service";
 import type { IBatchJobManager, IJobQueueService, JobInfo } from "./types";
 import { JobContextSchema, type JobContext } from "./schema/types";
 import type { BatchJobStatus } from "./batch-schemas";
+import type { BatchEndCursor } from "./batch-store";
 import { jobProgressChannel, type JobProgressEvent } from "./schemas";
 
 const jobResultRecordSchema = z.preprocess(
@@ -26,6 +27,9 @@ export type { JobProgressEvent } from "./schemas";
 export type JobProgressMonitorMode =
   "combined" | "durable-reader" | "durable-writer";
 
+const UPDATE_POLL_MS = 250;
+const INTERRUPTED_POLL_MS = 1_000;
+
 /** Emits local progress events or reads worker updates from the durable queue. */
 export class JobProgressMonitor implements IJobProgressMonitor {
   private jobQueueService: IJobQueueService;
@@ -36,6 +40,9 @@ export class JobProgressMonitor implements IJobProgressMonitor {
   private pollTimer: ReturnType<typeof setInterval> | undefined;
   private pollCursor = { updatedAt: 0, jobId: "" };
   private activePoll: Promise<void> | undefined;
+  private interruptedTimer: ReturnType<typeof setInterval> | undefined;
+  private interruptedCursor: BatchEndCursor = { endedAt: 0, batchId: "" };
+  private interruptedPoll: Promise<void> | undefined;
   private stopPromise: Promise<void> | undefined;
   private stopped = false;
   public static createFresh(
@@ -71,11 +78,20 @@ export class JobProgressMonitor implements IJobProgressMonitor {
   public start(): void {
     if (this.stopped)
       throw new Error("Cannot start a stopped job progress monitor");
+    if (this.publishesEvents && !this.interruptedTimer) {
+      this.interruptedCursor = { endedAt: Date.now(), batchId: "" };
+      this.interruptedTimer = setInterval(() => {
+        this.interruptedPoll ??= this.pollInterruptedBatches().finally(() => {
+          this.interruptedPoll = undefined;
+        });
+      }, INTERRUPTED_POLL_MS);
+      this.interruptedTimer.unref();
+    }
     if (this.mode === "durable-reader" && !this.pollTimer) {
       this.pollCursor = { updatedAt: Date.now(), jobId: "" };
       this.pollTimer = setInterval(() => {
         void this.pollDurableUpdates();
-      }, 250);
+      }, UPDATE_POLL_MS);
       this.pollTimer.unref();
       this.logger.debug("Job progress monitor ready (durable polling mode)");
       return;
@@ -93,7 +109,9 @@ export class JobProgressMonitor implements IJobProgressMonitor {
     this.stopped = true;
     if (this.pollTimer) clearInterval(this.pollTimer);
     this.pollTimer = undefined;
-    await this.activePoll;
+    if (this.interruptedTimer) clearInterval(this.interruptedTimer);
+    this.interruptedTimer = undefined;
+    await Promise.all([this.activePoll, this.interruptedPoll]);
     this.logger.debug("Job progress monitor stopped");
   }
 
@@ -110,6 +128,24 @@ export class JobProgressMonitor implements IJobProgressMonitor {
     };
     void operation.then(clear, clear);
     return operation;
+  }
+
+  /**
+   * Publish the end of each batch its producer broke off after the last of
+   * its jobs had finished: no job settles it, so no job's update reports it.
+   */
+  private async pollInterruptedBatches(): Promise<void> {
+    try {
+      const interrupted = await this.batchJobManager.getInterruptedBatches(
+        this.interruptedCursor,
+      );
+      const last = interrupted.at(-1);
+      if (!last) return;
+      this.interruptedCursor = last.cursor;
+      await this.publishBatches(interrupted.map(({ batch }) => batch));
+    } catch (error) {
+      this.logger.error("Failed to poll interrupted batches", { error });
+    }
   }
 
   private async pollPage(): Promise<void> {
