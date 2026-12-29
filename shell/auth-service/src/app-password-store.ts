@@ -1,14 +1,76 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { AuthAppPasswordAccess } from "@brains/contracts";
 import { nowSeconds } from "@brains/utils/date";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import { and, desc, eq, isNotNull, isNull, type SQL } from "drizzle-orm";
 import type { AuthRuntimeDatabase, AuthRuntimeWriter } from "./runtime-db";
 import { authAppPasswords, authUsers } from "./runtime-schema";
 import { isLiveSession } from "./session-store";
+import {
+  allOf,
+  inStates,
+  timedStates,
+  type StoredStates,
+} from "./stored-state";
 import { hashToken } from "./token-hash";
 
 export const APP_PASSWORD_TTL_SECONDS: number = 365 * 24 * 60 * 60;
 const APP_PASSWORD_USERNAME_PREFIX = "dav-";
+
+export type AppPasswordState = "unused" | "used" | "expired" | "revoked";
+
+/**
+ * A password one client signs in with. Its owner's standing is not part of
+ * it: while they are suspended the principal service refuses every one.
+ */
+export const appPasswordMachine: StateMachine<
+  AppPasswordState,
+  "use" | "expire" | "revoke"
+> = defineStateMachine({
+  name: "app password",
+  initial: ["unused"],
+  states: ["unused", "used", "expired", "revoked"],
+  steps: {
+    use: { from: ["unused", "used"], to: "used" },
+    expire: { from: ["unused", "used"], to: "expired" },
+    revoke: { from: ["unused", "used", "expired"], to: "revoked" },
+  },
+});
+
+const timedPasswords = timedStates({
+  endedAt: authAppPasswords.revokedAt,
+  expiresAt: authAppPasswords.expiresAt,
+});
+const storedAppPasswords: StoredStates<AppPasswordState> = {
+  unused: (now) =>
+    allOf(timedPasswords.active(now), isNull(authAppPasswords.lastUsedAt)),
+  used: (now) =>
+    allOf(timedPasswords.active(now), isNotNull(authAppPasswords.lastUsedAt)),
+  expired: timedPasswords.expired,
+  revoked: timedPasswords.ended,
+};
+
+/** Revokes the app passwords that match, and counts those it revoked. */
+export async function revokeAppPasswords(
+  writer: AuthRuntimeWriter,
+  which: SQL,
+  now: number,
+): Promise<number> {
+  const revoked = await writer
+    .update(authAppPasswords)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        which,
+        inStates(storedAppPasswords, appPasswordMachine.steps.revoke.from, now),
+      ),
+    )
+    .returning({ id: authAppPasswords.id });
+  return revoked.length;
+}
 
 /** The username a client sends with an app password. */
 export function appPasswordUsername(id: string): string {
@@ -124,35 +186,23 @@ export class RuntimeAppPasswordStore implements AppPasswordPersistence {
   }
 
   async revoke(userId: string, id: string): Promise<boolean> {
-    const revoked = await this.database.db
-      .update(authAppPasswords)
-      .set({ revokedAt: this.now() })
-      .where(
-        and(
-          eq(authAppPasswords.id, id),
-          eq(authAppPasswords.userId, userId),
-          isNull(authAppPasswords.revokedAt),
-        ),
-      )
-      .returning({ id: authAppPasswords.id });
-    return revoked.length > 0;
+    const revoked = await revokeAppPasswords(
+      this.database.db,
+      allOf(eq(authAppPasswords.id, id), eq(authAppPasswords.userId, userId)),
+      this.now(),
+    );
+    return revoked > 0;
   }
 
   async revokeAll(
     userId: string,
     writer: AuthRuntimeWriter = this.database.db,
   ): Promise<number> {
-    const revoked = await writer
-      .update(authAppPasswords)
-      .set({ revokedAt: this.now() })
-      .where(
-        and(
-          eq(authAppPasswords.userId, userId),
-          isNull(authAppPasswords.revokedAt),
-        ),
-      )
-      .returning({ id: authAppPasswords.id });
-    return revoked.length;
+    return revokeAppPasswords(
+      writer,
+      eq(authAppPasswords.userId, userId),
+      this.now(),
+    );
   }
 
   async resolve(
@@ -162,25 +212,27 @@ export class RuntimeAppPasswordStore implements AppPasswordPersistence {
     if (!username.startsWith(APP_PASSWORD_USERNAME_PREFIX)) return undefined;
     const id = username.slice(APP_PASSWORD_USERNAME_PREFIX.length);
 
+    const now = this.now();
+    const usable = and(
+      eq(authAppPasswords.id, id),
+      inStates(storedAppPasswords, appPasswordMachine.steps.use.from, now),
+    );
     const [row] = await this.database.db
       .select()
       .from(authAppPasswords)
-      .where(eq(authAppPasswords.id, id))
+      .where(usable)
       .limit(1);
-    if (!row) return undefined;
-    const now = this.now();
-    if (
-      row.revokedAt !== null ||
-      row.expiresAt <= now ||
-      !sameHash(row.secretHash, hashToken(password))
-    ) {
+    if (!row || !sameHash(row.secretHash, hashToken(password))) {
       return undefined;
     }
 
-    await this.database.db
+    const [used] = await this.database.db
       .update(authAppPasswords)
       .set({ lastUsedAt: now })
-      .where(eq(authAppPasswords.id, id));
+      .where(usable)
+      .returning({ id: authAppPasswords.id });
+    // Revoked since it was read.
+    if (!used) return undefined;
     return {
       record: { ...recordFromRow(row), lastUsedAt: now },
       firstUse: row.lastUsedAt === null,
