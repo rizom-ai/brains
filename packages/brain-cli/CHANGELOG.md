@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1297
+
+### Patch Changes
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Creating or deleting a person and noting it in the access log are now one step, so neither is there without the other.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A network event the brain cannot handle is tried again and then passed over, so later ones are no longer read again after a restart. Connecting Google Calendar as a new Anchor deletes the token of the one before.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When two people edit the title, alt text or description of the same image or document in Studio, the later save is refused and says that it changed, where it used to replace the earlier one without a word.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Suspending someone ends their app passwords for good. When they are reactivated they create new ones; passwords from before the suspension no longer work again. A page for a setup link that ended says to use the newest link.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Exporting one file no longer clears the reported export problems of others, and content sync stays closed when its progress could not be recorded a second time while the first was being reconciled.
+
+- [#2129](https://github.com/rizom-ai/brains/pull/2129) [`3f81990`](https://github.com/rizom-ai/brains/commit/3f8199037c1c91ce0ba996f0e2989eb868986845) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that stopped halfway through its first checkout of a repository and then started without reaching it no longer replaces what was written in between. It finishes the checkout from what it had fetched, or treats the next contact as a first connection.
+
 ## 0.2.0-alpha.1296
 
 ### Patch Changes
