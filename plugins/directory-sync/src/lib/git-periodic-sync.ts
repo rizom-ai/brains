@@ -92,7 +92,7 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
         signal,
         ...(onGitProgress ? { onGitProgress } : {}),
       });
-      if (runId) await operationStatus?.markPhase(runId, "scanning");
+      if (runId) await operationStatus?.markScanning(runId);
       const { files, batch: result } = reconciled;
 
       if (files.length > 0) {
@@ -119,12 +119,10 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
         if (runId) await operationStatus?.clearRun(runId);
       } else {
         logger.error("Periodic git sync failed", { error });
-        if (runId) {
-          await operationStatus?.failRun(
-            runId,
-            getErrorMessage(error, "Periodic Git sync failed"),
-          );
-        }
+        const message = getErrorMessage(error, "Periodic Git sync failed");
+        if (runId) await operationStatus?.failRun(runId, message);
+        // Another run is still importing: the failure stands on its own.
+        else await operationStatus?.recordIssue({ kind: "git", message });
       }
     }
   };

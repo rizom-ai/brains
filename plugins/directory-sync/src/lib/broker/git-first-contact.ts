@@ -1,21 +1,11 @@
 import type { SimpleGit } from "simple-git";
-import { readFile, rm, writeFile } from "fs/promises";
-import { join } from "path";
 import type { Logger } from "@brains/utils/logger";
-import { pathExists } from "../fs-utils";
-import { AWAITING_REPOSITORY } from "../local-checkout";
+import { historyRewritten, repositoryReached } from "../checkout-state";
 import { GIT_CONNECT_REFUSED_AT_SYNC } from "../git-connect-refusal";
 import type { WhenBothHaveContent } from "../../types/config";
 import { pushGitChanges } from "./git-commit";
 import { runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
-
-/**
- * The marker's text once local history was rewritten without a repository.
- * A repository that shares its older commits still holds what was purged,
- * and a merge would bring it back, so the two count as unrelated.
- */
-const HISTORY_REWRITTEN = "rewritten";
 
 /** The commit that keeps the brain's content over the repository's. */
 export const KEEP_BRAIN_COMMIT =
@@ -27,32 +17,6 @@ export class GitConnectRefusedError extends Error {
     super(GIT_CONNECT_REFUSED_AT_SYNC);
     this.name = "GitConnectRefusedError";
   }
-}
-
-const markerPath = (dataDir: string): string =>
-  join(dataDir, ".git", AWAITING_REPOSITORY);
-
-export function awaitsRepository(dataDir: string): Promise<boolean> {
-  return pathExists(markerPath(dataDir));
-}
-
-export async function markAwaitingRepository(dataDir: string): Promise<void> {
-  await writeFile(markerPath(dataDir), "");
-}
-
-export async function markHistoryRewritten(dataDir: string): Promise<void> {
-  await writeFile(markerPath(dataDir), HISTORY_REWRITTEN);
-}
-
-function historyRewritten(dataDir: string): Promise<boolean> {
-  return readFile(markerPath(dataDir), "utf8").then(
-    (text) => text.trim() === HISTORY_REWRITTEN,
-    () => false,
-  );
-}
-
-export async function repositoryReached(dataDir: string): Promise<void> {
-  await rm(markerPath(dataDir), { force: true });
 }
 
 /** Whether HEAD and the fetched remote branch share a commit. */

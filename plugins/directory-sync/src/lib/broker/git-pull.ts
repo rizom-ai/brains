@@ -12,12 +12,11 @@ import { GitStallError, runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
 import { listPullConflicts } from "./pull-conflict-spool";
 import {
-  awaitsRepository,
   GitConnectRefusedError,
   meetRepository,
-  repositoryReached,
   sharesHistory,
 } from "./git-first-contact";
+import { awaitsRepository, repositoryReached } from "../checkout-state";
 import { GIT_NOT_CONNECTED_YET } from "../git-connect-refusal";
 import type { WhenBothHaveContent } from "../../types/config";
 

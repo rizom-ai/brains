@@ -1,7 +1,7 @@
 import type { SimpleGit } from "simple-git";
 import type { Logger } from "@brains/utils/logger";
 import type { GitSyncStatus } from "../../types";
-import { awaitsRepository } from "./git-first-contact";
+import { awaitsRepository } from "../checkout-state";
 
 export async function getGitStatus(
   git: SimpleGit,

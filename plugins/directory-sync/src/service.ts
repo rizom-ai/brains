@@ -19,7 +19,9 @@ import { checkoutBranch } from "./lib/local-checkout";
 import { GIT_CONNECT_REFUSED } from "./lib/git-connect-refusal";
 import {
   createOwnerRecoveryReplay,
-  createOwnerReplacementHandler,
+  createOwnerRecovery,
+  watchAdmission,
+  type OwnerRecovery,
 } from "./lib/git-owner-replacement";
 import type { IGitSync } from "./types";
 import type { DirectorySyncConfig } from "./types";
@@ -95,11 +97,9 @@ export class DirectorySyncService {
   private syncRequestJob: FirstPartyJobHandler | undefined;
   private directorySync: DirectorySync | undefined;
   private gitSync: IGitSync | undefined;
-  /**
-   * The same client as `gitSync`, kept for the two questions only the
-   * broker protocol can answer: whether it is admitting mutations, and
-   * being told that this role has reconciled.
-   */
+  /** What the serving role reconciles by when its Git owner holds changes. */
+  private admissionWatch:
+    { client: BrokerGitSync; recovery: OwnerRecovery } | undefined;
   private operationStatus: DirectorySyncOperationStatusService | undefined;
   private gitReconciliation: GitReconciliationService | undefined;
   private workspaceProvider: DirectorySyncWorkspaceProvider | undefined;
@@ -730,9 +730,9 @@ export class DirectorySyncService {
   ): Promise<BrokerGitSync> {
     const git = this.config.git ?? directorySyncGitConfigSchema.parse({});
     const attached: { gitSync?: BrokerGitSync } = {};
-    const replacementRecovery = this.getContext().executionOnly
+    const ownerRecovery = this.getContext().executionOnly
       ? undefined
-      : createOwnerReplacementHandler({
+      : createOwnerRecovery({
           logger: this.logger.child("GitOwner"),
           scheduler: this.runtimeScheduler,
           replay: createOwnerRecoveryReplay({
@@ -764,15 +764,18 @@ export class DirectorySyncService {
       // Only a scheduling role reconciles. Connection loss schedules the
       // work immediately; waiting for a later Git call could leave a quiet
       // checkout closed forever after replacement.
-      ...(replacementRecovery
+      ...(ownerRecovery
         ? {
             onOwnerUnavailable: (): void => {
-              replacementRecovery("pending replacement");
+              ownerRecovery.replaced("pending replacement");
             },
           }
         : {}),
     });
     attached.gitSync = gitSync;
+    if (ownerRecovery) {
+      this.admissionWatch = { client: gitSync, recovery: ownerRecovery };
+    }
     return gitSync;
   }
 
@@ -818,6 +821,9 @@ export class DirectorySyncService {
 
     const gitSync = this.gitSync;
     if (!gitSync || this.gitBackgroundStarted) return;
+    if (this.admissionWatch) {
+      watchAdmission({ runtime: this.runtime, ...this.admissionWatch });
+    }
 
     const context = this.getContext();
     if (this.config.autoSync) {
