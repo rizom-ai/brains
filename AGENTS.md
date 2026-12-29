@@ -31,6 +31,7 @@ This file applies to the whole repository unless a more specific `AGENTS.md` exi
 - Prefer shared packages over shell internals.
 - Keep durable content entity-driven and markdown-based.
 - Use Zod for validation and typed contracts.
+- Declare a thing's states and the steps between them with `@brains/utils/state-machine`, and write a new state only over the one it was stepped from.
 
 ## Documentation hierarchy
 
