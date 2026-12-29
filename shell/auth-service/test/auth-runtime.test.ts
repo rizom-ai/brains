@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { deferred } from "@brains/utils/deferred";
 import { AuthRuntime, type AuthRuntimeOptions } from "../src/auth-runtime";
 import { AuthService } from "../src/auth-service";
+import { AuthInvitationService } from "../src/invitation-service";
 
 function sealerWith(key: string): Sealer {
   const sealer = createSealing(key).forPurpose("account-settings");
@@ -390,6 +391,68 @@ describe("AuthRuntime lifecycle", () => {
       ]);
     }
     expectReleased(runtime);
+  });
+
+  describe("background work", () => {
+    async function failedCall(runtime: AuthRuntime): Promise<void> {
+      const key = spyOn(
+        runtime.a2aKeyStore,
+        "getPrivateJwk",
+      ).mockRejectedValueOnce(new Error("Key unavailable"));
+      await runtime.getA2APrivateJwk().catch(() => undefined);
+      key.mockRestore();
+      expectReleased(runtime);
+    }
+
+    it("goes on after a failed call closed the runtime", async () => {
+      const runtime = await createRuntime({
+        autoStartInvitationDeliveryRecovery: false,
+      });
+      await runtime.initialize();
+      await runtime.startInvitationDeliveryRecovery();
+      await failedCall(runtime);
+      const pruned = deferred();
+      const recovered = deferred();
+      const prune = spyOn(
+        runtime.clientStore,
+        "pruneStaleUnconsentedClients",
+      ).mockImplementation(async () => {
+        pruned.resolve();
+        return 0;
+      });
+      const recover = spyOn(
+        AuthInvitationService.prototype,
+        "recoverInterruptedDeliveries",
+      ).mockImplementation(async () => {
+        recovered.resolve();
+        return 0;
+      });
+      try {
+        await runtime.ensureStarted();
+        await Promise.all([pruned.promise, recovered.promise]);
+        expect(recover).toHaveBeenCalledTimes(1);
+        expect(prune).toHaveBeenCalledTimes(1);
+      } finally {
+        await runtime.close();
+        prune.mockRestore();
+        recover.mockRestore();
+      }
+    });
+
+    it("stays off once the runtime was closed", async () => {
+      const runtime = await createRuntime();
+      await runtime.initialize();
+      await runtime.close();
+      await runtime.ensureStarted();
+      const services = runtime["services"];
+      if (!services) throw new Error("Missing services");
+      const start = spyOn(services.invitationDeliverySupervisor, "start");
+      await runtime.ensureStarted();
+      expect(start).not.toHaveBeenCalled();
+      expect(
+        runtime.oauthEndpoints["clientMaintenanceSupervisor"],
+      ).toBeUndefined();
+    });
   });
 
   it("preserves admission order across multiple queued starts and closes", async () => {
