@@ -280,6 +280,8 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       role: "admin" | "trusted",
       mode = "sources",
       opportunity?: string,
+      focus?: string,
+      acrossProjects?: boolean,
     ): Promise<unknown> => {
       const read = shell
         .getMCPService()
@@ -287,7 +289,13 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         .find(({ tool }) => tool.name === "studio_project-review");
       if (!read) throw new Error("Missing project review");
       return read.tool.handler(
-        { project, mode, ...(opportunity && { opportunity }) },
+        {
+          project,
+          mode,
+          ...(opportunity && { opportunity }),
+          ...(focus && { focus }),
+          ...(acrossProjects && { acrossProjects }),
+        },
         {
           interfaceType: "mcp",
           actor: { kind: "user", userId: users.get(role) ?? "" },
@@ -295,6 +303,74 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         },
       );
     };
+    for (const [entityType, fields] of [
+      ["review", { status: "reviewed", kind: "retrospective" }],
+      [
+        "assignment",
+        { status: "completed", owner: [`user:${users.get("trusted")}`] },
+      ],
+    ] as const) {
+      const saved = await request(admin, "entities", {
+        entityType,
+        frontmatter: {
+          title: `Wetlands ${entityType}`,
+          visibility: "shared",
+          initiatives: ["Tender"],
+          ...fields,
+        },
+        body: "Map the marsh before winter.",
+      });
+      expect(saved.status, await saved.clone().text()).toBe(201);
+    }
+    await service.createEntityFromMarkdown({
+      input: {
+        id: "wetland-fund",
+        entityType: "opportunity",
+        markdown: generateMarkdown(
+          {
+            title: "Wetlands fund",
+            status: "lost",
+            kind: "grant",
+            applicant: "foundation",
+            visibility: "restricted",
+            initiatives: ["Tender"],
+          },
+          "Requested support for fieldwork.",
+        ),
+      },
+    });
+    for (const mode of ["experience", "contributors"]) {
+      expect(
+        await evidence("admin", mode, undefined, "wetlands"),
+      ).toMatchObject({ success: true, data: { total: 0, sources: [] } });
+      const matches = await evidence(
+        "admin",
+        mode,
+        undefined,
+        "wetlands",
+        true,
+      );
+      expect(matches).toMatchObject({
+        success: true,
+        data: { mode, complete: false, assessment: "not assessed" },
+      });
+      expect(JSON.stringify(matches)).toContain(
+        mode === "contributors" ? "Completed assignment" : "Opportunity · lost",
+      );
+      expect(JSON.stringify(matches)).toContain("Map the marsh before winter.");
+      const hidden = await evidence(
+        "trusted",
+        mode,
+        undefined,
+        "wetlands",
+        true,
+      );
+      expect(hidden).toMatchObject({
+        success: true,
+        data: { total: 0, points: [], sources: [] },
+      });
+      expect(JSON.stringify(hidden)).not.toContain("Wetlands");
+    }
     const sharedEvidence = await evidence("trusted");
     expect(sharedEvidence).toMatchObject({
       success: true,
@@ -392,6 +468,16 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
       const { conversationId } = z
         .object({ conversationId: z.string() })
         .parse(await openedThread.json());
+      const style = (revision: number, choices: string[]): Promise<Response> =>
+        request(admin, "room-plan", {
+          expectedUserId: users.get("admin"),
+          plan: {
+            kind: "review-style",
+            session: conversationId,
+            save: { revision, choices },
+          },
+        });
+      expect((await style(0, ["concise"])).status).toBe(200);
       for (const [mode, text, expected] of [
         ["summary", "What is happening?", "We aim to submit on time."],
         ["readiness", "Are we ready for the grant?", "No confirmation yet"],
@@ -413,6 +499,10 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         const stream = await response.text();
         expect(response.status, stream).toBe(200);
         expect(result, stream.slice(-420)).toContain(expected);
+        expect(evidencePrompt.includes("Keep answers short")).toBe(
+          mode === "summary",
+        );
+        if (mode === "summary") expect((await style(1, [])).status).toBe(200);
         expect(question).toContain(project);
         expect(question).toContain("studio_project-review");
         expect(stream).toContain("Review complete.");

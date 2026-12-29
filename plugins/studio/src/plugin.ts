@@ -720,6 +720,7 @@ const studioService = defineServicePlugin(
           input,
           signal,
           context.state.reviewVault,
+          context.state.roomPlan,
         ),
       ),
       connectionSetup.bind(context, async ({ input }) =>

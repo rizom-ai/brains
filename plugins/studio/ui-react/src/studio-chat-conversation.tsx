@@ -303,6 +303,9 @@ export function StudioChatConversation(
         />
       )}
       <ChatManuscript
+        privateReview={
+          !!readers.readers?.owned && !readers.readers.sharing && !props.roomId
+        }
         sessionId={props.sessionId}
         roomId={props.roomId}
         types={props.types}

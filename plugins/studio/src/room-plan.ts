@@ -169,8 +169,23 @@ function visible(plan: Plan, rooms: Room[]): PlanView {
   }
   return view;
 }
+import { reviewStyle, type ReviewStyle } from "./review-style";
 /** One sealed private plan. Scheduler claims advance before generation; a stale result cannot recreate stopped work. */
 export class RoomPlan {
+  async style(
+    owner: Owner,
+    session: string,
+    save?: ReviewStyle,
+  ): Promise<ReviewStyle | null> {
+    if (!(await this.privateChat?.(owner, session))) return null;
+    const key = this.vault.key("review-style", scope(owner));
+    const { data, token } = await this.vault.read(key, reviewStyle);
+    const current = data ?? { revision: 0, choices: [] };
+    if (!save) return current;
+    if (current.revision !== save.revision) return null;
+    const next = reviewStyle.parse({ ...save, revision: save.revision + 1 });
+    return (await this.vault.replace(key, token, next)) ? next : null;
+  }
   private readonly vault: RoomVault;
   private readonly source: Source | undefined;
   private readonly privateChat:

@@ -7,10 +7,12 @@ import {
 } from "@brains/app-ui-react";
 import type { ChatHistoryMessage } from "@brains/contracts/chat";
 import { useRef, useState, type ReactElement } from "react";
+import { ReviewPreferences } from "./review-style";
 import { WritingDialog } from "./note-post-draft";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
 export function MessageActions(props: {
+  preferenceSession?: string | null;
   message: ChatHistoryMessage;
   previous: ChatHistoryMessage | undefined;
   disabled: boolean;
@@ -147,6 +149,21 @@ export function MessageActions(props: {
             >
               {props.bookmarked ? "Remove bookmark" : "Bookmark message"}
             </Button>
+            {open &&
+              user &&
+              props.preferenceSession &&
+              message.content.trim() &&
+              !props.disabled && (
+                <ReviewPreferences
+                  key={JSON.stringify([
+                    props.preferenceSession,
+                    message.id,
+                    message.content,
+                  ])}
+                  session={props.preferenceSession}
+                  correction={message.content}
+                />
+              )}
             {prompt?.content.trim() && (
               <>
                 <Button

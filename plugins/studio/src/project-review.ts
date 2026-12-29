@@ -26,9 +26,15 @@ import {
   type Transition,
   type Section,
 } from "./project-review-history";
+import type { RoomPlan } from "./room-plan";
+import { styles } from "./review-style";
 import type { RoomVault } from "./room-vault";
 
+import { relatedProjects } from "./project-experience";
+import type { StudioRequestAccess } from "./editor-contracts";
 const modes = [
+  "experience",
+  "contributors",
   "sources",
   "summary",
   "readiness",
@@ -45,6 +51,7 @@ type Input = z.ZodObject<
     mode: z.ZodEnum<{ [K in Mode]: K }>;
     opportunity: z.ZodOptional<z.ZodString>;
     against: z.ZodOptional<z.ZodString>;
+    acrossProjects: z.ZodOptional<z.ZodBoolean>;
     focus: z.ZodOptional<z.ZodString>;
     instruction: z.ZodOptional<z.ZodString>;
     request: z.ZodOptional<z.ZodString>;
@@ -59,7 +66,11 @@ const input: Input = z.strictObject({
     .min(1)
     .max(300)
     .describe("The project's name as the user gives it, or its id if known."),
-  mode: z.enum(modes),
+  mode: z
+    .enum(modes)
+    .describe(
+      "Use contributors for who could help, experience for similar earlier applications, outcomes and lessons. Default to this project. Set acrossProjects true ONLY for an explicit cross-project question. Give focus keywords or a linked opportunity. Cite each match and role; no skill, authorship or availability inference, no requests or assignments.",
+    ),
   against: z
     .string()
     .trim()
@@ -76,6 +87,12 @@ const input: Input = z.strictObject({
     .max(300)
     .optional()
     .describe("The linked opportunity's title or id."),
+  acrossProjects: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only for experience or contributors, and only if asked to look beyond this project.",
+    ),
   focus: z.string().trim().min(1).max(300).optional(),
   instruction: z.string().trim().min(1).max(1500).optional(),
   request: z
@@ -436,6 +453,7 @@ const kinds = new Set([
   "event",
 ]);
 type Snapshot = Pick<Result, "total" | "complete"> & {
+  access: StudioRequestAccess;
   sources: Array<
     Source & { title: string; number: number; href: string; updated: string }
   >;
@@ -502,15 +520,16 @@ async function snapshot(
   const visibilityScope = permissionToVisibilityScope(caller.permission);
   const scope = { visibilityScope };
   const project = await projectNamed(context, visibilityScope, request.project);
+  const access: StudioRequestAccess = {
+    principal,
+    actor: caller.ref,
+    permissionLevel: caller.permission,
+    visibilityScope,
+    isAnchor: principal.isAnchor,
+  };
   const binding = await projectSources(
     context,
-    {
-      principal,
-      actor: caller.ref,
-      permissionLevel: caller.permission,
-      visibilityScope,
-      isAnchor: principal.isAnchor,
-    },
+    access,
     definitions,
     scope,
     project,
@@ -635,6 +654,7 @@ async function snapshot(
         .length,
     complete,
     versions: page.versions,
+    access,
     userId: principal.userId,
     personId: principal.personId,
   };
@@ -677,8 +697,15 @@ export async function reviewProject(
   request: z.output<Input>,
   signal: AbortSignal,
   vault?: RoomVault,
+  preferences?: Pick<RoomPlan, "style">,
 ): Promise<Result> {
   const { mode, instruction } = request;
+  if (
+    request.acrossProjects !== undefined &&
+    mode !== "experience" &&
+    mode !== "contributors"
+  )
+    refuse("Only experience or contributors can look beyond this project.");
   const propose = mode === "reassess" && !!instruction && !request.against;
   const writing = mode === "draft" || mode === "revise";
   const assessing = mode === "readiness" || mode === "reassess";
@@ -707,6 +734,32 @@ export async function reviewProject(
       project,
       opportunity,
     } = before;
+    if (mode === "experience" || mode === "contributors") {
+      if (instruction || request.request || request.colleague)
+        refuse(
+          "Ask about prior work separately from drafting or contacting someone.",
+        );
+      const found = await relatedProjects(
+        context,
+        definitions,
+        route,
+        mode,
+        request,
+        before,
+        read,
+        signal,
+      );
+      return {
+        ...found,
+        mode,
+        assessment: "not assessed",
+        changes: null,
+        complete: false,
+        issues: [],
+        requirements: [],
+        leftOut: 0,
+      };
+    }
     const chat = caller?.conversation;
     const history =
       vault &&
@@ -783,9 +836,20 @@ export async function reviewProject(
             (s) => s.entityType === targetType && s.id === opportunity,
           )
         : undefined;
+    const style =
+      chat?.interfaceType === "web-chat" &&
+      chat.readers?.kind === "asker" &&
+      preferences
+        ? await preferences.style({ personId, userId }, chat.conversationId)
+        : null;
     const { object } = await context.ai.generateObject(
       [
         reviewInstructions(mode, writing || propose),
+        ...(style?.choices.length
+          ? [
+              `Presentation only, never evidence. Keep all requirements and quotes. ${style.choices.map((choice) => styles[choice]).join(". ")}.`,
+            ]
+          : []),
         JSON.stringify({
           mode,
           opportunity,
@@ -804,6 +868,13 @@ export async function reviewProject(
       analysis,
       signal,
     );
+    if (
+      style &&
+      chat &&
+      (await preferences?.style({ personId, userId }, chat.conversationId))
+        ?.revision !== style.revision
+    )
+      unavailable();
     const { sections, ...checked } = earlier
       ? reworded(rewritten(earlier, object), complete)
       : checkedReview(mode, sources, opportunity, object, complete, targetType);

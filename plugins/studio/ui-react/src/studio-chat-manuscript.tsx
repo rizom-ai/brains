@@ -44,6 +44,7 @@ export function ChatManuscript(
     needsApproval: boolean;
     canMakeNotes: boolean;
     /** The selection from the library that a private chat is about. */
+    privateReview?: boolean;
     privateHandoff: NonNullable<ChatSession["contextHandoff"]> | null;
     uploading: boolean;
     draftPending: boolean;
@@ -168,6 +169,9 @@ export function ChatManuscript(
               !pendingMessages.includes(message) &&
               message.id !== stream?.messageId ? (
                 <MessageActions
+                  preferenceSession={
+                    props.privateReview ? props.sessionId : null
+                  }
                   message={message}
                   previous={visibleMessages[index - 1]}
                   writing={{
