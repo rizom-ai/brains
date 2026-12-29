@@ -269,6 +269,7 @@ export function StudioEditorPane(
     saveKind: saveState.kind,
     draft: editor.draft,
     body,
+    versions: editor.versions,
     formRef,
     save,
   });
@@ -574,7 +575,11 @@ export function StudioEditorPane(
             onConfirm={() => {
               setReviewing(null);
               if (saveBlocked) return;
-              lastTried.current = { draft: editor.draft, body };
+              lastTried.current = {
+                draft: editor.draft,
+                body,
+                versions: editor.versions,
+              };
               save();
             }}
           >

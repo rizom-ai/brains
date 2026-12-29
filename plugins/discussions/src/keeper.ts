@@ -105,8 +105,12 @@ export class DiscussionKeeper {
       visibility: "restricted",
       metadata: { ...observed, dismissed: false },
     });
-    // Another reading made it meanwhile: this one is its next.
-    if (!created) await this.observe(observation);
+    if (created) return;
+    // Another reading made it meanwhile: this one is its next. One that is
+    // there and cannot be read stays so, however often this tries.
+    if (!(await this.deps.store.get(id)))
+      throw new Error(`The stored discussion ${id} cannot be read`);
+    await this.observe(observation);
   }
 
   /** The Anchor has seen every comment the thread has now. */
