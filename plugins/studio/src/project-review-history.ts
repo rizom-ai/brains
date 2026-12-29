@@ -4,27 +4,35 @@ import { z } from "@brains/utils/zod";
 import type { RoomVault } from "./room-vault";
 
 const day = 86400000;
+/** Of one project: a conversation each, or an opportunity each. */
+const MOST_CHECKS = 8;
 const state = z
   .array(
     z.strictObject({
       project: z.string(),
       time: z.number(),
       versions: z.record(z.string(), z.string()),
-      assessment: z
+      /** The last check of each target in each conversation, newest first. */
+      assessments: z
         .strictObject({
           target: z.string(),
           thread: z.string(),
           time: z.number(),
+          /** Every record there was then, in the version it had. */
+          records: z.array(z.string()),
           states: z
             .array(
               z.strictObject({
                 key: z.string(),
                 state: z.enum(["gap", "supported", "conflict"]),
-                fingerprint: z.string().optional(),
+                /** The records it was judged from, as in `records`. */
+                cited: z.array(z.string()),
               }),
             )
             .max(30),
         })
+        .array()
+        .max(MOST_CHECKS)
         .optional(),
       draft: z
         .strictObject({
@@ -53,6 +61,7 @@ export interface ReviewChanges {
 }
 /** One requirement of an application, as it was drafted and checked. */
 export interface Section {
+  /** The records it was judged from. */
   dependencies?: string[];
   requirement: string;
   state: "gap" | "conflict" | "supported";
@@ -62,24 +71,39 @@ export interface Section {
   note: string;
 }
 export interface Transition {
-  evidenceChanged?: boolean | undefined;
   requirement: string;
   from: string;
   to: string;
 }
+export interface Comparison {
+  /** A record it was judged from is new, changed or gone. */
+  transitions: Transition[];
+  /** Judged otherwise from the same records: a reading, not news. */
+  rejudged: Transition[];
+}
+interface Target {
+  /** What was assessed, by its evidence key. */
+  key: string;
+  sections: Section[];
+}
+interface Draft {
+  opportunity: string;
+  sections: Section[];
+}
 interface History {
-  transitions: (target: string, sections: Section[]) => Transition[] | null;
+  /** Null without an earlier assessment of it in this conversation. */
+  compare: (assessed: Target) => Comparison | null;
+  /** The states given last time, while what asks for them is unchanged. */
+  previously: (target: string) => Section["state"][] | undefined;
   changes: ReviewChanges | null;
   change: (key: string) => "updated" | "newly visible" | undefined;
   revise: (opportunity: string) => Section[];
-  /** Whether it was kept: not when another review finished first. */
-  save: (
-    draft?: {
-      opportunity: string;
-      sections: Section[];
-    },
-    assessment?: { target: string; sections: Section[] },
-  ) => Promise<boolean>;
+  /** Whether it was kept. A plain answer is not when another review finished
+   * first, and a reworded draft not when that one changed the draft. */
+  save: (kept?: {
+    draft?: (Draft & { reworded?: boolean }) | undefined;
+    assessment?: Target | undefined;
+  }) => Promise<boolean>;
 }
 /** One encrypted, expiring comparison per project. Old titles, excerpts and chat messages never enter the baseline. */
 export async function reviewHistory(
@@ -122,33 +146,48 @@ export async function reviewHistory(
     prior.draft.time > now - day
       ? prior.draft
       : undefined;
-  const last =
-    prior?.assessment && prior.assessment.time > now - day
-      ? prior.assessment
-      : undefined;
-  const fingerprint = (keys?: string[]): string | undefined =>
-    keys?.length
-      ? sha256Hex(JSON.stringify([...keys].sort().map((k) => [k, versions[k]])))
-      : undefined;
+  /** One record in one version, short enough to keep two thousand of. */
+  const record = (id: string): string =>
+    sha256Hex(JSON.stringify([id, versions[id]])).slice(0, 16);
+  const records = new Set(Object.keys(versions).map(record));
+  type Assessed = NonNullable<(typeof recent)[number]["assessments"]>;
+  const earlier = (target: string): Assessed[number] | undefined =>
+    prior?.assessments?.find(
+      (then) =>
+        then.time > now - day &&
+        then.thread === thread &&
+        then.target === target,
+    );
   return {
-    transitions(target, sections): Transition[] | null {
-      if (last?.thread !== thread || last.target !== target) return null;
-      return sections.flatMap(({ requirement, state, dependencies }) => {
-        const key = sha256Hex(requirement);
-        const old = last.states.filter((item) => item.key === key);
-        const from = old.length === 1 ? old[0]?.state : undefined;
-        const changed = old[0]?.fingerprint !== fingerprint(dependencies);
-        return from && (from !== state || changed)
-          ? [
-              {
-                requirement,
-                from,
-                to: state,
-                ...(changed && { evidenceChanged: true }),
-              },
-            ]
-          : [];
-      });
+    compare({ key: target, sections }): Comparison | null {
+      const then = earlier(target);
+      if (!then) return null;
+      const known = new Set(then.records);
+      const compared = sections.flatMap(
+        ({ requirement, state: to, dependencies = [] }) => {
+          const key = sha256Hex(requirement);
+          const [old, ...same] = then.states.filter((item) => item.key === key);
+          if (!old || same.length > 0) return [];
+          // Not which records were quoted this time, but what became of them.
+          const isNews =
+            old.cited.some((cited) => !records.has(cited)) ||
+            dependencies.some((id) => !known.has(record(id)));
+          return [{ isNews, requirement, from: old.state, to }];
+        },
+      );
+      const told = (news: boolean): Transition[] =>
+        compared
+          .filter(({ isNews, from, to }) =>
+            news ? isNews : !isNews && from !== to,
+          )
+          .map(({ requirement, from, to }) => ({ requirement, from, to }));
+      return { transitions: told(true), rejudged: told(false) };
+    },
+    previously(target): Section["state"][] | undefined {
+      const then = earlier(target);
+      return then?.records.includes(record(target))
+        ? then.states.map((item) => item.state)
+        : undefined;
     },
     changes,
     change(id): "updated" | "newly visible" | undefined {
@@ -164,55 +203,96 @@ export async function reviewHistory(
         });
       return current.sections;
     },
-    async save(draft, assessment): Promise<boolean> {
-      const next = {
+    async save({ draft, assessment } = {}): Promise<boolean> {
+      const own = {
         project,
         time: now,
         versions,
-        assessment: assessment
-          ? {
+        ...(draft && {
+          draft: {
+            opportunity: draft.opportunity,
+            sections: draft.sections.map(
+              ({ requirement, state, draft: text, note }) => ({
+                requirement,
+                state,
+                draft: text,
+                note,
+              }),
+            ),
+            thread,
+            time: now,
+          },
+        }),
+      };
+      const assessed: Assessed = assessment
+        ? [
+            {
               thread,
               time: now,
-              target: assessment.target,
+              target: assessment.key,
+              records: [...records],
               states: assessment.sections.map(
-                ({ requirement, state, dependencies }) => ({
-                  fingerprint: fingerprint(dependencies),
+                ({ requirement, state, dependencies = [] }) => ({
                   key: sha256Hex(requirement),
                   state,
+                  cited: dependencies.map(record),
                 }),
               ),
-            }
-          : last,
-        draft: draft ? { ...draft, thread, time: now } : current,
-      };
+            },
+          ]
+        : [];
+      const beside = (left: Assessed = []): Assessed =>
+        [
+          ...assessed,
+          ...left.filter(
+            (then) =>
+              then.time > now - day &&
+              !(then.thread === thread && then.target === assessment?.key),
+          ),
+        ].slice(0, MOST_CHECKS);
       const put = async (
         at: string | null,
         rows: typeof recent,
+        left: Pick<(typeof recent)[number], "assessments" | "draft">,
       ): Promise<boolean> =>
         (await vault.replace(
           key,
           at,
           state.parse(
-            [next, ...rows.filter((row) => row.project !== project)].slice(
-              0,
-              5,
-            ),
+            [
+              { ...left, ...own, assessments: beside(left.assessments) },
+              ...rows.filter((row) => row.project !== project),
+            ].slice(0, 5),
           ),
         )) !== null;
-      // Without a draft, what another review left just now is as good.
+      // Of a plain answer nothing need be kept: what another review left just
+      // now is as good. A draft or an assessment goes beside what it left.
       const again = async (tries: number): Promise<boolean> => {
-        if (!draft || !tries) return false;
+        if ((!draft && !assessment) || !tries) return false;
         const newer = await vault.readOpen(key, state);
+        const rows = newer.data ?? [];
+        const theirs = rows.find((row) => row.project === project);
         if (
-          JSON.stringify(newer.data?.find((row) => row.project === project)) !==
-          JSON.stringify(prior)
+          draft?.reworded &&
+          JSON.stringify(theirs?.draft) !== JSON.stringify(prior?.draft)
         )
           return false;
+        // Their draft holds for the records as they were in their review.
+        const holds =
+          JSON.stringify(theirs?.versions) === JSON.stringify(versions);
         return (
-          (await put(newer.token, newer.data ?? [])) || (await again(tries - 1))
+          (await put(newer.token, rows, {
+            assessments: theirs?.assessments,
+            ...(holds && { draft: theirs?.draft }),
+          })) || (await again(tries - 1))
         );
       };
-      return (await put(token, recent)) || (await again(3));
+      return (
+        (await put(token, recent, {
+          assessments: prior?.assessments,
+          draft: current,
+        })) || (await again(5))
+      );
     },
   };
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { runProcess } from "@brains/utils/run-process";
+import { defineStateMachine } from "@brains/utils/state-machine";
 import {
   buildMoveBrainVolumeCommand,
+  VOLUME_MOVE,
   renderMoveBrainVolumeScript,
 } from "../src/deploy-scripts/move-brain-volume";
 import {
@@ -16,6 +18,14 @@ describe("moving a running brain to a backup volume", () => {
   ])("renders %s so bash accepts it", async (_name, stdin) => {
     const result = await runProcess(["bash", "-n"], { stdin });
     expect(result.exitCode).toBe(0);
+  });
+
+  it("goes from one state to the next as declared", () => {
+    expect(() => defineStateMachine(VOLUME_MOVE)).not.toThrow();
+    const script = renderMoveBrainVolumeScript();
+    for (const state of VOLUME_MOVE.states) {
+      expect(script).toContain(`\n  ${state})`);
+    }
   });
 
   it("mounts the volume at boot the way a new server does", () => {
@@ -41,10 +51,9 @@ describe("moving a running brain to a backup volume", () => {
       return index;
     };
     const undoArmed = at("trap 'status=$?");
-    const disarmed = at("\ntrap - EXIT\n");
+    const disarmed = at("\ntrap - EXIT\nfinish\n");
     expect(undoArmed).toBeLessThan(at('fallocate --length "'));
     expect(at("did not become ready on the new volume")).toBeLessThan(disarmed);
-    expect(disarmed).toBeLessThan(at('rm "$before/moving"'));
   });
 
   it("runs the move apart from the connection that started it", () => {

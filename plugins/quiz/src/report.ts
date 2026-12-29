@@ -25,6 +25,8 @@ import { z } from "@brains/utils/zod";
 import { markdownToHtml } from "@rizom/brain-ui/internal";
 import { quizResultAdapter } from "./entity/adapter";
 import {
+  quizReportMachine,
+  quizReportState,
   quizResultMetadataSchema,
   quizResultSchema,
   type QuizReportState,
@@ -218,8 +220,6 @@ export function quizReports(
     }
   };
 
-  /** The report's text: as already written, or written now. Nothing for a
-   * quiz that no longer asks for one. */
   /** The report's text: as already written on its result, or written now
    * and kept there. Nothing for a quiz that no longer asks for one. */
   const written = async (
@@ -242,7 +242,7 @@ export function quizReports(
     );
     const body = generated.body.trim();
     if (body === "") throw new Error("Nothing was written");
-    await amend(id, { reportText: body }, signal);
+    await amend(id, () => ({ reportText: body }), signal);
     return body;
   };
 
@@ -254,7 +254,7 @@ export function quizReports(
     taken: QuizResultFrontmatter,
     email: string,
     body: string,
-  ): Promise<"sent" | "failed"> => {
+  ): Promise<"send" | "refuse"> => {
     // A taker's answer goes to the brain's public contact, when it has one.
     const owner = contactEmailOf(runtime.identity.getProfile());
     const result = await runtime.messaging.request(notificationsSendContract, {
@@ -272,17 +272,19 @@ export function quizReports(
       sensitivity: "secret",
       idempotencyKey: `quiz-report:${id}`,
     });
-    if (result.status === "unavailable") return "failed";
+    if (result.status === "unavailable") return "refuse";
     if (result.status === "failed") throw new Error("Mail unconfirmed");
-    return result.data.status === "sent" ? "sent" : "failed";
+    return result.data.status === "sent" ? "send" : "refuse";
   };
 
-  /** Write onto the result where its report stands, or its text; retried
-   * on a concurrent edit, such as its alert settling or the owner marking
-   * it done. */
+  /** Write onto the result where its report stands, or its text, from the
+   * version it holds now; retried on a concurrent edit, such as its alert
+   * settling or the owner marking it done. Undefined changes nothing. */
   async function amend(
     id: string,
-    patch: { report?: QuizReportState; reportText?: string },
+    change: (
+      taken: QuizResultFrontmatter,
+    ) => { report?: QuizReportState; reportText?: string } | undefined,
     signal: AbortSignal = new AbortController().signal,
     attempts = 4,
   ): Promise<void> {
@@ -291,9 +293,9 @@ export function quizReports(
     const result = await resultOf(id);
     if (!result) return;
     const taken = quizResultAdapter.parseContent(result.content).frontmatter;
+    const patch = change(taken);
+    if (!patch) return;
     const next = { ...taken, ...patch };
-    if (next.report === taken.report && next.reportText === taken.reportText)
-      return;
     const updated = await entities.updateEntity({
       entity: {
         ...result,
@@ -310,14 +312,25 @@ export function quizReports(
         ...(patch.reportText === undefined && { carriesNoReadContent: true }),
       },
     });
-    if (updated.skipped) await amend(id, patch, signal, attempts - 1);
+    if (updated.skipped) await amend(id, change, signal, attempts - 1);
   }
 
+  /** Take a report one step on, unless it has moved on meanwhile. */
   const settle = (
     id: string,
-    state: QuizReportState,
+    step: "owe" | "keep" | "send" | "refuse",
     signal?: AbortSignal,
-  ): Promise<void> => amend(id, { report: state }, signal);
+  ): Promise<void> =>
+    amend(
+      id,
+      (taken) => {
+        const report = quizReportMachine.next(quizReportState(taken), step);
+        return report === undefined || report === "none"
+          ? undefined
+          : { report };
+      },
+      signal,
+    );
 
   const report = async (
     id: string,
@@ -326,14 +339,15 @@ export function quizReports(
     const result = await resultOf(id);
     if (!result) return "none";
     const taken = quizResultAdapter.parseContent(result.content).frontmatter;
-    if (taken.report !== "pending") return taken.report ?? "none";
+    const state = quizReportState(taken);
+    if (!quizReportMachine.can(state, "send")) return state;
     const body = await written(id, taken, signal);
-    if (body === undefined) return "pending";
-    const state = taken.email
+    if (body === undefined) return state;
+    const step = taken.email
       ? await send(id, taken, taken.email, body)
-      : "written";
-    await settle(id, state, signal);
-    return state;
+      : "keep";
+    await settle(id, step, signal);
+    return quizReportMachine.take(state, step);
   };
 
   const enqueue = async (quiz: string, id: string): Promise<void> => {
@@ -363,7 +377,7 @@ export function quizReports(
         const taken = quizResultAdapter.parseContent(
           result.content,
         ).frontmatter;
-        if (taken.report !== undefined && taken.report !== "failed")
+        if (!quizReportMachine.can(quizReportState(taken), "owe"))
           return undefined;
         const asked =
           asks.get(taken.quiz) ??
@@ -387,7 +401,7 @@ export function quizReports(
       take: async (result, actionId): Promise<boolean> => {
         if (actionId !== SEND_REPORT.id) return false;
         if ((await wanting([result])).length === 0) return false;
-        await settle(result.id, "pending");
+        await settle(result.id, "owe");
         await enqueue(result.metadata.quiz, result.id);
         return true;
       },

@@ -23,6 +23,7 @@ import {
 } from "./directory-sync-operation-status";
 import { runSync, syncAction } from "./sync-operations";
 import { notConnectedReason } from "./git-connect-refusal";
+import { notSyncingSchema, type NotSyncing } from "../types/results";
 
 export interface DirectorySyncWorkspaceAction {
   type: "sync";
@@ -33,6 +34,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
     healthy: "healthy";
     active: "active";
     "not-connected": "not-connected";
+    paused: "paused";
     attention: "attention";
   }>;
   directory: z.ZodObject<{
@@ -48,6 +50,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
       branch: z.ZodString;
       remoteLabel: z.ZodOptional<z.ZodString>;
       connected: z.ZodBoolean;
+      notSyncing: z.ZodOptional<typeof notSyncingSchema>;
       hasChanges: z.ZodBoolean;
       ahead: z.ZodNumber;
       behind: z.ZodNumber;
@@ -69,7 +72,7 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
   recentRuns: z.ZodArray<typeof recentDirectorySyncRunSchema>;
   issues: z.ZodArray<typeof directorySyncIssueSchema>;
 }> = z.object({
-  health: z.enum(["healthy", "active", "not-connected", "attention"]),
+  health: z.enum(["healthy", "active", "not-connected", "paused", "attention"]),
   directory: z.object({
     displayPath: z.string().min(1),
     exists: z.boolean(),
@@ -84,6 +87,8 @@ const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
       remoteLabel: z.string().min(1).optional(),
       /** False until the checkout has reached its repository once. */
       connected: z.boolean(),
+      /** Why a repository connected in Studio is not synced now. */
+      notSyncing: notSyncingSchema.optional(),
       hasChanges: z.boolean(),
       ahead: z.number().int().nonnegative(),
       behind: z.number().int().nonnegative(),
@@ -126,6 +131,13 @@ const workingTreeStatusLabels: ReadonlyMap<string, string> = new Map([
   ["??", "New file"],
 ]);
 
+const NOT_SYNCING_TITLES: Record<NotSyncing["state"], string> = {
+  pending: "Repository not connected yet",
+  paused: "Repository sync paused",
+  attention: "Repository sync paused",
+  failed: "Repository sync failed",
+};
+
 /** A changed file's state in words: Git's two-letter code read by its first
  * letter that says something, "AM" as Added. */
 function changeLabel(status: string): string {
@@ -139,6 +151,7 @@ const HEALTH_WORDS: Record<string, string> = {
   healthy: "In order",
   active: "Syncing",
   "not-connected": "Not connected yet",
+  paused: "Paused",
   attention: "Needs attention",
 };
 
@@ -205,9 +218,7 @@ const directorySyncWorkspace = defineStudioWorkspace({
               { label: "Branch", value: data.git.branch },
               {
                 label: "Remote",
-                value:
-                  data.git.remoteLabel ??
-                  "none, history is kept on this server",
+                value: data.git.remoteLabel ?? "Local history only",
               },
               ...(data.git.lastCommit
                 ? [{ label: "Last commit", value: data.git.lastCommit }]
@@ -282,8 +293,21 @@ const directorySyncWorkspace = defineStudioWorkspace({
     // Not reached, or reached and refused: the notice says which, in the
     // words sync status uses, and stands for a refusal's recorded issue.
     const refused = issueGroups.has("connection");
-    const notConnected: SyncRegionBlock[] =
-      data.git && !data.git.connected
+    const held = data.git?.notSyncing;
+    const notConnected: SyncRegionBlock[] = held
+      ? [
+          {
+            type: "notice",
+            id: "sync-not-syncing",
+            title: NOT_SYNCING_TITLES[held.state],
+            text: held.reason,
+            tone:
+              held.state === "attention" || held.state === "failed"
+                ? "warn"
+                : "neutral",
+          },
+        ]
+      : data.git && !data.git.connected
         ? [
             {
               type: "notice",
@@ -437,6 +461,8 @@ export interface DirectorySyncWorkspaceProviderOptions {
   getDirectorySync: () => IDirectorySync;
   getGitSync: () => IGitSync | undefined;
   operationStatus: DirectorySyncOperationStatusService;
+  /** Minutes between checks of the remote, when Studio can set them. */
+  syncInterval?: (() => number) | undefined;
 }
 
 /** Optional Studio provider. directory-sync owns data and actions; Studio owns rendering. */
@@ -489,9 +515,11 @@ export class DirectorySyncWorkspaceProvider {
         ? "active"
         : gitStatus && !gitStatus.connected
           ? "not-connected"
-          : operations.issues.length > 0
-            ? "attention"
-            : "healthy",
+          : gitStatus?.notSyncing?.state === "paused"
+            ? "paused"
+            : operations.issues.length > 0 || gitStatus?.notSyncing
+              ? "attention"
+              : "healthy",
       directory: {
         displayPath: basename(directory.syncPath) || "brain-data",
         exists: directory.exists,
@@ -505,7 +533,11 @@ export class DirectorySyncWorkspaceProvider {
         autoSync: this.options.config.autoSync,
         watchIntervalMs: this.options.config.watchInterval,
         ...(gitSync?.hasRemote()
-          ? { remoteIntervalMinutes: this.options.config.syncInterval }
+          ? {
+              remoteIntervalMinutes:
+                this.options.syncInterval?.() ??
+                this.options.config.syncInterval,
+            }
           : {}),
         ...(gitSync
           ? {
@@ -562,11 +594,13 @@ export class DirectorySyncWorkspaceProvider {
       path: normalizeGitPath(file.path),
       status: file.status.trim() || "changed",
     }));
-    const remoteLabel = safeRemoteLabel(this.options.config);
+    const remoteLabel =
+      safeRemoteLabel(this.options.config) ?? ownerLabel(status.remote);
     return {
       branch: status.branch,
       ...(remoteLabel ? { remoteLabel } : {}),
       connected: status.connected,
+      ...(status.notSyncing ? { notSyncing: status.notSyncing } : {}),
       hasChanges: status.hasChanges,
       ahead: status.ahead,
       behind: status.behind,
@@ -583,6 +617,11 @@ function normalizeGitPath(path: string): string {
     return "content file";
   }
   return normalized.slice(0, 300) || "content file";
+}
+
+/** The owner/name of a repository connected in Studio. */
+function ownerLabel(remote: string | undefined): string | undefined {
+  return /([^/]+\/[^/]+?)\.git$/.exec(remote ?? "")?.[1];
 }
 
 function safeRemoteLabel(config: DirectorySyncConfig): string | undefined {

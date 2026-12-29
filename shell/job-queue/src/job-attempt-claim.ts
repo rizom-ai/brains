@@ -21,6 +21,7 @@ import {
   nextRuntimeUpdatedAt,
   publicFailure,
 } from "./job-queue-write-fragments";
+import { jobMachine } from "./job-machine";
 import { jobQueue, jobWorkerSessions } from "./schema/job-queue";
 import type { JobQueue } from "./schema/job-queue";
 import { JOB_STATUS } from "./schemas";
@@ -118,7 +119,7 @@ export class JobAttemptClaimer {
         ),
       );
     const processingReclaimable = and(
-      eq(jobQueue.status, JOB_STATUS.PROCESSING),
+      inArray(jobQueue.status, [...jobMachine.steps.reclaim.from]),
       or(
         isNull(jobQueue.attemptId),
         notExists(matchingOwnerSession),
@@ -163,7 +164,7 @@ export class JobAttemptClaimer {
           versionGate.admissible,
           or(
             and(
-              eq(jobQueue.status, JOB_STATUS.PENDING),
+              inArray(jobQueue.status, [...jobMachine.steps.claim.from]),
               lte(jobQueue.scheduledFor, now),
             ),
             processingReclaimable,
@@ -177,7 +178,7 @@ export class JobAttemptClaimer {
       this.db
         .update(jobQueue)
         .set({
-          status: sql`CASE WHEN ${terminalReclaim} THEN ${JOB_STATUS.FAILED} ELSE ${JOB_STATUS.PROCESSING} END`,
+          status: sql`CASE WHEN ${terminalReclaim} THEN ${jobMachine.steps.expire.to} ELSE ${jobMachine.steps.claim.to} END`,
           retryCount: sql`CASE WHEN ${jobQueue.status} = ${JOB_STATUS.PROCESSING} THEN ${jobQueue.retryCount} + 1 ELSE ${jobQueue.retryCount} END`,
           lastError: sql`CASE WHEN ${jobQueue.status} = ${JOB_STATUS.PROCESSING} THEN 'Attempt lease expired' ELSE ${jobQueue.lastError} END`,
           lastErrorPublic: sql`CASE WHEN ${jobQueue.status} = ${JOB_STATUS.PROCESSING} THEN ${publicFailure("deadline_exceeded")} ELSE ${jobQueue.lastErrorPublic} END`,
@@ -203,7 +204,7 @@ export class JobAttemptClaimer {
 
     const claimed = result[0];
     if (!claimed) return null;
-    if (claimed.status === JOB_STATUS.FAILED) return claimed;
+    if (claimed.status === jobMachine.steps.expire.to) return claimed;
 
     this.logger.debug("Job claimed", {
       jobId: claimed.id,

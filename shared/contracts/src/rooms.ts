@@ -734,30 +734,6 @@ export type RoomSendRequest = RoomSendInput & {
   userId: string;
   directRecipient?: string | undefined;
 };
-export interface SelectedReplyRequest {
-  userId: string;
-  roomId: string;
-  recipient: string;
-  receipt: string;
-  messageId: string;
-}
-/** Only after an explicit private selection. Never a room page. */
-export const selectedReplyContract: BusContract<
-  z.ZodType<SelectedReplyRequest, SelectedReplyRequest>,
-  z.ZodType<{ text: string } | null, { text: string } | null>,
-  "request"
-> = defineBusContract({
-  channel: "rooms:selected-reply",
-  delivery: "request",
-  request: z.strictObject({
-    userId,
-    roomId,
-    recipient: messageId,
-    receipt: messageId,
-    messageId,
-  }),
-  response: z.strictObject({ text: z.string().min(1).max(8000) }).nullable(),
-});
 export const roomSendContract: BusContract<
   z.ZodType<RoomSendRequest, RoomSendRequest>,
   z.ZodType<{ messageId: string }, { messageId: string }>,

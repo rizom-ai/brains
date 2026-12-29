@@ -1,5 +1,116 @@
 # @brains/email-workflows
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1294
+  - @brains/contracts@0.2.0-alpha.1294
+  - @brains/utils@0.2.0-alpha.1294
+
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1293
+  - @brains/contracts@0.2.0-alpha.1293
+  - @brains/utils@0.2.0-alpha.1293
+
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- Updated dependencies [[`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164)]:
+  - @brains/contracts@0.2.0-alpha.1292
+  - @brains/sdk@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+
+## 0.2.0-alpha.1291
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1291
+  - @brains/contracts@0.2.0-alpha.1291
+  - @brains/utils@0.2.0-alpha.1291
+
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- [#2115](https://github.com/rizom-ai/brains/pull/2115) [`a0f31c7`](https://github.com/rizom-ai/brains/commit/a0f31c7c02a099a1c7fa137c6c111a74a13d3067) Thanks [@yeehaa123](https://github.com/yeehaa123)! - What two people, or a person and the brain, do at the same moment no longer undoes one of the two.
+
+  - **Drive:** a folder the brain cannot store fails only for the person who made it; before, everybody's next request failed too. A new empty PDF or image is accepted and takes its content when that arrives.
+  - **Obsidian, Neovim and `brain vault`:** a note that was renamed and then edited stays one entry when the brain could not make the rename yet; before, the edit went up as a second entry. `brain vault` says it is retrying until everything was compared, also when a single file went up meanwhile.
+  - **Comments:** a suggestion you accept stays when somebody dismisses it at that moment.
+  - **Discussions:** one you dismiss stays dismissed when a refresh was running.
+  - **Forms:** a form stays open when the brain is restarted during its daily check.
+  - **Email replies:** a revision saved while the one before it is being sent stays a draft.
+  - **Paperstage:** declining the newsletter wins over a sign-up on its way, two redraws of one piece at once count one drawing, and a failed drawing is given back without the page being open.
+  - **Offboarding:** `brains-ops user:offboard` keeps an earlier final backup only when the server stayed off since. When it was started again, or Hetzner cannot tell, a new one is made before the server is deleted.
+  - **Moving to a backup volume:** a move that was killed just before its cleanup no longer leaves deploys locked; the next run releases the lock.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1290
+  - @brains/contracts@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- [#2118](https://github.com/rizom-ai/brains/pull/2118) [`2022a91`](https://github.com/rizom-ai/brains/commit/2022a9127e0a3bd4390d4d5e91067499d6a49a9c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing, content sync, site builds and peer discovery recover from a failure in the middle of their work.
+
+  - An entry you queued for publishing stays in the queue until its turn has ended. Before, a failure during its turn could leave it marked as queued while nothing would ever publish it.
+  - A file that could not be imported stays listed until that file is imported or gone. Before, a clean import of other files removed it from the list.
+  - Connecting an empty repository to a brain that has content carries on after a restart in the middle of it. Before, the brain could not start again until somebody removed the half-made checkout.
+  - Content sync resumes by itself after the disk was full or unwritable for a while. Before, it refused every change until the brain was restarted.
+  - Canceling a site build no longer hides that the build before it failed, so the next build renders the site again.
+  - A brief database failure while listening for other brains no longer stops the brain.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1288
+  - @brains/contracts@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c)]:
+  - @brains/sdk@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1285
+  - @brains/contracts@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+
 ## 0.2.0-alpha.1284
 
 ### Patch Changes

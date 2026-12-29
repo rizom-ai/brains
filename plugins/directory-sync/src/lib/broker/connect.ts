@@ -26,6 +26,10 @@ export interface ConnectGitSyncOptions {
   /** Credential-free; the broker resolves any authenticated form itself. */
   remoteUrl: string;
   logger: Logger;
+  /** See `BrokerGitSyncOptions.ownerConnected`. */
+  ownerConnected?: (() => boolean) | undefined;
+  /** See `BrokerGitSyncOptions.onPulled`. */
+  onPulled?: (() => Promise<void>) | undefined;
   /** See `BrokerGitSyncOptions.onOwnerReplaced`. */
   onOwnerReplaced?: ((brokerId: string) => void) | undefined;
   /** See `BrokerGitSyncOptions.onOwnerUnavailable`. */
@@ -50,6 +54,8 @@ export async function connectGitSync(
     branch: options.branch,
     remoteFingerprint: getGitRemoteFingerprint(options.remoteUrl),
     remoteUrl: options.remoteUrl,
+    ownerConnected: options.ownerConnected,
+    onPulled: options.onPulled,
     ...(options.onOwnerReplaced
       ? { onOwnerReplaced: options.onOwnerReplaced }
       : {}),

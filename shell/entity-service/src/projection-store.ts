@@ -387,6 +387,12 @@ export class ProjectionStore {
     return this.waves.failWaveWithIncident(input);
   }
 
+  public failStrandedRule(
+    input: ProjectionIncidentInput,
+  ): Promise<ProjectionWave | null> {
+    return this.waves.failStrandedRule(input);
+  }
+
   public getUnresolvedProjectionIncidentDiagnostics(
     limit?: number,
   ): Promise<ProjectionIncidentDiagnostics> {

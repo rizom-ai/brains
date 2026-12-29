@@ -15,6 +15,10 @@ import {
   type AuthInvitation,
   type AuthInvitationDeliveryAttempt,
 } from "./invitation-schema";
+import {
+  deliveryAttemptMachine,
+  invitationMachine,
+} from "./invitation-machine";
 import { absoluteUrl } from "./issuer";
 import { InvitationChannels } from "./invitation-channels";
 import { invitationIdempotencyKeyHash } from "./invitation-keys";
@@ -39,7 +43,6 @@ export type {
 import {
   selectInterruptedDeliveries,
   staleDeliveryCutoff,
-  type InterruptedDeliveryCandidate,
 } from "./invitation-recovery";
 import type { AuthRuntimeDB } from "./runtime-db";
 import {
@@ -50,6 +53,12 @@ import {
   setupTokens,
 } from "./runtime-schema";
 import { setupDeliveryRecipientHash, setupTokenId } from "./setup-state-store";
+import {
+  consumeSetupTokens,
+  isActiveSetupToken,
+  issueUserSetupToken,
+} from "./setup-token";
+import { userStatusMachine } from "./user-status-machine";
 import {
   InvitationDelivery,
   type OnboardingContext,
@@ -158,7 +167,7 @@ export class AuthInvitationService {
         .where(eq(authInvitations.id, invitationId))
         .limit(1);
       if (!current) throw new Error("Invitation not found");
-      if (current.state === "claimed" || current.state === "cancelled") {
+      if (!invitationMachine.can(current.state, "resend")) {
         throw new Error("Terminal invitations cannot be resent");
       }
       const [user] = await tx
@@ -183,38 +192,50 @@ export class AuthInvitationService {
         throw new Error("Invitation delivery identity is unavailable");
       }
 
-      await tx
-        .update(setupTokens)
-        .set({ consumedAt: nowSeconds })
-        .where(
-          and(
-            eq(setupTokens.targetUserId, user.id),
-            isNull(setupTokens.consumedAt),
-          ),
-        );
-      await tx.insert(setupTokens).values({
-        tokenHash,
-        purpose: "passkey_setup",
-        targetUserId: user.id,
-        deliveryClaimId: claim.id,
-        expiresAt,
-        consumedAt: null,
-        deliveryKeyHash: null,
-        createdAt: nowSeconds,
-      });
+      await issueUserSetupToken(
+        tx,
+        {
+          tokenHash,
+          targetUserId: user.id,
+          deliveryClaimId: claim.id,
+          expiresAt,
+        },
+        nowSeconds,
+      );
+      const { resend } = invitationMachine.steps;
       const [invitation] = await tx
         .update(authInvitations)
         .set({
           currentSetupTokenHash: tokenHash,
-          state: "pending",
+          state: resend.to,
           failureCode: null,
           sentAt: null,
           expiredAt: null,
           updatedAt: now,
         })
-        .where(eq(authInvitations.id, invitationId))
+        .where(
+          and(
+            eq(authInvitations.id, invitationId),
+            inArray(authInvitations.state, resend.from),
+          ),
+        )
         .returning();
       if (!invitation) throw new Error("Invitation not found");
+      // An open attempt was for the link this one replaces.
+      const { end } = deliveryAttemptMachine.steps;
+      await tx
+        .update(authInvitationDeliveryAttempts)
+        .set({
+          state: end.to,
+          completedAt: now,
+          failureCode: "delivery_replaced",
+        })
+        .where(
+          and(
+            eq(authInvitationDeliveryAttempts.invitationId, invitationId),
+            inArray(authInvitationDeliveryAttempts.state, end.from),
+          ),
+        );
       const attempt = {
         id: createPrefixedId("ida"),
         invitationId,
@@ -329,18 +350,25 @@ export class AuthInvitationService {
       if (attempt.state === "sent" && invitation.state === "sent") {
         return { invitation, confirmedNow: false };
       }
-      if (attempt.state !== "queued" || invitation.state !== "pending") {
+      const confirmAttempt = deliveryAttemptMachine.steps.confirm;
+      const confirmInvitation = invitationMachine.steps.confirm;
+      if (
+        !deliveryAttemptMachine.can(attempt.state, "confirm") ||
+        !invitationMachine.can(invitation.state, "confirm")
+      ) {
         throw new Error("Manual delivery attempt cannot be confirmed");
       }
       const [token] = await tx
-        .select()
+        .select({ tokenHash: setupTokens.tokenHash })
         .from(setupTokens)
-        .where(eq(setupTokens.tokenHash, attempt.setupTokenHash))
+        .where(
+          and(
+            eq(setupTokens.tokenHash, attempt.setupTokenHash),
+            isActiveSetupToken(nowSeconds),
+          ),
+        )
         .limit(1);
       if (!token) {
-        throw new Error("Invitation setup link is unavailable");
-      }
-      if (token.consumedAt !== null || token.expiresAt <= nowSeconds) {
         throw new Error("Invitation setup link is unavailable");
       }
       const [claim] = await tx
@@ -359,7 +387,7 @@ export class AuthInvitationService {
       const [completedAttempt] = await tx
         .update(authInvitationDeliveryAttempts)
         .set({
-          state: "sent",
+          state: confirmAttempt.to,
           completedAt: now,
           failureCode: null,
           providerDeliveryId: null,
@@ -367,7 +395,7 @@ export class AuthInvitationService {
         .where(
           and(
             eq(authInvitationDeliveryAttempts.id, attempt.id),
-            eq(authInvitationDeliveryAttempts.state, "queued"),
+            inArray(authInvitationDeliveryAttempts.state, confirmAttempt.from),
           ),
         )
         .returning();
@@ -377,7 +405,7 @@ export class AuthInvitationService {
       const [sentInvitation] = await tx
         .update(authInvitations)
         .set({
-          state: "sent",
+          state: confirmInvitation.to,
           sentAt: now,
           updatedAt: now,
           failureCode: null,
@@ -385,7 +413,7 @@ export class AuthInvitationService {
         .where(
           and(
             eq(authInvitations.id, invitation.id),
-            eq(authInvitations.state, "pending"),
+            inArray(authInvitations.state, confirmInvitation.from),
             eq(authInvitations.currentSetupTokenHash, attempt.setupTokenHash),
           ),
         )
@@ -431,19 +459,9 @@ export class AuthInvitationService {
 
     let recoveredCount = 0;
     for (const candidate of candidates) {
-      if (
-        candidate.attemptState !== "queued" &&
-        candidate.attemptState !== "sending"
-      ) {
-        continue;
-      }
       if (!(await this.channels.available(candidate.providerId))) continue;
-      const interruptedCandidate: InterruptedDeliveryCandidate = {
-        ...candidate,
-        attemptState: candidate.attemptState,
-      };
       const recovered = await this.delivery.recoverInterruptedDelivery(
-        interruptedCandidate,
+        candidate,
         staleBefore,
         now,
       );
@@ -482,32 +500,41 @@ export class AuthInvitationService {
         .limit(1);
       if (!invitation) throw new Error("Invitation not found");
       if (invitation.state === "cancelled") return invitation;
-      if (invitation.state === "claimed") {
+      if (!invitationMachine.can(invitation.state, "cancel")) {
         throw new Error("Claimed invitations cannot be cancelled");
       }
 
-      await tx
-        .update(setupTokens)
-        .set({ consumedAt: nowSeconds })
-        .where(
-          and(
-            eq(setupTokens.targetUserId, invitation.userId),
-            isNull(setupTokens.consumedAt),
-          ),
-        );
+      await consumeSetupTokens(
+        tx,
+        eq(setupTokens.targetUserId, invitation.userId),
+        nowSeconds,
+      );
+      // Someone who came in through another setup link stays in.
+      const { withdraw } = userStatusMachine.steps;
       await tx
         .update(authUsers)
-        .set({ status: "suspended", updatedAt: now })
-        .where(eq(authUsers.id, invitation.userId));
+        .set({ status: withdraw.to, updatedAt: now })
+        .where(
+          and(
+            eq(authUsers.id, invitation.userId),
+            inArray(authUsers.status, withdraw.from),
+          ),
+        );
+      const { cancel } = invitationMachine.steps;
       const [updated] = await tx
         .update(authInvitations)
         .set({
-          state: "cancelled",
+          state: cancel.to,
           cancelledAt: now,
           updatedAt: now,
           failureCode: null,
         })
-        .where(eq(authInvitations.id, invitationId))
+        .where(
+          and(
+            eq(authInvitations.id, invitationId),
+            inArray(authInvitations.state, cancel.from),
+          ),
+        )
         .returning();
       if (!updated) throw new Error("Invitation not found");
       return updated;
@@ -545,7 +572,8 @@ export class AuthInvitationService {
   private async reconcileExpired(): Promise<void> {
     const now = Date.now();
     const nowSeconds = Math.floor(now / 1000);
-    const expired = await this.db
+    const { expire } = invitationMachine.steps;
+    const candidates = await this.db
       .select({
         invitationId: authInvitations.id,
         tokenHash: setupTokens.tokenHash,
@@ -557,36 +585,39 @@ export class AuthInvitationService {
       )
       .where(
         and(
-          inArray(authInvitations.state, [
-            "pending",
-            "sending",
-            "sent",
-            "failed",
-          ]),
+          inArray(authInvitations.state, expire.from),
           lte(setupTokens.expiresAt, nowSeconds),
         ),
       );
-    for (const item of expired) {
-      await this.db.transaction(async (tx) => {
-        await tx
-          .update(setupTokens)
-          .set({ consumedAt: nowSeconds })
-          .where(
-            and(
-              eq(setupTokens.tokenHash, item.tokenHash),
-              isNull(setupTokens.consumedAt),
-            ),
-          );
-        await tx
+    for (const item of candidates) {
+      const expired = await this.db.transaction(async (tx) => {
+        // Still the link that ran out: a resend since then gave it another,
+        // and a cancel ended it.
+        const [updated] = await tx
           .update(authInvitations)
           .set({
-            state: "expired",
+            state: expire.to,
             expiredAt: now,
             updatedAt: now,
             failureCode: null,
           })
-          .where(eq(authInvitations.id, item.invitationId));
+          .where(
+            and(
+              eq(authInvitations.id, item.invitationId),
+              eq(authInvitations.currentSetupTokenHash, item.tokenHash),
+              inArray(authInvitations.state, expire.from),
+            ),
+          )
+          .returning({ id: authInvitations.id });
+        if (!updated) return false;
+        await consumeSetupTokens(
+          tx,
+          eq(setupTokens.tokenHash, item.tokenHash),
+          nowSeconds,
+        );
+        return true;
       });
+      if (!expired) continue;
       await this.audit.append({
         action: "auth.invitation.expired",
         targetType: "invitation",

@@ -43,6 +43,10 @@ export interface BrokerGitSyncOptions {
   remoteFingerprint: string;
   /** Client-side configuration; reading it needs no Git. */
   remoteUrl: string;
+  /** Whether Studio connected a repository, where brain.yaml names none. */
+  ownerConnected?: (() => boolean) | undefined;
+  /** After each pull, whether it worked or not. */
+  onPulled?: (() => Promise<void>) | undefined;
   /**
    * Called when this checkout is registered with a *different* broker than
    * before. Whatever the old owner was in the middle of is ambiguous now, and
@@ -167,7 +171,10 @@ export class BrokerGitSync {
   }
 
   hasRemote(): boolean {
-    return this.#options.remoteUrl.length > 0;
+    return (
+      this.#options.remoteUrl.length > 0 ||
+      this.#options.ownerConnected?.() === true
+    );
   }
 
   initialize(): Promise<GitConnectRefusal | undefined> {
@@ -200,16 +207,23 @@ export class BrokerGitSync {
     return this.#run({ name: "commit-and-push" });
   }
 
-  pull(signal?: AbortSignal, onProgress?: () => void): Promise<PullResult> {
+  async pull(
+    signal?: AbortSignal,
+    onProgress?: () => void,
+  ): Promise<PullResult> {
     // Progress still reaches the caller, so operation-status freshness is
     // preserved; a healthy slow pull must not read as stalled.
-    return this.#run(
-      { name: "pull" },
-      {
-        ...(onProgress ? { onProgress } : {}),
-        ...(signal ? { signal } : {}),
-      },
-    );
+    try {
+      return await this.#run(
+        { name: "pull" },
+        {
+          ...(onProgress ? { onProgress } : {}),
+          ...(signal ? { signal } : {}),
+        },
+      );
+    } finally {
+      await this.#options.onPulled?.();
+    }
   }
 
   async acknowledgePullConflicts(ids: string[]): Promise<void> {

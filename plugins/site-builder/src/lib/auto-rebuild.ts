@@ -219,7 +219,7 @@ export class RebuildManager {
       // An unacknowledged wave stays incomplete and the scheduler's sweep
       // advances it again, so a wave's build request fails closed instead.
       if (failClosed || this.disposed) {
-        await this.statusService?.clearActive(environment);
+        await this.statusService?.withdrawRequest(environment);
         this.logger.error("Failed to enqueue site rebuild", { error });
         if (failClosed) throw error;
         return;

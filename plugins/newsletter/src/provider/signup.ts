@@ -5,6 +5,10 @@ import type {
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { sha256Hex } from "@brains/utils/hash";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import type {
   NewsletterDeliveryProvider,
@@ -35,6 +39,34 @@ const linkSchema = z.object({
   expiresAt: z.number(),
 });
 type Link = z.output<typeof linkSchema>;
+
+type LinkState = "mailed" | "confirmed" | "expired";
+
+/**
+ * A mailed link works once and for a day. Only a mailed one is stored:
+ * confirming deletes it, which one request alone can do, and one that
+ * expired is swept.
+ */
+export const signupLinkMachine: StateMachine<
+  LinkState,
+  "confirm" | "refuse" | "expire"
+> = defineStateMachine({
+  name: "newsletter sign-up link",
+  initial: ["mailed"],
+  states: ["mailed", "confirmed", "expired"],
+  steps: {
+    confirm: { from: ["mailed"], to: "confirmed" },
+    /** The provider did not take the sign-up: the reader can try again. */
+    refuse: { from: ["confirmed"], to: "mailed" },
+    expire: { from: ["mailed"], to: "expired" },
+  },
+});
+
+/** Where a link is; one that is gone was used or swept, and works no more. */
+function linkState(link: Link | null, now: number): LinkState {
+  if (!link) return "confirmed";
+  return link.expiresAt > now ? "mailed" : "expired";
+}
 
 const countSchema = z.object({
   revision: z.number().int(),
@@ -159,7 +191,7 @@ export class NewsletterSignups {
   /** Whether a link still works, without using it. */
   async pending(token: string): Promise<boolean> {
     const link = token ? await this.links.get(sha256Hex(token)) : null;
-    return link !== null && link.expiresAt > Date.now();
+    return signupLinkMachine.can(linkState(link, Date.now()), "confirm");
   }
 
   /** Use a mailed link: the address is subscribed, once. A provider that
@@ -167,7 +199,8 @@ export class NewsletterSignups {
   async confirm(token: string): Promise<"confirmed" | "expired" | "failed"> {
     const key = sha256Hex(token);
     const link = token ? await this.links.get(key) : null;
-    if (!link || link.expiresAt <= Date.now()) return "expired";
+    if (!link || !signupLinkMachine.can(linkState(link, Date.now()), "confirm"))
+      return "expired";
     // Single use: whoever deletes it first has it.
     if (!(await this.links.delete(key))) return "expired";
     try {
@@ -267,7 +300,7 @@ export class NewsletterSignups {
     ]);
     await Promise.all([
       ...links
-        .filter(({ value }) => value.expiresAt <= now)
+        .filter(({ value }) => linkState(value, now) === "expired")
         .map(({ key }) => this.links.delete(key)),
       ...counts
         .filter(({ value }) => value.endsAt <= now)

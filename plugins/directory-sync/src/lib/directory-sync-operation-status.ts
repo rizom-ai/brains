@@ -8,9 +8,17 @@ import {
 import { createId } from "@brains/utils/id";
 import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
-import { isAbsolute, relative } from "path";
+import { access } from "fs/promises";
+import { isAbsolute, join, relative } from "path";
 import type { ExportResult, ImportResult } from "../types";
 import { DEFAULT_GIT_TIMEOUT_MS } from "./git-options";
+import {
+  directorySyncRunMachine,
+  directorySyncRunOutcomeSchema,
+  directorySyncRunStateSchema,
+  type DirectorySyncRunOutcome,
+  type DirectorySyncRunState,
+} from "./directory-sync-run-machine";
 import { GIT_CONNECT_REFUSED_AT_SYNC } from "./git-connect-refusal";
 
 const runSourceSchema: z.ZodEnum<{
@@ -21,21 +29,6 @@ const runSourceSchema: z.ZodEnum<{
   startup: "startup";
 }> = z.enum(["manual", "periodic", "watcher", "save", "startup"]);
 export type DirectorySyncRunSource = z.output<typeof runSourceSchema>;
-
-const runStateSchema: z.ZodEnum<{
-  pulling: "pulling";
-  scanning: "scanning";
-  importing: "importing";
-  settling: "settling";
-}> = z.enum(["pulling", "scanning", "importing", "settling"]);
-export type DirectorySyncRunState = z.output<typeof runStateSchema>;
-
-const runOutcomeSchema: z.ZodEnum<{
-  succeeded: "succeeded";
-  attention: "attention";
-  failed: "failed";
-}> = z.enum(["succeeded", "attention", "failed"]);
-export type DirectorySyncRunOutcome = z.output<typeof runOutcomeSchema>;
 
 const issueKindSchema: z.ZodEnum<{
   quarantined: "quarantined";
@@ -77,7 +70,7 @@ type ActiveRunSchema = z.ZodObject<
   RunMetricsSchema["shape"] & {
     id: z.ZodString;
     source: typeof runSourceSchema;
-    state: typeof runStateSchema;
+    state: typeof directorySyncRunStateSchema;
     startedAt: z.ZodString;
     lastProgressAt: z.ZodString;
     jobId: z.ZodOptional<z.ZodString>;
@@ -102,7 +95,7 @@ export const activeDirectorySyncRunSchema: z.ZodPreprocess<ActiveRunSchema> =
     z.object({
       id: z.string().min(1),
       source: runSourceSchema,
-      state: runStateSchema,
+      state: directorySyncRunStateSchema,
       startedAt: z.string().datetime(),
       lastProgressAt: z.string().datetime(),
       jobId: z.string().min(1).optional(),
@@ -118,7 +111,7 @@ export const recentDirectorySyncRunSchema: z.ZodObject<
   RunMetricsSchema["shape"] & {
     id: z.ZodString;
     source: typeof runSourceSchema;
-    outcome: typeof runOutcomeSchema;
+    outcome: typeof directorySyncRunOutcomeSchema;
     startedAt: z.ZodString;
     completedAt: z.ZodString;
     summary: z.ZodString;
@@ -126,7 +119,7 @@ export const recentDirectorySyncRunSchema: z.ZodObject<
 > = z.object({
   id: z.string().min(1),
   source: runSourceSchema,
-  outcome: runOutcomeSchema,
+  outcome: directorySyncRunOutcomeSchema,
   startedAt: z.string().datetime(),
   completedAt: z.string().datetime(),
   summary: z.string().min(1).max(240),
@@ -195,6 +188,14 @@ const STATUS_KEY = "current";
 const PROGRESS_NAMESPACE = "directory-sync.operation-progress";
 const DEFAULT_PROGRESS_PERSISTENCE_INTERVAL_MS = 1_000;
 const DEFAULT_STALE_GRACE_MS = 30_000;
+
+/** The import job a result is from. */
+export interface ImportJob {
+  /** The files it was given; none when it was given every file. */
+  paths: string[] | undefined;
+  /** The batch it is part of; none for a watched change's own job. */
+  batchId: string | undefined;
+}
 
 export interface DirectorySyncOperationStatusOptions {
   now?: (() => number) | undefined;
@@ -287,10 +288,15 @@ export class DirectorySyncOperationStatusService {
     return undefined;
   }
 
-  startRun(
+  /**
+   * Start a run, unless one is active still. One whose job or batch ended
+   * without anybody reading the status since is settled here, and makes way.
+   */
+  async startRun(
     source: DirectorySyncRunSource,
     state: DirectorySyncRunState,
   ): Promise<string | undefined> {
+    await this.reconcile();
     const id = createId();
     const now = this.now();
     return this.mutate((status) => {
@@ -309,13 +315,32 @@ export class DirectorySyncOperationStatusService {
     });
   }
 
-  markPhase(runId: string, state: DirectorySyncRunState): Promise<void> {
+  /** The run's pull is over, and its files are being looked at. */
+  markScanning(runId: string): Promise<void> {
+    return this.enterPhase(runId, "scan");
+  }
+
+  /**
+   * Move the run on, while it is still the active one and its phase allows
+   * the step; one that does not is left as it is.
+   */
+  private enterPhase(
+    runId: string,
+    step: "pull" | "scan" | "import",
+    change: (active: ActiveDirectorySyncRun) => void = (): void => {},
+  ): Promise<void> {
     const now = this.now();
     return this.mutate((status) => {
-      if (status.activeRun?.id !== runId) return;
-      if (state !== "pulling") this.leavePulling(status, status.activeRun);
-      status.activeRun.state = state;
-      status.activeRun.lastProgressAt = new Date(now).toISOString();
+      const active = status.activeRun;
+      if (active?.id !== runId) return;
+      const state = directorySyncRunStateSchema.safeParse(
+        directorySyncRunMachine.next(active.state, step),
+      );
+      if (!state.success) return;
+      if (state.data !== "pulling") this.leavePulling(status, active);
+      change(active);
+      active.state = state.data;
+      active.lastProgressAt = new Date(now).toISOString();
       this.lastProgressPersistence.set(runId, now);
     });
   }
@@ -346,33 +371,31 @@ export class DirectorySyncOperationStatusService {
   }
 
   attachJob(runId: string, jobId: string): Promise<void> {
-    const now = this.now();
-    return this.mutate((status) => {
-      if (status.activeRun?.id !== runId) return;
-      status.activeRun.jobId = jobId;
-      status.activeRun.state = "pulling";
-      status.activeRun.lastProgressAt = new Date(now).toISOString();
-      this.lastProgressPersistence.set(runId, now);
+    return this.enterPhase(runId, "pull", (active) => {
+      active.jobId = jobId;
     });
   }
 
   attachBatch(runId: string, batchId: string): Promise<void> {
-    const now = this.now();
-    return this.mutate((status) => {
-      if (status.activeRun?.id !== runId) return;
-      this.leavePulling(status, status.activeRun);
-      delete status.activeRun.jobId;
-      status.activeRun.batchId = batchId;
-      status.activeRun.state = "importing";
-      status.activeRun.lastProgressAt = new Date(now).toISOString();
-      this.lastProgressPersistence.set(runId, now);
+    return this.enterPhase(runId, "import", (active) => {
+      delete active.jobId;
+      active.batchId = batchId;
     });
   }
 
-  addImportResult(result: ImportResult): Promise<void> {
+  /**
+   * Record what an import job did. It counts towards the run it is part of,
+   * and settles the standing issues of its own files: those it reports
+   * again stand, and the others imported. Another job's files keep theirs,
+   * unless the file is gone and will never import.
+   */
+  async addImportResult(result: ImportResult, job?: ImportJob): Promise<void> {
     const now = this.now();
+    const covered =
+      job?.paths && new Set(job.paths.map((path) => this.safePath(path)));
+    const gone = covered ? await this.missingIssueFiles() : new Set<string>();
     return this.mutate((status) => {
-      if (status.activeRun) {
+      if (status.activeRun && isPartOf(status.activeRun, job)) {
         status.activeRun.imported += result.imported;
         status.activeRun.skipped += result.skipped;
         status.activeRun.failed += result.failed;
@@ -403,14 +426,31 @@ export class DirectorySyncOperationStatusService {
         })),
       ];
 
-      if (issueInputs.length === 0) {
-        status.issues = status.issues.filter(
-          (issue) => issue.kind !== "import" && issue.kind !== "quarantined",
-        );
-      } else {
-        for (const issue of issueInputs) this.prependIssue(status, issue);
-      }
+      status.issues = status.issues.filter(
+        (issue) =>
+          !isImportIssue(issue) ||
+          (covered &&
+            (issue.path === undefined ||
+              (!covered.has(issue.path) && !gone.has(issue.path)))),
+      );
+      for (const issue of issueInputs) this.prependIssue(status, issue);
     });
+  }
+
+  /** The files import issues stand for that are not there any more. */
+  private async missingIssueFiles(): Promise<Set<string>> {
+    const { issues } = await this.store.snapshot();
+    const paths = issues
+      .filter(isImportIssue)
+      .flatMap(({ path }) => (path === undefined ? [] : [path]));
+    const present = await Promise.all(
+      paths.map(async (path) => {
+        const file = join(this.syncPath, path);
+        // One held aside carries its file's name with a suffix.
+        return (await exists(file)) || exists(`${file}.invalid`);
+      }),
+    );
+    return new Set(paths.filter((_, index) => !present[index]));
   }
 
   addExportResult(result: ExportResult): Promise<void> {
@@ -443,7 +483,9 @@ export class DirectorySyncOperationStatusService {
     path?: string | undefined;
     message: string;
   }): Promise<void> {
-    return this.mutate((status) => this.prependIssue(status, input));
+    return this.mutate((status) =>
+      this.prependIssue(status, { ...input, kind: standingKind(input) }),
+    );
   }
 
   clearIssues(kinds: DirectorySyncIssueKind[]): Promise<void> {
@@ -469,12 +511,15 @@ export class DirectorySyncOperationStatusService {
   }
 
   completeRun(runId: string, summary: string): Promise<void> {
-    return this.finishRun(runId, "succeeded", summary);
+    return this.finishRun(runId, summary);
   }
 
   async clearRun(runId: string): Promise<void> {
     await this.mutate((status) => {
-      if (status.activeRun?.id === runId) delete status.activeRun;
+      const active = status.activeRun;
+      if (active?.id !== runId) return;
+      if (directorySyncRunMachine.can(active.state, "clear"))
+        delete status.activeRun;
     });
     await this.clearProgress(runId);
   }
@@ -488,16 +533,11 @@ export class DirectorySyncOperationStatusService {
       const active = status.activeRun;
       if (active?.id !== runId) return;
       const safeMessage = sanitizeMessage(message);
-      this.prependRecent(status, active, "failed", safeMessage);
-      // A sync that first reached the repository and refused to connect it
-      // is the refusal a start makes, and stands as that one does.
+      this.endRun(status, active, "fail", safeMessage);
       this.prependIssue(status, {
-        kind: message.includes(GIT_CONNECT_REFUSED_AT_SYNC)
-          ? "connection"
-          : kind,
+        kind: standingKind({ kind, message }),
         message: safeMessage,
       });
-      delete status.activeRun;
     });
     await this.clearProgress(runId);
   }
@@ -510,14 +550,13 @@ export class DirectorySyncOperationStatusService {
       const active = status.activeRun;
       if (active?.id !== runId || active.state !== "pulling") return;
       const safeMessage = sanitizeMessage(recovery.message);
-      this.prependRecent(
+      this.endRun(
         status,
         active,
-        recovery.recovered ? "attention" : "failed",
+        recovery.recovered ? "attend" : "fail",
         safeMessage,
       );
       this.prependIssue(status, { kind: "git", message: safeMessage });
-      delete status.activeRun;
     });
     await this.clearProgress(runId);
   }
@@ -535,9 +574,7 @@ export class DirectorySyncOperationStatusService {
         {
           id: createId(),
           source,
-          state: "settling",
           startedAt: now,
-          lastProgressAt: now,
           ...EMPTY_METRICS,
           ...metrics,
         },
@@ -676,26 +713,42 @@ export class DirectorySyncOperationStatusService {
     };
   }
 
-  private async finishRun(
-    runId: string,
-    outcome: DirectorySyncRunOutcome,
-    summary: string,
-  ): Promise<void> {
+  private async finishRun(runId: string, summary: string): Promise<void> {
     await this.mutate((status) => {
       const active = status.activeRun;
       if (active?.id !== runId) return;
-      if (outcome === "succeeded") this.leavePulling(status, active);
-      const derivedOutcome =
-        active.failed > 0 || active.quarantined > 0 ? "attention" : outcome;
-      this.prependRecent(status, active, derivedOutcome, summary);
-      delete status.activeRun;
-      if (derivedOutcome === "succeeded") {
-        status.issues = status.issues.filter(
-          (issue) => issue.kind !== "git" && issue.kind !== "source",
-        );
-      }
+      this.leavePulling(status, active);
+      const clean = active.failed === 0 && active.quarantined === 0;
+      this.endRun(status, active, clean ? "succeed" : "attend", summary);
+      if (!clean) return;
+      status.issues = status.issues.filter(
+        (issue) =>
+          issue.kind !== "git" &&
+          issue.kind !== "source" &&
+          // An import that stopped names no file: every file of a batch
+          // imported since is what tells that it is over.
+          !(
+            active.batchId !== undefined &&
+            isImportIssue(issue) &&
+            issue.path === undefined
+          ),
+      );
     });
     await this.clearProgress(runId);
+  }
+
+  /** The active run is over: it joins the recent ones with its outcome. */
+  private endRun(
+    status: DirectorySyncOperationSnapshot,
+    active: ActiveDirectorySyncRun,
+    step: "succeed" | "attend" | "fail",
+    summary: string,
+  ): void {
+    const outcome = directorySyncRunOutcomeSchema.parse(
+      directorySyncRunMachine.take(active.state, step),
+    );
+    this.prependRecent(status, active, outcome, summary);
+    delete status.activeRun;
   }
 
   private mutate<T>(
@@ -706,7 +759,7 @@ export class DirectorySyncOperationStatusService {
 
   private prependRecent(
     status: DirectorySyncOperationSnapshot,
-    active: ActiveDirectorySyncRun,
+    active: Omit<ActiveDirectorySyncRun, "state" | "lastProgressAt">,
     outcome: DirectorySyncRunOutcome,
     summary: string,
   ): void {
@@ -807,6 +860,41 @@ export class DirectorySyncOperationStatusService {
       return "content file";
     return normalizeRelativePath(candidate);
   }
+}
+
+/** Whether a job's work is the run's own; one not said whose counts as such. */
+function isPartOf(
+  active: ActiveDirectorySyncRun,
+  job: ImportJob | undefined,
+): boolean {
+  if (!job) return true;
+  if (job.batchId === undefined) return active.source === "watcher";
+  // A job can end before its batch is on the run's record.
+  return active.batchId === undefined || active.batchId === job.batchId;
+}
+
+function isImportIssue(issue: DirectorySyncIssue): boolean {
+  return issue.kind === "import" || issue.kind === "quarantined";
+}
+
+/**
+ * A sync that first reached the repository and refused to connect it is the
+ * refusal a start makes, and stands as that one does.
+ */
+function standingKind(issue: {
+  kind: DirectorySyncIssueKind;
+  message: string;
+}): DirectorySyncIssueKind {
+  return issue.message.includes(GIT_CONNECT_REFUSED_AT_SYNC)
+    ? "connection"
+    : issue.kind;
+}
+
+function exists(file: string): Promise<boolean> {
+  return access(file).then(
+    () => true,
+    () => false,
+  );
 }
 
 function healthyGitProgress(): Omit<RuntimeHealthCheck, "name"> {

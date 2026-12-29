@@ -109,6 +109,64 @@ describe("SourceImageRenderJobHandler", () => {
 });
 
 describe("SourceImageRenderJobHandler deduplication", () => {
+  it("marks its pending image failed when nothing renders the attachment", async () => {
+    const jobs = await imageJobs();
+    opened = jobs;
+    await seedPost(jobs.service, {
+      id: "post-1",
+      title: "Post",
+      slug: "post-1",
+    });
+    await jobs.service.createEntity({
+      entity: {
+        id: render.imageId,
+        entityType: "image",
+        content: "",
+        metadata: { title: "OG", alt: "OG", status: "pending" },
+      },
+      options: { generationStub: true },
+    });
+
+    expect(await jobs.run("image:image-render-source", render)).toMatchObject({
+      success: false,
+    });
+
+    expect(
+      (await jobs.stored("image", render.imageId))?.metadata,
+    ).toMatchObject({
+      status: "failed",
+      processingError: expect.stringContaining("No attachment provider"),
+    });
+  });
+
+  it("keeps a saved image a draft when its target is missing", async () => {
+    const jobs = await imageJobs({
+      attachment: {
+        type: "image",
+        data: TINY_PNG,
+        mimeType: "image/png",
+        filename: "post-og.png",
+      },
+    });
+    opened = jobs;
+    await seedPost(jobs.service, {
+      id: "post-1",
+      title: "Post",
+      slug: "post-1",
+    });
+
+    expect(
+      await jobs.run("image:image-render-source", {
+        ...render,
+        targetEntityId: "missing",
+      }),
+    ).toMatchObject({ success: false });
+
+    expect(
+      (await jobs.stored("image", render.imageId))?.metadata["status"],
+    ).toBe("draft");
+  });
+
   it("finds a rendered image by its dedup key without loading its bytes", async () => {
     const jobs = await imageJobs({
       attachment: {

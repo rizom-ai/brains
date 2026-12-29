@@ -1,5 +1,138 @@
 # @brains/link
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1294
+  - @rizom/brain-ui@0.2.0-alpha.1294
+  - @brains/atproto-contracts@0.2.0-alpha.1294
+  - @brains/content-formatters@0.2.0-alpha.1294
+  - @brains/contracts@0.2.0-alpha.1294
+  - @brains/utils@0.2.0-alpha.1294
+
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1293
+  - @rizom/brain-ui@0.2.0-alpha.1293
+  - @brains/atproto-contracts@0.2.0-alpha.1293
+  - @brains/content-formatters@0.2.0-alpha.1293
+  - @brains/contracts@0.2.0-alpha.1293
+  - @brains/utils@0.2.0-alpha.1293
+
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- Updated dependencies [[`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164)]:
+  - @brains/contracts@0.2.0-alpha.1292
+  - @brains/sdk@0.2.0-alpha.1292
+  - @rizom/brain-ui@0.2.0-alpha.1292
+  - @brains/atproto-contracts@0.2.0-alpha.1292
+  - @brains/content-formatters@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+
+## 0.2.0-alpha.1291
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1291
+  - @rizom/brain-ui@0.2.0-alpha.1291
+  - @brains/atproto-contracts@0.2.0-alpha.1291
+  - @brains/content-formatters@0.2.0-alpha.1291
+  - @brains/contracts@0.2.0-alpha.1291
+  - @brains/utils@0.2.0-alpha.1291
+
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1290
+  - @rizom/brain-ui@0.2.0-alpha.1290
+  - @brains/atproto-contracts@0.2.0-alpha.1290
+  - @brains/content-formatters@0.2.0-alpha.1290
+  - @brains/contracts@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1289
+  - @rizom/brain-ui@0.2.0-alpha.1289
+  - @brains/atproto-contracts@0.2.0-alpha.1289
+  - @brains/content-formatters@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1288
+  - @rizom/brain-ui@0.2.0-alpha.1288
+  - @brains/atproto-contracts@0.2.0-alpha.1288
+  - @brains/content-formatters@0.2.0-alpha.1288
+  - @brains/contracts@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- [#2117](https://github.com/rizom-ai/brains/pull/2117) [`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Work the brain does in the background no longer passes over what you did meanwhile, or stays unfinished without saying so:
+
+  - A chat message you ask the brain to forget is forgotten in an ordinary reading of the conversation too.
+  - A contact set back to discovered in its file can no longer be contacted. Before, its approval stayed. A contact whose entry already says discovered loses a leftover approval when the brain starts; approve it again to contact it.
+  - A copy of a peer's entry that you drop while it is being refreshed stays dropped.
+  - A peer's new card is applied by the next check when saving it failed.
+  - A link you publish or delete while it is being captured stays as you left it. A link that could not be captured now says `failed` instead of `pending`; ask for it again to try again.
+  - An entry, image or document whose generation never started is marked failed instead of generating forever, and a good image or document draft stays a draft when a later step fails.
+  - You can approve an action for the whole fifteen minutes its request is shown.
+  - A guide that comes back to an earlier step checks that step again.
+  - A question from another brain is answered once when it is delivered twice, and one that ran out of time stays failed.
+  - Declining a captured question from an old Inbox view no longer deletes it when it was published since.
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c)]:
+  - @brains/sdk@0.2.0-alpha.1287
+  - @rizom/brain-ui@0.2.0-alpha.1287
+  - @brains/atproto-contracts@0.2.0-alpha.1287
+  - @brains/content-formatters@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1286
+  - @rizom/brain-ui@0.2.0-alpha.1286
+  - @brains/atproto-contracts@0.2.0-alpha.1286
+  - @brains/content-formatters@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1285
+  - @rizom/brain-ui@0.2.0-alpha.1285
+  - @brains/atproto-contracts@0.2.0-alpha.1285
+  - @brains/content-formatters@0.2.0-alpha.1285
+  - @brains/contracts@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+
 ## 0.2.0-alpha.1284
 
 ### Patch Changes

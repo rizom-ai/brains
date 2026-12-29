@@ -17,7 +17,13 @@ import {
   renderMailFrame,
 } from "@brains/utils/mail-frame";
 import { escapeHtml } from "@brains/utils/string-utils";
+import { writeStored } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
+import {
+  listAfterChoice,
+  listMachine,
+  type ListState,
+} from "./newsletter-list-machine";
 import { EDITOR_PAGE_PATH, MINE_PATH, PASTE_PAGE_PATH } from "./state";
 import { HourlyCount, answer, visitorNetwork, visitorUrl } from "./visitors";
 
@@ -96,16 +102,7 @@ const drawerSchema = z.object({
   email: z.string().optional(),
   expiresAt: z.number(),
 });
-/** Where an address stands with the newsletter's list. */
-export type ListState =
-  "pending" | "added" | "declined" | "remove-pending" | "removed";
-const listStateSchema: z.ZodType<ListState> = z.enum([
-  "pending",
-  "added",
-  "declined",
-  "remove-pending",
-  "removed",
-]);
+const listStateSchema: z.ZodType<ListState> = z.enum(listMachine.states);
 const personSchema = z.object({
   revision: z.number().int(),
   email: z.string(),
@@ -576,18 +573,17 @@ export class DrawAccess {
       : this.take(person, attempts - 1);
   }
 
-  /** Give back a draw that was not made, on the day it was counted. */
-  async refund(person: string, attempts = 8): Promise<void> {
-    const current = await this.people.get(person);
-    if (!current || attempts === 0) return;
-    if (current.day !== this.today() || current.drawn === 0) return;
-    const next = {
-      ...current,
-      revision: current.revision + 1,
-      drawn: current.drawn - 1,
-    };
-    if (!(await this.people.compareAndSet(person, current, next)))
-      await this.refund(person, attempts - 1);
+  /** Give back a draw counted at `at` that was not made: to that day only. */
+  async refund(person: string, at: number): Promise<void> {
+    await writeStored(this.people, person, (current) =>
+      current.day === dayOf(at) && current.drawn > 0
+        ? {
+            ...current,
+            revision: current.revision + 1,
+            drawn: current.drawn - 1,
+          }
+        : undefined,
+    );
   }
 
   /** The kept consent of an address: when, which notice, what they chose, where the list stands. */
@@ -627,22 +623,12 @@ export class DrawAccess {
       notice: CONSENT_NOTICE.version,
       choice: news ? ("news" as const) : ("no-news" as const),
     };
-    const listed = current?.list === "added";
-    const list = news
-      ? listed
-        ? "added"
-        : "pending"
-      : listed || current?.list === "remove-pending"
-        ? "remove-pending"
-        : current?.list === "removed"
-          ? "removed"
-          : "declined";
     const next: Person = {
       revision: (current?.revision ?? 0) + 1,
       email,
       verifiedAt: this.now(),
       consent,
-      list,
+      list: listAfterChoice(current?.list, news),
       day: current?.day ?? this.today(),
       drawn: current?.drawn ?? 0,
     };
@@ -652,34 +638,64 @@ export class DrawAccess {
     if (!written) await this.remember(person, email, news, attempts - 1);
   }
 
-  /** One address's waiting list change, made if the list is there. */
+  /**
+   * One address's waiting list change, made if the list is there. When the
+   * person chose otherwise while it was on its way, the other change is made
+   * after it.
+   */
   private async syncOne(person: string): Promise<boolean> {
     const current = await this.people.get(person);
-    if (
-      !current ||
-      (current.list !== "pending" && current.list !== "remove-pending")
-    )
-      return false;
-    const action = current.list === "pending" ? "subscribe" : "unsubscribe";
-    const result = await this.runtime
-      .changeList({
-        action,
-        email: current.email,
-        // Kept only once the link or its code was used.
-        ...(action === "subscribe" && { confirmed: true as const }),
-      })
-      .catch(() => "failed" as const);
-    if (result !== "done") return false;
-    return this.people.compareAndSet(person, current, {
-      ...current,
-      revision: current.revision + 1,
-      list: action === "subscribe" ? "added" : "removed",
+    if (!current) return false;
+    const { email } = current;
+    if (current.list === "remove-pending") {
+      const result = await this.changeList({ action: "unsubscribe", email });
+      if (result !== "done") return false;
+      if (await this.stepList(person, "removed")) return true;
+      return (await this.stepList(person, "removedAfterAll"))
+        ? this.syncOne(person)
+        : false;
+    }
+    if (!(await this.stepList(person, "send"))) return false;
+    const result = await this.changeList({
+      action: "subscribe",
+      email,
+      // Kept only once the link or its code was used.
+      confirmed: true,
     });
+    if (result === "unavailable") await this.stepList(person, "unsent");
+    if (result !== "done") return false;
+    if (await this.stepList(person, "added")) return true;
+    return (await this.stepList(person, "addedAfterAll"))
+      ? this.syncOne(person)
+      : false;
+  }
+
+  private changeList(change: ListChange): Promise<ListChangeResult> {
+    return this.runtime.changeList(change).catch(() => "failed" as const);
+  }
+
+  /** Take a step of an address's place on the list; false when it may not be taken. */
+  private async stepList(
+    person: string,
+    step: Parameters<typeof listMachine.next>[1],
+  ): Promise<boolean> {
+    const { outcome } = await writeStored(this.people, person, (current) => {
+      const list = listMachine.next(current.list, step);
+      return list === undefined
+        ? undefined
+        : { ...current, revision: current.revision + 1, list };
+    });
+    return outcome === "written";
   }
 
   private today(): number {
-    return Math.floor(this.now() / DAY);
+    return dayOf(this.now());
   }
+}
+
+/** A moment's UTC day, as days since 1970. */
+function dayOf(at: number): number {
+  return Math.floor(at / DAY);
 }
 
 /**

@@ -1,5 +1,85 @@
 # @brains/docs-chrome
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1294
+  - @brains/utils@0.2.0-alpha.1294
+
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1293
+  - @brains/utils@0.2.0-alpha.1293
+
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+
+## 0.2.0-alpha.1291
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1291
+  - @brains/utils@0.2.0-alpha.1291
+
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+
 ## 0.2.0-alpha.1284
 
 ### Patch Changes

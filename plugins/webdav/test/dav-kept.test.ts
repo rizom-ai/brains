@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
+import { getErrorMessage } from "@brains/utils/error";
 import { SCRATCH_IDLE_MS } from "../src/dav-scratch";
-import { KEPT_CAP_BYTES } from "../src/dav-kept";
+import {
+  KEPT_CAP_BYTES,
+  memoryKeptStore,
+  type KeptEntry,
+} from "../src/dav-kept";
 import { doc, drive, hrefs, type As } from "./drive";
 import { fakeBrain, type FakeBrain } from "./fake-brain";
 import { entity } from "./fake-reader";
@@ -160,5 +165,97 @@ describe("the drive as an Obsidian vault", () => {
         await drive(brain)("GET", "/dav/.obsidian/snippets/note.md")
       ).text(),
     ).toBe(doc("Not a note"));
+  });
+});
+
+/** A brain whose kept store fails while `failing` names what fails. */
+function flakyLibrary(): {
+  brain: FakeBrain;
+  failing: { load?: string | undefined; put?: string | undefined };
+} {
+  const brain = library();
+  const kept = memoryKeptStore();
+  const failing: { load?: string | undefined; put?: string | undefined } = {};
+  brain.options.kept = {
+    ...kept,
+    load: async (userId): Promise<KeptEntry[]> => {
+      if (failing.load === userId) throw new Error("The database is locked");
+      return kept.load(userId);
+    },
+    put: async (userId, entry): Promise<void> => {
+      if (failing.put === userId) throw new Error("The database is locked");
+      await kept.put(userId, entry);
+    },
+  };
+  return { brain, failing };
+}
+
+/** Why a request failed; undefined when it was answered. */
+async function refusalOf(
+  request: Promise<Response>,
+): Promise<string | undefined> {
+  try {
+    await request;
+    return undefined;
+  } catch (error) {
+    return getErrorMessage(error);
+  }
+}
+
+describe("a kept folder the brain cannot store", () => {
+  it("fails only the request that changed it", async () => {
+    const { brain, failing } = flakyLibrary();
+    const dav = drive(brain);
+    failing.put = "usr_trusted";
+
+    expect(await refusalOf(dav("PUT", WORKSPACE, { body: "lost" }))).toContain(
+      "locked",
+    );
+
+    expect((await dav("GET", "/dav/readme.md", { as: other })).status).toBe(
+      200,
+    );
+    expect((await dav("PUT", WORKSPACE, { as: other, body: "x" })).status).toBe(
+      201,
+    );
+    expect((await dav("GET", "/dav/readme.md")).status).toBe(200);
+  });
+
+  it("is not shown as saved, and is stored whole when it is sent again", async () => {
+    const { brain, failing } = flakyLibrary();
+    const dav = drive(brain);
+    await dav("PUT", WORKSPACE, { body: "before" });
+    const plugin = "/dav/.obsidian/plugins/calendar/main.js";
+    failing.put = "usr_trusted";
+    expect(await refusalOf(dav("PUT", WORKSPACE, { body: "lost" }))).toContain(
+      "locked",
+    );
+    expect(await refusalOf(dav("PUT", plugin, { body: "lost" }))).toContain(
+      "locked",
+    );
+    failing.put = undefined;
+
+    expect(await (await dav("GET", WORKSPACE)).text()).toBe("before");
+    expect((await dav("GET", plugin)).status).toBe(404);
+
+    expect((await dav("PUT", plugin, { body: "code" })).status).toBe(201);
+    const after = drive(brain);
+    expect(await (await after("GET", plugin)).text()).toBe("code");
+    expect(
+      await hrefs(
+        await after("PROPFIND", "/dav/.obsidian/", { headers: { depth: "1" } }),
+      ),
+    ).toContain("/dav/.obsidian/plugins/");
+  });
+
+  it("is read again at the next request when reading it failed", async () => {
+    const { brain, failing } = flakyLibrary();
+    await drive(brain)("PUT", WORKSPACE, { body: "state" });
+    const dav = drive(brain);
+    failing.load = "usr_trusted";
+    expect(await refusalOf(dav("GET", WORKSPACE))).toContain("locked");
+    failing.load = undefined;
+
+    expect(await (await dav("GET", WORKSPACE)).text()).toBe("state");
   });
 });

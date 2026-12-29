@@ -58,8 +58,7 @@ import {
   type PlanView,
   type PlanAction,
 } from "../../src/room-plan-contract";
-import { replyReview, type ReplyReview } from "../../src/selected-reply";
-import type { RequestAction, ReplySelection } from "../../src/chat-request";
+import type { RequestAction } from "../../src/chat-request";
 import {
   reviewView,
   type ReviewView,
@@ -87,17 +86,6 @@ export class StudioRoomsApi {
         { expectedUserId, roomId, review },
         { signal },
       ),
-    );
-  }
-  async useReply(
-    expectedUserId: string,
-    plan: ReplySelection,
-  ): Promise<ReplyReview> {
-    return replyReview.parse(
-      await this.requests.sendJson<unknown>(this.requests.path("room-plan"), {
-        expectedUserId,
-        plan,
-      }),
     );
   }
   async roomPlan(

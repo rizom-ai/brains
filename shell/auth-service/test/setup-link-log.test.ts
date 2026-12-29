@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,6 +47,8 @@ async function boot(
     mail?: SendNotificationResult;
     /** Only register the plugin, as a one-shot `brain tool` does. */
     registerOnly?: boolean;
+    /** The process ends once the mail left, before that is recorded. */
+    diesAfterMail?: boolean;
   } = {},
 ): Promise<Boot> {
   const logFile = join(await tempStorageDir(), "brain.log");
@@ -71,15 +73,27 @@ async function boot(
       ...(options.setupEmail ? { setupEmail: options.setupEmail } : {}),
     }),
   );
-  if (!options.registerOnly) await harness.getPlugin().ready?.();
+  const service = authServiceOf(harness.getMockShell().getAuthRegistry());
+  if (options.diesAfterMail) {
+    const killed = new Error("killed");
+    spyOn(service, "recordSetupEmailDelivery").mockRejectedValue(killed);
+    const ready = harness.getPlugin().ready?.();
+    expect(await ready?.catch((error: unknown) => error)).toBe(killed);
+  } else if (!options.registerOnly) await harness.getPlugin().ready?.();
   const log = await readFile(logFile, "utf8").catch(() => "");
   return {
     log,
     links: log.match(LINK) ?? [],
     mailed,
     mail: mailText,
-    service: authServiceOf(harness.getMockShell().getAuthRegistry()),
+    service,
   };
+}
+
+function linkIn(mail: string): string {
+  const [link] = mail.match(LINK) ?? [];
+  if (!link) throw new Error("expected a link in the mail");
+  return link;
 }
 
 async function opens(service: AuthService, link: string): Promise<boolean> {
@@ -178,12 +192,6 @@ describe("a setup link that was sent by mail", () => {
   } as const;
   const COMMAND = "brain auth new-setup-link";
 
-  function linkIn(mail: string): string {
-    const [link] = mail.match(LINK) ?? [];
-    if (!link) throw new Error("expected a link in the mail");
-    return link;
-  }
-
   it("is named in the log at every boot until it is used, never shown", async () => {
     const storageDir = await tempStorageDir();
     const first = await boot(storageDir, MAILED);
@@ -235,6 +243,79 @@ describe("a setup link that was sent by mail", () => {
 
     expect(await service.replaceSetupLink()).toBeUndefined();
   });
+});
+
+describe("a setup link whose mail left just before the brain was killed", () => {
+  const MAIL = {
+    setupEmail: "owner@example.com",
+    mail: { status: "sent" },
+  } as const;
+
+  async function killedAfterMail(): Promise<{
+    storageDir: string;
+    link: string;
+  }> {
+    const storageDir = await tempStorageDir();
+    const { mail } = await boot(storageDir, { ...MAIL, diesAfterMail: true });
+    return { storageDir, link: linkIn(mail) };
+  }
+
+  it("still works, beside the one the next start mails", async () => {
+    const { storageDir, link } = await killedAfterMail();
+
+    const next = await boot(storageDir, MAIL);
+
+    expect(next.mailed).toBe(1);
+    expect(next.log).toContain("sent by mail");
+    expect(await opens(next.service, link)).toBe(true);
+    expect(await opens(next.service, linkIn(next.mail))).toBe(true);
+    expect((await boot(storageDir, MAIL)).mailed).toBe(0);
+  });
+
+  it("still works after someone asked for the setup link", async () => {
+    const { storageDir, link } = await killedAfterMail();
+    const { service } = await boot(storageDir, { registerOnly: true });
+
+    const asked = await service.getPasskeySetupRequired();
+
+    expect(await opens(service, asked?.setupUrl ?? "")).toBe(true);
+    expect(await opens(service, link)).toBe(true);
+  });
+
+  it("stops working once the brain mails another address", async () => {
+    const { storageDir, link } = await killedAfterMail();
+
+    const next = await boot(storageDir, {
+      ...MAIL,
+      setupEmail: "new-owner@example.com",
+    });
+
+    expect(await opens(next.service, link)).toBe(false);
+    expect(await opens(next.service, linkIn(next.mail))).toBe(true);
+  });
+
+  it("stops working once the operator makes a new one", async () => {
+    const { storageDir, link } = await killedAfterMail();
+    const { service } = await boot(storageDir, { registerOnly: true });
+
+    const replaced = await service.replaceSetupLink();
+
+    expect(await opens(service, replaced?.setupUrl ?? "")).toBe(true);
+    expect(await opens(service, link)).toBe(false);
+  });
+});
+
+it("a setup link that was never mailed, for want of a mail server, ends at the next start", async () => {
+  const storageDir = await tempStorageDir();
+  const options = {
+    setupEmail: "owner@example.com",
+    mail: { status: "failed", failure: "transport-missing" },
+  } as const;
+  const first = await boot(storageDir, options);
+  const second = await boot(storageDir, options);
+
+  expect(await opens(second.service, first.links[0] ?? "")).toBe(false);
+  expect(await opens(second.service, second.links[0] ?? "")).toBe(true);
 });
 
 describe("a setup link the operator made", () => {

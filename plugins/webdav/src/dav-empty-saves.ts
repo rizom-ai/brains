@@ -42,9 +42,6 @@ export async function takeEmptySave(
   return { status: 204 };
 }
 
-/** The mount's base for a new file it sent empty: no version at all. */
-const NO_VERSION = "";
-
 /**
  * An empty file sent for a new name that no entity can be made of: bytes
  * that are no image, or a document its type cannot read. A client that
@@ -72,6 +69,6 @@ export async function takeEmptyCreate(
   );
   if (refused) return refused;
   // A file somebody else makes under this name meanwhile is a newer one.
-  await deps.mount.held(NO_VERSION);
+  await deps.mount.awaitsContent();
   return { status: 201, awaitsContent: true };
 }

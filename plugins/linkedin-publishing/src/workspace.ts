@@ -9,9 +9,11 @@ import {
 } from "@brains/sdk/services";
 import type { ServiceStudio } from "@brains/sdk/internal/service-runtime";
 import { SdkError } from "@brains/contracts";
-import { isExpired, type StoredConnection } from "@brains/linkedin-oauth";
 import { z } from "@brains/utils/zod";
-import type { LinkedInApp } from "./app";
+import {
+  publishingStatus,
+  type PublishingConnection,
+} from "./connection-status";
 
 const CONNECTION_NOTICES = {
   connected: { tone: "good", text: "LinkedIn is connected for publishing." },
@@ -247,14 +249,6 @@ function anchorId(caller: OperatorCaller | null): string {
   return caller.actor.id;
 }
 
-/** The LinkedIn app in use, and the token issued for it, if any. */
-export interface PublishingConnection {
-  app: LinkedInApp | null;
-  /** Who connected, when their token was issued for this app and page. */
-  userId: string | undefined;
-  token: StoredConnection | null;
-}
-
 export interface PublishingWorkspaceDeps {
   current(userId: string): Promise<PublishingConnection>;
   /** Forgets the Anchor's token and which account connected. */
@@ -278,13 +272,15 @@ export function publishingHandlers(
 ): PublishingHandlers {
   return {
     status: async (caller, outcome): Promise<WorkspaceData> => {
-      const { app, token: connection } = await deps.current(anchorId(caller));
+      const current = await deps.current(anchorId(caller));
+      const { app } = current;
       if (!app) return { status: "no-app", connection: outcome };
       const publishesAs = app.organizationId ? "organization" : "member";
-      if (!connection || isExpired(connection, deps.now())) {
+      const held = publishingStatus(current, deps.now());
+      if (held.status !== "connected") {
         return {
           status: "disconnected",
-          expired: connection !== null,
+          expired: held.status === "expired",
           startUrl: deps.startUrl,
           connection: outcome,
           publishesAs,
@@ -292,7 +288,7 @@ export function publishingHandlers(
       }
       return {
         status: "connected",
-        expiresAt: connection.expiresAt,
+        expiresAt: held.token.expiresAt,
         connection: outcome,
         publishesAs,
       };

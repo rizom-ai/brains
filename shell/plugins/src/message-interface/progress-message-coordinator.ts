@@ -110,11 +110,15 @@ export class ProgressMessageCoordinator {
   >();
 
   private progressCallback: ((events: JobProgressEvent[]) => void) | undefined;
-  private isProcessingInput = false;
-  private currentChannelId: string | null = null;
+  /**
+   * How many inputs are being answered in each channel; a channel answering
+   * none is not in it. Input of an interface that has one channel only is
+   * kept under null.
+   */
+  private readonly answering = new Map<string | null, number>();
   private bufferedCompletionMessages: Array<{
     message: MessageInterfaceOutput;
-    channelId: string | null;
+    channelId: string;
   }> = [];
 
   constructor(transport: ProgressMessageTransport) {
@@ -170,28 +174,34 @@ export class ProgressMessageCoordinator {
   }
 
   /**
-   * Start processing user input from a specific channel. Completion messages
-   * are buffered until endProcessingInput(), so agent responses land first.
+   * Start processing user input from a specific channel. Its completion
+   * messages are buffered until endProcessingInput() for that channel, so
+   * agent responses land first.
    */
   startProcessingInput(channelId: string | null = null): void {
-    this.isProcessingInput = true;
-    this.currentChannelId = channelId;
+    this.answering.set(channelId, (this.answering.get(channelId) ?? 0) + 1);
   }
 
-  /** End processing and flush buffered completion messages. */
-  endProcessingInput(): void {
-    this.isProcessingInput = false;
+  /** End processing one input of a channel; the last one flushes its messages. */
+  endProcessingInput(channelId: string | null = null): void {
+    const left = (this.answering.get(channelId) ?? 0) - 1;
+    if (left > 0) this.answering.set(channelId, left);
+    else this.answering.delete(channelId);
 
-    for (const { message, channelId } of this.bufferedCompletionMessages) {
-      this.transport.sendMessageToChannel({ channelId, message });
-    }
-    this.bufferedCompletionMessages = [];
-
-    this.currentChannelId = null;
+    const buffered = this.bufferedCompletionMessages;
+    this.bufferedCompletionMessages = buffered.filter((held) =>
+      this.isAnswering(held.channelId),
+    );
+    buffered
+      .filter((held) => !this.bufferedCompletionMessages.includes(held))
+      .forEach((held) => this.transport.sendMessageToChannel(held));
   }
 
-  getCurrentChannelId(): string | null {
-    return this.currentChannelId;
+  private isAnswering(...ids: readonly (string | undefined)[]): boolean {
+    return (
+      this.answering.has(null) ||
+      ids.some((id) => id !== undefined && this.answering.has(id))
+    );
   }
 
   /** Interrupt delayed cleanup and release all bookkeeping. */
@@ -202,8 +212,7 @@ export class ProgressMessageCoordinator {
     this.agentResponseTracking.clear();
     this.pendingToolCompletions.clear();
     this.bufferedCompletionMessages = [];
-    this.isProcessingInput = false;
-    this.currentChannelId = null;
+    this.answering.clear();
     this.progressCallback = undefined;
   }
 
@@ -258,7 +267,7 @@ export class ProgressMessageCoordinator {
         );
         return;
       case "tool:completed":
-        if (this.isProcessingInput) {
+        if (this.isAnswering(event.channelId, event.conversationId)) {
           this.pendingToolCompletions.set(
             this.getToolCompletionKey(event),
             event,
@@ -362,7 +371,7 @@ export class ProgressMessageCoordinator {
         });
         existingTracking.lastUpdate = now;
       }
-    } else if (targetChannelId && !this.isProcessingInput) {
+    } else if (targetChannelId && !this.isAnswering(targetChannelId)) {
       await this.sendInitialProgressMessage(
         rootJobId,
         targetChannelId,
@@ -492,9 +501,9 @@ export class ProgressMessageCoordinator {
     message: MessageInterfaceOutput,
     channelId: string,
   ): void {
-    // Buffer completion messages while processing input.
+    // Buffer completion messages while the channel's input is processed.
     // This ensures agent response appears before completion messages.
-    if (this.isProcessingInput) {
+    if (this.isAnswering(channelId)) {
       this.bufferedCompletionMessages.push({ message, channelId });
       return;
     }

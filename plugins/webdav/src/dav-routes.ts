@@ -181,9 +181,10 @@ export function createDavRoutes(
       }
       // A person's kept folders are in memory before anything looks for
       // them, and every change to them is stored before it is answered.
-      await server.scratch.open(grant.principal.userId);
-      const response = await handlers[method](server, dav);
-      await server.scratch.settle();
+      const scratch = server.scratch.forRequest();
+      await scratch.open(grant.principal.userId);
+      const response = await handlers[method]({ ...server, scratch }, dav);
+      await scratch.settle();
       return inert(response);
     },
   }));
@@ -691,7 +692,11 @@ async function rename(
     // What this mount held of the old name is the renamed note's.
     const held = await server.mounts.get(mount, from.join("/"));
     await server.mounts.forget(mount, from.join("/"));
-    if (held) await server.mounts.held(mount, to.join("/"), held.hash);
+    if (held) {
+      await (held.hash === undefined
+        ? server.mounts.awaitsContent(mount, to.join("/"))
+        : server.mounts.held(mount, to.join("/"), held.hash));
+    }
     server.holds.release(mount, from);
   }
   return written(server, dav, to, outcome);

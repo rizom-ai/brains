@@ -290,6 +290,8 @@ async function requestSetupEmail(
     links,
     ...(greetingName ? { greetingName } : {}),
   });
+  // Before it leaves: a brain killed right after keeps the link it mailed.
+  await service.beginSetupEmail(setup.setupTokenId, recipient);
   const delivered = await runtime.messaging.request(notificationsSendContract, {
     recipient: { type: "email", address: recipient },
     title: email.subject,
@@ -303,6 +305,7 @@ async function requestSetupEmail(
       delivered.data.status === "failed" &&
       delivered.data.failure === "transport-missing")
   ) {
+    await service.cancelSetupEmail(setup.setupTokenId);
     return "not-configured";
   }
   if (delivered.status !== "answered" || delivered.data.status !== "sent") {

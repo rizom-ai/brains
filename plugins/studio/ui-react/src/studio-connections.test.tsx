@@ -409,6 +409,41 @@ for (const [management, message] of [
     expect(document.querySelector("form")).toBeNull();
   });
 }
+it("says who can connect a service when this Admin can't", async () => {
+  await show({
+    ...empty,
+    management: "refused",
+    prerequisite: "Only the owner can connect it.",
+  });
+  expect(document.body.textContent).toContain("Only the owner can connect it.");
+  await click("+ Add connection");
+  expect(document.body.textContent).toContain("Only the owner can connect it.");
+  expect(document.querySelector("form")).toBeNull();
+});
+it("shows how an account stands and why a change was refused, in the service's words", async () => {
+  const [account] = saved.instances;
+  await show(
+    {
+      ...saved,
+      instances: [
+        {
+          ...account,
+          status: { text: "Failed. The key expired.", ok: false },
+        },
+      ],
+    },
+    () =>
+      Response.json({ reason: "The key can't read folders." }, { status: 422 }),
+  );
+  expect(document.body.textContent).toContain("Failed. The key expired.");
+  expect(document.body.textContent).not.toContain("Listener started");
+  await click("Manage Work");
+  expect(document.body.textContent).toContain("Failed. The key expired.");
+  await click("Test connection");
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+    "The key can't read folders.",
+  );
+});
 it("does not render credentials on insecure origins", async () => {
   Object.defineProperty(dom, "isSecureContext", { value: false });
   await show(empty);

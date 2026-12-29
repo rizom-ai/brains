@@ -1,5 +1,92 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1294
+  - @brains/utils@0.2.0-alpha.1294
+
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1293
+  - @brains/utils@0.2.0-alpha.1293
+
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- [#2119](https://github.com/rizom-ai/brains/pull/2119) [`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that is killed halfway through a step picks it up without undoing or repeating it.
+
+  - **Channel notices:** a notice that may have reached the channel is looked for there before it is posted again. When the brain cannot tell, for example because it may not read the channel's history, it does not post it twice: the notice waits in the Inbox, where you can post it.
+  - **The first setup link:** a link that was mailed just before the brain was killed keeps working, next to the one the next start mails. Using one ends the other.
+  - **Moving to a backup volume:** once the brain has started on the new volume, a move that was killed is finished by the next run. Before, the next run went back to the old directories, without what the brain had written since.
+  - **Images and documents in Studio:** details that were saved but could not be read back are shown as saved.
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+
+## 0.2.0-alpha.1291
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1291
+  - @brains/utils@0.2.0-alpha.1291
+
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+
 ## 0.2.0-alpha.1284
 
 ### Patch Changes

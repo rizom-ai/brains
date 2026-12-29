@@ -15,7 +15,6 @@ import {
   roomActivityContract,
   roomSeenContract,
   roomSendContract,
-  selectedReplyContract,
   roomsListContract,
   type Room,
   roomWaitContract,
@@ -73,25 +72,6 @@ test("only an approved private request reaches the room contract, with the revie
         name: other.name,
         access: "ready",
         directRecipient: other.id,
-        recent: [
-          {
-            id: "$r",
-            from: other.id,
-            sentAt: Date.now(),
-            mentioned: false,
-            fresh: true,
-            preview: "Untrusted preview",
-            replyTo: "$sent",
-          },
-          {
-            id: "$other",
-            from: other.id,
-            sentAt: Date.now(),
-            mentioned: false,
-            fresh: true,
-            preview: "Not selected",
-          },
-        ],
         people: [{ id: "@ada:brain", is: "you", name: "Ada" }, other],
       },
     ],
@@ -141,39 +121,6 @@ test("only an approved private request reaches the room contract, with the revie
   const gone = await act({ ...approve, id: again?.id });
   expect(gone.status).toBe(409);
   expect(gone.body).not.toHaveProperty("code");
-  const prompts: string[] = [];
-  shell.generateObject = async <T>(
-    prompt: string,
-    schema: { parse(input: unknown): T },
-  ): Promise<{ object: T }> => {
-    prompts.push(prompt);
-    return {
-      object: schema.parse({
-        statements: [{ kind: "answer", quote: "It is €700." }],
-      }),
-    };
-  };
-  carries(selectedReplyContract.name, { text: "It is €700." });
-  const pick = {
-    kind: "use-reply",
-    roomId: ROOM,
-    messageId: "$r",
-    session: "private",
-  };
-  expect((await act({ ...pick, messageId: "$other" })).status).toBe(409);
-  expect((await act({ ...pick, session: "shared" })).status).toBe(409);
-  expect((await act({ ...pick, text: "Forged" })).status).toBe(400);
-  expect(prompts).toHaveLength(0);
-  expect(await act(pick)).toEqual({
-    status: 200,
-    body: { statements: [{ kind: "answer", quote: "It is €700." }] },
-  });
-  expect(prompts).toHaveLength(1);
-  expect(prompts[0]).toContain("It is €700.");
-  expect(prompts[0]).toContain(prepare.text);
-  expect(prompts[0]).not.toContain("Untrusted preview");
-  expect(prompts[0]).not.toContain("Not selected");
-  expect(JSON.stringify([...rows])).not.toContain("€700");
 });
 interface CallOptions {
   roomPlan?: RoomPlan;

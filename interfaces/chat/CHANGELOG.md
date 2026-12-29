@@ -1,5 +1,118 @@
 # @brains/chat
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1294
+  - @brains/contracts@0.2.0-alpha.1294
+  - @brains/utils@0.2.0-alpha.1294
+
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1293
+  - @brains/contracts@0.2.0-alpha.1293
+  - @brains/utils@0.2.0-alpha.1293
+
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- [#2119](https://github.com/rizom-ai/brains/pull/2119) [`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that is killed halfway through a step picks it up without undoing or repeating it.
+
+  - **Channel notices:** a notice that may have reached the channel is looked for there before it is posted again. When the brain cannot tell, for example because it may not read the channel's history, it does not post it twice: the notice waits in the Inbox, where you can post it.
+  - **The first setup link:** a link that was mailed just before the brain was killed keeps working, next to the one the next start mails. Using one ends the other.
+  - **Moving to a backup volume:** once the brain has started on the new volume, a move that was killed is finished by the next run. Before, the next run went back to the old directories, without what the brain had written since.
+  - **Images and documents in Studio:** details that were saved but could not be read back are shown as saved.
+
+- Updated dependencies [[`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164)]:
+  - @brains/contracts@0.2.0-alpha.1292
+  - @brains/sdk@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+
+## 0.2.0-alpha.1291
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1291
+  - @brains/contracts@0.2.0-alpha.1291
+  - @brains/utils@0.2.0-alpha.1291
+
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1290
+  - @brains/contracts@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- [#2114](https://github.com/rizom-ai/brains/pull/2114) [`dbef380`](https://github.com/rizom-ai/brains/commit/dbef38043d2f1704edb6b51dca06b62e3911debf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connections and chats that change while the brain is busy with them no longer undo each other.
+
+  - Google Calendar: connecting again while an older sync is still running keeps the new connection. After you disconnect, a sync that was still running no longer stores a renewed token. Two syncs asked for at the same time copy a new event to Google once.
+  - Followed calendars: when you stop following a calendar and follow another one under the same name, a slow read of the old one no longer replaces the new one's events.
+  - LinkedIn posting: when an Admin replaces the LinkedIn app while the Anchor is connecting, the connection fails and asks to connect again. Before, it said it was connected and posting failed.
+  - Slack and Matrix: when a changed connection cannot start and the settings from before cannot start either, the brain keeps trying those. Before, the bot stayed silent until someone resumed it or the brain restarted.
+  - Chats answered at the same time: a finished job's message waits for the answer in its own chat only. Before, the first answer to finish sent the messages of the other chats too early, and a chat nobody was being answered in had to wait.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1288
+  - @brains/contracts@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c)]:
+  - @brains/sdk@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- [#2108](https://github.com/rizom-ai/brains/pull/2108) [`4a9cf8e`](https://github.com/rizom-ai/brains/commit/4a9cf8e7e939a499b8c4e82fd50c2205a47317ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A visitor's question that stops before the AI is asked no longer costs anything, and the visitor can ask again at once. Before, it was charged at the most an answer can cost, and that visitor was turned away until the answer's time limit had passed. A question whose AI call may have started is still charged as before.
+
+  A Discord bot added in Connections that cannot start while the brain starts is tried again until it can. Before, it stayed off until the next restart. A bot whose settings are wrong is still reported once and not tried again.
+
+  On a phone, opening the Ask box again while it is closing now covers the page and lets Back close it, as opening it the first time does.
+
+  When the brains that could help with a question could not be looked up, the next request looks again instead of leaving that question without the offer.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1285
+  - @brains/contracts@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+
 ## 0.2.0-alpha.1284
 
 ### Patch Changes

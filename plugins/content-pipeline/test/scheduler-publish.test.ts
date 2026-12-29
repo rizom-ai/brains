@@ -121,6 +121,7 @@ describe("scheduler publish execution", () => {
       publishExecutor: {
         publishQueued: mock(async () => ({
           skipped: "post:post-1 is draft, not queued",
+          because: "not-queued" as const,
         })),
       },
       onFailed,

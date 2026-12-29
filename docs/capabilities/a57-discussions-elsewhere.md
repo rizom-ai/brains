@@ -11,5 +11,5 @@ bundles: [add-on]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: opt-in; not yet run on a live brain
-checkedAt: 0.2.0-alpha.1054
+checkedAt: 0.2.0-alpha.1283 # Overlapping writes review: a dismissed discussion stays dismissed when a refresh was running.
 ---

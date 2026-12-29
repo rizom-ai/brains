@@ -1,0 +1,1 @@
+ALTER TABLE `setup_tokens` ADD `mailing_to` text;

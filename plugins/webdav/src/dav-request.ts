@@ -321,8 +321,9 @@ export function mountView(server: DavServer, dav: DavRequest): MountView {
   return {
     base: () => server.mounts.get(mount, path),
     held: (hash) => server.mounts.held(mount, path, hash),
-    conflictKept: (edit, conflictId) =>
-      server.mounts.conflictKept(mount, path, edit, conflictId),
+    awaitsContent: () => server.mounts.awaitsContent(mount, path),
+    conflictKept: (base, kept) =>
+      server.mounts.conflictKept(mount, path, base, kept),
     forget: () => server.mounts.forget(mount, path),
   };
 }

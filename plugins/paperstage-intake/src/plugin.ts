@@ -146,6 +146,8 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
           await removeExpired(runtime, signal);
           // Pictures drawn for no talk, or for one deleted before they went with it.
           await sweepUnusedDrawings(runtime, signal);
+          // Draws that failed after their visitor left are not counted.
+          await drawing.settleDraws();
           // Additions to the newsletter that waited for one to be set up.
           await access.syncList();
           // And the paid waitlist's.

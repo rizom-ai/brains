@@ -8,6 +8,8 @@ export interface Kept<TValue> {
   set(key: string, value: TValue): Promise<void>;
   /** Writes only when the key is absent; true when it wrote. */
   setIfNotExists(key: string, value: TValue): Promise<boolean>;
+  /** Replaces the value only while it still reads as `expected`. */
+  compareAndSet(key: string, expected: TValue, value: TValue): Promise<boolean>;
   delete(key: string): Promise<boolean>;
   list(options?: {
     readonly limit?: number | undefined;

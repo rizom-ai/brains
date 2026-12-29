@@ -15,6 +15,7 @@ import { roomAnalyst, type RoomAssignments } from "./room-assignments";
 import { fitting, relatedMessage } from "./room-missed";
 import { askSchema, keptAsks, type RoomAsk } from "./room-asks";
 import {
+  ruleMachine,
   ruleSchema,
   type PlanView,
   type Rule,
@@ -32,7 +33,6 @@ import {
   proposal,
   destination,
   linkedReplies,
-  type ReplySelection,
   type Proposal,
   type RequestAction,
 } from "./chat-request";
@@ -201,39 +201,6 @@ export class RoomPlan {
       },
     };
   }
-  private async questions(
-    owner: Owner,
-  ): Promise<{ key: string; token: string | null; requests: Proposal[] }> {
-    const key = this.vault.key("requests", scope(owner));
-    const { data, token } = await this.vault.read(
-      key,
-      proposal.array().max(20),
-    );
-    return {
-      key,
-      token,
-      requests: (data ?? []).filter((p) => p.expires > Date.now()),
-    };
-  }
-  async selected(
-    owner: Owner,
-    rooms: Room[],
-    choice: ReplySelection,
-  ): Promise<Proposal | null> {
-    if (!(await this.privateChat?.(owner, choice.session))) return null;
-    const { requests } = await this.questions(owner);
-    const matches = requests.filter(
-      (p) =>
-        p.session === choice.session &&
-        p.roomId === choice.roomId &&
-        p.claimed &&
-        p.messageId &&
-        linkedReplies([p], rooms, Date.now()).some(
-          (r) => r.id === choice.messageId,
-        ),
-    );
-    return matches.length === 1 ? (matches[0] ?? null) : null;
-  }
   /** Null when nothing was sent; "unconfirmed" when it may have been. */
   async request(
     owner: Owner,
@@ -242,9 +209,11 @@ export class RoomPlan {
     deliver?: (p: Proposal) => Promise<string | undefined>,
   ): Promise<PlanView | "unconfirmed" | null> {
     if (!(await this.privateChat?.(owner, action.session))) return null;
-    const { key, token, requests } = await this.questions(owner);
-    const { plan } = await this.snapshot(owner);
+    const { plan, key, token } = await this.snapshot(owner);
     const now = Date.now();
+    const requests = (plan.requests = (plan.requests ?? []).filter(
+      (p) => p.expires > now,
+    ));
     if (action.kind === "prepare") {
       const audience = destination(rooms, action.roomId, action.recipient);
       if (!audience || requests.length >= 20) return null;
@@ -257,7 +226,7 @@ export class RoomPlan {
         expires: now + 600000,
       };
       requests.push(pending);
-      return (await this.vault.replace(key, token, requests))
+      return (await this.vault.replace(key, token, plan))
         ? { ...visible(plan, rooms), proposal: pending }
         : null;
     }
@@ -267,11 +236,8 @@ export class RoomPlan {
     if (!pending) return null;
     if (pending.claimed) return "unconfirmed";
     if (action.kind === "cancel") {
-      return (await this.vault.replace(
-        key,
-        token,
-        requests.filter((p) => p !== pending),
-      ))
+      plan.requests = requests.filter((p) => p !== pending);
+      return (await this.vault.replace(key, token, plan))
         ? visible(plan, rooms)
         : null;
     }
@@ -282,17 +248,18 @@ export class RoomPlan {
       return null;
     // Consume before transport: even an interrupted reply must not permit a second send.
     pending.claimed = true;
-    if (!(await this.vault.replace(key, token, requests))) return null;
+    if (!(await this.vault.replace(key, token, plan))) return null;
     const messageId = await deliver(pending);
     if (!messageId) return "unconfirmed";
     for (let i = 0; i < 3; i++) {
-      const latest = await this.questions(owner);
-      const sent = latest.requests.find((p) => p.id === pending.id);
+      const latest = await this.snapshot(owner);
+      const sent = latest.plan.requests?.find((p) => p.id === pending.id);
       if (!sent) break;
+      sent.text = "";
       sent.messageId = messageId;
       sent.expires = now + 7 * 86400000;
-      if (await this.vault.replace(key, latest.token, latest.requests))
-        return { ...visible(plan, rooms), proposal: { ...sent, text: "" } };
+      if (await this.vault.replace(key, latest.token, latest.plan))
+        return { ...visible(latest.plan, rooms), proposal: sent };
     }
     // It was sent, even if a reply can no longer be linked to it.
     return {
@@ -301,19 +268,7 @@ export class RoomPlan {
     };
   }
   async view(owner: Owner, rooms: Room[]): Promise<PlanView> {
-    const { plan } = await this.snapshot(owner);
-    return this.withReplies(owner, plan, rooms);
-  }
-  private async withReplies(
-    owner: Owner,
-    plan: Plan,
-    rooms: Room[],
-  ): Promise<PlanView> {
-    const { requests } = await this.questions(owner);
-    return visible(
-      { ...plan, requests: [...requests, ...(plan.requests ?? [])] },
-      rooms,
-    );
+    return visible((await this.snapshot(owner)).plan, rooms);
   }
   /** The plan as it is, with what waits for them now remembered in it. */
   private async read(owner: Owner, rooms: Room[]): Promise<PlanView> {
@@ -324,7 +279,7 @@ export class RoomPlan {
     // Nobody changed a setting, so the revision stays. A write that lost a
     // race is made up for by the next look.
     if (isNews) await this.vault.replace(key, token, plan);
-    return this.withReplies(owner, plan, rooms);
+    return visible(plan, rooms);
   }
   /** Each stands on its own, so none is refused for another made meanwhile. */
   private async finish(
@@ -603,26 +558,24 @@ export class RoomPlan {
     const active = rule.cadence
       ? now - (rule.next - period) < interval
       : ids.length > 0;
-    rule.status = active ? "checking" : "quiet";
+    rule.status = ruleMachine.take(rule.status, active ? "claim" : "skip");
     const claim = await this.vault.replace(key, token, plan);
     if (!claim || !active) return;
+    let step: Parameters<typeof ruleMachine.take>[1];
     try {
       const match = await run(rule, ids, source);
-      if (rule.cadence) {
-        rule.status =
-          match === "started"
-            ? "started"
-            : match === "busy"
-              ? "busy"
-              : "failed";
-      } else if (match && ids.includes(match)) {
+      if (rule.cadence)
+        step =
+          match === "started" ? "start" : match === "busy" ? "defer" : "fail";
+      else if (match && ids.includes(match)) {
         rule.match = match;
-        rule.status = "matched";
-      } else rule.status = "quiet";
+        step = "match";
+      } else step = "rest";
     } catch {
       // Preserve a visible failure, not provider details or private text. A claimed interval must never be replayed.
-      rule.status = "failed";
+      step = "fail";
     }
+    rule.status = ruleMachine.take(rule.status, step);
     if (await this.vault.replace(key, claim, plan)) return;
     // A concurrent preference change may coexist with a completed check, never a cancelled or superseded generation.
     const latest = await this.snapshot(owner);
@@ -630,7 +583,7 @@ export class RoomPlan {
       (e) =>
         e.rule.id === rule.id &&
         e.rule.next === rule.next &&
-        e.rule.status === "checking",
+        ruleMachine.can(e.rule.status, step),
     );
     if (slot) {
       slot.rule = rule;

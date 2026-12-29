@@ -12,7 +12,7 @@ import type {
 } from "./setup-flow";
 import { setupTokenId, type HandedOutSetupLink } from "./setup-state-store";
 import type {
-  SetupIdentity,
+  SetupSignIn,
   TargetedSetupService,
 } from "./targeted-setup-service";
 import type { AuthUserStore } from "./user-store";
@@ -105,7 +105,7 @@ export class PasskeySetupCoordinator {
 
   async completeTargetedRegistration(
     setup: ResolvedSetupToken & { targetUserId: string },
-    signsInWith?: SetupIdentity,
+    signsInWith: SetupSignIn,
   ): Promise<void> {
     const before = await this.users.getUser(setup.targetUserId);
     const completed = await this.targetedSetup.complete(
@@ -151,6 +151,14 @@ export class PasskeySetupCoordinator {
 
   handedOutSetupLink(): Promise<HandedOutSetupLink | undefined> {
     return this.setupFlow.handedOutSetupLink();
+  }
+
+  beginSetupEmail(setupTokenIdValue: string, recipient: string): Promise<void> {
+    return this.setupFlow.beginSetupEmail(setupTokenIdValue, recipient);
+  }
+
+  cancelSetupEmail(setupTokenIdValue: string): Promise<void> {
+    return this.setupFlow.cancelSetupEmail(setupTokenIdValue);
   }
 
   hasSetupEmailDelivery(

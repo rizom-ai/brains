@@ -273,10 +273,13 @@ export type InterfaceAgent = Pick<
 
 /** How a first-party message transport coordinates replies and job progress. */
 export interface InterfaceMessages {
-  /** Answering input from a channel: job completions wait until it ends. */
+  /** Answering input from a channel: its job completions wait until it ends. */
   startProcessingInput(channelId?: string | null): void;
-  /** Done answering: the job completions held back are sent. */
-  endProcessingInput(): void;
+  /**
+   * Done answering, named by the channel it was started for: the job
+   * completions held back there are sent.
+   */
+  endProcessingInput(channelId?: string | null): void;
   /** Follow job progress; the current progress is handed over at once. */
   registerProgressCallback(
     callback: (events: JobProgressEvent[]) => void,

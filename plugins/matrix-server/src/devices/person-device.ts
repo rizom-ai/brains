@@ -3,6 +3,10 @@ import {
   type RoomKeyInfo,
 } from "@matrix-org/matrix-sdk-crypto-wasm";
 import { SerialQueue } from "@brains/utils/serial-queue";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { AccountKeys, isBackupReplaced, publishedKeys } from "./account-keys";
 import { userIds, type CryptoMachine } from "./crypto-machine";
 import {
@@ -52,6 +56,28 @@ export type OpenedDevice =
   | { status: "running"; device: PersonDevice }
   | { status: "elsewhere" | "unusable" | "signed-out" | "held-back" };
 
+/**
+ * How a device that was opened runs. It is `behind` until a sync with the
+ * homeserver works and again when one fails, and tries until it is told to
+ * close, is signed out or cannot go on.
+ */
+export type DeviceRunState = "opening" | "behind" | "in-sync" | "over";
+
+export const deviceRunMachine: StateMachine<
+  DeviceRunState,
+  "start" | "catch-up" | "lose" | "end"
+> = defineStateMachine({
+  name: "running device",
+  initial: ["opening"],
+  states: ["opening", "behind", "in-sync", "over"],
+  steps: {
+    start: { from: ["opening"], to: "behind" },
+    "catch-up": { from: ["behind", "in-sync"], to: "in-sync" },
+    lose: { from: ["behind", "in-sync"], to: "behind" },
+    end: { from: ["opening", "behind", "in-sync", "over"], to: "over" },
+  },
+});
+
 export interface PersonDeviceOptions extends Omit<DeviceStoreOptions, "api"> {
   homeserverUrl: string;
   accessToken: string;
@@ -87,8 +113,7 @@ export class PersonDevice {
   private history: Promise<void> = Promise.resolve();
   /** What the last sync said of the keys the homeserver has left. */
   private keysLeft: string | undefined;
-  private syncing = false;
-  private over = false;
+  private state: DeviceRunState = "opening";
 
   private constructor(options: PersonDeviceOptions, parts: Parts) {
     this.deviceId = options.deviceId;
@@ -137,7 +162,7 @@ export class PersonDevice {
 
   /** Whether the last sync with the homeserver worked. */
   get inSync(): boolean {
-    return this.syncing;
+    return this.state === "in-sync";
   }
 
   /** Whether keys of before this device are still coming in. */
@@ -198,7 +223,7 @@ export class PersonDevice {
 
   /** Whoever watched a room hears of the end, and of nothing after it. */
   private end(stopped: StoppedDevice): void {
-    this.over = true;
+    this.state = deviceRunMachine.take(this.state, "end");
     this.stopped.resolve(stopped);
   }
 
@@ -245,6 +270,7 @@ export class PersonDevice {
   }
 
   private start(): void {
+    this.state = deviceRunMachine.take(this.state, "start");
     if (this.takingOldKeys) {
       this.history = this.takeOldKeys().catch((error: unknown) =>
         this.end({ reason: "failed", error }),
@@ -253,7 +279,6 @@ export class PersonDevice {
     void this.run().then(
       () => undefined,
       (error: unknown) => {
-        this.syncing = false;
         const signedOut = error instanceof HomeserverError;
         this.end(
           signedOut ? { reason: "signed-out" } : { reason: "failed", error },
@@ -303,18 +328,20 @@ export class PersonDevice {
       try {
         await this.sync();
         // What came while the homeserver was away may have been passed over.
-        if (!this.syncing) this.allChanged();
-        this.syncing = true;
+        if (!this.inSync) this.allChanged();
+        // Nothing brings a device back that is over.
+        this.state =
+          deviceRunMachine.next(this.state, "catch-up") ?? this.state;
         retryMs = SYNC_RETRY_MS;
         if (this.parts.mark.isDue) await this.parts.mark.renew();
       } catch (error) {
         if (this.isClosing()) return;
         if (error instanceof DeviceProcessError) throw error;
         if (error instanceof HomeserverError && error.signedOut) throw error;
-        if (this.syncing) {
+        if (this.inSync) {
           this.logger.warn("A person's device lost its homeserver", { error });
         }
-        this.syncing = false;
+        this.state = deviceRunMachine.next(this.state, "lose") ?? this.state;
         await this.pause(retryMs);
         retryMs = Math.min(retryMs * 2, SYNC_RETRY_CAP_MS);
       }
@@ -346,7 +373,7 @@ export class PersonDevice {
           filter: SYNC_FILTER,
           since,
           // The first round after a start answers at once.
-          timeout: String(this.syncing ? SYNC_WAIT_MS : 0),
+          timeout: String(this.state === "behind" ? 0 : SYNC_WAIT_MS),
         },
         signal: this.stopping.signal,
         limitMs: SYNC_WAIT_MS * 2,
@@ -441,7 +468,7 @@ export class PersonDevice {
   }
 
   private tell(roomId: string, update: RoomUpdate): void {
-    if (this.over) return;
+    if (this.state === "over") return;
     for (const listener of this.watchers.get(roomId) ?? []) listener(update);
   }
 

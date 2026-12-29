@@ -329,6 +329,49 @@ describe("EmailReplyDraftOperator", () => {
     expect(deliveries[2]?.idempotencyKey).not.toBe(idempotencyKey);
   });
 
+  it("keeps a revision saved while the one before it is sent", async () => {
+    const fixture = await createFixture();
+    const actor = { permissionLevel: "admin" as const };
+    // Another process of the same brain, with a queue of its own.
+    const elsewhere = new EmailReplyDraftOperator({
+      context: fixture.harness.getServiceContext("email-workflows"),
+      ai: {
+        generateObject: async (): Promise<never> => {
+          throw new Error("not used");
+        },
+      },
+      sourceReader: {
+        read: async (): Promise<never> => {
+          throw new Error("not used");
+        },
+      },
+      prompt: "",
+    });
+    const registry = fixture.harness.getMockShell().getChannelRegistry();
+    registry.registerDescriptor("email", {
+      type: "email",
+      displayName: "Email",
+      subjectLabel: "Email address",
+    });
+    registry.registerDeliveryProvider("email", {
+      channelType: "email",
+      isAvailable: async () => true,
+      send: async () => {
+        await elsewhere.save(fixture.itemId, "A better reply", 1, actor);
+        return { status: "sent" as const };
+      },
+    });
+    registry.finalize();
+    await fixture.operator.generate(fixture.itemId, actor);
+
+    expect(
+      await fixture.operator.sendConfirmed(fixture.itemId, 1, actor),
+    ).toMatchObject({ status: "sent", revision: 1 });
+    expect(
+      (await fixture.operator.snapshot(fixture.itemId, actor)).draft,
+    ).toMatchObject({ status: "draft", revision: 2, text: "A better reply" });
+  });
+
   it("rejects stale or unauthorized sends before source access", async () => {
     const fixture = await createFixture();
     await fixture.operator.generate(fixture.itemId, {

@@ -5,6 +5,7 @@ import type { PublishResult } from "@brains/contracts";
 import { updateFrontmatterField } from "@brains/utils/markdown";
 import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import type { PipelineContext } from "./lib/pipeline-context";
+import { publicationMachine } from "./publication-machine";
 import type { PublishAttempt } from "./publish-attempts";
 
 export interface MarkPublishedOptions {
@@ -50,7 +51,7 @@ export async function markEntityPublished(
           ),
     metadata: {
       ...current.metadata,
-      status: "published",
+      status: publicationMachine.steps.recordSent.to,
       [publishTimestampField]: publishedAt,
       platformId: result.id,
       ...getPublishResultMetadata(result.id, options.publishResultIdField),
@@ -121,7 +122,11 @@ export function updatePublishFrontmatter(
 ): string {
   if (!FRONTMATTER_BLOCK.test(content)) return content;
   const updated = updateFrontmatterField(
-    updateFrontmatterField(content, "status", "published"),
+    updateFrontmatterField(
+      content,
+      "status",
+      publicationMachine.steps.recordSent.to,
+    ),
     publishTimestampField,
     publishedAt,
   );

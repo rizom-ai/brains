@@ -148,7 +148,6 @@ export function createEditorRoutes(
       },
     ),
     ...roomsRoutes({
-      getDefinitions: options.getGroupingDefinitions,
       api,
       getContext,
       routePath,

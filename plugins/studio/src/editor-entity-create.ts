@@ -35,6 +35,7 @@ import {
   type EditorRouteOptions,
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
+import type { ConfirmSave } from "./save-receipts";
 import {
   editorValidationResponse,
   frontmatterIssueResponse,
@@ -332,6 +333,7 @@ export async function handleCreateEntity(
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
   workspaceRegistry: EditorRouteOptions["workspaceRegistry"],
   getDefinitions?: EditorRouteOptions["getGroupingDefinitions"],
+  confirm?: ConfirmSave,
 ): Promise<Response> {
   let payload: z.infer<typeof createEntityPayloadSchema>;
   let input: unknown;
@@ -641,5 +643,7 @@ export async function handleCreateEntity(
       },
       201,
     );
-  return jsonResponse({ entityId: result.entityId, jobId: result.jobId }, 201);
+  const receipt = { entityId: result.entityId, jobId: result.jobId };
+  confirm?.({ entityType, ...receipt });
+  return jsonResponse(receipt, 201);
 }

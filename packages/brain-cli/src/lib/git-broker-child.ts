@@ -7,6 +7,7 @@ import {
 import { ConsoleLogger } from "@brains/utils/logger";
 import { getErrorMessage } from "@brains/utils/error";
 import { interpolateEnv } from "@brains/utils/string-utils";
+import { z } from "@brains/utils/zod";
 import type { CommandResult } from "./command-result";
 import { BRAIN_DEFAULT_DATA_DIR, namesGitRemote } from "./git-broker-spec";
 
@@ -30,8 +31,12 @@ interface RunningBroker {
 }
 
 export interface GitBrokerChildConfig {
-  plugins?: { "directory-sync"?: unknown } | undefined;
+  plugins?:
+    { "directory-sync"?: unknown; "auth-service"?: unknown } | undefined;
 }
+
+/** Where the brain keeps its people, when not in the usual place. */
+const authConfig = z.object({ storageDir: z.string().optional() });
 
 export interface GitBrokerChildDependencies {
   processImpl?: BrokerChildProcess;
@@ -44,6 +49,14 @@ function gitBlockOf(pluginConfig: unknown): unknown {
     "git" in pluginConfig
     ? pluginConfig.git
     : undefined;
+}
+
+function listsRepositories(pluginConfig: unknown): boolean {
+  return (
+    typeof pluginConfig === "object" &&
+    pluginConfig !== null &&
+    "ownerGit" in pluginConfig
+  );
 }
 
 export async function runGitBrokerChild(
@@ -82,11 +95,21 @@ export async function runGitBrokerChild(
       exitCode: 1,
     };
   }
-  const delegated =
-    typeof pluginConfig === "object" &&
-    pluginConfig !== null &&
-    "ownerGit" in pluginConfig &&
-    !("git" in pluginConfig);
+  // Studio connects one where brain.yaml names none.
+  const inStudio = !namesGitRemote(gitBlockOf(pluginConfig));
+  // A list that is not there would leave the choice to the owner.
+  if (
+    inStudio &&
+    listsRepositories(config.plugins?.["directory-sync"]) &&
+    !listsRepositories(pluginConfig)
+  ) {
+    return {
+      success: false,
+      message:
+        "Git broker failed to start: plugins.directory-sync.ownerGit is set through an environment variable that is not set",
+      exitCode: 1,
+    };
+  }
   const started = await startHost({
     socketPath,
     // Named explicitly: a deep instance path puts the socket outside this
@@ -95,11 +118,17 @@ export async function runGitBrokerChild(
     cwd,
     dataDir: BRAIN_DEFAULT_DATA_DIR,
     pluginConfig,
-    ...(delegated
+    ...(inStudio
       ? {
-          readOwnerGit: (await import("./git-owner-setting")).gitOwnerReader(
+          ownerGit: (await import("./git-owner-setting")).gitOwnerState(
             cwd,
             processImpl.env,
+            authConfig.parse(
+              interpolateEnv(
+                config.plugins?.["auth-service"] ?? {},
+                processImpl.env,
+              ),
+            ).storageDir,
           ),
         }
       : {}),

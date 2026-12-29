@@ -3,7 +3,10 @@ import {
   type Plugin,
 } from "@brains/plugins";
 import type { DirectorySync } from "../src/lib/directory-sync";
-import { createDirectorySyncPackage } from "../src/plugin";
+import {
+  createDirectorySyncPackage,
+  type DirectorySyncDeps,
+} from "../src/plugin";
 import type { DirectorySyncService } from "../src/service";
 import type { DirectorySyncConfigInput } from "../src/types";
 import packageJson from "../package.json";
@@ -25,10 +28,12 @@ export type DirectorySyncPlugin = Plugin & {
 /** The directory-sync service, as the canonical brain composes it. */
 export function createDirectorySyncPlugin(
   config: DirectorySyncConfigInput = {},
+  deps: Pick<DirectorySyncDeps, "github"> = {},
 ): DirectorySyncPlugin {
   const held: { sync?: DirectorySyncService } = {};
   const [plugin] = instantiatePluginPackageDefinition(
     createDirectorySyncPackage({
+      ...deps,
       onSetup: (state): void => {
         held.sync = state.sync;
       },

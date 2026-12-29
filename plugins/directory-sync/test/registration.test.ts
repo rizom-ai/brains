@@ -94,7 +94,7 @@ function handlerCount(shell: MockShell, channel: string): number {
  * ready. Git is pinned through the broker's own tests.
  */
 describe("the directory-sync package's registered surface", () => {
-  it("is the directory-sync service, with its tools and no routes", async () => {
+  it("is the directory-sync service, with its tools and the GitHub connection's routes", async () => {
     const { plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName, dependencies }) => [
@@ -118,7 +118,12 @@ describe("the directory-sync package's registered surface", () => {
     expect(instructions).toContain("directory-sync_act");
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     for (const plugin of plugins) {
-      expect(plugin.getWebRoutes?.() ?? []).toEqual([]);
+      expect(
+        plugin.getWebRoutes?.().map(({ method, path }) => [method, path]),
+      ).toEqual([
+        ["GET", "/api/connections/git"],
+        ["POST", "/api/connections/git"],
+      ]);
       expect(plugin.getApiRoutes?.() ?? []).toEqual([]);
     }
   });

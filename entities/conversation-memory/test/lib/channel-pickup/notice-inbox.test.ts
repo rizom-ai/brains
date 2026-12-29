@@ -7,10 +7,8 @@ import {
   type ChannelNoticeDeps,
 } from "../../../src/lib/channel-pickup/notice";
 import { channelNoticeInboxSource } from "../../../src/lib/channel-pickup/notice-inbox";
-import {
-  channelBookmarks,
-  type ChannelNotice,
-} from "../../../src/lib/channel-pickup/pickup";
+import type { ChannelNotice } from "../../../src/lib/channel-pickup/bookmark";
+import { channelBookmarks } from "../../../src/lib/channel-pickup/pickup";
 
 const ROOM = "discord-discord:guild-1:1466";
 const NOW = new Date("2026-11-28T14:03:00.000Z");
@@ -80,7 +78,22 @@ describe("a notice the channel never got", () => {
     await postPendingNotices(deps, ROOM);
     expect(signals).toBe(1);
     expect((await deps.bookmarks.get(ROOM))?.notices).toEqual([
-      { ...pending, failedAt: NOW.toISOString() },
+      {
+        ...pending,
+        failedAt: NOW.toISOString(),
+        tried: {
+          at: NOW.toISOString(),
+          posts: [
+            {
+              title: "Picked up from this channel",
+              lines: [
+                "Decision: Keep the company field",
+                "Insight: The mail server dropped sign-ups",
+              ],
+            },
+          ],
+        },
+      },
     ]);
 
     await postPendingNotices(deps, ROOM);
@@ -100,9 +113,9 @@ describe("a notice the channel never got", () => {
     expect(await source.list()).toEqual([
       {
         id: `40-45@${ROOM}`,
-        title: "#product was not told about 2 entries",
+        title: "#product may not have been told about 2 entries",
         summary:
-          "The brain could not post its notice in the channel, so nobody there has seen what it picked up or could undo it.",
+          "The brain could not confirm that its notice is in the channel, so people there may not have seen what it picked up or could undo it. If it is not there, post it.",
         receivedAt: NOW.toISOString(),
         urgency: "normal",
         // Where its entries are in Memory: the channel, opened on the first.
@@ -128,7 +141,7 @@ describe("a notice the channel never got", () => {
     const items = await channelNoticeInboxSource(deps).list();
 
     expect(items.map((item) => [item.title, item.followUps])).toEqual([
-      ["#product was not told about 1 entry", undefined],
+      ["#product may not have been told about 1 entry", undefined],
     ]);
   });
 
@@ -139,7 +152,7 @@ describe("a notice the channel never got", () => {
 
     const [item] = await channelNoticeInboxSource(deps).list();
 
-    expect(item?.title).toBe("#product was not told about 1 entry");
+    expect(item?.title).toBe("#product may not have been told about 1 entry");
   });
 
   it("leaves out a notice that is posted, and one not tried yet", async () => {
@@ -181,6 +194,8 @@ describe("a notice the channel never got", () => {
 
     expect(deps.posted).toHaveLength(2);
     expect(deps.posted[1]?.title).toBe("Picked up from this channel");
+    // A person who looked decides, where the brain cannot tell.
+    expect(deps.posted[1]?.tried?.postIfUnsure).toBe(true);
     expect(await source.list()).toEqual([]);
   });
 

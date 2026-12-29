@@ -22,6 +22,7 @@ import {
   type LinkedInPublishingToken,
 } from "@brains/contracts";
 import { requestContract } from "@brains/messaging-service";
+import { deferred } from "@brains/utils/deferred";
 import { z } from "@brains/utils/zod";
 import {
   createLinkedInPublishingPackage,
@@ -126,6 +127,7 @@ interface Fixture {
 async function fixture(
   saved: Record<string, unknown> | null = app,
   scope = "openid,profile,w_member_social",
+  fetch = granting(scope),
 ): Promise<Fixture> {
   const harness = createPluginHarness<Plugin>({
     logContext: "linkedin-publishing-test",
@@ -148,7 +150,7 @@ async function fixture(
   const clock = { now: Date.parse("2026-12-10T00:00:00.000Z") };
   const plugins = instantiatePluginPackageDefinition(
     createLinkedInPublishingPackage({
-      fetch: granting(scope),
+      fetch,
       now: () => clock.now,
     }),
     {},
@@ -312,6 +314,26 @@ describe("the LinkedIn publishing connection", () => {
 
     expect(await state.token()).toEqual({ status: "not-connected" });
     expect(await state.view()).toContain("Connect LinkedIn");
+  });
+
+  it("keeps no token of the app that was replaced while LinkedIn issued it", async () => {
+    const reached = deferred();
+    const issue = deferred();
+    const state = await fixture(app, undefined, async (input, init) => {
+      reached.resolve();
+      await issue.promise;
+      return granting("openid,profile,w_member_social")(input, init);
+    });
+    const connecting = connect(state);
+    await reached.promise;
+    const other = { clientId: "client-2", clientSecret: "secret-2" };
+    expect((await state.changeApp("save", other)).status).toBe(200);
+    issue.resolve();
+
+    expect((await connecting).headers.get("Location")).toContain(
+      "connection=failed",
+    );
+    expect(await state.token()).toEqual({ status: "not-connected" });
   });
 
   it("asks LinkedIn for the publishing scopes", async () => {

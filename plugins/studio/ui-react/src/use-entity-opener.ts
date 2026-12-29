@@ -32,7 +32,7 @@ import type { EntityPage, EntityTypeInfo, StudioApi } from "./api";
 import type { PendingOpenState } from "./use-studio-navigation-actions";
 
 /** A denied detail must not linger as a previously loaded search result. */
-function withdraw(client: QueryClient, type: string, id: string): void {
+export function withdraw(client: QueryClient, type: string, id: string): void {
   const queryKey = studioKeys.entities(type);
   void client.cancelQueries({ queryKey });
   client.setQueriesData<EntityPage>({ queryKey }, (page) => {
@@ -80,7 +80,8 @@ export interface EntityOpener {
   retryOpen: () => void;
   /** Invalidate every in-flight open so its result is dropped on arrival. */
   supersedeOpen: () => void;
-  /** The id of the latest open; a caller compares it later to detect supersession. */
+  /** The id of the document on screen, the same while it is only read again; a
+   * caller compares it later to tell whether another took its place. */
   currentOpenRequest: () => number;
   /** Set by navigation before pushing an entity route; consumed when that route opens. */
   pendingOpenState: RefObject<PendingOpenState | null>;
@@ -129,6 +130,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const pendingOpenState = useRef<PendingOpenState | null>(null);
   const openRequestId = useRef(0);
+  const documentRequestId = useRef(0);
   const selectedEntityTypeRef = useRef(entityType);
   selectedEntityTypeRef.current = entityType;
   // Read when a creation starts, so a refetched type list restarts nothing.
@@ -152,6 +154,7 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
         ? routeTarget.id
         : null;
     const requestId = ++openRequestId.current;
+    documentRequestId.current += 1;
     // A successful creation changes URL. Keep its in-flight edits until
     // documentOpened can reconcile them with the newly assigned entry.
     const pendingCreation =
@@ -295,9 +298,11 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
       .catch((error: unknown) => {
         if (routeEntityId && isWithdrawn(error))
           withdraw(queryClient, entityType, routeEntityId);
-        if (active && requestId === openRequestId.current) {
-          setLoadError(readErrorMessage(error));
-        }
+        if (!isCurrentRequest()) return;
+        const message = readErrorMessage(error);
+        if (pendingCreation)
+          dispatchEditor({ type: "readBackFailed", message });
+        else setLoadError(message);
       });
     return (): void => {
       active = false;
@@ -359,18 +364,22 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
             return;
           }
           const document = createEditorDocument(entity);
+          pendingOpenState.current = null;
           dispatchEditor({
             type: "documentOpened",
             document,
             save: nextState,
+            keepEdits: true,
           });
           setFieldAssistState({ kind: "idle" });
         })
         .catch((error: unknown) => {
           if (isWithdrawn(error)) withdraw(queryClient, requestedType, id);
-          if (requestId === openRequestId.current) {
-            setLoadError(readErrorMessage(error));
-          }
+          if (requestId !== openRequestId.current) return;
+          const message = readErrorMessage(error);
+          // A save waiting for this read says so itself.
+          dispatchEditor({ type: "readBackFailed", message });
+          if (nextState.kind === "idle") setLoadError(message);
         });
     },
     [
@@ -391,9 +400,10 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
   }, []);
   const supersedeOpen = useCallback((): void => {
     openRequestId.current += 1;
+    documentRequestId.current += 1;
   }, []);
   const currentOpenRequest = useCallback(
-    (): number => openRequestId.current,
+    (): number => documentRequestId.current,
     [],
   );
 

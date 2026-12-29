@@ -1,7 +1,12 @@
 import type { ClassRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
 import type { PublishResult } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
+import { writeStored } from "@brains/utils/write-stored";
 import type { PipelineContext } from "./lib/pipeline-context";
+import {
+  publishAttemptMachine,
+  type PublishAttemptState,
+} from "./publish-attempt-machine";
 
 const PUBLISH_ATTEMPT_NAMESPACE = "content-pipeline.publish-attempts.v1";
 
@@ -51,6 +56,12 @@ const publishAttemptSchema: z.ZodObject<{
 });
 
 export type PublishAttempt = z.output<typeof publishAttemptSchema>;
+
+/** How far an attempt got, as its record tells it. */
+export function attemptStateOf(attempt: PublishAttempt): PublishAttemptState {
+  if (attempt.result) return "sent";
+  return attempt.preparing ? "preparing" : "sending";
+}
 
 /** What the provider answered an attempt with; none while it has not. */
 export function sentResult(attempt: PublishAttempt): PublishResult | undefined {
@@ -161,6 +172,8 @@ export class PublishAttempts {
       heldUntil: this.heldUntil(),
       preparing: true,
     };
+    if (stale && !publishAttemptMachine.can(attemptStateOf(stale), "takeOver"))
+      return undefined;
     const taken = stale
       ? await this.store.compareAndSet(key, stale, started)
       : await this.store.setIfNotExists(key, started);
@@ -190,38 +203,85 @@ export class PublishAttempts {
    * lease lapsed and another process took it over: then it is not sent.
    */
   async sending(attempt: PublishAttempt): Promise<PublishAttempt | undefined> {
-    const key = attemptKey(attempt.entityType, attempt.entityId);
-    const current = await this.store.get(key);
-    if (!current || !this.isSame(current, attempt) || !current.preparing)
-      return undefined;
-    const { preparing: _preparing, ...rest } = current;
-    const next: PublishAttempt = { ...rest, heldUntil: this.heldUntil() };
-    // A beat may move its lease on meanwhile: then read it again.
-    return (await this.store.compareAndSet(key, current, next))
-      ? next
-      : this.sending(attempt);
+    const written = await writeStored(
+      this.store,
+      attemptKey(attempt.entityType, attempt.entityId),
+      (current) => {
+        if (
+          !this.isSame(current, attempt) ||
+          !publishAttemptMachine.can(attemptStateOf(current), "send")
+        )
+          return undefined;
+        const { preparing: _preparing, ...rest } = current;
+        return { ...rest, heldUntil: this.heldUntil() };
+      },
+    );
+    return written.outcome === "written" ? written.value : undefined;
   }
 
   /** A publish that will not be sent after all lets go of its entry. */
   async abandon(attempt: PublishAttempt): Promise<void> {
-    const key = attemptKey(attempt.entityType, attempt.entityId);
-    const current = await this.store.get(key);
-    if (current?.preparing && this.isSame(current, attempt))
-      await this.store.delete(key);
+    await this.finish(attempt, "abandon");
   }
 
   /** As soon as the provider has answered. */
   async sent(attempt: PublishAttempt, result: PublishResult): Promise<void> {
-    await this.store.set(attemptKey(attempt.entityType, attempt.entityId), {
+    const key = attemptKey(attempt.entityType, attempt.entityId);
+    publishAttemptMachine.take(attemptStateOf(attempt), "answer");
+    const answered: PublishAttempt = {
       ...attempt,
       heldUntil: this.heldUntil(),
       result,
-    });
+    };
+    const written = await writeStored(this.store, key, (current) =>
+      this.isSame(current, attempt) ? answered : undefined,
+    );
+    // Another process gave this one up for gone and settled it. The answer
+    // is on record again, unless a later attempt is.
+    if (written.outcome === "gone")
+      await this.store.setIfNotExists(key, answered);
   }
 
   /** Once the entity says published, or the provider refused. */
-  async clear(entityType: string, entityId: string): Promise<void> {
-    await this.store.delete(attemptKey(entityType, entityId));
+  async clear(attempt: PublishAttempt): Promise<void> {
+    await this.finish(attempt, "end");
+  }
+
+  /** End this process's own attempt, as it now stands. */
+  private async finish(
+    attempt: PublishAttempt,
+    step: "abandon" | "end",
+  ): Promise<void> {
+    const current = await this.get(attempt.entityType, attempt.entityId);
+    if (
+      !current ||
+      !this.isSame(current, attempt) ||
+      !publishAttemptMachine.can(attemptStateOf(current), step)
+    )
+      return;
+    // A beat may move its lease on meanwhile: then read it again.
+    if (!(await this.remove(current))) await this.finish(attempt, step);
+  }
+
+  /**
+   * Take an attempt off the record while it is still `current`, and never a
+   * later one of the same entry: it is held first, and deleted only then.
+   */
+  async remove(current: PublishAttempt): Promise<boolean> {
+    const key = attemptKey(current.entityType, current.entityId);
+    const alreadyHeld = this.underWay.has(key);
+    this.underWay.add(key);
+    try {
+      const held = await this.store.compareAndSet(key, current, {
+        ...current,
+        owner: this.owner,
+        heldUntil: this.heldUntil(),
+      });
+      if (held) await this.store.delete(key);
+      return held;
+    } finally {
+      if (!alreadyHeld) this.underWay.delete(key);
+    }
   }
 
   /** Whether `current` is the very attempt this process began. */

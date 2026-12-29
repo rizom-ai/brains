@@ -184,6 +184,15 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       maxHeight: { default: "35dvh", "@media (max-height: 520px)": "24dvh" },
       overflowY: "auto",
       display: { default: "block", ":empty": "none" },
+      // The fixed formatting strip covers the dock's controls, not the last
+      // line of a refusal above them. Account for a raised keyboard too.
+      "@media (max-width: 640px)": {
+        marginBottom: {
+          default: 0,
+          ":is([data-studio-editor]:has([data-format-bar][data-writing]) [data-studio-save-bar] > *):has([role=alert])":
+            "calc(8px + var(--keyboard-inset, 0px))",
+        },
+      },
     },
     unsaved: {
       display: "inline-flex",

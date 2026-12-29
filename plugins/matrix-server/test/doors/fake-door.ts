@@ -16,6 +16,8 @@ import { DoorStore, type OpenRows } from "../../src/doors/door-store";
 import { RoomDoors, type RoomDoorsDeps } from "../../src/doors/room-doors";
 
 export const ROOM = "!team:brain";
+/** Another room of the same people. */
+export const OTHER_ROOM = "!garden:brain";
 export const BOT = "@_brain:brain";
 export const MIRA = "@mira:brain";
 export const TOMAS = "@tomas:brain";
@@ -36,6 +38,16 @@ function memoryRows(): OpenRows {
         return text === undefined ? null : schema.parse(JSON.parse(text));
       },
       set: async (key, value) => void rows.set(key, JSON.stringify(value)),
+      setIfNotExists: async (key, value): Promise<boolean> => {
+        if (rows.has(key)) return false;
+        rows.set(key, JSON.stringify(value));
+        return true;
+      },
+      compareAndSet: async (key, expected, value): Promise<boolean> => {
+        if (rows.get(key) !== JSON.stringify(expected)) return false;
+        rows.set(key, JSON.stringify(value));
+        return true;
+      },
       delete: async (key) => rows.delete(key),
       list: async ({ keyPrefix = "", afterKey = "", limit = 1000 } = {}) =>
         [...rows]
@@ -135,13 +147,14 @@ export class DoorWorld {
           ...(this.about && { about: this.about }),
           members: [],
         },
+        { id: OTHER_ROOM, joined: true, name: "Garden", members: [] },
       ],
       follow: async function* (): AsyncGenerator<never> {},
     });
   }
 
-  connect(): ReturnType<RoomDoors["change"]> {
-    return this.doors.change("mira", ROOM, { kind: "connect", ...PLACE });
+  connect(room: string = ROOM): ReturnType<RoomDoors["change"]> {
+    return this.doors.change("mira", room, { kind: "connect", ...PLACE });
   }
 
   /** Someone writes in the channel. */

@@ -3,6 +3,7 @@ import {
   hasInvalidEditorFields,
   type EditorWorkflowState,
 } from "./editor-workflow";
+import { saveUnderWay } from "./editor-save-machine";
 import type { StudioAppModel } from "./studio-app-model";
 import { headingTitleField } from "./heading-title";
 
@@ -54,7 +55,7 @@ export function isEditorSaveBlocked(
     hasInvalidEditorFields(editor) ||
     (definitions && !model.entitySchema.groupingDefinitions) ||
     model.destinationBlocked ||
-    editor.save.kind === "saving" ||
+    saveUnderWay(editor.save.kind) ||
     (savesOnlyChanges && !hasUnsavedChanges)
   );
 }

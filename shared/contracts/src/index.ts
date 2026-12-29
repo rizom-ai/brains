@@ -472,10 +472,12 @@ export {
   spaceNoticeActionContract,
   spaceNoticeContract,
   spaceNoticeContentSchema,
+  spaceNoticeTriedSchema,
   type SpaceNoticeAction,
   type SpaceNoticeContent,
   type SpaceNoticeRequest,
   type SpaceNoticeResult,
+  type SpaceNoticeTried,
 } from "./space-notice";
 export {
   ENTITY_CHANNELS,
@@ -888,8 +890,6 @@ export {
   roomReadContract,
   roomSchema,
   roomSendContract,
-  selectedReplyContract,
-  type SelectedReplyRequest,
   roomSendInputSchema,
   roomActivityContract,
   roomActivityInputSchema,

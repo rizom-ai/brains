@@ -39,7 +39,10 @@ function periodicSummary(remote: boolean, files: number): string {
     : `${checked} changes required no imports`;
 }
 
-export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
+/** Answers how to end the schedule, when it is replaced by another. */
+export function setupPeriodicGitSync(
+  options: PeriodicGitSyncOptions,
+): () => void {
   const {
     gitSync,
     directorySync,
@@ -52,7 +55,7 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
     historyPurgeDelayHours,
     now = Date.now,
   } = options;
-  if (intervalMinutes <= 0) return;
+  if (intervalMinutes <= 0) return (): void => {};
 
   // After the pull, so the branch holds everything the remote does: the
   // rewrite is pushed only over a remote head it already contains.
@@ -92,7 +95,7 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
         signal,
         ...(onGitProgress ? { onGitProgress } : {}),
       });
-      if (runId) await operationStatus?.markPhase(runId, "scanning");
+      if (runId) await operationStatus?.markScanning(runId);
       const { files, batch: result } = reconciled;
 
       if (files.length > 0) {
@@ -119,16 +122,15 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
         if (runId) await operationStatus?.clearRun(runId);
       } else {
         logger.error("Periodic git sync failed", { error });
-        if (runId) {
-          await operationStatus?.failRun(
-            runId,
-            getErrorMessage(error, "Periodic Git sync failed"),
-          );
-        }
+        const message = getErrorMessage(error, "Periodic Git sync failed");
+        if (runId) await operationStatus?.failRun(runId, message);
+        // Another run is still importing: the failure stands on its own.
+        else await operationStatus?.recordIssue({ kind: "git", message });
       }
     }
   };
 
-  runtime.schedulePeriodic(intervalMs, cycle);
+  const stop = runtime.schedulePeriodic(intervalMs, cycle);
   logger.info("Started periodic git sync", { intervalMinutes });
+  return stop;
 }

@@ -1,5 +1,6 @@
 import { it, expect } from "bun:test";
-import { saveApplication } from "./save-application";
+import type { EntityDetail } from "./api";
+import { linkedCall, saveApplication } from "./save-application";
 
 it("creates a restricted copy of the edited text, preserves the call and stops on a lost receipt", async () => {
   const writes: unknown[] = [];
@@ -85,4 +86,45 @@ it("creates a restricted copy of the edited text, preserves the call and stops o
   };
   expect(await save()).toBe("uncertain");
   expect(writes).toHaveLength(1);
+});
+
+it("goes on over the call only as its own link left it", async () => {
+  const before: EntityDetail = {
+    entityType: "opportunity",
+    id: "grant",
+    body: "Call text",
+    contentHash: "h",
+    created: "2026-12-29T00:00:00Z",
+    updated: "2026-12-29T00:00:00Z",
+    frontmatter: { title: "Grant", applications: ["note/old"] },
+  };
+  const after = {
+    ...before,
+    contentHash: "h2",
+    frontmatter: { title: "Grant", applications: ["note/old", "note/new"] },
+  };
+  const read = (
+    entity: EntityDetail | undefined,
+  ): ReturnType<typeof linkedCall> =>
+    linkedCall(
+      {
+        fetchEntity: async (): Promise<EntityDetail> => {
+          if (!entity) throw new Error("Offline");
+          return entity;
+        },
+      },
+      before,
+      "new",
+      "me",
+    );
+  expect(await read(after)).toBe(after);
+  expect(await read({ ...after, body: "Other call" })).toBeUndefined();
+  expect(
+    await read({
+      ...after,
+      frontmatter: { ...after.frontmatter, title: "Other" },
+    }),
+  ).toBeUndefined();
+  expect(await read(before)).toBeUndefined();
+  expect(await read(undefined)).toBeUndefined();
 });

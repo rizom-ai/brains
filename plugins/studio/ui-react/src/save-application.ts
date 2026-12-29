@@ -62,3 +62,23 @@ export async function saveApplication(
     return created ? "unlinked" : "uncertain";
   }
 }
+
+/** The call as linking this copy left it, unless someone changed it since. */
+export async function linkedCall(
+  api: Pick<StudioApi, "fetchEntity">,
+  before: Pick<EntityDetail, "id" | "entityType" | "frontmatter" | "body">,
+  slug: string,
+  owner: string,
+): Promise<EntityDetail | undefined> {
+  const now = await api
+    .fetchEntity(before.entityType, before.id, owner)
+    .catch(() => undefined);
+  const { applications, ...rest } = now?.frontmatter ?? {};
+  const { applications: held, ...asked } = before.frontmatter;
+  return now?.body === before.body &&
+    JSON.stringify(rest) === JSON.stringify(asked) &&
+    JSON.stringify(applications) ===
+      JSON.stringify([...(Array.isArray(held) ? held : []), `note/${slug}`])
+    ? now
+    : undefined;
+}

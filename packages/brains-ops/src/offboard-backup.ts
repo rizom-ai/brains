@@ -34,8 +34,16 @@ export interface OffboardBackup {
 export interface OffboardBackupStore {
   /** What a backup taken now is, for the plan: "Hetzner image". */
   kind: string;
-  /** This server's finished backup deleted last, so a rerun does not take another. */
+  /** This server's finished backup taken last, so a rerun does not take another. */
   find(subject: OffboardBackupSubject): Promise<OffboardBackup | undefined>;
+  /**
+   * Whether the server ran, or may have, since the backup was taken: what it
+   * wrote then is in no backup. False only when it is known to have stayed off.
+   */
+  ranSince(
+    subject: OffboardBackupSubject,
+    backup: OffboardBackup,
+  ): Promise<boolean>;
   /** Stops the server and keeps a backup of it. Throws having deleted nothing. */
   capture(
     subject: OffboardBackupSubject,
@@ -50,6 +58,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HANDLE_LABEL = "brains-offboard-handle";
 const SERVER_LABEL = "brains-offboard-server";
 const DELETE_AFTER_LABEL = "brains-offboard-delete-after";
+/** The server actions that leave a stopped server stopped; any other may start it. */
+const LEAVES_STOPPED = new Set([
+  "create_image",
+  "shutdown_server",
+  "stop_server",
+]);
 
 /** The UTC day of an instant. */
 export function utcDay(now: Date): string {
@@ -103,6 +117,8 @@ export interface HetznerImageBackupOptions {
 
 interface HetznerImage {
   status: string;
+  /** When it was made, in milliseconds; NaN when the provider does not say. */
+  created: number;
   backup: OffboardBackup;
 }
 
@@ -116,31 +132,40 @@ export function createHetznerImageBackups(
   };
   const intervalMs = options.intervalMs ?? 5_000;
 
-  const listImages = async (
-    selector: string,
+  /** Every item of a list the provider answers in pages. */
+  const listAll = async (
+    path: string,
+    key: string,
+    query: Record<string, string>,
+    failure: string,
     page = 1,
-  ): Promise<HetznerImage[]> => {
+  ): Promise<unknown[]> => {
     const payload = await hetznerRequest(
       connection,
-      `images?${new URLSearchParams({
-        type: "snapshot",
-        label_selector: selector,
-        per_page: "50",
-        page: String(page),
-      })}`,
-      { failure: "Hetzner image lookup failed", timeoutMs: 15_000 },
+      `${path}?${new URLSearchParams({ ...query, per_page: "50", page: String(page) })}`,
+      { failure: `${failure} failed`, timeoutMs: 15_000 },
     );
-    if (!isRecord(payload) || !Array.isArray(payload["images"]))
-      throw new Error("Hetzner image lookup returned an invalid payload");
-    const images = payload["images"].flatMap((value) => {
+    const items = isRecord(payload) ? payload[key] : undefined;
+    if (!isRecord(payload) || !Array.isArray(items))
+      throw new Error(`${failure} returned an invalid payload`);
+    const next = nextPage(payload);
+    return next !== undefined && next > page
+      ? [...items, ...(await listAll(path, key, query, failure, next))]
+      : items;
+  };
+
+  const listImages = async (selector: string): Promise<HetznerImage[]> =>
+    (
+      await listAll(
+        "images",
+        "images",
+        { type: "snapshot", label_selector: selector },
+        "Hetzner image lookup",
+      )
+    ).flatMap((value) => {
       const image = readImage(value);
       return image ? [image] : [];
     });
-    const next = nextPage(payload);
-    return next !== undefined && next > page
-      ? [...images, ...(await listImages(selector, next))]
-      : images;
-  };
 
   const getImage = async (id: string): Promise<HetznerImage> => {
     const payload = await hetznerRequest(connection, `images/${id}`, {
@@ -184,10 +209,29 @@ export function createHetznerImageBackups(
     return status;
   };
 
+  /** What was done to the server, and when; a time that cannot be read is NaN. */
+  const serverActions = async (
+    serverId: number,
+  ): Promise<{ command: string; started: number }[]> =>
+    (
+      await listAll(
+        `servers/${serverId}/actions`,
+        "actions",
+        {},
+        "Hetzner action lookup",
+      )
+    ).map((value) => {
+      const action = isRecord(value) ? value : {};
+      return {
+        command: String(action["command"]),
+        started: Date.parse(String(action["started"])),
+      };
+    });
+
   return {
     kind: "Hetzner image",
     async find(subject): Promise<OffboardBackup | undefined> {
-      // The image deleted last: an expired one may outlive its replacement until pruned.
+      // The image taken last: one it replaced stays until it is pruned.
       const [latest] = (await listImages(`${SERVER_LABEL}=${subject.serverId}`))
         .filter(
           ({ backup, status }) =>
@@ -198,6 +242,7 @@ export function createHetznerImageBackups(
         .sort(
           (left, right) =>
             right.backup.deleteAfter.localeCompare(left.backup.deleteAfter) ||
+            (right.created || 0) - (left.created || 0) ||
             Number(right.status === "available") -
               Number(left.status === "available"),
         );
@@ -205,6 +250,21 @@ export function createHetznerImageBackups(
       return latest.status === "available"
         ? latest.backup
         : untilAvailable(latest);
+    },
+
+    async ranSince({ serverId }, backup): Promise<boolean> {
+      if ((await serverStatus(serverId)) !== "off") return true;
+      const { created } = await getImage(backup.id);
+      const actions = await serverActions(serverId);
+      // Told only when what was done reaches back to before the backup.
+      const told = actions.some(({ started }) => started <= created);
+      return (
+        !told ||
+        !actions.every(
+          ({ command, started }) =>
+            started < created || LEAVES_STOPPED.has(command),
+        )
+      );
     },
 
     async capture(subject, deleteAfter): Promise<OffboardBackup> {
@@ -254,7 +314,12 @@ export function createHetznerImageBackups(
         throw new Error(
           `Hetzner image creation for ${instanceName} returned an invalid payload`,
         );
-      return untilAvailable(image);
+      const backup = await untilAvailable(image);
+      if ((await serverStatus(serverId)) !== "off")
+        throw new Error(
+          `${instanceName} was started while ${backup.location} was made; nothing was deleted. Rerun to take another.`,
+        );
+      return backup;
     },
 
     async expired(today): Promise<OffboardBackup[]> {
@@ -293,6 +358,7 @@ function readImage(value: unknown): HetznerImage | undefined {
     return undefined;
   return {
     status,
+    created: Date.parse(String(value["created"])),
     backup: {
       id: String(id),
       handle,

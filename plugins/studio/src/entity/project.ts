@@ -3,8 +3,31 @@ import {
   entityGroupingSchema,
   withPersistValidator,
 } from "@brains/sdk/internal/entity-runtime";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { sha256Hex } from "@brains/utils/hash";
+
+const projectPhases = ["planned", "active", "completed", "archived"] as const;
+type ProjectPhase = (typeof projectPhases)[number];
+/**
+ * A project may be planned, taken up again or put away at any time, so each
+ * phase may follow any other. A step is named after the phase it leads to.
+ */
+export const projectPhase: StateMachine<ProjectPhase, ProjectPhase> =
+  defineStateMachine({
+    name: "project",
+    initial: projectPhases,
+    states: projectPhases,
+    steps: {
+      planned: { from: projectPhases, to: "planned" },
+      active: { from: projectPhases, to: "active" },
+      completed: { from: projectPhases, to: "completed" },
+      archived: { from: projectPhases, to: "archived" },
+    },
+  });
 
 /** The Markdown body contains working instructions. Membership lives only on contributors. */
 export const projectFields: z.ZodObject<{
@@ -15,12 +38,7 @@ export const projectFields: z.ZodObject<{
   nextStep: z.ZodOptional<z.ZodString>;
   grouping: z.ZodString;
   value: z.ZodString;
-  phase: z.ZodEnum<{
-    planned: "planned";
-    active: "active";
-    completed: "completed";
-    archived: "archived";
-  }>;
+  phase: z.ZodEnum<{ [K in ProjectPhase]: K }>;
 }> = z.object({
   title: z.string().trim().min(1).max(160),
   goal: z.string().trim().min(1).max(2000),
@@ -45,7 +63,7 @@ export const projectFields: z.ZodObject<{
     .min(1)
     .max(160)
     .refine((value) => value.trim().length > 0),
-  phase: z.enum(["planned", "active", "completed", "archived"]),
+  phase: z.enum(projectPhase.states),
 });
 
 /** What only the carrier actions, and an admin's new brief, may write. */

@@ -1,8 +1,17 @@
 import { sha256Hex } from "@brains/utils/hash";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne } from "drizzle-orm";
 import { AuthAuditStore } from "./audit-store";
+import { registerPasskeyIn, type AddPasskeyInput } from "./credential-store";
+import { AuthIdentityStore } from "./identity-store";
 import type { AuthRuntimeDatabase } from "./runtime-db";
 import { setupTokenDeliveries, setupTokens } from "./runtime-schema";
+import {
+  consumeSetupTokens,
+  isActiveSetupToken,
+  issueUserSetupToken,
+  PASSKEY_SETUP_PURPOSE,
+} from "./setup-token";
+import { allOf } from "./stored-state";
 
 export interface StoredSetupToken {
   token: string;
@@ -35,11 +44,22 @@ export interface SetupStatePersistence {
     nowSeconds: number,
   ): Promise<HandedOutSetupLink | undefined>;
   hasValidSetupToken(token: string, nowSeconds: number): Promise<boolean>;
+  /**
+   * Stores a new first-passkey link in place of the ones before it. Only the
+   * operator's ends one that may be in the owner's mailbox.
+   */
   saveSetupToken(
     setupToken: StoredSetupToken,
     options?: SaveSetupTokenOptions,
   ): Promise<void>;
   clearSetupState(): Promise<void>;
+  /**
+   * Notes that the link's mail is about to leave for this recipient, and ends
+   * a link that may have been mailed to anyone else.
+   */
+  beginMailing(setupTokenIdValue: string, recipient: string): Promise<void>;
+  /** The link's mail never left. */
+  cancelMailing(setupTokenIdValue: string): Promise<void>;
   hasDelivery(setupTokenIdValue: string, recipient: string): Promise<boolean>;
   recordDelivery(
     setupTokenIdValue: string,
@@ -60,8 +80,14 @@ export interface TargetedSetupStatePersistence extends SetupStatePersistence {
   ): Promise<
     { targetUserId: string | null; deliveryClaimId: string | null } | undefined
   >;
-  consumeSetupToken(token: string): Promise<void>;
-  consumeTargetedSetupTokensForUser(userId: string): Promise<number>;
+  /**
+   * Uses up every first-passkey link and stores the passkey made with this
+   * one, as one change. False, with nothing stored, when the link no longer works.
+   */
+  registerFirstPasskey(
+    token: string,
+    passkey: AddPasskeyInput,
+  ): Promise<boolean>;
 }
 
 export function setupTokenId(token: string): string {
@@ -77,7 +103,11 @@ export function setupDeliveryRecipientHash(
   return sha256Hex(channelType === "email" ? subject.toLowerCase() : subject);
 }
 
-const PASSKEY_SETUP_PURPOSE = "passkey_setup";
+/** The link of the first person to come in, who has no account to aim it at. */
+const firstPasskeyLink = allOf(
+  eq(setupTokens.purpose, PASSKEY_SETUP_PURPOSE),
+  isNull(setupTokens.targetUserId),
+);
 
 export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
   private readonly database: AuthRuntimeDatabase;
@@ -106,14 +136,7 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
     const [row] = await this.database.db
       .select({ tokenHash: setupTokens.tokenHash })
       .from(setupTokens)
-      .where(
-        and(
-          eq(setupTokens.purpose, PASSKEY_SETUP_PURPOSE),
-          isNull(setupTokens.targetUserId),
-          isNull(setupTokens.consumedAt),
-          gt(setupTokens.expiresAt, nowSecondsValue),
-        ),
-      )
+      .where(and(firstPasskeyLink, isActiveSetupToken(nowSecondsValue)))
       .limit(1);
     return Boolean(row);
   }
@@ -121,7 +144,7 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
   async handedOutSetupLink(
     nowSecondsValue: number,
   ): Promise<HandedOutSetupLink | undefined> {
-    const [row] = await this.database.db
+    const rows = await this.database.db
       .select({
         operatorIssued: setupTokens.operatorIssued,
         mailedToken: setupTokenDeliveries.tokenHash,
@@ -131,17 +154,11 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
         setupTokenDeliveries,
         eq(setupTokenDeliveries.tokenHash, setupTokens.tokenHash),
       )
-      .where(
-        and(
-          eq(setupTokens.purpose, PASSKEY_SETUP_PURPOSE),
-          isNull(setupTokens.targetUserId),
-          isNull(setupTokens.consumedAt),
-          gt(setupTokens.expiresAt, nowSecondsValue),
-        ),
-      )
-      .limit(1);
-    if (row?.operatorIssued) return "operator";
-    return row?.mailedToken ? "mailed" : undefined;
+      .where(and(firstPasskeyLink, isActiveSetupToken(nowSecondsValue)));
+    if (rows.some(({ operatorIssued }) => operatorIssued)) return "operator";
+    return rows.some(({ mailedToken }) => mailedToken !== null)
+      ? "mailed"
+      : undefined;
   }
 
   async hasValidSetupToken(
@@ -155,8 +172,7 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
         and(
           eq(setupTokens.tokenHash, setupTokenId(token)),
           eq(setupTokens.purpose, PASSKEY_SETUP_PURPOSE),
-          isNull(setupTokens.consumedAt),
-          gt(setupTokens.expiresAt, nowSecondsValue),
+          isActiveSetupToken(nowSecondsValue),
         ),
       )
       .limit(1);
@@ -167,17 +183,15 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
     setupToken: StoredSetupToken,
     { operatorIssued = false }: SaveSetupTokenOptions = {},
   ): Promise<void> {
+    const now = Math.floor(Date.now() / 1000);
     await this.database.db.transaction(async (tx) => {
-      await tx
-        .update(setupTokens)
-        .set({ consumedAt: Math.floor(Date.now() / 1000) })
-        .where(
-          and(
-            eq(setupTokens.purpose, PASSKEY_SETUP_PURPOSE),
-            isNull(setupTokens.targetUserId),
-            isNull(setupTokens.consumedAt),
-          ),
-        );
+      await consumeSetupTokens(
+        tx,
+        operatorIssued
+          ? firstPasskeyLink
+          : allOf(firstPasskeyLink, isNull(setupTokens.mailingTo)),
+        now,
+      );
       await tx.insert(setupTokens).values({
         tokenHash: setupTokenId(setupToken.token),
         purpose: PASSKEY_SETUP_PURPOSE,
@@ -187,7 +201,7 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
         consumedAt: null,
         deliveryKeyHash: null,
         operatorIssued,
-        createdAt: Math.floor(Date.now() / 1000),
+        createdAt: now,
       });
     });
     this.revealableToken = setupToken;
@@ -205,28 +219,18 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
     options: TargetedSetupTokenOptions = {},
   ): Promise<void> {
     const now = Math.floor(Date.now() / 1000);
-    await this.database.db.transaction(async (tx) => {
-      await tx
-        .update(setupTokens)
-        .set({ consumedAt: now })
-        .where(
-          and(
-            eq(setupTokens.purpose, PASSKEY_SETUP_PURPOSE),
-            eq(setupTokens.targetUserId, targetUserId),
-            isNull(setupTokens.consumedAt),
-          ),
-        );
-      await tx.insert(setupTokens).values({
-        tokenHash: setupTokenId(setupToken.token),
-        purpose: PASSKEY_SETUP_PURPOSE,
-        targetUserId,
-        deliveryClaimId: options.deliveryClaimId ?? null,
-        expiresAt: setupToken.expiresAt,
-        consumedAt: null,
-        deliveryKeyHash: null,
-        createdAt: now,
-      });
-    });
+    await this.database.db.transaction((tx) =>
+      issueUserSetupToken(
+        tx,
+        {
+          tokenHash: setupTokenId(setupToken.token),
+          targetUserId,
+          deliveryClaimId: options.deliveryClaimId ?? null,
+          expiresAt: setupToken.expiresAt,
+        },
+        now,
+      ),
+    );
   }
 
   async getSetupTokenTarget(
@@ -245,52 +249,72 @@ export class RuntimeSetupStateStore implements TargetedSetupStatePersistence {
         and(
           eq(setupTokens.tokenHash, setupTokenId(token)),
           eq(setupTokens.purpose, PASSKEY_SETUP_PURPOSE),
-          isNull(setupTokens.consumedAt),
-          gt(setupTokens.expiresAt, nowSecondsValue),
+          isActiveSetupToken(nowSecondsValue),
         ),
       )
       .limit(1);
     return row;
   }
 
-  async consumeSetupToken(token: string): Promise<void> {
-    await this.database.db
-      .update(setupTokens)
-      .set({ consumedAt: Math.floor(Date.now() / 1000) })
-      .where(
-        and(
+  async registerFirstPasskey(
+    token: string,
+    passkey: AddPasskeyInput,
+  ): Promise<boolean> {
+    const { db } = this.database;
+    const now = Math.floor(Date.now() / 1000);
+    return db.transaction(async (tx) => {
+      const consumed = await consumeSetupTokens(
+        tx,
+        allOf(
+          firstPasskeyLink,
           eq(setupTokens.tokenHash, setupTokenId(token)),
-          isNull(setupTokens.consumedAt),
+          isActiveSetupToken(now),
         ),
+        now,
       );
-  }
-
-  async consumeTargetedSetupTokensForUser(userId: string): Promise<number> {
-    const consumed = await this.database.db
-      .update(setupTokens)
-      .set({ consumedAt: Math.floor(Date.now() / 1000) })
-      .where(
-        and(
-          eq(setupTokens.targetUserId, userId),
-          isNull(setupTokens.consumedAt),
-        ),
-      )
-      .returning({ tokenHash: setupTokens.tokenHash });
-    return consumed.length;
+      if (consumed.length === 0) return false;
+      await consumeSetupTokens(tx, firstPasskeyLink, now);
+      await registerPasskeyIn(tx, new AuthIdentityStore(db), passkey);
+      return true;
+    });
   }
 
   async clearSetupState(): Promise<void> {
     this.revealableToken = undefined;
+    await consumeSetupTokens(
+      this.database.db,
+      firstPasskeyLink,
+      Math.floor(Date.now() / 1000),
+    );
+  }
+
+  async beginMailing(
+    setupTokenIdValue: string,
+    recipient: string,
+  ): Promise<void> {
+    const mailingTo = setupDeliveryRecipientHash(recipient);
+    await this.database.db.transaction(async (tx) => {
+      await consumeSetupTokens(
+        tx,
+        allOf(
+          firstPasskeyLink,
+          isNotNull(setupTokens.mailingTo),
+          ne(setupTokens.mailingTo, mailingTo),
+        ),
+        Math.floor(Date.now() / 1000),
+      );
+      await tx
+        .update(setupTokens)
+        .set({ mailingTo })
+        .where(eq(setupTokens.tokenHash, setupTokenIdValue));
+    });
+  }
+
+  async cancelMailing(setupTokenIdValue: string): Promise<void> {
     await this.database.db
       .update(setupTokens)
-      .set({ consumedAt: Math.floor(Date.now() / 1000) })
-      .where(
-        and(
-          eq(setupTokens.purpose, PASSKEY_SETUP_PURPOSE),
-          isNull(setupTokens.targetUserId),
-          isNull(setupTokens.consumedAt),
-        ),
-      );
+      .set({ mailingTo: null })
+      .where(eq(setupTokens.tokenHash, setupTokenIdValue));
   }
 
   async hasDelivery(

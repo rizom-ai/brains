@@ -1,6 +1,10 @@
 import type { IMessageBus, MessageHandler } from "@brains/messaging-service";
 import type { IAttachmentsNamespace } from "../service/attachment-registry";
 import { Cause, Effect, Exit, Scope } from "@brains/utils/effect";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import type { IShell } from "../interfaces";
 import { forwardHttpRouteSnapshot } from "@brains/plugins/internal/http-route-snapshot";
 
@@ -33,20 +37,35 @@ function reflectApply(
   return Reflect.apply(method, target, args);
 }
 
+/** A scope takes resources only while open; closing drains and releases them. */
+const scopeMachine: StateMachine<
+  "open" | "closing" | "closed",
+  "close" | "end"
+> = defineStateMachine({
+  name: "plugin resource scope",
+  initial: ["open"],
+  states: ["open", "closing", "closed"],
+  steps: {
+    close: { from: ["open"], to: "closing" },
+    end: { from: ["closing"], to: "closed" },
+  },
+});
+
 /** Internal resource scope for one plugin registration. */
 export class PluginResourceScope {
   private readonly scope: Scope.Closeable;
   private readonly ingress = new Set<PluginIngress>();
-  private closePromise: Promise<void> | null = null;
+  private state: "open" | "closing" | "closed" = "open";
+  /** Settles once the scope is closed, with the first failure on the way. */
+  private readonly ended = Promise.withResolvers<void>();
   private entityTypeLifetime?: PluginResourceScope;
-  private closed = false;
 
   public constructor() {
     this.scope = Effect.runSync(Scope.make());
   }
 
   public assertOpen(): void {
-    if (this.closed) {
+    if (this.state !== "open") {
       throw new Error("Cannot register a resource after plugin teardown");
     }
   }
@@ -104,9 +123,16 @@ export class PluginResourceScope {
   }
 
   public close(exit: Exit.Exit<unknown, unknown> = Exit.void): Promise<void> {
-    this.closed = true;
-    this.closePromise ??= this.closeScope(exit);
-    return this.closePromise;
+    const { promise, resolve, reject } = this.ended;
+    if (scopeMachine.can(this.state, "close")) {
+      this.state = scopeMachine.take(this.state, "close");
+      void this.closeScope(exit)
+        .finally(() => {
+          this.state = scopeMachine.take(this.state, "end");
+        })
+        .then(resolve, reject);
+    }
+    return promise;
   }
 
   private async closeScope(exit: Exit.Exit<unknown, unknown>): Promise<void> {

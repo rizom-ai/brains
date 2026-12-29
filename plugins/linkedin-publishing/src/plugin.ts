@@ -15,7 +15,6 @@ import {
 import {
   createOAuthRoutes,
   createOAuthStates,
-  isExpired,
   LinkedInConnections,
   LinkedInOAuthClient,
   ORGANIZATION_PUBLISHING_SCOPES,
@@ -23,14 +22,18 @@ import {
   type LinkedInFetch,
   type OAuthPaths,
 } from "@brains/linkedin-oauth";
+import { SerialQueue } from "@brains/utils/serial-queue";
 import { z } from "@brains/utils/zod";
-import { linkedInApp } from "./app";
+import { linkedInApp, type LinkedInApp } from "./app";
+import {
+  publishingStatus,
+  type PublishingConnection,
+} from "./connection-status";
 import {
   linkedInPublishingDisconnect,
   linkedInPublishingStatus,
   publishingHandlers,
   registerPublishingWorkspace,
-  type PublishingConnection,
   type PublishingHandlers,
 } from "./workspace";
 import packageJson from "../package.json";
@@ -73,6 +76,13 @@ const connectedAccountSchema = z.object({
   clientId: z.string().min(1),
   organizationId: z.string().optional(),
 });
+
+/** What consent asks for: posting as the Anchor, or as the app's page. */
+function scopesOf(app: LinkedInApp): readonly string[] {
+  return app.organizationId
+    ? ORGANIZATION_PUBLISHING_SCOPES
+    : PUBLISHING_SCOPES;
+}
 
 /**
  * The Anchor's LinkedIn connection for publishing. An Admin enters the
@@ -130,19 +140,25 @@ export function createLinkedInPublishingPackage(
         };
 
         const token = async (): Promise<LinkedInPublishingToken> => {
-          const { app: active, userId, token: stored } = await current();
-          if (!active || !userId || !stored) return { status: "not-connected" };
+          const connection = await current();
+          const { app: active } = connection;
+          const held = publishingStatus(connection, now());
+          if (!active || held.status === "disconnected") {
+            return { status: "not-connected" };
+          }
           // A connection made by someone who is no longer the Anchor, or no
           // longer active, publishes nothing.
           const users = (await runtime.auth()?.listUsers()) ?? [];
-          const user = users.find((candidate) => candidate.userId === userId);
+          const user = users.find(
+            (candidate) => candidate.userId === held.userId,
+          );
           if (!user?.isAnchor || user.status !== "active") {
             return { status: "not-connected" };
           }
-          if (isExpired(stored, now())) return { status: "expired" };
+          if (held.status === "expired") return { status: "expired" };
           return {
             status: "connected",
-            accessToken: stored.accessToken,
+            accessToken: held.token.accessToken,
             ...(active.organizationId
               ? { organizationId: active.organizationId }
               : {}),
@@ -153,12 +169,15 @@ export function createLinkedInPublishingPackage(
           everyProcess: true,
         });
 
+        // The token and the account it is for change together.
+        const changes = new SerialQueue();
         const workspaceDeps = {
           current,
-          forget: async (userId: string): Promise<void> => {
-            await connections.forget(userId);
-            await account.delete(ACCOUNT_KEY);
-          },
+          forget: (userId: string): Promise<void> =>
+            changes.run(async () => {
+              await connections.forget(userId);
+              await account.delete(ACCOUNT_KEY);
+            }),
           startUrl: new URL(PATHS.start, origin).toString(),
           now,
         };
@@ -184,15 +203,13 @@ export function createLinkedInPublishingPackage(
                 oauth: async (): Promise<LinkedInOAuthClient | null> => {
                   const active = await app.active();
                   if (!active) return null;
-                  const { clientId, clientSecret, organizationId } = active;
+                  const { clientId, clientSecret } = active;
                   return new LinkedInOAuthClient(
                     {
                       clientId,
                       clientSecret,
                       redirectUri,
-                      scopes: organizationId
-                        ? ORGANIZATION_PUBLISHING_SCOPES
-                        : PUBLISHING_SCOPES,
+                      scopes: scopesOf(active),
                     },
                     deps.fetch,
                   );
@@ -200,17 +217,21 @@ export function createLinkedInPublishingPackage(
               },
               states: createOAuthStates(),
               connections: {
-                save: async (userId, linkedInToken): Promise<void> => {
-                  const active = await app.active();
-                  if (!active) throw new Error("The LinkedIn app was removed");
-                  const { clientId, organizationId } = active;
-                  await connections.save(userId, linkedInToken);
-                  await account.set(ACCOUNT_KEY, {
-                    userId,
-                    clientId,
-                    ...(organizationId ? { organizationId } : {}),
-                  });
-                },
+                save: (userId, linkedInToken, issuer): Promise<void> =>
+                  changes.run(async () => {
+                    const active = await app.active();
+                    if (!active)
+                      throw new Error("The LinkedIn app was removed");
+                    const { clientId, organizationId } = active;
+                    if (!issuer?.isFor({ clientId, scopes: scopesOf(active) }))
+                      throw new Error("The LinkedIn app was replaced");
+                    await connections.save(userId, linkedInToken);
+                    await account.set(ACCOUNT_KEY, {
+                      userId,
+                      clientId,
+                      ...(organizationId ? { organizationId } : {}),
+                    });
+                  }),
               },
               resolveSession: async (request) =>
                 runtime.auth()?.resolveSession(request),

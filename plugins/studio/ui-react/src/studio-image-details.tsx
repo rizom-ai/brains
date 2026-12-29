@@ -1,13 +1,22 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { Button, ConfirmDialog, Input, Textarea } from "@brains/app-ui-react";
 import { ApiError, type ImageDetails } from "./api";
+import { imagePanelMachine, type ImagePanel } from "./image-details-machine";
 import { OtherBrains } from "./other-brains";
 import { RecordSharing } from "./record-sharing";
 import { useStudioApi } from "./studio-api-context";
 import { StudioEntityImage } from "./studio-entity-image";
 import { StudioStatus } from "./studio-status";
+import { stepped } from "./stepped";
 import { fieldStyles as f } from "./studio-fields.styles";
 import { errorMessage } from "./ui-utils";
 import { imageDetailsStyles as styles } from "./studio-image-details.styles";
@@ -37,80 +46,80 @@ export function StudioImageDetails(props: {
    * away under the preview, so they never read as the entry's. */
   tucked?: boolean | undefined;
 }): ReactElement {
+  // Each image has its own panel: an answer for one never reaches another.
+  return <ImageDetailsPanel key={props.imageId} {...props} />;
+}
+
+function ImageDetailsPanel(
+  props: ComponentProps<typeof StudioImageDetails>,
+): ReactElement {
   const api = useStudioApi();
-  const [details, setDetails] = useState<ImageDetails | null>(null);
+  const [panel, setPanel] = useState<ImagePanel>({ kind: "loading" });
+  const details = "details" in panel ? panel.details : null;
+  const status = panel.kind === "ready" ? panel.status : undefined;
+  const review = panel.kind === "reviewing" ? panel : undefined;
+  const saving = panel.kind === "saving";
+  const deleting = panel.kind === "deleting";
+  const move = (
+    step: Parameters<typeof imagePanelMachine.next>[1],
+    next: ImagePanel,
+  ): void =>
+    setPanel((current) => stepped(imagePanelMachine, current, step, next));
   const [title, setTitle] = useState("");
   const [alt, setAlt] = useState("");
-  const [status, setStatus] = useState<
-    { tone: "good" | "error"; text: string } | undefined
-  >();
-  const [saving, setSaving] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  // A save its readers would see waits for this acknowledgement.
-  const [review, setReview] = useState<
-    { text: string; acknowledgement: string } | undefined
-  >();
   const [shared, setShared] = useState<boolean>();
-  const [deleting, setDeleting] = useState(false);
+  const onScreen = useRef(false);
   const remove = async (): Promise<void> => {
     if (!details) return;
-    setDeleting(true);
-    setStatus(undefined);
+    move("delete", { kind: "deleting", details });
     try {
       // The version shown: a newer one is refused, never deleted unseen.
       await api.deleteEntity("image", props.imageId, details.contentHash);
-      setConfirmDelete(false);
-      props.onDeleted?.();
+      move("rest", { kind: "ready", details });
+      if (onScreen.current) props.onDeleted?.();
     } catch (error) {
-      setConfirmDelete(false);
-      setStatus({ tone: "error", text: errorMessage(error) });
       // Changed since it was shown: show the latest, so a second delete is
       // of the version the person now sees.
-      if (error instanceof ApiError && error.status === 409)
-        await api.media.fetchImageDetails(details.id).then(
-          (latest) => {
-            setDetails(latest);
-            setTitle(latest.title);
-            setAlt(latest.alt);
-          },
-          () => undefined,
-        );
-    } finally {
-      setDeleting(false);
+      const latest =
+        error instanceof ApiError && error.status === 409
+          ? await api.media.fetchImageDetails(details.id).catch(() => undefined)
+          : undefined;
+      if (latest) {
+        setTitle(latest.title);
+        setAlt(latest.alt);
+      }
+      move("rest", {
+        kind: "ready",
+        details: latest ?? details,
+        status: { tone: "error", text: errorMessage(error) },
+      });
     }
   };
   const inUse = (details?.usedIn?.length ?? 0) > 0;
 
   useEffect(() => {
     let current = true;
-    setDetails(null);
-    setUnavailable(false);
-    setStatus(undefined);
-    setReview(undefined);
-    setShared(undefined);
+    onScreen.current = true;
     void api.media.fetchImageDetails(props.imageId).then(
       (loaded) => {
         if (!current) return;
-        setDetails(loaded);
         setTitle(loaded.title);
         setAlt(loaded.alt);
+        move("load", { kind: "ready", details: loaded });
       },
       () => {
-        // An image not yet stored, or not readable here, has nothing to edit.
-        if (current) setUnavailable(true);
+        if (current) move("missing", { kind: "unavailable" });
       },
     );
     return (): void => {
       current = false;
+      onScreen.current = false;
     };
   }, [api, props.imageId]);
 
   const save = async (acknowledgement?: string): Promise<void> => {
     if (!details) return;
-    setSaving(true);
-    setStatus(undefined);
-    setReview(undefined);
+    move("save", { kind: "saving", details });
     const audience = acknowledgement ?? details.audience;
     try {
       await api.media.saveImageDetails({
@@ -120,27 +129,43 @@ export function StudioImageDetails(props: {
         baseContentHash: details.contentHash,
         ...(audience && { audience }),
       });
-      const reloaded = await api.media.fetchImageDetails(details.id);
-      setDetails(reloaded);
+      // Saved, whether or not it can be read back.
+      const reloaded = await api.media
+        .fetchImageDetails(details.id)
+        .catch((): ImageDetails => ({
+          ...details,
+          title,
+          alt,
+          altSource: "owner",
+        }));
       setShared(undefined);
-      setStatus({ tone: "good", text: "Image details saved." });
+      move("rest", {
+        kind: "ready",
+        details: reloaded,
+        status: { tone: "good", text: "Image details saved." },
+      });
     } catch (error) {
       if (
         error instanceof ApiError &&
         error.code === "sharing-audience" &&
         error.acknowledgement
       )
-        setReview({
+        move("review", {
+          kind: "reviewing",
+          details,
           text: errorMessage(error),
           acknowledgement: error.acknowledgement,
         });
-      else setStatus({ tone: "error", text: errorMessage(error) });
-    } finally {
-      setSaving(false);
+      else
+        move("rest", {
+          kind: "ready",
+          details,
+          status: { tone: "error", text: errorMessage(error) },
+        });
     }
   };
 
-  if (unavailable)
+  if (panel.kind === "unavailable")
     return (
       <p {...stylex.props(styles.source)}>
         This image's title and alt text are not available here.
@@ -152,7 +177,9 @@ export function StudioImageDetails(props: {
     if (!details) return;
     void api.media.fetchImageDetails(details.id).then(
       (latest) => {
-        setDetails(latest);
+        setPanel((current) =>
+          "details" in current ? { ...current, details: latest } : current,
+        );
         setShared(undefined);
       },
       () => undefined,
@@ -243,7 +270,9 @@ export function StudioImageDetails(props: {
               confirmLabel="Save anyway"
               confirmVariant="danger"
               pending={saving}
-              onCancel={() => setReview(undefined)}
+              onCancel={() =>
+                move("rest", { kind: "ready", details: review.details })
+              }
               onConfirm={() => void save(review.acknowledgement)}
             >
               {review.text}
@@ -293,8 +322,10 @@ export function StudioImageDetails(props: {
                   type="button"
                   variant="danger"
                   size="sm"
-                  disabled={inUse || deleting}
-                  onClick={() => setConfirmDelete(true)}
+                  disabled={inUse || saving || deleting}
+                  onClick={() =>
+                    move("askDelete", { kind: "confirming-delete", details })
+                  }
                 >
                   Delete image
                 </Button>
@@ -306,7 +337,7 @@ export function StudioImageDetails(props: {
               )}
             </div>
           )}
-          {confirmDelete && (
+          {details && (panel.kind === "confirming-delete" || deleting) && (
             <ConfirmDialog
               title={`Delete ${title || "this image"}?`}
               titleId="delete-image"
@@ -315,7 +346,7 @@ export function StudioImageDetails(props: {
               confirmLabel="Delete"
               confirmVariant="danger"
               pending={deleting}
-              onCancel={() => setConfirmDelete(false)}
+              onCancel={() => move("rest", { kind: "ready", details })}
               onConfirm={() => void remove()}
             >
               <p>The image is removed from the brain. No entry uses it.</p>

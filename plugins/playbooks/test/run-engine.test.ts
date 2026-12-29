@@ -454,6 +454,32 @@ describe("recordEntityEventEvidence", () => {
     expect(goalCheckCalls).toHaveLength(0);
   });
 
+  it("judges a step again when the guide comes back to it", async () => {
+    const options = {
+      goalCheckResult: { met: true, reason: "Outline exists" },
+    };
+    const { engine, store } = createEngine(options);
+    const started = await startRun(engine);
+    await engine.recordEntityEventEvidence("created", payload(started));
+    const reviewing = await store.findById(started.id);
+    if (!reviewing) throw new Error("Expected a stored run");
+    expect(reviewing.currentState).toBe("review");
+
+    const back = await engine.transitionRun(reviewing, body, "BACK");
+    if (!back.success) throw new Error(back.error);
+    const again = await store.upsert({
+      ...reviewing,
+      currentState: back.currentState,
+      gateVerdicts: back.gateVerdicts,
+    });
+    expect(again.gateVerdicts).toEqual([]);
+
+    options.goalCheckResult = { met: false, reason: "The outline is empty." };
+    expect((await engine.transitionRun(again, body, "NEXT")).success).toBe(
+      false,
+    );
+  });
+
   it("persists a not-met verdict without advancing", async () => {
     const { engine, store } = createEngine();
     const run = await startRun(engine);

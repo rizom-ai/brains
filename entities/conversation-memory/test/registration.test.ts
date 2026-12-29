@@ -279,7 +279,7 @@ describe("notices a channel never got", () => {
       actor: { permissionLevel: "admin" as const },
       item: {
         id: "40-45@room",
-        title: "#product was not told about 2 entries",
+        title: "#product may not have been told about 2 entries",
         receivedAt: "2026-11-28T14:03:00.000Z",
         urgency: "normal" as const,
         followUps: [

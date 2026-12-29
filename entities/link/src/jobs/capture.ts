@@ -1,18 +1,26 @@
 import {
   JobResult,
   PROGRESS_STEPS,
+  SdkError,
   defineJobContract,
 } from "@brains/contracts";
 import type {
   EntityDefinition,
   EntityJobDeclaration,
   EntityJobHandleContext,
+  EntityOf,
 } from "@brains/sdk/entities";
 import {
   contractJob,
   entityRuntime,
 } from "@brains/sdk/internal/entity-runtime";
+import { getErrorMessage } from "@brains/utils/error";
+import {
+  writeOnCurrent,
+  type WriteOnCurrentOutcome,
+} from "@brains/utils/write-on-current";
 import { z } from "@brains/utils/zod";
+import { linkMachine } from "../lib/link-machine";
 import { UrlFetcher } from "../lib/url-fetcher";
 import { UrlUtils } from "../lib/url-utils";
 import {
@@ -107,22 +115,96 @@ export function linkFetcher(jinaApiKey: string | undefined): UrlFetcher {
   return new UrlFetcher(jinaApiKey ? { jinaApiKey } : undefined);
 }
 
+type LinkRecord = EntityOf<LinkDefinition>;
+
+/** What a capture found, and the step it takes the link by. */
+interface LinkFinding {
+  readonly step: "capture" | "fail";
+  readonly content: string;
+  readonly metadata: Omit<LinkMetadata, "status">;
+}
+
+/** Write a change to a link over the version it was made from alone. */
+function changeLink(
+  link: LinkDefinition,
+  context: EntityJobHandleContext<LinkCaptureJobData>,
+  entityId: string,
+  change: (current: LinkRecord) => LinkRecord | undefined,
+): Promise<WriteOnCurrentOutcome> {
+  return writeOnCurrent<LinkRecord>({
+    read: () => context.entities.get(link, entityId),
+    change,
+    write: async (changed) => {
+      try {
+        await context.entities.update(link, changed, {
+          content: changed.content,
+          metadata: changed.metadata,
+        });
+        return {};
+      } catch (error) {
+        if (error instanceof SdkError && error.code === "conflict") {
+          return { skipReason: "content-conflict" };
+        }
+        throw error;
+      }
+    },
+  });
+}
+
 /**
- * Write the link, over the record that has its id or as a new one, as the
- * link plugin class saved a processed link.
+ * Write what a capture found, and answer the link as it now is. One that was
+ * there when the capture started is written only while it still waits for
+ * it: one its owner wrote or published meanwhile stays theirs.
  */
 async function saveLink(
   link: LinkDefinition,
   context: EntityJobHandleContext<LinkCaptureJobData>,
   entityId: string,
-  record: { readonly content: string; readonly metadata: LinkMetadata },
-): Promise<void> {
-  const existing = await context.entities.get(link, entityId);
-  if (existing) {
-    await context.entities.update(link, existing, record);
-  } else {
-    await context.entities.create(link, { id: entityId, ...record });
+  wasThere: boolean,
+  found: LinkFinding,
+): Promise<{ readonly saved: boolean; readonly metadata: LinkMetadata }> {
+  const { content } = found;
+  if (!wasThere) {
+    const metadata = {
+      ...found.metadata,
+      status: linkMachine.take("pending", found.step),
+    };
+    await context.entities.create(link, { id: entityId, content, metadata });
+    return { saved: true, metadata };
   }
+  const outcome = await changeLink(link, context, entityId, (current) => {
+    const status = linkMachine.next(current.metadata.status, found.step);
+    return (
+      status && {
+        ...current,
+        content,
+        metadata: { ...found.metadata, status },
+      }
+    );
+  });
+  const stored = await context.entities.get(link, entityId);
+  if (!stored) throw new Error("The link was deleted while it was captured");
+  return { saved: outcome === "written", metadata: stored.metadata };
+}
+
+/** Mark a link still waiting for its capture failed, with why. */
+async function failLink(
+  link: LinkDefinition,
+  context: EntityJobHandleContext<LinkCaptureJobData>,
+  reason: string,
+): Promise<void> {
+  const entityId = UrlUtils.generateEntityId(context.input.url);
+  await changeLink(link, context, entityId, (current) => {
+    const status = linkMachine.next(current.metadata.status, "fail");
+    const description = `Could not capture link: ${reason}`;
+    return (
+      status && {
+        ...current,
+        content: description,
+        metadata: { ...current.metadata, status, description },
+      }
+    );
+  });
 }
 
 async function capture(
@@ -146,7 +228,23 @@ async function capture(
     message: "Checking for existing link",
   });
   const existing = await context.entities.get(link, entityId);
-  if (existing && existing.metadata.status !== "pending") {
+  const waits =
+    existing?.metadata.status === "failed"
+      ? (await changeLink(link, context, entityId, (current) => {
+          const status = linkMachine.next(current.metadata.status, "retry");
+          return (
+            status && {
+              ...current,
+              metadata: {
+                ...current.metadata,
+                status,
+                description: "Link capture is in progress.",
+              },
+            }
+          );
+        })) === "written"
+      : existing?.metadata.status === "pending";
+  if (existing && !waits) {
     runtime.logger.info("Link already captured, returning existing", {
       url,
       entityId,
@@ -187,24 +285,24 @@ async function capture(
     });
     const title = new URL(url).hostname;
     const error = `Could not capture link: ${fetched.error}`;
-    await saveLink(link, context, entityId, {
-      content: error,
-      metadata: {
-        status: "pending",
-        title,
-        url,
-        description: error,
-        capturedAt,
-        source,
-      },
-    });
-    return {
-      success: false,
+    const { saved, metadata: kept } = await saveLink(
+      link,
+      context,
       entityId,
-      title,
+      waits,
+      {
+        step: "fail",
+        content: error,
+        metadata: { title, url, description: error, capturedAt, source },
+      },
+    );
+    return {
+      success: !saved,
+      entityId,
+      title: kept.title,
       url,
-      status: "pending",
-      error,
+      status: kept.status,
+      ...(saved && { error }),
     };
   }
 
@@ -232,7 +330,7 @@ async function capture(
     message: "Processing extraction results",
   });
 
-  // Incomplete extraction: kept pending, with what it found.
+  // Incomplete extraction: marked failed, with what it found.
   if (
     !extraction.success ||
     !extraction.title ||
@@ -240,16 +338,16 @@ async function capture(
     !extraction.summary
   ) {
     const title = extraction.title || new URL(url).hostname;
-    runtime.logger.info("Incomplete extraction, saving as pending", { url });
+    runtime.logger.info("Incomplete extraction, saving as failed", { url });
     await progress.report({
       progress: PROGRESS_STEPS.SAVE,
       total: 100,
-      message: "Saving link as pending",
+      message: "Saving what was found",
     });
-    await saveLink(link, context, entityId, {
+    const { metadata: kept } = await saveLink(link, context, entityId, waits, {
+      step: "fail",
       content: extraction.summary,
       metadata: {
-        status: "pending",
         title,
         url,
         description: extraction.description,
@@ -260,9 +358,15 @@ async function capture(
     await progress.report({
       progress: PROGRESS_STEPS.COMPLETE,
       total: 100,
-      message: "Link saved (pending)",
+      message: "Link capture incomplete",
     });
-    return { success: true, entityId, title, url, status: "pending" };
+    return {
+      success: true,
+      entityId,
+      title: kept.title,
+      url,
+      status: kept.status,
+    };
   }
 
   await progress.report({
@@ -270,10 +374,10 @@ async function capture(
     total: 100,
     message: `Saving link: "${extraction.title}"`,
   });
-  await saveLink(link, context, entityId, {
+  const { metadata: kept } = await saveLink(link, context, entityId, waits, {
+    step: "capture",
     content: extraction.summary,
     metadata: {
-      status: "draft",
       title: extraction.title,
       url,
       description: extraction.description,
@@ -284,21 +388,21 @@ async function capture(
   await progress.report({
     progress: PROGRESS_STEPS.COMPLETE,
     total: 100,
-    message: `Link captured: "${extraction.title}"`,
+    message: `Link captured: "${kept.title}"`,
   });
   return {
     success: true,
     entityId,
-    title: extraction.title,
+    title: kept.title,
     url,
-    status: "draft",
+    status: kept.status,
   };
 }
 
 /**
  * The link's capture under one of the names it is queued by: the page
  * fetched, its title, description and summary extracted, and the link
- * saved as a draft, or kept pending with what was found when the page is
+ * saved as a draft, or marked failed with what was found when the page is
  * out of reach or the extraction is incomplete; a link already captured
  * is answered as it is. Written as the package, as the link plugin class
  * saved it.
@@ -314,10 +418,16 @@ export function linkCaptureJob(
       try {
         return await capture(link(), context, fetcher);
       } catch (error) {
-        entityRuntime(context).logger.error("Link capture job failed", {
+        const { logger } = entityRuntime(context);
+        logger.error("Link capture job failed", {
           error,
           data: context.input,
         });
+        await failLink(link(), context, getErrorMessage(error)).catch(
+          (cause: unknown) => {
+            logger.warn("Could not mark the link failed", { error: cause });
+          },
+        );
         return JobResult.failure(error);
       }
     },

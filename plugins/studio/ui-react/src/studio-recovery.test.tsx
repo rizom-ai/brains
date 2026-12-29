@@ -312,6 +312,54 @@ it("resolves the conflict that holds a refused save, from the comparison", async
   expect(replacements).toHaveLength(4);
 }, 30_000);
 
+it("asks nothing later when the latest version could not be loaded", async () => {
+  // Runs with the interaction above, in its child process.
+  if (process.env["STUDIO_RECOVERY_TEST_CHILD"] !== "1") return;
+  const entity: EntityDetail = {
+    id: "note-1",
+    entityType: "note",
+    frontmatter: {},
+    body: "Original",
+    contentHash: "old",
+    created: "2026-09-11T00:00:00Z",
+    updated: "2026-09-11T00:00:00Z",
+  };
+  let reads = 0;
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: watch(async () => {
+      reads += 1;
+      return reads === 1
+        ? new Response("Unavailable", { status: 503 })
+        : Response.json({ entity });
+    }),
+  });
+  await act(async () =>
+    root.render(
+      createElement(
+        StudioApiProvider,
+        { api },
+        createElement(StudioConflictRecovery, {
+          entity,
+          draft: {},
+          body: "Mine",
+          conflictId: "note:note-1:20261118T102030Z",
+          onUseLatest: () => undefined,
+        }),
+      ),
+    ),
+  );
+  await click("Keep mine");
+  const shown = document.querySelector("[role=alert]");
+  await click("Compare changes");
+  expect(reads).toBe(2);
+  expect(document.body.textContent).not.toContain(
+    "Save your version over the latest?",
+  );
+  // The failure was said, where it can be tried again.
+  expect(shown).not.toBeNull();
+}, 30_000);
+
 it("folds a conflict card to its title, and opens it again", async () => {
   await act(async () =>
     root.render(

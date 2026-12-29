@@ -4,6 +4,10 @@ import type {
   AuthAccountAppPassword,
   AuthAccountAppPasswordSecret,
 } from "@brains/contracts";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import type { ReactElement } from "react";
 import { accountClass } from "../studio-account.styles";
 import { aiToolsStyles as s } from "../studio-ai-tools.styles";
@@ -75,6 +79,28 @@ export function parseDriveConnect(rawSearch: string): DriveConnect | undefined {
   }
   return undefined;
 }
+
+/** shownBefore: the username of the password shown when Connect was chosen, so
+ * that one is never taken for the one Connect creates. */
+export type Connecting =
+  | { kind: "idle" }
+  | { kind: "creating" | "created"; shownBefore: string | null };
+
+/** Connect creates an app password for the client that asked. */
+export const connectingMachine: StateMachine<
+  Connecting["kind"],
+  "start" | "create" | "fail"
+> = defineStateMachine({
+  name: "drive connect",
+  initial: ["idle"],
+  states: ["idle", "creating", "created"],
+  steps: {
+    start: { from: ["idle", "created"], to: "creating" },
+    create: { from: ["creating"], to: "created" },
+    /** Nothing was created: the person may choose Connect again. */
+    fail: { from: ["creating"], to: "idle" },
+  },
+});
 
 /** The name Connect gives the app password it creates, by client. */
 export function connectLabel(connect: DriveConnect): string {

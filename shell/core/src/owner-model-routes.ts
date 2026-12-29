@@ -19,6 +19,10 @@ import {
   type AuthBackend,
   type WebRouteDefinition,
 } from "@brains/plugins";
+import {
+  ownerConnectionMachine,
+  type OwnerConnectionState,
+} from "@brains/plugins/internal/owner-connection-machine";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
 import { SerialQueue } from "@brains/utils/serial-queue";
@@ -27,12 +31,15 @@ import { createCatalog, readCatalog } from "./owner-model-catalog";
 import type { ShellServices } from "./types/shell-types";
 import {
   approvedProviders,
+  assignmentMachine,
+  assignmentState,
   candidate,
   describeModels,
   emptyModels,
   modelStore,
   runningValue,
   uses,
+  type AssignmentState,
   type ModelState,
 } from "./owner-models";
 
@@ -73,6 +80,13 @@ function reply(status: number): Response {
     { status, headers: { "Cache-Control": "no-store" } },
   );
 }
+/** A saved provider key, as a connection with nothing of its own to run. */
+function keyState(
+  account: ModelState["accounts"][KeyProviderId],
+): Extract<OwnerConnectionState, "empty" | "saved" | "paused"> {
+  if (!account) return "empty";
+  return account.paused ? "paused" : "saved";
+}
 export function ownerModelRoutes(
   config: ShellConfig,
   services: Pick<
@@ -95,15 +109,17 @@ export function ownerModelRoutes(
   // Fence all provider and model mutations after accepting a reviewed restart.
   const queue = new SerialQueue();
   let restarting = false;
+  const assignmentOf = (state: ModelState): AssignmentState =>
+    restarting ? "restarting" : assignmentState(config, state);
   const guarded =
     (
       handle: Parameters<typeof ownerRoutes>[2],
     ): Parameters<typeof ownerRoutes>[2] =>
-    (actor, request) =>
+    (actor, request, principal) =>
       request.method === "GET"
-        ? handle(actor, request)
+        ? handle(actor, request, principal)
         : queue.run(async () =>
-            restarting ? reply(409) : handle(actor, request),
+            restarting ? reply(409) : handle(actor, request, principal),
           );
   const canRestart = !!(store && supervisor && config.ownerModels.allowRestart);
   const models = ownerRoutes(
@@ -137,7 +153,7 @@ export function ownerModelRoutes(
           if (!canRestart) return reply(403);
           if (
             restart.data.revision !== revision ||
-            !describeModels(config, state, revision, true).pending
+            !assignmentMachine.can(assignmentOf(state), "restart")
           )
             return reply(409);
           if (!candidate(config, state)) return reply(422);
@@ -198,18 +214,18 @@ export function ownerModelRoutes(
           uses(state.choices, provider) ||
           uses(state.running.choices, provider);
         const view = (verified?: string): Response => {
-          const account = state.accounts[provider];
+          const key = keyState(state.accounts[provider]);
           return Response.json({
             revision,
             management: operator ? "operator" : store ? "owner" : "missing-key",
             verified,
             instances:
-              account && !operator
+              key !== "empty" && !operator
                 ? [
                     {
                       id: "primary",
                       identity: `${surface.title} API key`,
-                      state: account.paused ? "paused" : "saved",
+                      state: key,
                       values: {},
                     },
                   ]
@@ -225,11 +241,21 @@ export function ownerModelRoutes(
         const parsed = connectionChangeSchema.safeParse(await request.json());
         if (!parsed.success) return reply(400);
         const change = parsed.data;
+        const from = keyState(current);
+        const step =
+          "input" in change
+            ? from === "paused"
+              ? "revise"
+              : "save"
+            : change.action;
+        const to = ownerConnectionMachine.next(from, step);
         if (
           change.revision !== revision ||
-          change.instanceId !== (current ? "primary" : undefined)
+          change.instanceId !== (current ? "primary" : undefined) ||
+          to === undefined
         )
           return reply(409);
+        const paused = to === "paused";
         let verified: Awaited<ReturnType<typeof readCatalog>>;
         if ("input" in change) {
           const input = credential.safeParse(change.input);
@@ -240,11 +266,11 @@ export function ownerModelRoutes(
           if (!verified) return reply(422);
           if (change.action === "test")
             return view(`${surface.title} model list`);
-          state.accounts[provider] = { key, paused: current?.paused ?? false };
+          state.accounts[provider] = { key, paused };
         } else {
           if (!current || inUse) return reply(409);
-          if (change.action === "disconnect") delete state.accounts[provider];
-          else current.paused = change.action === "pause";
+          if (to === "empty") delete state.accounts[provider];
+          else current.paused = paused;
         }
         const saved = await store.replace(revision, actor, state);
         if (!saved) return reply(409);

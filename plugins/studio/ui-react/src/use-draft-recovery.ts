@@ -1,33 +1,51 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FieldDescriptor } from "./api";
 import {
+  draftCopies,
   draftKey,
   forgetDraft,
   keepDraft,
-  recoverDraft,
   type StoredDraft,
 } from "./draft-store";
+import { saveUnderWay } from "./editor-save-machine";
 import {
   editorDocumentKey,
   versionChanged,
   type EditorWorkflowAction,
   type EditorWorkflowState,
 } from "./editor-workflow";
+import { signingOut } from "./tab-places";
 
 export interface DraftRecovery {
-  /** A draft kept for the open entry that differs from it, until decided. */
-  offer: Pick<StoredDraft, "savedAt"> | null;
+  offer: { savedAt: number; position?: string } | null;
+  next?: () => void;
   restore: () => void;
   discard: () => void;
-  /** Forget the open entry's kept draft, as when its edits are discarded. */
   forget: () => void;
+  flush?: () => void;
 }
 
-/**
- * Keeps an entry's unsaved edits in this browser, so a reload or a crash
- * does not lose them, and offers them back when the entry opens again.
- * Storage that is unavailable leaves Studio working without recovery.
- */
+function differs(stored: StoredDraft, editor: EditorWorkflowState): boolean {
+  return (
+    stored.body !== editor.body ||
+    Object.entries(stored.draft).some(
+      ([name, value]) =>
+        JSON.stringify(value) !== JSON.stringify(editor.draft[name]),
+    ) ||
+    Object.entries(stored.versions ?? {}).some(([language, texts]) =>
+      versionChanged(texts, editor.versions?.[language]),
+    )
+  );
+}
+
+interface Checkpoint {
+  owner: string;
+  entry: string;
+  key: string;
+}
+
+/** Keep each writer's work independently. A completed save, Undo or Discard
+ * retires a specific snapshot, never the last writer to a shared location. */
 export function useDraftRecovery(input: {
   principalId: string | null;
   entityType: string | null;
@@ -37,31 +55,27 @@ export function useDraftRecovery(input: {
   dispatch: (action: EditorWorkflowAction) => void;
   storage?: Storage | undefined;
   now?: () => number;
-  /** How long typing pauses before a draft is kept. */
   delay?: number;
 }): DraftRecovery {
-  const { editor, hasUnsavedChanges, dispatch } = input;
+  const {
+    editor,
+    hasUnsavedChanges,
+    dispatch,
+    principalId: owner,
+    entityType,
+  } = input;
   const now = input.now ?? Date.now;
   const delay = input.delay ?? 500;
-  const storage = input.storage ?? browserStorage();
-  const key =
-    input.principalId && input.entityType && editor.mode.kind !== "browse"
-      ? draftKey(
-          input.principalId,
-          editorDocumentKey(input.entityType, editor.mode),
-        )
+  const storage = input.storage ?? attempt(() => window.localStorage);
+  const entity = editor.mode.kind === "edit" ? editor.mode.entity : null;
+  const entry =
+    entityType &&
+    editor.mode.kind !== "browse" &&
+    (!entity || entity.entityType === entityType)
+      ? editorDocumentKey(entityType, editor.mode)
       : null;
-  // Read once per entry, during render, so nothing is kept over it unseen.
-  const stored = useMemo(
-    () =>
-      key && storage ? attempt(() => recoverDraft(storage, key, now())) : null,
-    // The clock is read when the entry opens, not on every render.
-    [key, storage],
-  );
-  const [decided, setDecided] = useState<StoredDraft | null>(null);
   const inboxId =
     editor.mode.kind === "create" ? editor.mode.inboxId : undefined;
-  const entity = editor.mode.kind === "edit" ? editor.mode.entity : null;
   const baseVersionHashes = useMemo(
     () =>
       entity?.versions &&
@@ -71,54 +85,66 @@ export function useDraftRecovery(input: {
     [entity],
   );
   const needsReview = editor.save.kind === "conflict" || editor.needsReview;
-  const differs =
-    stored !== null &&
-    (stored.body !== editor.body ||
-      Object.entries(stored.draft).some(
-        ([name, value]) =>
-          JSON.stringify(value) !== JSON.stringify(editor.draft[name]),
-      ) ||
-      Object.entries(stored.versions ?? {}).some(([language, texts]) =>
-        versionChanged(texts, editor.versions?.[language]),
-      ));
-  const offer = stored && differs && decided !== stored ? stored : null;
-  const secretFields = input.fields
-    .filter((field) => field.secret === true)
-    .map((field) => field.name);
+  // Until a save is read back, a copy made meanwhile may hold what is stored.
+  const unconfirmed =
+    saveUnderWay(editor.save.kind) ||
+    editor.save.kind === "unread" ||
+    editor.save.kind === "unconfirmed";
+  // Freeze the choices at open. Live edits in a different tab must not change
+  // what a visible Discard button refers to, even in the same millisecond.
+  const copies = useMemo(
+    () =>
+      owner && entry && storage
+        ? (attempt(() =>
+            draftCopies(storage, owner, entry, now()).filter((c) =>
+              differs(c.saved, editor),
+            ),
+          ) ?? [])
+        : [],
+    [owner, entry, storage],
+  );
+  const [choice, setChoice] = useState<{
+    copies: typeof copies;
+    remaining: typeof copies;
+    index: number;
+  }>();
+  const { remaining, index } =
+    choice?.copies === copies ? choice : { remaining: copies, index: 0 };
+  const offer = remaining[index];
+  const current = useRef<Checkpoint | null>(null);
+  const flush = useRef<(() => void) | null>(null);
+  const due = useRef<number | null>(null);
+  const secretFields = useMemo(
+    () => input.fields.filter((f) => f.secret).map((f) => f.name),
+    [input.fields],
+  );
 
-  const creation = useRef<{ key: string; value: string } | null>(null);
   useEffect(() => {
-    if (!key || !storage || offer) {
-      creation.current = null;
-      return;
+    const previous = current.current;
+    if (
+      previous &&
+      (previous.owner !== owner ||
+        (previous.entry !== entry &&
+          !(entity && previous.entry === `${entity.entityType}:create`)))
+    ) {
+      current.current = null;
+      due.current = null;
     }
-    // The first save changes the recovery key. Retire only this tab's copy,
-    // and only once later edits are safe under the assigned entry's key.
-    const retireCreation = (): void => {
-      const previous = creation.current;
-      creation.current = null;
-      if (
-        previous &&
-        entity &&
-        input.principalId &&
-        previous.key ===
-          draftKey(input.principalId, `${entity.entityType}:create`) &&
-        previous.key !== key &&
-        storage.getItem(previous.key) === previous.value
-      ) {
-        forgetDraft(storage, previous.key);
-      }
+    if (!owner || !entry || !storage) return;
+    const retire = (): void => {
+      if (current.current) forgetDraft(storage, current.current.key);
+      current.current = null;
+      due.current = null;
     };
     if (!hasUnsavedChanges) {
-      attempt(() => {
-        forgetDraft(storage, key);
-        retireCreation();
-      });
+      attempt(retire);
       return;
     }
-    const timer = setTimeout(() => {
+    const keep = (): void => {
+      if (flush.current !== keep || signingOut(owner)) return;
       attempt(() => {
-        const value = keepDraft(storage, key, {
+        const key = draftKey(owner, `@${crypto.randomUUID()}.${entry}`);
+        keepDraft(storage, key, {
           ...(inboxId && { inboxId }),
           draft: editor.draft,
           body: editor.body,
@@ -126,20 +152,29 @@ export function useDraftRecovery(input: {
           ...(entity && { baseContentHash: entity.contentHash }),
           ...(baseVersionHashes && { baseVersionHashes }),
           ...(needsReview && { needsReview }),
+          ...(unconfirmed && { unconfirmed }),
           ...(editor.writtenFrom && { writtenFrom: editor.writtenFrom }),
           savedAt: now(),
           secretFields,
         });
-        if (entity) retireCreation();
-        else creation.current = { key, value };
+        // Including first-save migration: never retire before setItem succeeds.
+        retire();
+        current.current = { owner, entry, key };
+        flush.current = null;
       });
-    }, delay);
-    return (): void => clearTimeout(timer);
-    // secretFields is derived from fields each render; its names are what count.
+    };
+    flush.current = keep;
+    // A trailing debounce alone can leave an entire uninterrupted session at risk.
+    due.current ??= Date.now() + 2000;
+    const timer = setTimeout(keep, Math.min(delay, due.current - Date.now()));
+    return (): void => {
+      clearTimeout(timer);
+      flush.current = null;
+    };
   }, [
-    key,
+    owner,
+    entry,
     storage,
-    offer,
     hasUnsavedChanges,
     editor.draft,
     editor.body,
@@ -148,43 +183,84 @@ export function useDraftRecovery(input: {
     entity,
     baseVersionHashes,
     needsReview,
+    unconfirmed,
     editor.writtenFrom,
+    secretFields,
   ]);
 
+  useEffect(() => {
+    const keep = (): void => flush.current?.();
+    const onVisibility = (): void => {
+      if (document.visibilityState === "hidden") keep();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", keep);
+    return (): void => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", keep);
+    };
+  }, []);
+
   return {
-    offer: offer ? { savedAt: offer.savedAt } : null,
+    offer: offer
+      ? {
+          savedAt: offer.saved.savedAt,
+          ...(remaining.length > 1 && {
+            position: `Copy ${index + 1} of ${remaining.length}`,
+          }),
+        }
+      : null,
+    ...(offer &&
+      remaining.length > 1 && {
+        next: (): void =>
+          setChoice({
+            copies,
+            remaining,
+            index: (index + 1) % remaining.length,
+          }),
+      }),
     restore: (): void => {
-      if (!stored || !key || editor.save.kind === "saving") return;
+      if (!offer || !entry || !owner || saveUnderWay(editor.save.kind)) return;
+      const stored = offer.saved;
       const stale =
         entity &&
         (stored.needsReview === true ||
           stored.baseContentHash !== entity.contentHash ||
           (stored.versions &&
             versionChanged(stored.baseVersionHashes, baseVersionHashes)));
+      // Preserve any new typing made before choosing an older copy.
+      flush.current?.();
+      current.current = { owner, entry, key: offer.key };
       dispatch({
         type: "draftRestored",
         ...(stored.inboxId &&
-          input.entityType === "note" && { inboxId: stored.inboxId }),
+          entityType === "note" && { inboxId: stored.inboxId }),
         ...(stale && { needsReview: true }),
+        ...(stored.unconfirmed && { unconfirmed: true }),
         draft: stored.draft,
         body: stored.body,
         versions: stored.versions,
         writtenFrom: stored.writtenFrom,
       });
-      setDecided(stored);
+      setChoice({ copies, remaining: [], index: 0 });
     },
     discard: (): void => {
-      if (key && storage) attempt(() => forgetDraft(storage, key));
-      setDecided(stored);
+      if (storage && offer) attempt(() => forgetDraft(storage, offer.key));
+      setChoice({
+        copies,
+        remaining: remaining.filter((copy) => copy !== offer),
+        index: 0,
+      });
     },
     forget: (): void => {
-      if (key && storage) attempt(() => forgetDraft(storage, key));
+      flush.current = null;
+      const copy = current.current;
+      if (storage && copy?.owner === owner && copy.entry === entry)
+        attempt(() => forgetDraft(storage, copy.key));
+      current.current = null;
     },
+    flush: (): void => flush.current?.(),
   };
-}
-
-function browserStorage(): Storage | undefined {
-  return attempt(() => window.localStorage) ?? undefined;
 }
 
 /** Storage can be blocked or full; recovery is a convenience, never a failure. */
@@ -192,7 +268,6 @@ function attempt<T>(read: () => T): T | null {
   try {
     return read();
   } catch {
-    // A browser that refuses storage simply keeps no drafts.
     return null;
   }
 }

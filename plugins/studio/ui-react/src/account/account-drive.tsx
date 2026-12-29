@@ -10,6 +10,7 @@ import {
   accountStyles as accountLayout,
 } from "../studio-account.styles";
 import { aiToolsStyles as s } from "../studio-ai-tools.styles";
+import { stepped } from "../stepped";
 import { ClientCard, Snippet } from "./account-ai-tools";
 import { accountDate } from "./account-format";
 import {
@@ -23,7 +24,9 @@ import {
   DriveConnectCard,
   connectLabel,
   connectPassword,
+  connectingMachine,
   handOver,
+  type Connecting,
   type DriveConnect,
 } from "./drive-connect";
 import type { AccountActions } from "./use-account-actions";
@@ -58,16 +61,13 @@ export function AccountDriveSection(props: {
   const { account, actions, connect } = props;
   const { busy, createdAppPassword } = actions;
   // A client asked: the app password Connect creates goes to it, and is
-  // never shown here. Which password was shown when Connect was chosen,
-  // so that one is never taken for it.
-  const [connectingFrom, setConnectingFrom] = useState<
-    string | null | undefined
-  >(undefined);
+  // never shown here.
+  const [connecting, setConnecting] = useState<Connecting>({ kind: "idle" });
   const handed =
-    connect !== undefined && connectingFrom !== undefined
+    connect !== undefined && connecting.kind !== "idle"
       ? connectPassword(
           createdAppPassword,
-          connectingFrom,
+          connecting.shownBefore,
           account.appPasswords,
           connectLabel(connect),
         )
@@ -97,10 +97,29 @@ export function AccountDriveSection(props: {
           <DriveConnectCard
             connect={connect}
             created={handed}
-            busy={busy || (connectingFrom !== undefined && handed === null)}
+            busy={busy || connecting.kind === "creating"}
             onConnect={() => {
-              setConnectingFrom(createdAppPassword?.username ?? null);
-              actions.createAppPassword(connectLabel(connect), "write");
+              const shownBefore = createdAppPassword?.username ?? null;
+              setConnecting((current) =>
+                stepped(connectingMachine, current, "start", {
+                  kind: "creating",
+                  shownBefore,
+                }),
+              );
+              void actions
+                .createAppPassword(connectLabel(connect), "write")
+                .then((created) =>
+                  setConnecting((current) =>
+                    created
+                      ? stepped(connectingMachine, current, "create", {
+                          kind: "created",
+                          shownBefore,
+                        })
+                      : stepped(connectingMachine, current, "fail", {
+                          kind: "idle",
+                        }),
+                  ),
+                );
             }}
           />
         ) : null}
@@ -182,7 +201,7 @@ export function AccountDriveSection(props: {
             const form = event.currentTarget;
             const label = String(new FormData(form).get(LABEL_FIELD) ?? "");
             if (label.trim() === "") return;
-            actions.createAppPassword(
+            void actions.createAppPassword(
               label.trim(),
               allowSaving ? "write" : "read",
             );

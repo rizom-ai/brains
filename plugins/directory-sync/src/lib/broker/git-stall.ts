@@ -16,7 +16,9 @@ export interface GitNetwork {
    */
   credentialEnv?: Record<string, string> | undefined;
   /** Recheck the saved permission and destination immediately before each transfer. */
-  authorize?: (() => Promise<Record<string, string>>) | undefined;
+  authorize?:
+    | ((transfer: "fetch" | "push") => Promise<Record<string, string>>)
+    | undefined;
 }
 
 /**
@@ -56,7 +58,7 @@ export async function runGitCommandWithStallTimeout(
 
   const { baseDir, timeoutMs } = net;
   const credentialEnv = net.authorize
-    ? await net.authorize()
+    ? await net.authorize(args[0] === "push" ? "push" : "fetch")
     : net.credentialEnv;
   signal?.throwIfAborted();
   let timerFiber: Fiber.Fiber<void, never> | null = null;

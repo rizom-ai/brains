@@ -1,4 +1,8 @@
 import { z } from "@brains/utils/zod";
+import {
+  projectionWaveMachine,
+  type ProjectionWaveStatus,
+} from "./projection-machines";
 import type {
   ProjectionDirtyInput,
   ProjectionIncident,
@@ -74,19 +78,6 @@ export function coalesceLatestInputs(
 }
 
 /**
- * A projection wave's place in its lifecycle.
- *
- * A wave starts `running` and reaches exactly one terminal state:
- *
- * - `completed` — every rule in it finished.
- * - `failed` — something went wrong; its inputs were requeued for a later wave.
- * - `superseded` — the admission epoch or the projection graph moved under
- *   it, so its work is stale; its inputs were requeued too.
- */
-export type ProjectionWaveStatus =
-  "running" | "completed" | "failed" | "superseded";
-
-/**
  * Every identifier in the wave tables obeys the same rule — non-blank once
  * trimmed — so the rule is written once and each caller names what it is
  * parsing. A blank string is not an identifier.
@@ -137,11 +128,12 @@ export type WaveTransition =
  * and another wave may already own them.
  */
 export function completionEffect(status: ProjectionWaveStatus): WaveTransition {
+  if (projectionWaveMachine.can(status, "complete")) return { kind: "apply" };
   if (status === "completed") return { kind: "settled" };
-  if (status === "failed") return { kind: "refuse", reason: "already failed" };
-  if (status === "superseded")
-    return { kind: "refuse", reason: "was superseded" };
-  return { kind: "apply" };
+  return {
+    kind: "refuse",
+    reason: status === "failed" ? "already failed" : "was superseded",
+  };
 }
 
 /**
@@ -150,11 +142,10 @@ export function completionEffect(status: ProjectionWaveStatus): WaveTransition {
  * released them. Failing a completed wave is a contradiction.
  */
 export function failureEffect(status: ProjectionWaveStatus): WaveTransition {
-  if (status === "completed")
-    return { kind: "refuse", reason: "already completed" };
-  if (status === "failed" || status === "superseded")
-    return { kind: "settled" };
-  return { kind: "apply" };
+  if (projectionWaveMachine.can(status, "fail")) return { kind: "apply" };
+  return status === "completed"
+    ? { kind: "refuse", reason: "already completed" }
+    : { kind: "settled" };
 }
 
 /**
@@ -164,9 +155,8 @@ export function failureEffect(status: ProjectionWaveStatus): WaveTransition {
 export function supersessionEffect(
   status: ProjectionWaveStatus,
 ): WaveTransition {
-  if (status === "superseded") return { kind: "settled" };
-  if (status !== "running") return { kind: "decline" };
-  return { kind: "apply" };
+  if (projectionWaveMachine.can(status, "supersede")) return { kind: "apply" };
+  return status === "superseded" ? { kind: "settled" } : { kind: "decline" };
 }
 
 /**

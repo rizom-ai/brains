@@ -23,7 +23,7 @@ import type {
   AuthPasskeySummary,
   AuthSetupDeliveryInput,
 } from "@brains/contracts";
-import type { AuthAuditStore } from "./audit-store";
+import { AuthAuditStore } from "./audit-store";
 import type { AuthCredentialStore } from "./credential-store";
 import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
 import { identityDetail, identitySummary } from "./identity-summary";
@@ -32,7 +32,7 @@ import type { AuthInvitation } from "./invitation-schema";
 import { auditActor } from "./mutation-context";
 import { ownedPasskeySummary } from "./passkey-summary";
 import type { PersonExternalPeerStore } from "./person-external-peer-store";
-import { principalFromUser } from "./principal-service";
+import { principalFromUser } from "./principal";
 import { resolveProfileDisplayNameSafely } from "./profile-display-name";
 import type { AuthBrainAnchor, PersonExternalPeer } from "./runtime-schema";
 import type { AuthUserManagementService } from "./user-management-service";
@@ -112,25 +112,26 @@ export class AuthAdministrationService {
     credentialId: string,
     context: AuthMutationContext = {},
   ): Promise<void> {
-    const credential = await this.credentials.getPasskey(credentialId);
-    if (!credential) {
+    const revoked = await this.credentials.revokePasskey(
+      credentialId,
+      async (tx, { userId }) => {
+        await this.identities.detachIdentityBySubject(
+          { userId, type: "passkey", subject: credentialId },
+          tx,
+        );
+        await this.management.endAccess(userId, tx);
+        await new AuthAuditStore(tx).append({
+          ...auditActor(context),
+          action: "auth.passkey.revoked",
+          targetType: "passkey",
+          targetId: credentialId,
+          metadata: { userId },
+        });
+      },
+    );
+    if (!revoked) {
       throw new Error(`Passkey credential not found: ${credentialId}`);
     }
-
-    await this.credentials.revokePasskey(credentialId);
-    await this.identities.detachIdentityBySubject({
-      userId: credential.userId,
-      type: "passkey",
-      subject: credentialId,
-    });
-    await this.management.revokeGrants(credential.userId);
-    await this.audit.append({
-      ...auditActor(context),
-      action: "auth.passkey.revoked",
-      targetType: "passkey",
-      targetId: credentialId,
-      metadata: { userId: credential.userId },
-    });
   }
 
   async createUser(

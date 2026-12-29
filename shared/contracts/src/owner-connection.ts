@@ -142,6 +142,7 @@ const instance = z.strictObject({
   name: text.optional(),
   identity: text,
   state: z.enum(["paused", "saved", "started", "stopped", "blocked"]),
+  status: z.strictObject({ text, ok: z.boolean() }).optional(),
   values: z.record(
     key,
     z.union([z.string(), z.boolean(), z.array(z.string())]),
@@ -152,11 +153,23 @@ export interface ConnectionInstance {
   name?: string | undefined;
   identity: string;
   state: "paused" | "saved" | "started" | "stopped" | "blocked";
+  /** How it stands in the service's own words, shown instead of its state. */
+  status?: ConnectionStatus | undefined;
   values: Record<string, string | boolean | string[]>;
+}
+export interface ConnectionStatus {
+  text: string;
+  ok: boolean;
 }
 export type ConnectionDetails = Pick<ConnectionInstance, "identity" | "values">;
 const view = z.strictObject({
-  management: z.enum(["owner", "missing-key", "operator", "unavailable"]),
+  management: z.enum([
+    "owner",
+    "missing-key",
+    "operator",
+    "refused",
+    "unavailable",
+  ]),
   revision: z.number().int().nonnegative(),
   instances: z.array(instance),
   prerequisite: text.optional(),
@@ -164,7 +177,8 @@ const view = z.strictObject({
   verified: text.optional(),
 });
 export interface ConnectionView {
-  management: "owner" | "missing-key" | "operator" | "unavailable";
+  /** Refused is for the Admin who asks; the prerequisite says why. */
+  management: "owner" | "missing-key" | "operator" | "refused" | "unavailable";
   revision: number;
   instances: ConnectionInstance[];
   prerequisite?: string | undefined;
@@ -188,6 +202,10 @@ const change = z.union([
     instanceId,
   }),
 ]);
+/** Why a change was refused, in words this brain wrote for the Admin. */
+export const connectionRefusalSchema: z.ZodType<{ reason: string }> = z.object({
+  reason: text,
+});
 export type ConnectionChange = { revision: number } & (
   | {
       action: "test" | "save";

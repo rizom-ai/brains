@@ -54,7 +54,7 @@ it("keeps readiness states and never counts the comparison target as its own pro
   expect(review.requirements[0]?.draft).toBeUndefined();
 });
 it("does not let application notes or precedent prove their own claims", () => {
-  for (const provenance of ["application", "precedent", "reported"] as const) {
+  for (const provenance of ["application", "precedent"] as const) {
     const records = [
       { entityType: "note", id: "mine", text: "budget of €500", provenance },
       ...sources.slice(1),

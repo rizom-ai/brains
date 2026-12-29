@@ -13,18 +13,46 @@ const NOW = "2026-12-09T17:00:00.000Z";
 function memoryStore(): DiscussionStore & {
   readonly saved: DiscussionEntity[];
   readonly entities: Map<string, DiscussionEntity>;
+  /** Runs once, just before the next write is applied. */
+  readonly race: { next?: (() => Promise<void>) | undefined };
 } {
   const entities = new Map<string, DiscussionEntity>();
   const saved: DiscussionEntity[] = [];
+  const race: { next?: (() => Promise<void>) | undefined } = {};
+  const keep = (entity: DiscussionEntity): void => {
+    saved.push(entity);
+    entities.set(entity.id, {
+      ...entity,
+      contentHash: `version-${saved.length}`,
+    });
+  };
+  const raced = async (): Promise<void> => {
+    const { next } = race;
+    race.next = undefined;
+    await next?.();
+  };
   return {
+    race,
     entities,
     saved,
     get: async (id) => entities.get(id),
     listUndismissed: async () =>
       [...entities.values()].filter((entity) => !entity.metadata.dismissed),
-    save: async (entity): Promise<void> => {
-      saved.push(entity);
-      entities.set(entity.id, entity);
+    create: async (entity): Promise<boolean> => {
+      await raced();
+      if (entities.has(entity.id)) return false;
+      keep(entity);
+      return true;
+    },
+    update: async (
+      entity,
+      expectedContentHash,
+    ): Promise<{ skipReason?: "content-conflict" }> => {
+      await raced();
+      if (entities.get(entity.id)?.contentHash !== expectedContentHash)
+        return { skipReason: "content-conflict" };
+      keep(entity);
+      return {};
     },
   };
 }
@@ -99,6 +127,34 @@ describe("keeping observed discussions", () => {
       seenCommentCount: 2,
       dismissed: false,
     });
+  });
+
+  it("stays dismissed when a refresh was on its way", async () => {
+    const { store, keeper, inbox } = setUp();
+    await keeper.observe(observation());
+    store.race.next = (): Promise<void> =>
+      inbox.act("hacker-news-46000001", "dismiss", admin);
+
+    await keeper.observe(observation({ commentCount: 9 }));
+
+    expect(store.entities.get("hacker-news-46000001")?.metadata).toMatchObject({
+      commentCount: 9,
+      dismissed: true,
+    });
+    expect(await inbox.list()).toEqual([]);
+  });
+
+  it("keeps the newest reading when two sources hand over a new thread at once", async () => {
+    const { store, keeper } = setUp();
+    store.race.next = (): Promise<void> =>
+      keeper.observe(observation({ commentCount: 1 }));
+
+    await keeper.observe(observation({ commentCount: 2 }));
+
+    expect(store.saved).toHaveLength(2);
+    expect(
+      store.entities.get("hacker-news-46000001")?.metadata.commentCount,
+    ).toBe(2);
   });
 
   it("writes nothing when the thread has not changed", async () => {

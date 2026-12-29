@@ -18,7 +18,7 @@ import { ApplicationCheck } from "./project-followup";
 import { useQueryClient } from "@tanstack/react-query";
 import { audienceField, type EntityDetail, type EntityTypeInfo } from "./api";
 import { visibleFieldValues } from "./entity-fields";
-import { saveApplication } from "./save-application";
+import { linkedCall, saveApplication } from "./save-application";
 import { studioPrincipalId } from "./ui-utils";
 import { saveEntity } from "./mutations";
 import { studioKeys } from "./queries";
@@ -184,6 +184,8 @@ function Editor({
   const changed = body !== current.body;
   const [approval, approve] = useState<typeof draft>();
   const [receipt, report] = useState("");
+  /** The text last saved as a note, with nothing about it left to check. */
+  const [copied, setCopied] = useState<string>();
   const saving = useRef(false);
   const copy = async (): Promise<void> => {
     if (!draft.application || saving.current || approval !== draft) return;
@@ -228,6 +230,15 @@ function Editor({
             ? `Saved note/${slug}. Link unconfirmed. Check the opportunity before editing.`
             : `Save unconfirmed. Check note/${slug} in Library before saving another copy.`,
       );
+      const linked =
+        outcome === "linked"
+          ? await linkedCall(api, call, slug, owner)
+          : undefined;
+      if (linked && valid()) {
+        canvas.linked(linked);
+        setCopied(body);
+        saving.current = false;
+      }
       void cache.invalidateQueries({ queryKey: studioKeys.entities("note") });
       void cache.invalidateQueries({
         queryKey: studioKeys.entity(entityType, id),
@@ -371,7 +382,7 @@ function Editor({
         {committed
           ? "Entry saved"
           : conflict
-            ? "Canvas changed on another device"
+            ? (canvas.snapshot().notice ?? "Canvas changed on another device")
             : status === "failed"
               ? canvas.snapshot().notice
               : status === "too-large"
@@ -668,6 +679,8 @@ function Editor({
               Save this text as a restricted Library note visible to
               administrators and link it to {title}? This leaves private Chat.
               Nothing will be submitted.
+              {Array.isArray(entry.frontmatter["applications"]) &&
+                " An application saved before stays as it is, in a note of its own."}
             </p>
           )}
           <div className={chatClass("", chatLayout.actions)}>
@@ -713,7 +726,7 @@ function Editor({
                 </Button>
                 {draft.application &&
                   canSaveApplication &&
-                  !receipt &&
+                  (!receipt || (copied !== undefined && copied !== body)) &&
                   entry.frontmatter["visibility"] === "restricted" && (
                     <Button
                       type="button"

@@ -254,6 +254,19 @@ describe("SiteBuildStatusService", () => {
     });
   });
 
+  it("keeps a running build when a request made during it is withdrawn", async () => {
+    const service = createStatusService({
+      getStatus: async (jobId) => processingJob(jobId),
+    });
+    await service.markBuilding("preview", "job-running");
+    await service.markRequested("preview");
+    await service.withdrawRequest("preview");
+
+    expect((await service.getSnapshot()).environments[0]?.active).toMatchObject(
+      { jobId: "job-running", state: "building" },
+    );
+  });
+
   it("clears an unrecoverable debounced request during initialization", async () => {
     const context = createServicePluginContext(
       createMockShell(),
@@ -388,6 +401,19 @@ describe("SiteBuildStatusService", () => {
 
       const [preview] = (await reader().getSnapshot()).environments;
       expect(preview?.lastSuccess?.jobId).toBe("preview-job");
+    });
+
+    it("keeps a failure unresolved when the build after it is cancelled", async () => {
+      const { web, worker } = processPair();
+      await web.markFailure("preview", "failed-job", "Template failed");
+
+      await worker.markBuilding("preview", "cancelled-job");
+      await worker.markCancelled("preview", "cancelled-job", "Superseded");
+
+      expect(await worker.hasUnresolvedFailure("preview")).toBe(true);
+      const [preview] = (await web.getSnapshot()).environments;
+      expect(preview?.lastFailure?.jobId).toBe("failed-job");
+      expect(preview?.lastCancellation?.jobId).toBe("cancelled-job");
     });
 
     it("reports a failure as unresolved until a build succeeds", async () => {

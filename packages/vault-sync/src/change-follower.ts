@@ -1,4 +1,8 @@
-import type { WatchState } from "./change-watcher";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+import { watchMachine, type WatchState } from "./change-watcher";
 import type { FileNote } from "./sync-report";
 
 /** A running watcher, as the follower holds it. */
@@ -6,6 +10,28 @@ export interface Watching {
   state(): WatchState;
   stop(): void;
 }
+
+/** The changes heard, gathered for a moment and then fetched in one sync. */
+type Batch =
+  | { state: "quiet" }
+  | { state: "gathering"; timer: ReturnType<typeof setTimeout> }
+  | { state: "fetching" };
+
+export const batchMachine: StateMachine<
+  Batch["state"],
+  "gather" | "drop" | "fetch" | "fetched"
+> = defineStateMachine({
+  name: "change batch",
+  initial: ["quiet"],
+  states: ["quiet", "gathering", "fetching"],
+  steps: {
+    gather: { from: ["quiet"], to: "gathering" },
+    /** The brain is no longer followed; a sync that runs is finished. */
+    drop: { from: ["gathering"], to: "quiet" },
+    fetch: { from: ["gathering"], to: "fetching" },
+    fetched: { from: ["fetching"], to: "quiet" },
+  },
+});
 
 export interface ChangeFollowerOptions {
   /** Start asking the brain a key names for changes. */
@@ -40,8 +66,7 @@ export class ChangeFollower {
   private watching: Watching | undefined;
   private key = "";
   private changed = new Set<string>();
-  private timer: ReturnType<typeof setTimeout> | undefined;
-  private syncing = false;
+  private batch: Batch = { state: "quiet" };
 
   constructor(options: ChangeFollowerOptions) {
     this.options = options;
@@ -57,7 +82,7 @@ export class ChangeFollower {
    * with no feed or a refused password, is replaced, so it is asked again.
    */
   follow(key: string): void {
-    const gaveUp = ["unsupported", "stopped"].includes(this.state());
+    const gaveUp = watchMachine.can(this.state(), "start");
     if (key === this.key && this.watching !== undefined && !gaveUp) return;
     this.release();
     this.key = key;
@@ -93,8 +118,9 @@ export class ChangeFollower {
     this.watching = undefined;
     this.key = "";
     this.changed.clear();
-    if (this.timer !== undefined) clearTimeout(this.timer);
-    this.timer = undefined;
+    if (this.batch.state !== "gathering") return;
+    clearTimeout(this.batch.timer);
+    this.batch = { state: "quiet" };
   }
 
   private gather(types: readonly string[]): void {
@@ -103,25 +129,28 @@ export class ChangeFollower {
   }
 
   private schedule(): void {
-    if (this.timer !== undefined || this.syncing || this.changed.size === 0) {
+    if (
+      this.changed.size === 0 ||
+      !batchMachine.can(this.batch.state, "gather")
+    ) {
       return;
     }
-    this.timer = setTimeout(() => {
-      this.timer = undefined;
-      void this.fetch();
-    }, this.options.batchMilliseconds ?? 1_000);
+    const timer = setTimeout(
+      () => void this.fetch(),
+      this.options.batchMilliseconds ?? 1_000,
+    );
+    this.batch = { state: "gathering", timer };
   }
 
   /** One sync for everything gathered; what changes meanwhile waits for the next. */
   private async fetch(): Promise<void> {
     const types = [...this.changed];
     this.changed.clear();
-    if (types.length === 0) return;
-    this.syncing = true;
+    this.batch = { state: "fetching" };
     try {
       await this.options.syncTypes(types);
     } finally {
-      this.syncing = false;
+      this.batch = { state: "quiet" };
       this.schedule();
     }
   }

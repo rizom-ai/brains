@@ -8,6 +8,7 @@ import {
 } from "@brains/app-ui-react";
 import {
   connectionPath,
+  connectionRefusalSchema,
   connectionViewSchema,
   type ConnectionChange,
   type ConnectionType,
@@ -16,6 +17,12 @@ import {
   type ConnectionView,
 } from "@brains/contracts/owner-connection";
 import { useRef, useState, type ReactElement } from "react";
+import {
+  connectionMachine,
+  type ConnectionAction,
+  type ConnectionWork,
+} from "./connection-change-machine";
+import { stepped } from "./stepped";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountClass as css,
@@ -33,8 +40,12 @@ interface Props {
   backLabel?: string;
   onSaved(view: ConnectionView, message: string): void;
 }
-const labels = { disconnect: "Disconnect", pause: "Pause", resume: "Resume" };
-const consequences = {
+const labels: Record<ConnectionAction, string> = {
+  disconnect: "Disconnect",
+  pause: "Pause",
+  resume: "Resume",
+};
+const consequences: Record<ConnectionAction, string> = {
   disconnect:
     "This removes the saved credentials from this Brain. Existing content stays. Revoke access separately with the provider.",
   pause:
@@ -72,14 +83,20 @@ export function ManagedConnection({
   const variant = type.variants?.find((option) => option.id === provider);
   const fields = [...type.fields, ...(variant?.fields ?? [])];
   const [toggles, setToggles] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [blocked, setBlocked] = useState(false);
-  const [review, setReview] = useState<{
-    identity: string;
-    summary: string[];
-  }>();
-  const [confirm, setConfirm] = useState<keyof typeof labels>();
+  const [work, setWork] = useState<ConnectionWork>({
+    kind: "editing",
+    error: "",
+  });
+  const move = (
+    step: Parameters<typeof connectionMachine.next>[1],
+    next: ConnectionWork,
+  ): void =>
+    setWork((current) => stepped(connectionMachine, current, step, next));
+  const busy = work.kind === "testing" || work.kind === "changing";
+  const blocked = work.kind === "blocked";
+  const error = "error" in work ? work.error : "";
+  const review = "review" in work ? work.review : undefined;
+  const confirm = "action" in work ? work.action : undefined;
   const secrets = useRef(new Map<string, HTMLInputElement>());
   const policyBlocked = instance?.state === "blocked";
   const resume = instance?.state === "paused" || instance?.state === "stopped";
@@ -96,8 +113,9 @@ export function ManagedConnection({
     );
   }
   function invalidate(): void {
-    setReview(undefined);
-    if (!blocked) setError("");
+    // One that is blocked stays so, and keeps saying why.
+    if (blocked) move("block", { kind: "blocked", error });
+    else move("edit", { kind: "editing", error: "" });
   }
   async function run(
     change: ConnectionChange,
@@ -105,43 +123,54 @@ export function ManagedConnection({
   ): Promise<void> {
     if (disabled || !window.isSecureContext || view.management !== "owner")
       return;
-    setBusy(true);
-    setError("");
+    if (change.action === "test") move("test", { kind: "testing" });
+    else move("change", { kind: "changing", review, action: confirm });
+    const refuse = (reason: string): void =>
+      move("refuse", { kind: "editing", error: reason });
     try {
       const response = await api.postJson(connectionPath(type.id), change, {
         mode: "same-origin",
         redirect: "error",
       });
       if (!response.ok) {
-        setReview(undefined);
         switch (response.status) {
           case 400:
-            setError("Check the fields and their required formats.");
+            refuse("Check the fields and their required formats.");
             break;
           case 412:
-            setError(
+            refuse(
               "Use a different account and channels for each connection. Edit the existing connection to change its settings.",
             );
             break;
-          case 422:
-            setError(
-              "Could not verify the account. Check the credentials, access and permissions.",
+          case 422: {
+            const refusal = connectionRefusalSchema.safeParse(
+              await response.json().catch(() => undefined),
+            );
+            refuse(
+              refusal.success
+                ? refusal.data.reason
+                : "Could not verify the account. Check the credentials, access and permissions.",
             );
             break;
+          }
           default:
-            setBlocked(true);
-            setError(
-              response.status === 409
-                ? "Another admin changed these settings. Reload before editing."
-                : uncertain,
-            );
+            move("block", {
+              kind: "blocked",
+              error:
+                response.status === 409
+                  ? "Another admin changed these settings. Reload before editing."
+                  : uncertain,
+            });
         }
         return;
       }
       const saved = connectionViewSchema.parse(await response.json());
       if (change.action === "test") {
         if (!saved.verified) throw new Error("Missing verification");
-        setReview({ identity: saved.verified, summary });
+        move("review", {
+          kind: "reviewed",
+          review: { identity: saved.verified, summary },
+        });
         return;
       }
       for (const input of secrets.current.values()) input.value = "";
@@ -158,14 +187,11 @@ export function ManagedConnection({
                   ? `${title} saved.`
                   : `${title} saved. Check delivery separately.`;
       onSaved(saved, [message, type.afterChange].filter(Boolean).join(" "));
+      move("finish", { kind: "editing", error: "" });
       if (change.action === "save" && next) window.location.assign(next.path);
     } catch {
       // A write may have committed. Never retry or render an untrusted provider response.
-      setBlocked(true);
-      setError(uncertain);
-    } finally {
-      setBusy(false);
-      setConfirm(undefined);
+      move("block", { kind: "blocked", error: uncertain, review });
     }
   }
   return (
@@ -176,7 +202,11 @@ export function ManagedConnection({
       {instance && (
         <p className={css("", styles.note)}>
           {instance.identity}
-          {instance.state === "paused" ? " · Paused" : ""}
+          {instance.status
+            ? ` · ${instance.status.text}`
+            : instance.state === "paused"
+              ? " · Paused"
+              : ""}
         </p>
       )}
       {view.prerequisite && (
@@ -450,7 +480,13 @@ export function ManagedConnection({
             <Button
               variant="outline"
               disabled={disabled}
-              onClick={() => setConfirm(resume ? "resume" : "pause")}
+              onClick={() =>
+                move("ask", {
+                  kind: "confirming",
+                  action: resume ? "resume" : "pause",
+                  error,
+                })
+              }
             >
               {resume ? "Resume" : "Pause"}
             </Button>
@@ -460,7 +496,9 @@ export function ManagedConnection({
               variant="link"
               disabled={disabled}
               xstyle={styles.quietDanger}
-              onClick={() => setConfirm("disconnect")}
+              onClick={() =>
+                move("ask", { kind: "confirming", action: "disconnect", error })
+              }
             >
               Disconnect
             </Button>
@@ -475,7 +513,7 @@ export function ManagedConnection({
           confirmLabel={labels[confirm]}
           cancelLabel="Cancel"
           pending={busy}
-          onCancel={() => setConfirm(undefined)}
+          onCancel={() => move("cancel", { kind: "editing", error })}
           onConfirm={() =>
             void run({
               revision: view.revision,

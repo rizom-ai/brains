@@ -82,6 +82,7 @@ interface Harness {
   stream: () => ChatStream;
   calls: StreamCall[];
   history: ChatHistoryMessage[];
+  historyFails: boolean;
   navigations: string[];
   client: ReturnType<typeof createStudioQueryClient>;
 }
@@ -102,6 +103,7 @@ async function renderStream(
   const harness: Harness = {
     calls: [],
     history: [{ id: "m1", role: "assistant", content: "Stored" }],
+    historyFails: false,
     navigations: [],
     client,
     stream: (): ChatStream => {
@@ -120,9 +122,10 @@ async function renderStream(
           harness.calls.push(call);
           return respond(call);
         },
-        getThread: async (): Promise<{ messages: ChatHistoryMessage[] }> => ({
-          messages: harness.history,
-        }),
+        getThread: async (): Promise<{ messages: ChatHistoryMessage[] }> => {
+          if (harness.historyFails) throw new Error("history away");
+          return { messages: harness.history };
+        },
         runAction: async (): Promise<
           Awaited<ReturnType<ChatClient["runAction"]>>
         > => ({
@@ -349,6 +352,40 @@ describe("useChatStream", () => {
     });
     // The partial answer is kept so the reader can still see it.
     expect(harness.stream().pendingMessages).toHaveLength(1);
+  });
+
+  it("keeps a complete answer on screen when the history cannot be read", async () => {
+    const harness = await renderStream(() =>
+      sse(
+        '{"type":"data-status","data":{"toolName":"system_search","status":"tool-completed"}}',
+        '{"type":"text-delta","id":"r","delta":"Hi"}',
+        '{"type":"finish"}',
+      ),
+    );
+    harness.historyFails = true;
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    expect(harness.stream().sending).toBe(false);
+    expect(harness.stream().interrupted).toBeNull();
+    expect(harness.stream().pendingMessages).toMatchObject([{ content: "Hi" }]);
+    expect(harness.stream().stream).toMatchObject({ text: "" });
+    expect(harness.stream().stream?.activity).toHaveLength(1);
+  });
+
+  it("parks the composer for an action and leaves an interrupted turn as it is", async () => {
+    const harness = await renderStream(() =>
+      sse('{"type":"abort","reason":"Server stopped"}'),
+    );
+    await act(async () => {
+      await harness.stream().runStream("c1", userTurn);
+    });
+    await act(async () => harness.stream().setSending(true));
+    expect(harness.stream().sending).toBe(true);
+    expect(harness.stream().interrupted?.kind).toBe("stopped");
+    await act(async () => harness.stream().setSending(false));
+    expect(harness.stream().sending).toBe(false);
+    expect(harness.stream().interrupted?.kind).toBe("stopped");
   });
 
   it("supersedes an in-flight turn when a second one starts", async () => {

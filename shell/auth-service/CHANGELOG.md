@@ -1,5 +1,134 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1294
+  - @brains/contracts@0.2.0-alpha.1294
+  - @brains/db@0.2.0-alpha.1294
+  - @brains/utils@0.2.0-alpha.1294
+  - @brains/plugins@0.2.0-alpha.1294
+
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1293
+  - @brains/contracts@0.2.0-alpha.1293
+  - @brains/db@0.2.0-alpha.1293
+  - @brains/utils@0.2.0-alpha.1293
+  - @brains/plugins@0.2.0-alpha.1293
+
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- [#2119](https://github.com/rizom-ai/brains/pull/2119) [`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that is killed halfway through a step picks it up without undoing or repeating it.
+
+  - **Channel notices:** a notice that may have reached the channel is looked for there before it is posted again. When the brain cannot tell, for example because it may not read the channel's history, it does not post it twice: the notice waits in the Inbox, where you can post it.
+  - **The first setup link:** a link that was mailed just before the brain was killed keeps working, next to the one the next start mails. Using one ends the other.
+  - **Moving to a backup volume:** once the brain has started on the new volume, a move that was killed is finished by the next run. Before, the next run went back to the old directories, without what the brain had written since.
+  - **Images and documents in Studio:** details that were saved but could not be read back are shown as saved.
+
+- Updated dependencies [[`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164)]:
+  - @brains/contracts@0.2.0-alpha.1292
+  - @brains/notifications@0.2.0-alpha.1292
+  - @brains/plugins@0.2.0-alpha.1292
+  - @brains/db@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+
+## 0.2.0-alpha.1291
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1291
+  - @brains/contracts@0.2.0-alpha.1291
+  - @brains/db@0.2.0-alpha.1291
+  - @brains/utils@0.2.0-alpha.1291
+  - @brains/plugins@0.2.0-alpha.1291
+
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1290
+  - @brains/contracts@0.2.0-alpha.1290
+  - @brains/db@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+  - @brains/plugins@0.2.0-alpha.1290
+
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/db@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+  - @brains/plugins@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- Updated dependencies [[`dbef380`](https://github.com/rizom-ai/brains/commit/dbef38043d2f1704edb6b51dca06b62e3911debf)]:
+  - @brains/plugins@0.2.0-alpha.1288
+  - @brains/notifications@0.2.0-alpha.1288
+  - @brains/contracts@0.2.0-alpha.1288
+  - @brains/db@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c)]:
+  - @brains/plugins@0.2.0-alpha.1287
+  - @brains/notifications@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/db@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- [#2111](https://github.com/rizom-ai/brains/pull/2111) [`f29a741`](https://github.com/rizom-ai/brains/commit/f29a7418faeeb6432aee7c9c6981dfc8a4781799) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Signing in, inviting and revoking hold when two things happen at once or one of them fails.
+
+  - An invitation you resend or cancel while the brain marks it as expired keeps the new link, or stays cancelled.
+  - Cancelling an invitation no longer suspends someone who already came in through another setup link.
+  - Resending an invitation closes the delivery it replaces in the history.
+  - When you invited someone through an external peer and their link ran out, inviting the same peer again gives them a new link.
+  - Revoking a passkey ends its sessions and connections in the same step. If that fails nothing is revoked, and you can try again.
+  - Suspending someone, or giving them another role, ends their sessions in the same step. If that fails nothing changes, and you can try again.
+  - A passkey is stored only when the setup it belongs to completes, so a setup that fails can be tried again on the same device.
+  - An app that ends its connection with an older refresh token now ends the connection, also when the token was renewed since.
+  - After a failed sign-in service call, interrupted invitations are sent again without a restart.
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1286
+  - @brains/notifications@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/db@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1285
+  - @brains/contracts@0.2.0-alpha.1285
+  - @brains/db@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+  - @brains/plugins@0.2.0-alpha.1285
+
 ## 0.2.0-alpha.1284
 
 ### Patch Changes

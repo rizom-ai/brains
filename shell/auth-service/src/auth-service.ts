@@ -805,6 +805,23 @@ export class AuthService implements AuthBackend {
     );
   }
 
+  /** Call before the setup link's mail leaves: it then outlives a restart. */
+  async beginSetupEmail(
+    setupTokenIdValue: string,
+    recipient: string,
+  ): Promise<void> {
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.beginSetupEmail(setupTokenIdValue, recipient),
+    );
+  }
+
+  /** The setup link's mail never left. */
+  async cancelSetupEmail(setupTokenIdValue: string): Promise<void> {
+    return this.withPasskeySetup((passkeySetup) =>
+      passkeySetup.cancelSetupEmail(setupTokenIdValue),
+    );
+  }
+
   async hasSetupEmailDelivery(
     setupTokenIdValue: string,
     recipient: string,

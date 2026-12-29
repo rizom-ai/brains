@@ -1,5 +1,176 @@
 # @brains/studio
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1294
+  - @brains/app-ui-react@0.2.0-alpha.1294
+  - @brains/brand-rizom@0.2.0-alpha.1294
+  - @brains/console-theme@0.2.0-alpha.1294
+  - @brains/contracts@0.2.0-alpha.1294
+  - @brains/document@0.2.0-alpha.1294
+  - @brains/installable@0.2.0-alpha.1294
+  - @brains/operator-view-react@0.2.0-alpha.1294
+  - @brains/utils@0.2.0-alpha.1294
+
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1293
+  - @brains/app-ui-react@0.2.0-alpha.1293
+  - @brains/brand-rizom@0.2.0-alpha.1293
+  - @brains/console-theme@0.2.0-alpha.1293
+  - @brains/contracts@0.2.0-alpha.1293
+  - @brains/document@0.2.0-alpha.1293
+  - @brains/installable@0.2.0-alpha.1293
+  - @brains/operator-view-react@0.2.0-alpha.1293
+  - @brains/utils@0.2.0-alpha.1293
+
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- [#2119](https://github.com/rizom-ai/brains/pull/2119) [`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain that is killed halfway through a step picks it up without undoing or repeating it.
+
+  - **Channel notices:** a notice that may have reached the channel is looked for there before it is posted again. When the brain cannot tell, for example because it may not read the channel's history, it does not post it twice: the notice waits in the Inbox, where you can post it.
+  - **The first setup link:** a link that was mailed just before the brain was killed keeps working, next to the one the next start mails. Using one ends the other.
+  - **Moving to a backup volume:** once the brain has started on the new volume, a move that was killed is finished by the next run. Before, the next run went back to the old directories, without what the brain had written since.
+  - **Images and documents in Studio:** details that were saved but could not be read back are shown as saved.
+
+- Updated dependencies [[`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164)]:
+  - @brains/contracts@0.2.0-alpha.1292
+  - @brains/sdk@0.2.0-alpha.1292
+  - @brains/document@0.2.0-alpha.1292
+  - @brains/operator-view-react@0.2.0-alpha.1292
+  - @brains/app-ui-react@0.2.0-alpha.1292
+  - @brains/brand-rizom@0.2.0-alpha.1292
+  - @brains/console-theme@0.2.0-alpha.1292
+  - @brains/installable@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+
+## 0.2.0-alpha.1291
+
+### Patch Changes
+
+- [#2112](https://github.com/rizom-ai/brains/pull/2112) [`e295d3e`](https://github.com/rizom-ai/brains/commit/e295d3e05b83c9e7245508cfea97a3aef25b0459) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio keeps what you type in more cases:
+
+  - When a save succeeded but the saved entry could not be read back, the editor stayed on "Saving…" until you reloaded the page. Now you can keep typing, and Retry or the next save reads it back.
+  - Words typed while an entry was read again, for example after a publishing step or a change to who can read it, are no longer replaced.
+  - When a translation was refused, the next save of the entry no longer conflicts with your own save.
+  - When a delete was refused because an autosave landed first, the words typed in between stay.
+
+  Saving one image and picking another no longer writes the second image's title and alt text onto the first. "Keep mine" and "Use latest version" no longer ask their question later when the latest version could not be loaded. Connect in Drive works again after an app password could not be created. A page's action run from the command palette no longer closes a palette you opened since.
+
+  When a chat canvas changed on two devices and the other version cannot be opened, the canvas says so and still asks which to keep.
+
+  A chat canvas over 250,000 characters keeps saying it is too large to sync when a sync that was under way fails.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1291
+  - @brains/app-ui-react@0.2.0-alpha.1291
+  - @brains/brand-rizom@0.2.0-alpha.1291
+  - @brains/console-theme@0.2.0-alpha.1291
+  - @brains/contracts@0.2.0-alpha.1291
+  - @brains/document@0.2.0-alpha.1291
+  - @brains/installable@0.2.0-alpha.1291
+  - @brains/operator-view-react@0.2.0-alpha.1291
+  - @brains/utils@0.2.0-alpha.1291
+
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1290
+  - @brains/app-ui-react@0.2.0-alpha.1290
+  - @brains/brand-rizom@0.2.0-alpha.1290
+  - @brains/console-theme@0.2.0-alpha.1290
+  - @brains/contracts@0.2.0-alpha.1290
+  - @brains/document@0.2.0-alpha.1290
+  - @brains/installable@0.2.0-alpha.1290
+  - @brains/operator-view-react@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1289
+  - @brains/app-ui-react@0.2.0-alpha.1289
+  - @brains/brand-rizom@0.2.0-alpha.1289
+  - @brains/console-theme@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/document@0.2.0-alpha.1289
+  - @brains/installable@0.2.0-alpha.1289
+  - @brains/operator-view-react@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1288
+  - @brains/operator-view-react@0.2.0-alpha.1288
+  - @brains/app-ui-react@0.2.0-alpha.1288
+  - @brains/brand-rizom@0.2.0-alpha.1288
+  - @brains/console-theme@0.2.0-alpha.1288
+  - @brains/contracts@0.2.0-alpha.1288
+  - @brains/document@0.2.0-alpha.1288
+  - @brains/installable@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c)]:
+  - @brains/sdk@0.2.0-alpha.1287
+  - @brains/document@0.2.0-alpha.1287
+  - @brains/operator-view-react@0.2.0-alpha.1287
+  - @brains/app-ui-react@0.2.0-alpha.1287
+  - @brains/brand-rizom@0.2.0-alpha.1287
+  - @brains/console-theme@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/installable@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- [#2109](https://github.com/rizom-ai/brains/pull/2109) [`89ca9a3`](https://github.com/rizom-ai/brains/commit/89ca9a32b6029312f379b8fe18e97a775693a1f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Protect separate Studio drafts across tabs and interruptions, check missing save confirmations without repeating writes, and hide entries when access is withdrawn. Undo now catches up with saved work, Library matches accented letters across case, and save and recovery notices are easier to read.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1286
+  - @brains/document@0.2.0-alpha.1286
+  - @brains/operator-view-react@0.2.0-alpha.1286
+  - @brains/app-ui-react@0.2.0-alpha.1286
+  - @brains/brand-rizom@0.2.0-alpha.1286
+  - @brains/console-theme@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/installable@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1285
+  - @brains/app-ui-react@0.2.0-alpha.1285
+  - @brains/brand-rizom@0.2.0-alpha.1285
+  - @brains/console-theme@0.2.0-alpha.1285
+  - @brains/contracts@0.2.0-alpha.1285
+  - @brains/document@0.2.0-alpha.1285
+  - @brains/installable@0.2.0-alpha.1285
+  - @brains/operator-view-react@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+
 ## 0.2.0-alpha.1284
 
 ### Patch Changes

@@ -35,16 +35,13 @@ import type {
   RoomActivityView,
   RoomSeenRequest,
   RoomSendRequest,
-  SelectedReplyRequest,
   RoomsView,
   RoomWaitRequest,
 } from "@brains/contracts";
-import { presentIn, localpart } from "./account-rooms";
 import type { AccountRoom, AccountRoomMember } from "./account-rooms";
 import type { DeviceProcess } from "./devices/device-client";
 import type { RoomMessage } from "./devices/protocol";
-import { direct, selectedReply } from "./selected-reply";
-import { listAsDirect, directAudience } from "./direct-chats";
+import { listAsDirect, directAudience, joinedDirect } from "./direct-chats";
 import { RoomFeed } from "./room-feed";
 import { RoomGlimpses } from "./room-glimpses";
 import {
@@ -846,33 +843,22 @@ export class TeamRooms {
     });
   }
 
-  async selectedReply(
-    input: SelectedReplyRequest,
-  ): Promise<{ text: string } | null> {
-    const id = await this.enter(input.userId);
-    return selectedReply(
-      this.deps,
-      input,
-      id,
-      (room) =>
-        this.describe(room, this.personOf(input.userId))?.directRecipient,
-    );
-  }
   async send(input: RoomSendRequest): Promise<string> {
     const { userId, roomId, sendId, text, mentions = [], replyTo } = input;
     const matrixUserId = await this.enter(userId);
-    if (
-      input.directRecipient &&
-      !(await direct(
-        this.deps,
-        userId,
+    if (input.directRecipient) {
+      const room = joinedDirect(
+        await this.deps.accountRooms(userId),
         roomId,
         matrixUserId,
-        input.directRecipient,
-        (room) => this.describe(room, this.personOf(userId))?.directRecipient,
-      ))
-    )
-      throw new Error(CLOSED);
+      );
+      if (
+        !room ||
+        this.describe(room, this.personOf(userId))?.directRecipient !==
+          input.directRecipient
+      )
+        throw new Error(CLOSED);
+    }
     if (input.thread) await this.target(matrixUserId, roomId, input.thread);
     const mentioned = mentions.flatMap(
       (id) =>
@@ -998,3 +984,13 @@ export class TeamRooms {
 }
 
 const CLOSED = "This room is not open to you";
+
+function presentIn(room: AccountRoom): Set<string> {
+  return new Set(
+    room.members.filter(({ present }) => present).map(({ id }) => id),
+  );
+}
+
+function localpart(matrixUserId: string): string {
+  return matrixUserId.replace(/^@/, "").split(":")[0] ?? matrixUserId;
+}

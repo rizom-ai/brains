@@ -2,9 +2,10 @@ import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "@brains/utils/zod";
 import { AWAITING_REPOSITORY } from "./local-checkout";
+import { checkoutState } from "./checkout-state";
 import { pathExists } from "./fs-utils";
 
-const repository = z
+export const ownerRepository: z.ZodType<string> = z
   .string()
   .max(140)
   .regex(/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,99}$/)
@@ -24,16 +25,58 @@ export interface OwnerGitPolicy {
   repositories: string[];
 }
 export const ownerGitPolicy: z.ZodType<OwnerGitPolicy> = z.strictObject({
-  repositories: z.array(repository).min(1).max(4),
+  repositories: z.array(ownerRepository).min(1).max(4),
 });
 export interface OwnerGitTarget {
   repo: string;
   branch: string;
   repositoryId: number;
 }
+/** Somebody, as the question who may connect a repository sees them. */
+export interface OwnerGitPerson {
+  /** An active Admin. */
+  admin: boolean;
+  /** The person this brain belongs to. */
+  owner: boolean;
+  /** Whether it belongs to a person, not to a team or an organization. */
+  personal: boolean;
+}
+const objections = ["admin", "repository", "operator", "owner"] as const;
+export type OwnerGitObjection = (typeof objections)[number];
+/** Why an approval no longer holds. */
+export type OwnerGitLapse = OwnerGitObjection | "unrecorded";
+const lapse: z.ZodType<OwnerGitLapse> = z.enum([...objections, "unrecorded"]);
+
+/**
+ * Why this person may not connect this repository, or any when none is named.
+ * With the operator's list, any active Admin may connect one on it. Without
+ * one, only the person the brain belongs to may, and chooses freely.
+ */
+export function ownerGitObjection(
+  policy: OwnerGitPolicy | undefined,
+  person: OwnerGitPerson,
+  repo?: string,
+): OwnerGitObjection | undefined {
+  if (!person.admin) return "admin";
+  if (policy)
+    return repo === undefined || policy.repositories.includes(repo)
+      ? undefined
+      : "repository";
+  if (!person.personal) return "operator";
+  return person.owner ? undefined : "owner";
+}
+
+/** Who approved a connection, or why that no longer holds. */
+export type OwnerGitApproval = { by: string } | { lapsed: OwnerGitLapse };
+const approval: z.ZodType<OwnerGitApproval> = z.union([
+  z.strictObject({ by: z.string().min(1) }),
+  z.strictObject({ lapsed: lapse }),
+]);
 export interface OwnerGitAccount extends OwnerGitTarget {
   token: string;
   interval: number;
+  /** Absent from a connection made before the brain kept it. */
+  approval?: OwnerGitApproval | undefined;
 }
 const credentials = z
   .string()
@@ -42,13 +85,14 @@ const credentials = z
   .max(512)
   .regex(/^[a-zA-Z0-9_]+$/);
 const target = z.strictObject({
-  repo: repository,
+  repo: ownerRepository,
   branch,
   repositoryId: z.number().int().positive(),
 });
 export const ownerGitAccount: z.ZodType<OwnerGitAccount> = target.extend({
   token: credentials,
   interval: z.number().int().min(1).max(1440),
+  approval: approval.optional(),
 });
 export const ownerGitInput: z.ZodType<{
   repo: string;
@@ -57,7 +101,7 @@ export const ownerGitInput: z.ZodType<{
   interval: string;
   confirm: true;
 }> = z.strictObject({
-  repo: repository,
+  repo: ownerRepository,
   branch,
   token: credentials.optional(),
   interval: z
@@ -66,11 +110,76 @@ export const ownerGitInput: z.ZodType<{
     .refine((n) => Number(n) <= 1440),
   confirm: z.literal(true),
 });
-export const ownerGitSetting: z.ZodType<{
+/** The sealed setting, as Studio keeps it. */
+export interface OwnerGitSetting {
   config: OwnerGitAccount;
   paused: boolean;
-}> = z.strictObject({ config: ownerGitAccount, paused: z.boolean() });
-export type ReadOwnerGit = () => Promise<OwnerGitAccount | null>;
+}
+export const ownerGitSetting: z.ZodType<OwnerGitSetting> = z.strictObject({
+  config: ownerGitAccount,
+  paused: z.boolean(),
+});
+export interface SavedOwnerGit extends OwnerGitSetting {
+  revision: number;
+}
+
+/**
+ * What the broker asks of the brain's own sealed state, read anew for every
+ * question. One that can't be answered is an error, never "nothing" or "no".
+ */
+export interface OwnerGitState {
+  /** The setting as it stands now, or null when nothing is connected. */
+  read(): Promise<SavedOwnerGit | null>;
+  /**
+   * Pause it until somebody approves it again. One that was changed in the
+   * meantime is left alone.
+   */
+  lapse(saved: SavedOwnerGit, why: OwnerGitLapse): Promise<void>;
+  /** What this user may do now. */
+  person(userId: string): Promise<OwnerGitPerson>;
+}
+
+/** The sealed setting's store, as far as the broker needs it. */
+export interface OwnerGitStore {
+  read(): Promise<{ revision: number; value: OwnerGitSetting | null }>;
+  /** Only over the revision it was read at. */
+  replace(
+    revision: number,
+    actor: string,
+    value: OwnerGitSetting,
+  ): Promise<unknown>;
+}
+
+export function ownerGitState(source: {
+  /** Open the store for one question; null when nothing was ever saved. */
+  open<T>(use: (store: OwnerGitStore) => Promise<T>): Promise<T | null>;
+  person: OwnerGitState["person"];
+}): OwnerGitState {
+  return {
+    read: () =>
+      source.open(async (store) => {
+        const { revision, value } = await store.read();
+        return value && { ...value, revision };
+      }),
+    lapse: async ({ revision, config }, lapsed): Promise<void> => {
+      await source.open((store) =>
+        store.replace(revision, "broker", {
+          config: { ...config, approval: { lapsed } },
+          paused: true,
+        }),
+      );
+    },
+    person: source.person,
+  };
+}
+
+/** A refusal in words written for the owner: never a secret, nor what GitHub answered. */
+export class OwnerGitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "OwnerGitError";
+  }
+}
 
 export function sameTarget(a: OwnerGitTarget, b: OwnerGitTarget): boolean {
   return (
@@ -88,13 +197,16 @@ export const bindingName = "rizom-owner-git.json";
  */
 async function isLocalHistory(gitDir: string): Promise<boolean> {
   if (!(await pathExists(join(gitDir, AWAITING_REPOSITORY)))) return false;
-  if (await pathExists(join(gitDir, bindingName))) return false;
   const config = await readFile(join(gitDir, "config"), "utf8");
   return !/^\s*\[remote\b/m.test(config);
 }
 
-/** Only a checkout this broker created for this exact repository may be reused.
- * No marker (including an operator's existing clone) is not permission to adopt it. */
+/**
+ * The repository this checkout belongs to: the one its history was pushed to
+ * from Studio. None while the brain only has local history, or is still
+ * attaching a repository that has not received it. Any other checkout, such
+ * as an operator's own clone, is not ours to attach.
+ */
 export async function checkoutTarget(
   dir: string,
 ): Promise<OwnerGitTarget | null> {
@@ -104,62 +216,17 @@ export async function checkoutTarget(
     throw error;
   });
   if (!info) return null;
-  if (info.isDirectory()) {
-    if (await isLocalHistory(path)) return null;
-    const file = join(path, bindingName);
+  const file = join(path, bindingName);
+  if (info.isDirectory() && (await pathExists(file))) {
     if ((await lstat(file)).isFile())
       return target.parse(JSON.parse(await readFile(file, "utf8")));
+  } else if (
+    info.isDirectory() &&
+    ((await checkoutState(dir)) === "attaching" || (await isLocalHistory(path)))
+  ) {
+    return null;
   }
-  throw new Error("Cannot attach an existing checkout");
-}
-
-export async function checkoutBound(
-  dir: string,
-  expected: OwnerGitTarget,
-): Promise<boolean> {
-  const bound = await checkoutTarget(dir);
-  if (!bound) return false;
-  if (!sameTarget(bound, expected))
-    throw new Error("Content directory already belongs to another checkout");
-  return true;
-}
-
-/** Check the exact private repository, not just the token's identity. A name
- * alone could be transferred or reused. Never follow a rename or redirect. */
-export async function verifyOwnerGit(
-  repo: string,
-  token: string,
-  empty: boolean,
-): Promise<number> {
-  const url = `https://api.github.com/repos/${repository.parse(repo)}`;
-  const signal = AbortSignal.timeout(10000);
-  const get = async (path: string): Promise<unknown> => {
-    const result = await fetch(url + path, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-      },
-      signal,
-      redirect: "error",
-    });
-    if (!result.ok) throw new Error("Cannot verify repository");
-    return result.json();
-  };
-  const data = z
-    .object({
-      id: z.number().int().positive(),
-      full_name: z.literal(repo),
-      private: z.literal(true),
-      visibility: z.literal("private"),
-      archived: z.literal(false),
-      disabled: z.literal(false),
-      fork: z.literal(false),
-      permissions: z.object({ push: z.literal(true) }),
-    })
-    .parse(await get(""));
-  if (empty)
-    z.array(z.unknown())
-      .max(0)
-      .parse(await get("/branches?per_page=1"));
-  return data.id;
+  throw new OwnerGitError(
+    "The content directory belongs to another Git repository. Ask the operator to check it.",
+  );
 }

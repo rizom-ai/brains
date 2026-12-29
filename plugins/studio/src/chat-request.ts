@@ -2,21 +2,7 @@ import { z } from "@brains/utils/zod";
 import type { Room } from "@brains/contracts";
 
 const ref = z.string().min(1).max(500);
-export const selection: z.ZodType<ReplySelection> = z.strictObject({
-  kind: z.literal("use-reply"),
-  session: ref,
-  roomId: ref,
-  messageId: ref,
-});
-export interface ReplySelection {
-  kind: "use-reply";
-  session: string;
-  roomId: string;
-  messageId: string;
-}
 const target = {
-  project: ref.optional(),
-  opportunity: ref.optional(),
   roomId: ref,
   recipient: ref,
   text: z.string().trim().min(1).max(1500),
@@ -33,8 +19,6 @@ export const requestAction: z.ZodType<RequestAction> = z.discriminatedUnion(
   ],
 );
 interface Target {
-  project?: string | undefined;
-  opportunity?: string | undefined;
   roomId: string;
   recipient: string;
   text: string;
@@ -111,7 +95,9 @@ export function linkedReplies(
       const match = rooms
         .find((r) => r.id === roomId)
         ?.recent?.find(
-          (m) => m.from === recipient && (m.replyTo ?? m.thread) === messageId,
+          (m) =>
+            m.from === recipient &&
+            (m.replyTo === messageId || m.thread === messageId),
         );
       return match
         ? [{ roomId, recipient, id: match.id, at: match.sentAt, session }]

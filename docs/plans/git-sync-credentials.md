@@ -48,8 +48,8 @@ A remote-less brain needs no network and no credential:
   a brain that runs directory-sync, and the broker owns it with an empty remote URL;
 - the broker commits on every export and periodic sync, and refuses any network operation: its one
   way to the network needs a remote URL;
-- a brain with `ownerGit` and no active connection starts no broker, and keeps no history until it
-  connects.
+- a brain with `ownerGit` does the same, and the broker reads what Studio connected before every
+  operation, so its token is not static.
 
 Credential resolution is currently static and process-wide:
 

@@ -335,8 +335,6 @@ export function Collaboration({
                         session,
                         roomId,
                         recipient: selected.directRecipient,
-                        project,
-                        opportunity,
                         text,
                       });
                       if (

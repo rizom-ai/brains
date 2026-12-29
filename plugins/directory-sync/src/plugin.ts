@@ -1,3 +1,4 @@
+import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import {
   defineServicePlugin,
   type ServicePackageDefinition,
@@ -12,6 +13,7 @@ import { directorySyncConfigSchema } from "./types";
 import { directorySyncContextOf } from "./lib/sync-context";
 import { DirectorySyncService } from "./service";
 import { ownerGit } from "./lib/owner-git";
+import type { GitHubHost } from "./lib/github-repository";
 import {
   historyRead,
   readHistory,
@@ -28,11 +30,13 @@ const SYNC_INSTRUCTIONS =
 /** What the package holds once set up: directory sync as it runs. */
 export interface DirectorySyncState {
   readonly sync: DirectorySyncService;
-  readonly routes: Awaited<ReturnType<typeof ownerGit>>["routes"];
+  readonly routes: WebRouteDefinition[];
 }
 
-/** A test's view of the package's state once set up. */
 export interface DirectorySyncDeps {
+  /** Another place for GitHub, for a test. */
+  readonly github?: GitHubHost | undefined;
+  /** A test's view of the package's state once set up. */
   readonly onSetup?: ((state: DirectorySyncState) => void) | undefined;
 }
 
@@ -55,21 +59,32 @@ export function createDirectorySyncPackage(
       config: directorySyncConfigSchema,
       setup: async (context): Promise<DirectorySyncState> => {
         const runtime = serviceRuntime(context);
-        const { config, routes } = await ownerGit(runtime, context.config);
         const sync = new DirectorySyncService(
-          config,
+          context.config,
           directorySyncContextOf(runtime),
-          config.git !== undefined && !context.config.git,
         );
+        // Changing a connection, and following it, is the serving role's.
+        const owner = runtime.executionOnly
+          ? undefined
+          : ownerGit(runtime, context.config, sync, deps.github);
         await sync.registerCommon();
         // After its job handlers: a replay Git runs here queues them.
         runtime.registering(() => sync.registerRoles());
         // Once every type is registered: a brain that cannot keep a losing
         // edit must not sync files at all.
         runtime.registered(() => sync.assertConflictsCanBeKept());
-        runtime.ready(() => sync.ready());
-        context.lifecycle.onCleanup(() => sync.shutdown());
-        const state = { sync, routes };
+        runtime.ready(async () => {
+          await sync.ready();
+          await owner?.start().catch(() => {
+            // The broker finds the same, keeps local history and says why.
+            runtime.logger.warn("The saved GitHub connection can't be read");
+          });
+        });
+        context.lifecycle.onCleanup(async () => {
+          await sync.shutdown();
+          await owner?.stop();
+        });
+        const state = { sync, routes: owner?.routes() ?? [] };
         deps.onSetup?.(state);
         return state;
       },

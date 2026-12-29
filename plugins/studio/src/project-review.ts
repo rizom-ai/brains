@@ -21,6 +21,7 @@ import {
 } from "@brains/project-evidence";
 import {
   reviewHistory,
+  type Comparison,
   type ReviewChanges,
   type Transition,
   type Section,
@@ -136,7 +137,7 @@ export const analysis: z.ZodType<Analysis> = z.strictObject({
 });
 interface Source {
   superseded?: boolean | undefined;
-  provenance?: "application" | "precedent" | "reported" | undefined;
+  provenance?: "application" | "precedent" | undefined;
   change?: "updated" | "newly visible" | undefined;
   entityType: string;
   id: string;
@@ -178,6 +179,7 @@ type Result = Omit<Review, "sections"> & {
   notice: string;
   changes: ReviewChanges | null;
   transitions?: Transition[] | null | undefined;
+  rejudged?: Transition[] | undefined;
 };
 type Assessment = "unknown" | "gaps" | "supported" | "not assessed";
 interface Review {
@@ -371,21 +373,17 @@ const source = z.strictObject({
   href: z.string(),
   updated: z.string(),
   superseded: z.boolean().optional(),
-  provenance: z.enum(["application", "precedent", "reported"]).optional(),
+  provenance: z.enum(["application", "precedent"]).optional(),
   change: z.enum(["updated", "newly visible"]).optional(),
 });
+const transition = z.strictObject({
+  requirement: z.string(),
+  from: z.string(),
+  to: z.string(),
+});
 const output = z.strictObject({
-  transitions: z
-    .array(
-      z.strictObject({
-        requirement: z.string(),
-        from: z.string(),
-        evidenceChanged: z.boolean().optional(),
-        to: z.string(),
-      }),
-    )
-    .nullable()
-    .optional(),
+  transitions: transition.array().nullable().optional(),
+  rejudged: transition.array().optional(),
   collaboration: collaboration.optional(),
   delivery: z.string().optional(),
   issues: z.array(issue.extend({ kind: z.enum(["superseded", "conflict"]) })),
@@ -654,11 +652,22 @@ export function reviewInstructions(mode: Mode, writing: boolean): string {
       ? "Return no requirements. Summarize only quoted historical practice, reported outcomes and lessons, distinguishing applications from decisions. Never treat previous success as present evidence."
       : mode === "summary" || mode === "changes"
         ? "Return no requirements."
-        : "Quote each explicit requirement verbatim from the selected target record. Applications, precedent and reported answers are context, never independent evidence. Quote relevant reported answers separately against the exact requirement, leaving unverifiable answers a gap. If none are recorded return an empty list. Compare each with quoted independent project evidence. A request for something is not evidence it exists. Where one turns on an amount, a share, a number or a date, begin finding with the sum or comparison worked out in figures, such as 300 / 1,000 = 30%, at least 20%: met; then let state follow from it. Mark incomplete or absent evidence gap, inconsistent evidence conflict. Do not assert eligibility or readiness to submit.",
+        : "Quote each explicit requirement verbatim from the selected target record. Applications and precedent are context, never independent evidence. If none are recorded return an empty list. Compare each with quoted independent project evidence. A request for something is not evidence it exists. Where one turns on an amount, a share, a number or a date, begin finding with the sum or comparison worked out in figures, such as 300 / 1,000 = 30%, at least 20%: met; then let state follow from it. Mark incomplete or absent evidence gap, inconsistent evidence conflict. Where previously is given, it holds the states of these requirements at the last check, in the same order: keep each one, unless the records quoted now call for another. Do not assert eligibility or readiness to submit.",
     writing
       ? "For each requirement write in draft the application's own text on it, from what its quoted project evidence says and nothing else, also when part is missing: what is missing goes in finding, never in draft. Leave draft empty when no project evidence is quoted. When revising, earlier holds the draft so far: return each of its requirements verbatim with its draft reworded as instruction asks. Neither earlier nor instruction is evidence. Never add unsupported claims."
       : "Use empty strings for draft.",
   ].join("\n");
+}
+/** What a comparison with the last check does and does not say. */
+function comparisonNotice({ transitions, rejudged }: Comparison): string {
+  return [
+    transitions.length > 0
+      ? `${transitions.length} requirement(s) rest on records that changed since the last check in this conversation: see transitions. `
+      : "No record these requirements rest on changed since the last check in this conversation: say that nothing changed. ",
+    rejudged.length > 0
+      ? `${rejudged.length} requirement(s) in rejudged were read differently this time from the same records. That is another reading, never a change in the project. `
+      : "",
+  ].join("");
 }
 export async function reviewProject(
   context: StudioContext,
@@ -668,16 +677,7 @@ export async function reviewProject(
   request: z.output<Input>,
   signal: AbortSignal,
   vault?: RoomVault,
-  reported?: readonly string[],
 ): Promise<Result> {
-  if (
-    reported &&
-    (request.mode !== "readiness" ||
-      vault ||
-      caller?.conversation?.interfaceType !== "web-chat" ||
-      caller.conversation.readers?.kind !== "asker")
-  )
-    unavailable();
   const { mode, instruction } = request;
   const propose = mode === "reassess" && !!instruction && !request.against;
   const writing = mode === "draft" || mode === "revise";
@@ -744,27 +744,6 @@ export async function reviewProject(
       ...s,
       change: history?.change(evidenceKey(s)),
     }));
-    if (reported?.length) {
-      if (
-        project !== request.project ||
-        opportunity !== request.opportunity ||
-        sources.length >= 41 ||
-        sources.reduce((n, s) => n + s.text.length, 0) +
-          reported.join("\n").length >
-          48000
-      )
-        unavailable();
-      sources.push({
-        entityType: "reported",
-        id: "selected",
-        title: "Reported answer · not verified",
-        provenance: "reported",
-        number: sources.length + 1,
-        text: reported.join("\n"),
-        href: "",
-        updated: "",
-      });
-    }
     const notice =
       (before.complete
         ? "Complete: every work record they can see was read, with the brief. "
@@ -798,6 +777,12 @@ export async function reviewProject(
         leftOut: 0,
         assessment: "not assessed",
       };
+    const target =
+      assessing || mode === "draft"
+        ? sources.find(
+            (s) => s.entityType === targetType && s.id === opportunity,
+          )
+        : undefined;
     const { object } = await context.ai.generateObject(
       [
         reviewInstructions(mode, writing || propose),
@@ -808,6 +793,7 @@ export async function reviewProject(
           targetNumber: sources.find(
             (s) => s.entityType === targetType && s.id === opportunity,
           )?.number,
+          previously: target && history?.previously(evidenceKey(target)),
           sources: sources.map(({ href: _href, id: _id, ...row }) => row),
           changes,
           focus: request.focus,
@@ -826,22 +812,24 @@ export async function reviewProject(
       return undefined;
     signal.throwIfAborted();
     const assessment =
-      (assessing || mode === "draft") && opportunity && sections.length
+      target && sections.length
         ? {
-            target: `${targetType}:${opportunity}`,
+            key: evidenceKey(target),
             sections: sections.map((section, i) => ({
               ...section,
               dependencies:
                 checked.requirements[i]?.evidence.flatMap(({ source }) => {
+                  // What asks for it, and applications, prove nothing.
                   const ref = sources[source - 1];
-                  return ref ? [evidenceKey(ref)] : [];
+                  return ref && ref !== target && !ref.provenance
+                    ? [evidenceKey(ref)]
+                    : [];
                 }) ?? [],
             })),
           }
         : undefined;
-    const transitions = assessment
-      ? history?.transitions(assessment.target, assessment.sections)
-      : undefined;
+    const compared = assessment && history?.compare(assessment);
+    const transitions = compared ? compared.transitions : compared;
     if (
       propose &&
       complete &&
@@ -858,16 +846,17 @@ export async function reviewProject(
           row.draft = section.draft;
       }
     }
-    const kept = await history?.save(
-      writing && opportunity && sections.length
-        ? { opportunity, sections }
-        : undefined,
+    const kept = await history?.save({
+      draft:
+        writing && opportunity && sections.length
+          ? { opportunity, sections, reworded: mode === "revise" }
+          : undefined,
       assessment,
-    );
-    // Do not offer a comparison against a baseline concurrently replaced.
-    if (kept === false && (writing || assessing))
+    });
+    // Only a draft must be kept, to be reworded; an answer stands without.
+    if (kept === false && writing)
       refuse(
-        "Another project review finished first. Check that review before continuing.",
+        "Another project review finished first, so this draft was not kept. Ask for it again.",
       );
     const cited = new Set(
       [...checked.points, ...checked.issues, ...checked.requirements].flatMap(
@@ -877,6 +866,7 @@ export async function reviewProject(
     return {
       ...checked,
       ...(transitions !== undefined && { transitions }),
+      ...(compared && { rejudged: compared.rejudged }),
       ...(history && {
         collaboration: {
           project,
@@ -906,7 +896,13 @@ export async function reviewProject(
       notice:
         (checked.leftOut
           ? `${checked.leftOut} statement(s) left out: no record says them. `
-          : "") + notice,
+          : "") +
+        (compared
+          ? comparisonNotice(compared)
+          : mode === "reassess"
+            ? "No earlier check of these requirements in this conversation is kept to compare with, at most a day: say so. "
+            : "") +
+        notice,
     };
   };
   const reviewed = (await review()) ?? (await review());

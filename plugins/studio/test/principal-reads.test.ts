@@ -152,6 +152,47 @@ function request(
 }
 
 describe("Studio principal-aware reads behind the rollout gate", () => {
+  it("limits save confirmations to the submitting account and still-readable entries", async () => {
+    const { routes } = await createReadFixture();
+    const path = "/studio/api/entities";
+    const token = crypto.randomUUID();
+    const submit = (owner: string): Promise<Response> => {
+      const write = request(path, {
+        method: "POST",
+        body: {
+          entityType: "post",
+          frontmatter: { title: "Cove" },
+          body: "Private text",
+        },
+      });
+      write.headers.set("Origin", "https://yeehaa.io");
+      write.headers.set("X-Studio-Principal", owner);
+      write.headers.set("X-Studio-Save", token);
+      return Promise.resolve(findRoute(routes, path, "POST").handler(write));
+    };
+    const check = (owner: string): Promise<Response> => {
+      const read = request(`${path}?receipt=1`);
+      read.headers.set("X-Studio-Principal", owner);
+      read.headers.set("X-Studio-Save", token);
+      return Promise.resolve(findRoute(routes, path).handler(read));
+    };
+    const owner = trustedPrincipal.userId;
+    expect((await submit("other")).status).toBe(403);
+    expect((await check(owner)).status).toBe(404);
+    const response = await submit(owner);
+    expect(response.status).toBe(201);
+    const { entityId } = z
+      .object({ entityId: z.string() })
+      .parse(await response.json());
+    expect((await submit(owner)).status).toBe(409);
+    expect((await check("other")).status).toBe(404);
+    const allowed = await check(owner);
+    expect(allowed.headers.get("cache-control")).toBe("no-store");
+    const receipt: unknown = await allowed.json();
+    expect(receipt).toMatchObject({ token, entityType: "post", entityId });
+    expect(JSON.stringify(receipt)).not.toContain("Private text");
+  });
+
   it("refuses schema and entry reads from a tab opened by another account", async () => {
     const { routes } = await createReadFixture();
     for (const path of [

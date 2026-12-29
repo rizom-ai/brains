@@ -170,6 +170,8 @@ function formatUserFile(
 ): string {
   return [
     `handle: ${toYaml(handle).trimEnd()}`,
+    // Written out: a user file without it gets a repository named after it.
+    "contentRepoOverride: false",
     ...(hosted
       ? [
           `anchorKind: ${hosted.anchorKind}`,

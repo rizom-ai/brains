@@ -10,13 +10,16 @@ import type {
   ServiceConversations,
 } from "@brains/sdk/internal/service-runtime";
 import {
-  updateBookmark,
-  type ChannelBookmark,
-  type ChannelNotice,
-} from "./pickup";
+  claimNotice,
+  isPosting,
+  noteTry,
+  noticeState,
+  settleNotice,
+} from "./notice-machine";
+import type { ChannelBookmark, ChannelNotice } from "./bookmark";
+import { updateBookmark } from "./pickup";
 
 const PIN = "📌";
-const POSTING_TIMEOUT_MS = 2 * 60 * 1000;
 const LABEL_LIMIT = 80;
 
 export interface ChannelNoticeDeps {
@@ -174,24 +177,15 @@ export async function postNotice(
   deps: ChannelNoticeDeps,
   conversation: Conversation,
   key: string,
+  /** A person asked for it, having seen that the channel may lack it. */
+  { asked = false }: { asked?: boolean } = {},
 ): Promise<boolean> {
   const now = deps.now?.() ?? new Date();
   const postingAt = now.toISOString();
   const ownsPost = (notice: ChannelNotice): boolean =>
-    notice.key === key &&
-    !notice.postedMessageId &&
-    notice.postingAt === postingAt;
+    notice.key === key && isPosting(notice, postingAt);
   const claimed = await updateBookmark(deps.bookmarks, conversation.id, (b) =>
-    withNotice(b, key, (notice) => {
-      if (notice.postedMessageId) return undefined;
-      if (
-        notice.postingAt &&
-        now.getTime() - Date.parse(notice.postingAt) < POSTING_TIMEOUT_MS
-      ) {
-        return undefined;
-      }
-      return { ...notice, postingAt };
-    }),
+    withNotice(b, key, (notice) => claimNotice(notice, now)),
   );
   if (!claimed) return false;
 
@@ -225,23 +219,40 @@ export async function postNotice(
   // A failed post is not lost: the notice stays pending (its claim is
   // released below) and the next drain, on the next batch or start, retries.
   // Until one succeeds it is marked failed, which the Inbox shows.
-  const current = await deps.bookmarks.get(conversation.id);
-  if (!current?.notices?.some(ownsPost)) return false;
+  const request = noticeRequest(conversation, notice);
   // A group marker without an audience is not permission to post to the team.
-  const messageId =
-    notice.forGroup && !notice.groupId
-      ? undefined
-      : await deps
-          .post(noticeRequest(conversation, notice))
-          .catch(() => undefined);
+  const mayPost = !notice.forGroup || notice.groupId !== undefined;
+  // Kept before it goes out: a brain killed now looks for it next time.
+  const goesOut = await updateBookmark(deps.bookmarks, conversation.id, (b) =>
+    withNotice(b, key, (latest) =>
+      mayPost
+        ? noteTry(latest, postingAt, request)
+        : isPosting(latest, postingAt)
+          ? latest
+          : undefined,
+    ),
+  );
+  if (!goesOut) return false;
+  const messageId = mayPost
+    ? await deps
+        .post({
+          ...request,
+          ...(pending.tried && {
+            tried: { ...pending.tried, ...(asked && { postIfUnsure: true }) },
+          }),
+        })
+        .catch(() => undefined)
+    : undefined;
   const recorded = await updateBookmark(deps.bookmarks, conversation.id, (b) =>
-    withNotice(b, key, (latest) => {
-      if (!ownsPost(latest)) return undefined;
-      const { postingAt: _postingAt, failedAt: _failedAt, ...rest } = latest;
-      return messageId
-        ? { ...rest, cards: notice.cards, postedMessageId: messageId }
-        : { ...rest, failedAt: postingAt };
-    }),
+    withNotice(b, key, (latest) =>
+      settleNotice(
+        latest,
+        postingAt,
+        messageId
+          ? { step: "post", messageId, cards: notice.cards }
+          : { step: "fail" },
+      ),
+    ),
   );
   if (recorded && !messageId) deps.onPostFailed?.();
   return recorded && messageId !== undefined;
@@ -255,8 +266,9 @@ export async function postPendingNotices(
   const conversation = await deps.conversations.get(conversationId);
   const bookmark = await deps.bookmarks.get(conversationId);
   if (!conversation || !bookmark) return 0;
+  const now = deps.now?.() ?? new Date();
   const keys = (bookmark.notices ?? [])
-    .filter((notice) => !notice.postedMessageId)
+    .filter((notice) => noticeState(notice, now) !== "posted")
     .map((notice) => notice.key);
   const posted = await keys.reduce<Promise<number>>(
     async (count, key) =>

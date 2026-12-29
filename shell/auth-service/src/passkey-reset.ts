@@ -1,4 +1,5 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
+import { revokeIdentityClaims } from "./identity-store";
 import { detachIdentitiesFromLinks } from "./linked-brains";
 import { AuthRuntimeDatabase } from "./runtime-db";
 import {
@@ -10,6 +11,7 @@ import {
   setupTokens,
   webauthnChallenges,
 } from "./runtime-schema";
+import { consumeSetupTokens } from "./setup-token";
 
 export interface AuthPasskeyResetResult {
   passkeys: number;
@@ -39,16 +41,10 @@ export async function resetAuthPasskeysStorage(
         .returning({ id: authIdentities.id });
       // A linked brain signs people in as a passkey does, and while one is
       // left the brain counts as set up and offers no new setup link.
-      const linkedBrains = await tx
-        .update(authIdentities)
-        .set({ revokedAt: Date.now() })
-        .where(
-          and(
-            eq(authIdentities.type, "oauth"),
-            isNull(authIdentities.revokedAt),
-          ),
-        )
-        .returning({ id: authIdentities.id });
+      const linkedBrains = await revokeIdentityClaims(
+        tx,
+        eq(authIdentities.type, "oauth"),
+      );
       await detachIdentitiesFromLinks(
         tx,
         linkedBrains.map(({ id }) => id),
@@ -65,13 +61,11 @@ export async function resetAuthPasskeysStorage(
       const refreshTokens = await tx
         .delete(oauthRefreshTokens)
         .returning({ tokenHash: oauthRefreshTokens.tokenHash });
-      const consumedSetupTokens = await tx
-        .update(setupTokens)
-        .set({ consumedAt: Math.floor(Date.now() / 1000) })
-        .where(
-          and(isNull(setupTokens.targetUserId), isNull(setupTokens.consumedAt)),
-        )
-        .returning({ tokenHash: setupTokens.tokenHash });
+      const consumedSetupTokens = await consumeSetupTokens(
+        tx,
+        isNull(setupTokens.targetUserId),
+        Math.floor(Date.now() / 1000),
+      );
       return {
         passkeys: passkeys.length,
         passkeyClaims: passkeyClaims.length,

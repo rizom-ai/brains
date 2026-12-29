@@ -315,17 +315,16 @@ describe("the hubs page", () => {
 });
 
 describe("the ways to the hubs page", () => {
-  test("the homepage's case opens a door to it, after Common Sense", () => {
+  test("the homepage's mission opens a door to it, after Common Sense", () => {
     expect(
       z
         .object({
           doors: z.array(z.object({ label: z.string(), href: z.string() })),
         })
-        .parse(homeCopy["hero"]).doors,
+        .parse(homeCopy["mission"]).doors,
     ).toEqual([
       { label: "Read Common Sense →", href: "/common-sense" },
       { label: "For hubs and networks →", href: "/hubs" },
-      { label: "Become a founding supporter", href: "#support" },
     ]);
   });
 });

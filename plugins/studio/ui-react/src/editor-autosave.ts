@@ -1,3 +1,5 @@
+import { saveUnderWay, type SaveKind } from "./editor-save-machine";
+
 /** How long after the last change a draft saves itself. */
 export const AUTOSAVE_DELAY_MS = 1500;
 
@@ -7,7 +9,7 @@ export interface AutosaveFacts {
   canEdit: boolean;
   hasUnsavedChanges: boolean;
   saveBlocked: boolean;
-  saveKind: "idle" | "saving" | "saved" | "conflict" | "error";
+  saveKind: SaveKind;
 }
 
 /**
@@ -35,7 +37,7 @@ export function shouldAutosave(facts: AutosaveFacts): boolean {
     savesAsYouType(facts) &&
     facts.hasUnsavedChanges &&
     !facts.saveBlocked &&
-    facts.saveKind !== "saving" &&
+    !saveUnderWay(facts.saveKind) &&
     facts.saveKind !== "conflict"
   );
 }

@@ -245,6 +245,40 @@ describe("drawing a talk's pictures in another family", () => {
     expect(queued).toHaveLength(1);
   });
 
+  it("queues one drawing for two asks at once, and counts one", async () => {
+    const { redrawing, queued, taken, budget } = setup({ person: "p1" });
+    const start = async (): Promise<z.output<typeof startedSchema>> =>
+      startedSchema.parse(
+        await (
+          await redrawing.start(ask({ ids: [DRAWN], family: "flat" }), {
+            remoteAddress: "203.0.113.9",
+          })
+        ).json(),
+      );
+
+    const both = await Promise.all([start(), start()]);
+
+    expect(queued).toHaveLength(1);
+    expect(taken).toEqual(["p1"]);
+    expect(budget.open()).toBe(1);
+    const drawing = [{ from: DRAWN, id: `${DRAWN}--flat`, status: "drawing" }];
+    expect(both.map(({ drawings }) => drawings)).toEqual([drawing, drawing]);
+  });
+
+  it("draws one again that failed, and gives the failed one back", async () => {
+    const { redrawing, queued, refunded, jobs } = setup({ person: "p1" });
+    const start = (): Promise<Response> =>
+      redrawing.start(ask({ ids: [DRAWN], family: "flat" }), {
+        remoteAddress: "203.0.113.9",
+      });
+    await start();
+    jobs.set("job-1", "failed");
+    await start();
+
+    expect(queued).toHaveLength(2);
+    expect(refunded).toEqual(["p1"]);
+  });
+
   it("stops at the address's day, keeping what it queued", async () => {
     const { redrawing, queued } = setup({ person: "p1", left: 1 });
     const started = startedSchema.parse(

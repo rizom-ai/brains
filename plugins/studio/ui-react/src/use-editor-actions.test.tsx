@@ -22,6 +22,7 @@ import {
   initialEditorWorkflowState,
   type EditorWorkflowAction,
   type EditorWorkflowState,
+  type SaveOutcome,
 } from "./editor-workflow";
 import type {
   DeleteEntityInput,
@@ -443,6 +444,26 @@ describe("useEditorActions", () => {
     ]);
   });
 
+  it("reads a stored save back instead of writing it again", async () => {
+    const outcome = { kind: "saved" as const, noop: false };
+    const harness = await renderActions({
+      editor: {
+        ...editing(openNote),
+        body: "# One, and more",
+        save: {
+          kind: "unread",
+          entityId: "n1",
+          message: "Studio is offline.",
+          outcome,
+        },
+      },
+    });
+    await act(async () => harness.actions().save());
+    await settle();
+    expect(harness.saves).toEqual([]);
+    expect(harness.opened).toEqual([["n1", outcome]]);
+  });
+
   it("ignores a save result once the open request has moved on", async () => {
     const harness = await renderActions();
     harness.saveGate = deferred();
@@ -609,7 +630,7 @@ describe("saving an entry's language versions", () => {
     expect(harness.opened).toEqual([["n1", { kind: "saved", noop: false }]]);
   });
 
-  it("keeps every edit open when a version is refused, naming its language", async () => {
+  it("reads the entry back when a version is refused, naming its language", async () => {
     const harness = await renderActions({ editor: edited });
     harness.saveResult = {
       skipped: true,
@@ -617,15 +638,18 @@ describe("saving an entry's language versions", () => {
     };
     await act(async () => harness.actions().save());
     await settle();
+    const outcome: SaveOutcome = {
+      kind: "error",
+      message: "Some translations were not saved.",
+      versions: [{ language: "fr", message: "title: Too long" }],
+    };
     expect(harness.dispatches.at(-1)).toEqual({
-      type: "saveFailed",
-      save: {
-        kind: "error",
-        message: "Some translations were not saved.",
-        versions: [{ language: "fr", message: "title: Too long" }],
-      },
+      type: "saveLanded",
+      entityId: "n1",
+      outcome,
     });
-    expect(harness.opened).toEqual([]);
+    // The entry itself was written: the next save must name that version.
+    expect(harness.opened).toEqual([["n1", outcome]]);
   });
 
   it("counts a save that wrote only a version as a save that changed something", async () => {

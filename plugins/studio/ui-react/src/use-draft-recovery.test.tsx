@@ -6,7 +6,13 @@ import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { FieldDescriptor } from "./api";
 import { createEditorDocument } from "./editor-document";
-import { draftKey, keepDraft, recoverDraft } from "./draft-store";
+import {
+  draftCopies,
+  draftKey,
+  keepDraft,
+  recoverDraft,
+  unfinishedWork,
+} from "./draft-store";
 import {
   editorWorkflowReducer,
   hasUnsavedEditorChanges,
@@ -35,6 +41,9 @@ const tokenField: FieldDescriptor = {
 };
 const fields = [titleField, tokenField];
 const key = draftKey("usr_alex", "post:field-notes");
+
+const copies = (entry = "post:field-notes"): ReturnType<typeof draftCopies> =>
+  draftCopies(localStorage, "usr_alex", entry, at);
 
 function opened(): EditorWorkflowState {
   return editorWorkflowReducer(initialEditorWorkflowState, {
@@ -136,9 +145,52 @@ describe("draft recovery", () => {
       });
       expect(failed.needsReview).toBe(true);
       await render(failed);
-      expect(recoverDraft(localStorage, key, at)?.needsReview).toBe(true);
+      expect(copies()[0]?.saved.needsReview).toBe(true);
       await act(async () => root.render(null));
     }
+  });
+
+  it("keeps an uncertain save paused after reload, even on an unchanged revision", async () => {
+    const editing = { ...opened(), body: "Unconfirmed" };
+    await render(editorWorkflowReducer(editing, { type: "saveStarted" }));
+    await act(async () => root.render(null));
+    await render(opened());
+    await act(async () => recovery.restore());
+    const action = dispatched.at(-1);
+    if (!action) throw new Error("Missing recovery");
+    const restored = editorWorkflowReducer(opened(), action);
+    expect(restored.body).toBe("Unconfirmed");
+    expect(restored.save.kind).toBe("unconfirmed");
+  });
+
+  it("asks to check for a new entry that was stored but not read back before a reload", async () => {
+    const creating = editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "creationStarted",
+      draft: { title: "New note" },
+      body: "Written once",
+      prefilled: true,
+    });
+    const saving = editorWorkflowReducer(creating, { type: "saveStarted" });
+    await render(
+      editorWorkflowReducer(saving, {
+        type: "saveLanded",
+        entityId: "new-note",
+        outcome: { kind: "saved" },
+      }),
+    );
+    const reopened = editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "creationStarted",
+      draft: {},
+    });
+    await act(async () => root.render(null));
+    await render(reopened);
+    await act(async () => recovery.restore());
+    const action = dispatched.at(-1);
+    if (!action) throw new Error("Missing recovery");
+    expect(editorWorkflowReducer(reopened, action).save).toEqual({
+      kind: "unconfirmed",
+      message: "Check Library before trying again.",
+    });
   });
 
   it("checks the version of a translation even when the main entry is unchanged", async () => {
@@ -181,11 +233,11 @@ describe("draft recovery", () => {
       { type: "bodyChanged", body: "Typed, not saved" },
     );
     await render(edited);
-    expect(recoverDraft(storage, key, at)?.body).toBe("Typed, not saved");
-    expect(storage.getItem(key)).not.toContain("s3cret");
+    expect(copies()[0]?.saved.body).toBe("Typed, not saved");
+    expect(storage.getItem(copies()[0]?.key ?? "")).not.toContain("s3cret");
     // Back to what is saved: nothing is kept.
     await render(opened());
-    expect(storage.getItem(key)).toBeNull();
+    expect(copies()).toEqual([]);
   });
 
   it("moves edits made during creation to the assigned entry, not the next blank form", async () => {
@@ -201,8 +253,7 @@ describe("draft recovery", () => {
       body: "More text",
     });
     await render(later);
-    const blank = draftKey("usr_alex", "post:create");
-    expect(recoverDraft(localStorage, blank, at)?.body).toBe("More text");
+    expect(copies("post:create")[0]?.saved.body).toBe("More text");
     const saved = opened();
     if (saved.mode.kind !== "edit") throw new Error("Missing entry");
     await render(
@@ -212,8 +263,8 @@ describe("draft recovery", () => {
         save: { kind: "saved" },
       }),
     );
-    expect(recoverDraft(localStorage, key, at)?.body).toBe("More text");
-    expect(localStorage.getItem(blank)).toBeNull();
+    expect(copies()[0]?.saved.body).toBe("More text");
+    expect(copies("post:create")).toEqual([]);
   });
 
   it("does not clear another tab's newer draft after creation", async () => {
@@ -232,6 +283,62 @@ describe("draft recovery", () => {
     });
     await render(opened());
     expect(recoverDraft(localStorage, blank, at)?.body).toBe("Other tab");
+  });
+
+  it("keeps competing writers independent and offers either copy without duplicate Home rows", async () => {
+    const peer = createRoot(document.createElement("div"));
+    try {
+      await render({ ...opened(), body: "First" });
+      await act(async () =>
+        peer.render(<Probe editor={{ ...opened(), body: "Second" }} />),
+      );
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+      expect(
+        copies()
+          .map((c) => c.saved.body)
+          .sort(),
+      ).toEqual(["First", "Second"]);
+      expect(unfinishedWork(localStorage, "usr_alex", at)).toHaveLength(1);
+      await act(async () => root.render(null));
+      await render(opened());
+      expect(recovery.offer?.position).toBe("Copy 1 of 2");
+      await act(async () => recovery.next?.());
+      expect(recovery.offer?.position).toBe("Copy 2 of 2");
+      await act(async () => recovery.discard());
+      expect(copies()).toHaveLength(1);
+      await act(async () => recovery.restore());
+      expect(dispatched.at(-1)).toMatchObject({
+        type: "draftRestored",
+        body: copies()[0]?.saved.body,
+      });
+    } finally {
+      await act(async () => peer.unmount());
+    }
+  });
+
+  it("does not erase a peer checkpoint on Undo, even with identical timestamps", async () => {
+    await render({ ...opened(), body: "First" });
+    keepDraft(localStorage, key, {
+      body: "Peer",
+      draft: {},
+      savedAt: at,
+      secretFields: [],
+    });
+    await render(opened());
+    expect(copies().map((c) => c.saved.body)).toEqual(["Peer"]);
+  });
+
+  it("flushes only pending work on pagehide and never recreates a discard", async () => {
+    await act(async () =>
+      root.render(<Probe editor={{ ...opened(), body: "Just typed" }} />),
+    );
+    window.dispatchEvent(new window.Event("pagehide"));
+    expect(copies()[0]?.saved.body).toBe("Just typed");
+    recovery.forget();
+    window.dispatchEvent(new window.Event("pagehide"));
+    expect(copies()).toEqual([]);
   });
 
   it("forgets a kept draft when it is discarded", async () => {

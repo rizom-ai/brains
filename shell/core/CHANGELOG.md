@@ -1,5 +1,203 @@
 # @brains/core
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1294
+  - @brains/contracts@0.2.0-alpha.1294
+  - @brains/image@0.2.0-alpha.1294
+  - @brains/operation-context@0.2.0-alpha.1294
+  - @brains/site-composition@0.2.0-alpha.1294
+  - @brains/utils@0.2.0-alpha.1294
+  - @brains/http-host@0.2.0-alpha.1294
+  - @brains/plugins@0.2.0-alpha.1294
+  - @brains/recurring-checks@0.2.0-alpha.1294
+  - @brains/runtime-state@0.2.0-alpha.1294
+  - @brains/scheduler@0.2.0-alpha.1294
+  - @brains/templates@0.2.0-alpha.1294
+
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1293
+  - @brains/contracts@0.2.0-alpha.1293
+  - @brains/image@0.2.0-alpha.1293
+  - @brains/operation-context@0.2.0-alpha.1293
+  - @brains/site-composition@0.2.0-alpha.1293
+  - @brains/utils@0.2.0-alpha.1293
+  - @brains/http-host@0.2.0-alpha.1293
+  - @brains/plugins@0.2.0-alpha.1293
+  - @brains/recurring-checks@0.2.0-alpha.1293
+  - @brains/runtime-state@0.2.0-alpha.1293
+  - @brains/scheduler@0.2.0-alpha.1293
+  - @brains/templates@0.2.0-alpha.1293
+
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- Updated dependencies [[`1de49c2`](https://github.com/rizom-ai/brains/commit/1de49c221bbcbf3472504c9ac41b0c4e52e04164)]:
+  - @brains/contracts@0.2.0-alpha.1292
+  - @brains/atproto-contracts@0.2.0-alpha.1292
+  - @brains/operation-context@0.2.0-alpha.1292
+  - @brains/site-composition@0.2.0-alpha.1292
+  - @brains/http-host@0.2.0-alpha.1292
+  - @brains/plugins@0.2.0-alpha.1292
+  - @brains/templates@0.2.0-alpha.1292
+  - @brains/image@0.2.0-alpha.1292
+  - @brains/recurring-checks@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+  - @brains/runtime-state@0.2.0-alpha.1292
+  - @brains/scheduler@0.2.0-alpha.1292
+
+## 0.2.0-alpha.1291
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1291
+  - @brains/contracts@0.2.0-alpha.1291
+  - @brains/image@0.2.0-alpha.1291
+  - @brains/operation-context@0.2.0-alpha.1291
+  - @brains/site-composition@0.2.0-alpha.1291
+  - @brains/utils@0.2.0-alpha.1291
+  - @brains/http-host@0.2.0-alpha.1291
+  - @brains/plugins@0.2.0-alpha.1291
+  - @brains/recurring-checks@0.2.0-alpha.1291
+  - @brains/runtime-state@0.2.0-alpha.1291
+  - @brains/scheduler@0.2.0-alpha.1291
+  - @brains/templates@0.2.0-alpha.1291
+
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1290
+  - @brains/contracts@0.2.0-alpha.1290
+  - @brains/image@0.2.0-alpha.1290
+  - @brains/operation-context@0.2.0-alpha.1290
+  - @brains/site-composition@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+  - @brains/http-host@0.2.0-alpha.1290
+  - @brains/plugins@0.2.0-alpha.1290
+  - @brains/recurring-checks@0.2.0-alpha.1290
+  - @brains/runtime-state@0.2.0-alpha.1290
+  - @brains/scheduler@0.2.0-alpha.1290
+  - @brains/templates@0.2.0-alpha.1290
+
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/image@0.2.0-alpha.1289
+  - @brains/operation-context@0.2.0-alpha.1289
+  - @brains/site-composition@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+  - @brains/http-host@0.2.0-alpha.1289
+  - @brains/plugins@0.2.0-alpha.1289
+  - @brains/recurring-checks@0.2.0-alpha.1289
+  - @brains/runtime-state@0.2.0-alpha.1289
+  - @brains/scheduler@0.2.0-alpha.1289
+  - @brains/templates@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- [#2114](https://github.com/rizom-ai/brains/pull/2114) [`dbef380`](https://github.com/rizom-ai/brains/commit/dbef38043d2f1704edb6b51dca06b62e3911debf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connections and chats that change while the brain is busy with them no longer undo each other.
+
+  - Google Calendar: connecting again while an older sync is still running keeps the new connection. After you disconnect, a sync that was still running no longer stores a renewed token. Two syncs asked for at the same time copy a new event to Google once.
+  - Followed calendars: when you stop following a calendar and follow another one under the same name, a slow read of the old one no longer replaces the new one's events.
+  - LinkedIn posting: when an Admin replaces the LinkedIn app while the Anchor is connecting, the connection fails and asks to connect again. Before, it said it was connected and posting failed.
+  - Slack and Matrix: when a changed connection cannot start and the settings from before cannot start either, the brain keeps trying those. Before, the bot stayed silent until someone resumed it or the brain restarted.
+  - Chats answered at the same time: a finished job's message waits for the answer in its own chat only. Before, the first answer to finish sent the messages of the other chats too early, and a chat nobody was being answered in had to wait.
+
+- Updated dependencies [[`dbef380`](https://github.com/rizom-ai/brains/commit/dbef38043d2f1704edb6b51dca06b62e3911debf)]:
+  - @brains/plugins@0.2.0-alpha.1288
+  - @brains/image@0.2.0-alpha.1288
+  - @brains/http-host@0.2.0-alpha.1288
+  - @brains/atproto-contracts@0.2.0-alpha.1288
+  - @brains/contracts@0.2.0-alpha.1288
+  - @brains/operation-context@0.2.0-alpha.1288
+  - @brains/site-composition@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+  - @brains/recurring-checks@0.2.0-alpha.1288
+  - @brains/runtime-state@0.2.0-alpha.1288
+  - @brains/scheduler@0.2.0-alpha.1288
+  - @brains/templates@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- [#2113](https://github.com/rizom-ai/brains/pull/2113) [`5590e4a`](https://github.com/rizom-ai/brains/commit/5590e4a81d83bd80de4b7d859a66d1edd3079009) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Background work recovers better when something goes wrong halfway.
+
+  - A batch of jobs whose start broke off reports that it failed. Before, its progress could stay open forever.
+  - Topics, summaries and other derived entries no longer restart from scratch when the brain checks on them at the moment one finishes.
+  - A sync that could not queue all its files stops holding derived entries back at once, instead of after half a minute.
+  - The health page shows a derivation that was stopped for repeating itself as soon as it is stopped, not after a restart.
+  - A brain that was frozen for over a minute registers its database again when it wakes. If a maintenance command took the database meanwhile, the brain stops instead of writing alongside it.
+  - A git process that keeps crashing is restarted after ever longer waits, and after three restarts within an hour the brain exits so its host can restart it whole.
+  - Stopping the brain also stops a recurring check that was still waiting to be queued.
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c), [`5590e4a`](https://github.com/rizom-ai/brains/commit/5590e4a81d83bd80de4b7d859a66d1edd3079009)]:
+  - @brains/plugins@0.2.0-alpha.1287
+  - @brains/recurring-checks@0.2.0-alpha.1287
+  - @brains/image@0.2.0-alpha.1287
+  - @brains/http-host@0.2.0-alpha.1287
+  - @brains/atproto-contracts@0.2.0-alpha.1287
+  - @brains/contracts@0.2.0-alpha.1287
+  - @brains/operation-context@0.2.0-alpha.1287
+  - @brains/site-composition@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+  - @brains/runtime-state@0.2.0-alpha.1287
+  - @brains/scheduler@0.2.0-alpha.1287
+  - @brains/templates@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/image@0.2.0-alpha.1286
+  - @brains/plugins@0.2.0-alpha.1286
+  - @brains/http-host@0.2.0-alpha.1286
+  - @brains/atproto-contracts@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/operation-context@0.2.0-alpha.1286
+  - @brains/site-composition@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+  - @brains/recurring-checks@0.2.0-alpha.1286
+  - @brains/runtime-state@0.2.0-alpha.1286
+  - @brains/scheduler@0.2.0-alpha.1286
+  - @brains/templates@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1285
+  - @brains/contracts@0.2.0-alpha.1285
+  - @brains/image@0.2.0-alpha.1285
+  - @brains/operation-context@0.2.0-alpha.1285
+  - @brains/site-composition@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+  - @brains/http-host@0.2.0-alpha.1285
+  - @brains/plugins@0.2.0-alpha.1285
+  - @brains/recurring-checks@0.2.0-alpha.1285
+  - @brains/runtime-state@0.2.0-alpha.1285
+  - @brains/scheduler@0.2.0-alpha.1285
+  - @brains/templates@0.2.0-alpha.1285
+
 ## 0.2.0-alpha.1284
 
 ### Patch Changes

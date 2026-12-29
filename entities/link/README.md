@@ -24,7 +24,7 @@ plugins:
 The package registers no tools of its own. `system_create` captures the URL a request names, whether as a URL source, in a prompt, in content or in the title:
 
 1. A pending link is written under the URL's id. A link that already has the id is reused, and one that exists at another visibility than asked is refused.
-2. `link:capture` is queued as the caller's data processing, in their channel. It fetches the page through Jina Reader, extracts its title, description and summary with `link:extraction`, and saves the link as a draft. A page out of reach, or an extraction that comes back incomplete, keeps the link pending with what was found.
+2. `link:capture` is queued as the caller's data processing, in their channel. It fetches the page through Jina Reader, extracts its title, description and summary with `link:extraction`, and saves the link as a draft. A page out of reach, or an extraction that comes back incomplete, marks the link failed with what was found; asking for it again captures it again. A link its owner published or deleted during the capture stays as they left it.
 
 A full link document given as content is saved as written. Content or a prompt that names no URL is refused. Jobs queued under `link:generation` run the same capture.
 
@@ -34,7 +34,7 @@ A link's body is its summary. Its frontmatter is its metadata:
 
 ```yaml
 ---
-status: draft # pending | draft | published
+status: draft # pending | failed | draft | published
 title: How to Build Modern Web Apps
 url: https://example.com/modern-web-apps
 description: A guide to building web applications with modern tools.

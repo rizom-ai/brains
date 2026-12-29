@@ -50,6 +50,32 @@ describe("DirectorySyncRuntime", () => {
     expect(receivedReleaseError).toBe(releaseError);
   });
 
+  it("ends a replaced schedule and finishes the run it already started", async () => {
+    const runtime = new DirectorySyncRuntime();
+    const finish = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    let runs = 0;
+    let aborted = false;
+    let finished = false;
+    const stop = runtime.schedulePeriodic(5, async (signal) => {
+      runs += 1;
+      started.resolve();
+      await finish.promise;
+      aborted = signal.aborted;
+      finished = true;
+    });
+    await started.promise;
+    stop();
+    finish.resolve();
+    await Bun.sleep(50);
+    expect({ runs, aborted, finished }).toEqual({
+      runs: 1,
+      aborted: false,
+      finished: true,
+    });
+    await runtime.close();
+  });
+
   it("rejects acquisition after closure", async () => {
     const runtime = new DirectorySyncRuntime();
     await runtime.close();

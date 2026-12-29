@@ -1,5 +1,115 @@
 # @brains/doc
 
+## 0.2.0-alpha.1294
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1294
+  - @rizom/brain-ui@0.2.0-alpha.1294
+  - @brains/atproto-contracts@0.2.0-alpha.1294
+  - @brains/docs-chrome@0.2.0-alpha.1294
+  - @brains/utils@0.2.0-alpha.1294
+
+## 0.2.0-alpha.1293
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1293
+  - @rizom/brain-ui@0.2.0-alpha.1293
+  - @brains/atproto-contracts@0.2.0-alpha.1293
+  - @brains/docs-chrome@0.2.0-alpha.1293
+  - @brains/utils@0.2.0-alpha.1293
+
+## 0.2.0-alpha.1292
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1292
+  - @rizom/brain-ui@0.2.0-alpha.1292
+  - @brains/atproto-contracts@0.2.0-alpha.1292
+  - @brains/docs-chrome@0.2.0-alpha.1292
+  - @brains/utils@0.2.0-alpha.1292
+
+## 0.2.0-alpha.1291
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1291
+  - @rizom/brain-ui@0.2.0-alpha.1291
+  - @brains/atproto-contracts@0.2.0-alpha.1291
+  - @brains/docs-chrome@0.2.0-alpha.1291
+  - @brains/utils@0.2.0-alpha.1291
+
+## 0.2.0-alpha.1290
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1290
+  - @rizom/brain-ui@0.2.0-alpha.1290
+  - @brains/atproto-contracts@0.2.0-alpha.1290
+  - @brains/docs-chrome@0.2.0-alpha.1290
+  - @brains/utils@0.2.0-alpha.1290
+
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1289
+  - @rizom/brain-ui@0.2.0-alpha.1289
+  - @brains/atproto-contracts@0.2.0-alpha.1289
+  - @brains/docs-chrome@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
+## 0.2.0-alpha.1288
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1288
+  - @rizom/brain-ui@0.2.0-alpha.1288
+  - @brains/atproto-contracts@0.2.0-alpha.1288
+  - @brains/docs-chrome@0.2.0-alpha.1288
+  - @brains/utils@0.2.0-alpha.1288
+
+## 0.2.0-alpha.1287
+
+### Patch Changes
+
+- Updated dependencies [[`50aa052`](https://github.com/rizom-ai/brains/commit/50aa0521376485f6407057d279c0eb9193195f6c)]:
+  - @brains/sdk@0.2.0-alpha.1287
+  - @rizom/brain-ui@0.2.0-alpha.1287
+  - @brains/atproto-contracts@0.2.0-alpha.1287
+  - @brains/docs-chrome@0.2.0-alpha.1287
+  - @brains/utils@0.2.0-alpha.1287
+
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1286
+  - @rizom/brain-ui@0.2.0-alpha.1286
+  - @brains/atproto-contracts@0.2.0-alpha.1286
+  - @brains/docs-chrome@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
+## 0.2.0-alpha.1285
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1285
+  - @rizom/brain-ui@0.2.0-alpha.1285
+  - @brains/atproto-contracts@0.2.0-alpha.1285
+  - @brains/docs-chrome@0.2.0-alpha.1285
+  - @brains/utils@0.2.0-alpha.1285
+
 ## 0.2.0-alpha.1284
 
 ### Patch Changes

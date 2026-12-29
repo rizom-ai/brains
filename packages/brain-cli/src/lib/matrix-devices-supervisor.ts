@@ -6,6 +6,13 @@ import {
 import { z } from "@brains/utils/zod";
 import type { SupervisorClock, SupervisorTimer } from "./supervisor-clock";
 import type { SpawnedProcess, SpawnImpl } from "./spawn-bun-runner";
+import {
+  devicesSupervisorMachine,
+  hadBeenReady,
+  supervisedChildMachine,
+  type DevicesSupervisorState,
+  type SupervisedChildState,
+} from "./supervisor-machines";
 import { restartDelayMs } from "./worker-restart-policy";
 
 export interface MatrixDevicesSpec {
@@ -42,6 +49,12 @@ const messageSchema = z.object({
   type: z.enum(["devices-ready", "devices-heartbeat"]),
 });
 
+interface DevicesChild {
+  readonly process: SpawnedProcess;
+  readonly startedAt: number;
+  state: SupervisedChildState;
+}
+
 /**
  * Keeps the process with people's Matrix devices running. The brain does not
  * depend on it: however often it ends, it is started again, ever later, and
@@ -49,11 +62,9 @@ const messageSchema = z.object({
  */
 export class MatrixDevicesSupervisor {
   private readonly options: MatrixDevicesSupervisorOptions;
-  private child: SpawnedProcess | undefined;
-  private ready = false;
-  private startedAt = 0;
+  private state: DevicesSupervisorState = "idle";
+  private child: DevicesChild | undefined;
   private failures = 0;
-  private stopping = false;
   /** Ends a process that is not ready, or silent, for too long. */
   private deadline: SupervisorTimer | undefined;
   private restart: SupervisorTimer | undefined;
@@ -69,7 +80,8 @@ export class MatrixDevicesSupervisor {
   start(): void {
     const { options } = this;
     const { spec } = options;
-    const child = options.spawnImpl("bun", [spec.entrypointPath], {
+    this.state = devicesSupervisorMachine.take(this.state, "start");
+    const process = options.spawnImpl("bun", [spec.entrypointPath], {
       cwd: options.cwd,
       stdio: options.stdio,
       env: {
@@ -78,18 +90,21 @@ export class MatrixDevicesSupervisor {
         [MATRIX_DEVICES_DIR_ENV]: spec.directory,
       },
     });
+    const child: DevicesChild = {
+      process,
+      startedAt: options.clock.now(),
+      state: "starting",
+    };
     this.child = child;
-    this.ready = false;
-    this.startedAt = options.clock.now();
-    this.expectWithin(options.startupTimeoutMs, "startup");
-    child.on("message", (message) => this.heard(child, message));
-    child.on("error", (error) =>
+    this.expectWithin(child, options.startupTimeoutMs, "startup");
+    process.on("message", (message) => this.heard(child, message));
+    process.on("error", (error) =>
       options.reportIncident({
         type: "matrix-devices-spawn-error",
         message: error.message,
       }),
     );
-    child.on("close", (code, signal) => this.ended(child, code, signal));
+    process.on("close", (code, signal) => this.ended(child, code, signal));
   }
 
   /**
@@ -97,45 +112,53 @@ export class MatrixDevicesSupervisor {
    * stopping takes the place of this one's.
    */
   prepareToStop(): void {
-    this.stopping = true;
+    this.state = devicesSupervisorMachine.take(this.state, "stop");
     this.cancel(this.restart);
     this.cancel(this.deadline);
   }
 
   signal(signal: NodeJS.Signals): void {
     try {
-      this.child?.kill(signal);
+      this.child?.process.kill(signal);
     } catch {
       // It won the race and has already exited.
     }
   }
 
-  private heard(child: SpawnedProcess, message: unknown): void {
+  private heard(child: DevicesChild, message: unknown): void {
     const { data } = messageSchema.safeParse(message);
-    if (!data || child !== this.child || this.stopping) return;
-    if (data.type === "devices-ready" && !this.ready) {
-      this.ready = true;
+    if (!data || child !== this.child || this.state !== "up") return;
+    if (
+      data.type === "devices-ready" &&
+      supervisedChildMachine.can(child.state, "becomeReady")
+    ) {
+      child.state = supervisedChildMachine.take(child.state, "becomeReady");
       this.options.reportReady();
     }
-    if (this.ready) this.expectWithin(SILENCE_LIMIT_MS, "heartbeat");
+    if (child.state === "ready")
+      this.expectWithin(child, SILENCE_LIMIT_MS, "heartbeat");
   }
 
   private ended(
-    child: SpawnedProcess,
+    child: DevicesChild,
     code: number | null,
     signal: NodeJS.Signals | null,
   ): void {
     if (child !== this.child) return;
     this.child = undefined;
     this.cancel(this.deadline);
-    if (this.stopping) return this.options.onStopped();
+    const left = child.state;
+    child.state = supervisedChildMachine.take(left, "close");
+    if (!devicesSupervisorMachine.can(this.state, "exit"))
+      return this.options.onStopped();
+    this.state = devicesSupervisorMachine.take(this.state, "exit");
     this.options.reportIncident({
       type: "matrix-devices-exited",
       code,
       signal,
-      ready: this.ready,
+      ready: hadBeenReady(left),
     });
-    const upFor = this.options.clock.now() - this.startedAt;
+    const upFor = this.options.clock.now() - child.startedAt;
     this.failures = upFor >= STABLE_MS ? 1 : this.failures + 1;
     const delay = Math.min(
       restartDelayMs(this.failures, RESTART_BASE_MS),
@@ -144,13 +167,21 @@ export class MatrixDevicesSupervisor {
     this.restart = this.options.clock.setTimeout(() => this.start(), delay);
   }
 
-  private expectWithin(limitMs: number, what: string): void {
+  private expectWithin(
+    child: DevicesChild,
+    limitMs: number,
+    what: "startup" | "heartbeat",
+  ): void {
     this.cancel(this.deadline);
     this.deadline = this.options.clock.setTimeout(() => {
       this.options.reportIncident({
         type: `matrix-devices-${what}-timeout`,
         timeoutMs: limitMs,
       });
+      child.state = supervisedChildMachine.take(
+        child.state,
+        what === "startup" ? "missDeadline" : "fallSilent",
+      );
       this.signal("SIGKILL");
     }, limitMs);
   }

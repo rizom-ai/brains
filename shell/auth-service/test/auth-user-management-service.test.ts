@@ -43,7 +43,6 @@ describe("AuthUserManagementService", () => {
         },
         authCodes: { revokeCodesForSubject: async (): Promise<number> => 0 },
         endPendingBrainSignIns: (): void => {},
-        consumeTargetedSetupTokensForUser: async (): Promise<number> => 0,
       });
       const admin = await users.ensureFirstAdminUser();
       const managed = await users.createUser({

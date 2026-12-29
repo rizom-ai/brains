@@ -24,8 +24,9 @@ export async function runGit(
   args: string[],
   cwd: string,
   stdin?: string,
+  executable = "git",
 ): Promise<string> {
-  const child = Bun.spawn(["git", ...args], {
+  const child = Bun.spawn([executable, ...args], {
     cwd,
     stdout: "pipe",
     stderr: "pipe",

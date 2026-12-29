@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { CommentProposal, CommentThread } from "@brains/contracts";
 import { permissionToVisibilityScope } from "@brains/entity-service";
 import { createTestDirectory } from "@brains/test-utils";
+import { ThreadStore } from "../src/lib/thread-store";
 import {
   BODY,
   PASSAGE,
@@ -60,6 +61,26 @@ describe("comments the brain proposes", () => {
   const proposals = (person = noor): Promise<CommentThread[]> =>
     brain.store.proposals("note", "lantern-night", person);
 
+  /** The store as someone uses it who is overtaken just before their first delete. */
+  function storeDeletingAfter(overtake: () => Promise<void>): ThreadStore {
+    const { service } = brain;
+    const pending = [overtake];
+    return new ThreadStore({
+      reads: service,
+      writes: {
+        createEntity: (...request): ReturnType<typeof service.createEntity> =>
+          service.createEntity(...request),
+        updateEntity: (...request): ReturnType<typeof service.updateEntity> =>
+          service.updateEntity(...request),
+        deleteEntity: async (request): Promise<boolean> => {
+          await pending.pop()?.();
+          return service.deleteEntity(request);
+        },
+      },
+      now: (): Date => brain.clock.now,
+    });
+  }
+
   it("keeps a proposal apart from the threads until a person accepts it", async () => {
     expect(await brain.store.propose(fromTheRoom)).toBe("proposed");
 
@@ -110,6 +131,39 @@ describe("comments the brain proposes", () => {
       { act: "dismiss", threadId: proposal?.id ?? "" },
       noor,
     );
+
+    expect(await proposals()).toEqual([]);
+    expect(await threads()).toEqual([]);
+  });
+
+  it("stays a thread when it is accepted while someone dismisses it", async () => {
+    await brain.store.propose(fromTheRoom);
+    const threadId = (await proposals())[0]?.id ?? "";
+    // Accepted between this dismissal's look and its delete.
+    const late = storeDeletingAfter(async () => {
+      await brain.store.act({ act: "accept", threadId }, tomas);
+    });
+
+    expect(await rejection(late.act({ act: "dismiss", threadId }, noor))).toBe(
+      "There is no such proposal",
+    );
+
+    expect((await threads()).map(({ id }) => id)).toEqual([threadId]);
+  });
+
+  it("is dismissed all the same when only its passage moved meanwhile", async () => {
+    await brain.store.propose(fromTheRoom);
+    const threadId = (await proposals())[0]?.id ?? "";
+    const late = storeDeletingAfter(async () => {
+      const changed = await rewrite(
+        brain,
+        "lantern-night",
+        doc(BODY.replace("at eleven, before", "at eleven, well before")),
+      );
+      await brain.store.entryChanged(changed, changed.content);
+    });
+
+    await late.act({ act: "dismiss", threadId }, noor);
 
     expect(await proposals()).toEqual([]);
     expect(await threads()).toEqual([]);

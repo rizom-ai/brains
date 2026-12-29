@@ -12,15 +12,14 @@ import {
 } from "@brains/paperstage-format";
 import type {
   IRuntimeStateNamespace,
-  IRuntimeStateStore,
   ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import type {
   WebRouteDefinition,
   WebRouteTransportContext,
 } from "@brains/sdk/internal/interface-runtime";
-import { z } from "@brains/utils/zod";
 import type { DrawAccess } from "./access";
+import { DrawRecords } from "./draw-records";
 import { jobPlaceOf, type JobPlace } from "./job-place";
 import { busPaidCalls, type PaidCalls } from "./paid-calls";
 import { PASTE_PAGE_PATH } from "./state";
@@ -38,23 +37,6 @@ export const DRAWN_PATH: string = DRAWN_PIECE_PATH;
 
 /** How many pieces one network may have drawn in an hour; the brain draws as many as its budget pays for. */
 export const DRAW_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
-
-/** Where queued draws and redraws are kept, by the id they will be saved as. */
-export const DRAWS_NAMESPACE: string = "paperstage-draws";
-
-/** A queued draw or redraw: its job, when, and whose day it was counted against. */
-export const drawRecordSchema: z.ZodObject<{
-  jobId: z.ZodString;
-  at: z.ZodNumber;
-  person: z.ZodOptional<z.ZodString>;
-  refunded: z.ZodOptional<z.ZodBoolean>;
-}> = z.object({
-  jobId: z.string(),
-  at: z.number(),
-  /** Whose day it was counted against, and whether it was given back. */
-  person: z.string().optional(),
-  refunded: z.boolean().optional(),
-});
 
 /** What drawing takes: a queue for the job, the pieces it saved, and a ledger. */
 export interface DrawRuntime {
@@ -107,8 +89,7 @@ export function drawRuntime(runtime: ServiceRuntime): DrawRuntime {
  */
 export class PieceDrawing {
   private readonly ledger: VisitorLedger;
-  private readonly draws: IRuntimeStateStore<z.output<typeof drawRecordSchema>>;
-
+  private readonly draws: DrawRecords;
   private readonly runtime: DrawRuntime;
   private readonly now: () => number;
   private readonly access: DrawAccess | undefined;
@@ -128,10 +109,17 @@ export class PieceDrawing {
       now,
       runtime.paid,
     );
-    this.draws = runtime.state.scoped({
-      namespace: DRAWS_NAMESPACE,
-      schema: drawRecordSchema,
-    });
+    this.draws = new DrawRecords(
+      runtime.state,
+      {
+        jobStatus: async (jobId): Promise<string | null> =>
+          (await runtime.jobPlace(jobId))?.status ?? null,
+        drawn: async (id): Promise<boolean> =>
+          (await runtime.storedPiece(id)) !== null,
+      },
+      now,
+      access,
+    );
   }
 
   /** The one route of its own: `POST /paperstage/draw`. The paste page's
@@ -165,10 +153,11 @@ export class PieceDrawing {
       ? await this.access.drawerOf(request)
       : undefined;
     if (this.access && !person) return answer(401, { error: "email-needed" });
+    const countedAt = this.now();
     if (this.access && person && (await this.access.take(person)) !== "allowed")
       return answer(429, { error: "allowance" });
     const giveBack = async (): Promise<void> => {
-      if (this.access && person) await this.access.refund(person);
+      if (this.access && person) await this.access.refund(person, countedAt);
     };
     const admitted = await this.ledger.admit(
       network,
@@ -188,11 +177,7 @@ export class PieceDrawing {
       await giveBack();
       return answer(503, { error: "unavailable" });
     }
-    await this.draws.set(id, {
-      jobId,
-      at: this.now(),
-      ...(person !== undefined && { person }),
-    });
+    await this.draws.queued(id, jobId, person);
     return answer(202, { id, status: "drawing" });
   }
 
@@ -208,21 +193,19 @@ export class PieceDrawing {
         status: "drawn",
         url: servedUrl(id),
       });
-    const place = await this.runtime.jobPlace(draw.jobId);
-    const failed = place === null || place.status === "failed";
     // A draw that did not come out is not counted: given back once.
-    if (failed && draw.person && !draw.refunded && this.access) {
-      const marked = await this.draws.compareAndSet(id, draw, {
-        ...draw,
-        refunded: true,
-      });
-      if (marked) await this.access.refund(draw.person);
-    }
-    if (failed) return answer(200, { id, status: "failed" });
+    if ((await this.draws.settle(id)) === "failed")
+      return answer(200, { id, status: "failed" });
     // Waiting for a slot: the page says how many are ahead.
-    if (place.status === "pending")
+    const place = draw.jobId ? await this.runtime.jobPlace(draw.jobId) : null;
+    if (place?.status === "pending")
       return answer(200, { id, status: "waiting", ahead: place.ahead });
     return answer(200, { id, status: "drawing" });
+  }
+
+  /** Give back every draw and redraw that failed with nobody watching it come. */
+  settleDraws(): Promise<void> {
+    return this.draws.settleAll();
   }
 
   /**

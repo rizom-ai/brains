@@ -9,6 +9,7 @@ import type { EmbeddingIndexCoordinator } from "./embedding-index-coordinator";
 import { deleteEntityFts, insertEntityFts } from "./entity-fts";
 import {
   indexedText,
+  isFileReadingSettled,
   readTextOf,
   recordFileText,
   recordReadFailure,
@@ -101,7 +102,7 @@ export class FileTextIndex {
   public async afterWrite(entry: Omit<FileEntry, "entityId">): Promise<void> {
     if (!this.reads(entry) || !isAssetRef(entry.content)) return;
     const known = await readTextOf(this.options.db, entry.contentHash);
-    if (known?.status === "read" || known?.status === "no-text") return;
+    if (isFileReadingSettled(known?.status ?? "unread")) return;
     await this.enqueue(entry.contentHash);
   }
 
@@ -145,7 +146,7 @@ export class FileTextIndex {
     const [entry] = await this.entriesOf(this.options.db, contentHash);
     if (!entry) return;
     const known = await readTextOf(this.options.db, contentHash);
-    if (known?.status !== "read" && known?.status !== "no-text") {
+    if (!isFileReadingSettled(known?.status ?? "unread")) {
       const reader = this.readerOf(entry.entityType);
       const ref = assetRefSchema.safeParse(entry.content);
       if (!reader || !ref.success) return;

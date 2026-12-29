@@ -8,6 +8,8 @@ import { join } from "node:path";
 import { deferred } from "@brains/utils/deferred";
 import { AuthRuntime, type AuthRuntimeOptions } from "../src/auth-runtime";
 import { AuthService } from "../src/auth-service";
+import { AuthInvitationService } from "../src/invitation-service";
+import { setupTokenId } from "../src/setup-state-store";
 
 function sealerWith(key: string): Sealer {
   const sealer = createSealing(key).forPurpose("account-settings");
@@ -392,6 +394,68 @@ describe("AuthRuntime lifecycle", () => {
     expectReleased(runtime);
   });
 
+  describe("background work", () => {
+    async function failedCall(runtime: AuthRuntime): Promise<void> {
+      const key = spyOn(
+        runtime.a2aKeyStore,
+        "getPrivateJwk",
+      ).mockRejectedValueOnce(new Error("Key unavailable"));
+      await runtime.getA2APrivateJwk().catch(() => undefined);
+      key.mockRestore();
+      expectReleased(runtime);
+    }
+
+    it("goes on after a failed call closed the runtime", async () => {
+      const runtime = await createRuntime({
+        autoStartInvitationDeliveryRecovery: false,
+      });
+      await runtime.initialize();
+      await runtime.startInvitationDeliveryRecovery();
+      await failedCall(runtime);
+      const pruned = deferred();
+      const recovered = deferred();
+      const prune = spyOn(
+        runtime.clientStore,
+        "pruneStaleUnconsentedClients",
+      ).mockImplementation(async () => {
+        pruned.resolve();
+        return 0;
+      });
+      const recover = spyOn(
+        AuthInvitationService.prototype,
+        "recoverInterruptedDeliveries",
+      ).mockImplementation(async () => {
+        recovered.resolve();
+        return 0;
+      });
+      try {
+        await runtime.ensureStarted();
+        await Promise.all([pruned.promise, recovered.promise]);
+        expect(recover).toHaveBeenCalledTimes(1);
+        expect(prune).toHaveBeenCalledTimes(1);
+      } finally {
+        await runtime.close();
+        prune.mockRestore();
+        recover.mockRestore();
+      }
+    });
+
+    it("stays off once the runtime was closed", async () => {
+      const runtime = await createRuntime();
+      await runtime.initialize();
+      await runtime.close();
+      await runtime.ensureStarted();
+      const services = runtime["services"];
+      if (!services) throw new Error("Missing services");
+      const start = spyOn(services.invitationDeliverySupervisor, "start");
+      await runtime.ensureStarted();
+      expect(start).not.toHaveBeenCalled();
+      expect(
+        runtime.oauthEndpoints["clientMaintenanceSupervisor"],
+      ).toBeUndefined();
+    });
+  });
+
   it("preserves admission order across multiple queued starts and closes", async () => {
     const runtime = await createRuntime();
     await Promise.all([
@@ -566,7 +630,7 @@ describe("AuthRuntime lifecycle", () => {
     }
   });
 
-  it.each(["clearSetupState", "consumeSetupToken"] as const)(
+  it.each(["clearSetupState", "registerFirstPasskey"] as const)(
     "does not let pending token creation overtake %s",
     async (method) => {
       const runtime = await createRuntime();
@@ -583,11 +647,18 @@ describe("AuthRuntime lifecycle", () => {
       );
       const initialization = runtime.initialize();
       const token = await entered.promise;
+      const admin = await runtime.getUserStore().ensureFirstAdminUser();
       let cleared = false;
-      const clearing = (
+      const clearing: Promise<unknown> = (
         method === "clearSetupState"
           ? runtime.setupFlow.clearSetupState()
-          : runtime.setupFlow.consumeSetupToken(token)
+          : runtime.setupFlow.registerFirstPasskey(token, {
+              id: "cred-id",
+              userId: admin.id,
+              publicKey: "public-key",
+              counter: 0,
+              credentialBackedUp: false,
+            })
       ).then(() => {
         cleared = true;
       });
@@ -605,6 +676,34 @@ describe("AuthRuntime lifecycle", () => {
       ).toBe(false);
     },
   );
+
+  it("lets one person in when two setup links may have been mailed", async () => {
+    const runtime = await createRuntime();
+    await runtime.initialize();
+    const store = runtime.setupFlow["setupStateStore"];
+    const mailed = runtime.setupFlow.getValidSetupToken();
+    if (!mailed) throw new Error("Missing setup token");
+    await store.beginMailing(setupTokenId(mailed.token), "owner@example.com");
+    const next = { ...mailed, token: "setup_next" };
+    await store.saveSetupToken(next);
+    const admin = await runtime.getUserStore().ensureFirstAdminUser();
+    const register = (token: string): Promise<boolean> =>
+      runtime.setupFlow.registerFirstPasskey(token, {
+        id: `cred-${token}`,
+        userId: admin.id,
+        publicKey: "public-key",
+        counter: 0,
+        credentialBackedUp: false,
+      });
+
+    expect(
+      await Promise.all([register(mailed.token), register(next.token)]),
+    ).toEqual([true, false]);
+    expect(runtime.getSetupUrl()).toBeUndefined();
+    expect(await store.hasActiveSetupToken(Math.floor(Date.now() / 1000))).toBe(
+      false,
+    );
+  });
 
   it("recreates database-bound account settings after restart", async () => {
     const runtime = await createRuntime({

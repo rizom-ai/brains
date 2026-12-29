@@ -164,6 +164,62 @@ describe("a file moved in the vault without the editor telling", () => {
     expect(report.decision).toBeUndefined();
   });
 
+  describe("while the brain cannot move it yet", () => {
+    const renamedAndEdited = async (): Promise<{
+      made: Synced;
+      recover: () => void;
+    }> => {
+      const made = await fresh();
+      synced = made;
+      await made.brain.write("note", "tea", "# Tea\n");
+      await connect(made);
+      const answering = made.brain.fetch;
+      made.brain.fetch = async (request): Promise<HttpResponse> =>
+        request.method === "MOVE"
+          ? { status: 500, headers: {}, body: new Uint8Array() }
+          : answering(request);
+      await made.vault.rename("tea.md", "green-tea.md");
+      await made.engine.noteRenamed("tea.md", "green-tea.md");
+      made.vault.setText("green-tea.md", "# Green tea\n");
+      return {
+        made,
+        recover: (): void => {
+          made.brain.fetch = answering;
+        },
+      };
+    };
+
+    it.each(["sync", "syncFile"] as const)(
+      "is not sent as a new entry when it was edited, by %s",
+      async (how) => {
+        const { made, recover } = await renamedAndEdited();
+        const report = await (how === "sync"
+          ? made.engine.sync()
+          : made.engine.syncFile("green-tea.md"));
+
+        expect(await stored(made, "green-tea")).toBeUndefined();
+        expect(report.uploaded).toEqual([]);
+        expect(report.decision).toBeUndefined();
+        expect(report.issues.map(({ path }) => path)).toEqual(["green-tea.md"]);
+
+        recover();
+        await made.engine.sync();
+        expect(await stored(made, "green-tea")).toBe("# Green tea\n");
+        expect(await stored(made, "tea")).toBeUndefined();
+        expect(made.vault.text("green-tea.md")).toBe("# Green tea\n");
+      },
+    );
+
+    it("is not published, and says why", async () => {
+      const { made } = await renamedAndEdited();
+
+      expect(await made.engine.publish("green-tea.md")).toMatchObject({
+        status: "unsent",
+      });
+      expect(await stored(made, "green-tea")).toBeUndefined();
+    });
+  });
+
   it("takes an open conflict along to the new name", async () => {
     synced = await fresh();
     await synced.brain.write("note", "tea", "# Tea\n");

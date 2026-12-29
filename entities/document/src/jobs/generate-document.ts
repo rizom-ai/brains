@@ -18,6 +18,8 @@ import type {
 import {
   contractJob,
   entityRuntime,
+  generationMachine,
+  generationState,
   type EntityRuntime,
 } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
@@ -351,8 +353,16 @@ async function saveStagedDocument(
   );
 }
 
+/** What a job that wrote nothing does to the document as it stands. */
+const FAIL_STEP = {
+  waiting: "fail",
+  failed: "failAgain",
+  filled: "failReplacement",
+} as const;
+
 /**
- * Mark a pending document failed, keeping it to be seen and retried. It is
+ * Mark the document a job was to write failed, keeping it to be seen and
+ * retried. One made before keeps its file and says it is out of date. It is
  * read as stored, so no bytes are loaded and none are written back.
  */
 async function failPendingDocument(
@@ -364,6 +374,9 @@ async function failPendingDocument(
 ): Promise<void> {
   const existing = await runtime.assets.getStored(document, id);
   if (!existing) return;
+  const state = generationState(existing);
+  if (state === "takenOver" || !generationMachine.can(state, FAIL_STEP[state]))
+    return;
   await entities.update(document, existing, {
     metadata: {
       ...existing.metadata,
@@ -432,51 +445,58 @@ export function generateDocumentJob(
       const maxBytes = data.maxBytes ?? DEFAULT_MAX_BYTES;
       const timeoutMs = data.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
-      if (data.pageCount !== undefined && data.pageCount > maxPageCount) {
-        throw new Error(
-          `Refusing to render ${data.pageCount} page PDF; maxPageCount=${maxPageCount}`,
-        );
-      }
-
-      const dedupKey = await getDedupKey(runtime, data);
-      const documentId = getDocumentId(data, dedupKey);
       const hasRequestedDocumentIdentity =
         data.documentId !== undefined || data.filename !== undefined;
-      const versionedRender =
-        data.versionedRender ?? !hasRequestedDocumentIdentity;
-      if (data.replace !== true) {
-        const existing = await findDocumentByDedupKey(
-          runtime,
-          dedupKey,
-          hasRequestedDocumentIdentity ? documentId : undefined,
-        );
-        if (
-          existing &&
-          (!hasRequestedDocumentIdentity || existing.id === documentId)
-        ) {
-          if (data.targetEntityType && data.targetEntityId) {
-            await attachDocumentToTarget(
-              runtime,
-              data.targetEntityType,
-              data.targetEntityId,
-              existing.id,
-              data,
-            );
-          }
-          await progress.report({
-            progress: 100,
-            message: "Reusing existing generated document",
-          });
-          return { success: true, documentId: existing.id, reused: true };
-        }
-      }
-
-      await progress.report({
-        progress: 20,
-        message: "Rendering PDF document",
-      });
-
+      // The document this job is to write, until it is written: a failure
+      // after that leaves a good file as it is.
+      let waiting = hasRequestedDocumentIdentity
+        ? getDocumentId(data)
+        : undefined;
       try {
+        if (data.pageCount !== undefined && data.pageCount > maxPageCount) {
+          throw new Error(
+            `Refusing to render ${data.pageCount} page PDF; maxPageCount=${maxPageCount}`,
+          );
+        }
+
+        const dedupKey = await getDedupKey(runtime, data);
+        const documentId = getDocumentId(data, dedupKey);
+        waiting = documentId;
+        const versionedRender =
+          data.versionedRender ?? !hasRequestedDocumentIdentity;
+        if (data.replace !== true) {
+          const existing = await findDocumentByDedupKey(
+            runtime,
+            dedupKey,
+            hasRequestedDocumentIdentity ? documentId : undefined,
+          );
+          if (
+            existing &&
+            (!hasRequestedDocumentIdentity || existing.id === documentId)
+          ) {
+            waiting = undefined;
+            if (data.targetEntityType && data.targetEntityId) {
+              await attachDocumentToTarget(
+                runtime,
+                data.targetEntityType,
+                data.targetEntityId,
+                existing.id,
+                data,
+              );
+            }
+            await progress.report({
+              progress: 100,
+              message: "Reusing existing generated document",
+            });
+            return { success: true, documentId: existing.id, reused: true };
+          }
+        }
+
+        await progress.report({
+          progress: 20,
+          message: "Rendering PDF document",
+        });
+
         const attachment = await resolveDocumentAttachment(
           runtime,
           renderPdf,
@@ -543,6 +563,7 @@ export function generateDocumentJob(
           staged,
           data.visibility,
         );
+        waiting = undefined;
 
         if (data.targetEntityType && data.targetEntityId) {
           await attachDocumentToTarget(
@@ -576,13 +597,15 @@ export function generateDocumentJob(
         runtime.logger.error("Document generation failed", {
           error: errorMessage,
         });
-        await failPendingDocument(
-          entities,
-          runtime,
-          document(),
-          documentId,
-          errorMessage,
-        );
+        if (waiting !== undefined) {
+          await failPendingDocument(
+            entities,
+            runtime,
+            document(),
+            waiting,
+            errorMessage,
+          );
+        }
         throw error;
       }
     },

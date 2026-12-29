@@ -104,26 +104,6 @@ it("binds requests to a private conversation, exact audience and receipt, never 
     (await plan.change(owner, [{ ...dm, recent: [reply] }], { kind: "read" }))
       ?.replies?.[0]?.id,
   ).toBe("r");
-  const selection = {
-    kind: "use-reply" as const,
-    session: "chat",
-    messageId: "r",
-    roomId: dm.id,
-  };
-  const recent = [{ ...dm, recent: [reply] }];
-  expect(await plan.selected(owner, recent, selection)).toMatchObject({
-    text: "Budget?",
-    messageId: "$receipt",
-  });
-  expect(
-    await plan.selected(owner, recent, { ...selection, messageId: "other" }),
-  ).toBeNull();
-  expect(
-    await plan.selected({ ...owner, userId: "eve" }, recent, selection),
-  ).toBeNull();
-  allowed = false;
-  expect(await plan.selected(owner, recent, selection)).toBeNull();
-  allowed = true;
   const next = await prepare(plan, dm, input);
   const retry = { ...send, id: next.id };
   expect(await plan.request(owner, [dm], retry, async () => undefined)).toBe(

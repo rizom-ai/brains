@@ -41,7 +41,7 @@ import {
   CARD_REFRESH_STATE_NAMESPACE,
   cardRefreshStateSchema,
   type CardRefreshState,
-} from "../src/lib/atproto-card-events";
+} from "../src/lib/card-refresh-state";
 import {
   agentEntitySchema,
   type AgentEntity,

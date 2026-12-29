@@ -1,5 +1,6 @@
 import type { ClassRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
-import { updateBookmark, type ChannelBookmark } from "./pickup";
+import type { ChannelBookmark } from "./bookmark";
+import { updateBookmark } from "./pickup";
 
 export interface ForgetReadDeps {
   bookmarks: ClassRuntimeStateStore<ChannelBookmark>;

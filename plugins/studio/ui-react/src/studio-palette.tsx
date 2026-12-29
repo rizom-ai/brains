@@ -13,21 +13,22 @@ import {
   useEffectEvent,
   useId,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type KeyboardEvent,
   type ReactElement,
 } from "react";
-import type { StudioPalette as StudioPaletteResult } from "../../src/palette-contract";
 import {
   paletteScopes,
   paletteSections,
-  type PaletteScope,
   type PaletteRecent,
+  type PaletteScope,
   stepActive,
   type PaletteCommand,
   type PaletteType,
 } from "./palette-model";
+import { initialPaletteState, paletteReducer } from "./palette-state";
 import { useStudioApi } from "./studio-api-context";
 import { errorMessage, studioPrincipalId } from "./ui-utils";
 import { OPEN_STUDIO_PALETTE_EVENT } from "./palette-events";
@@ -74,32 +75,18 @@ export function StudioPalette(props: {
 }): ReactElement {
   const api = useStudioApi();
   const listId = useId();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [state, dispatch] = useReducer(paletteReducer, initialPaletteState);
+  const { query, filter, related, activeId, search } = state;
+  const open = search.kind !== "closed";
   // A phone on its side can be wider than the phone breakpoint, but its
   // keyboard leaves much less space for matches than it does in portrait.
   const phone = usePhoneLayout(true);
   const sideways = useShortLandscape() && phone;
   const field = useRef<HTMLInputElement>(null);
-  const [filter, setFilter] = useState<PaletteScope>("All");
-  const [related, setRelated] = useState(false);
   const scope = related ? "Entries" : phone ? filter : "All";
   const title = related ? "Search saved entries" : "Search or run a command";
-  const [attempt, setAttempt] = useState(0);
-  const [remote, setRemote] = useState<StudioPaletteResult | "failed" | null>(
-    null,
-  );
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [running, setRunning] = useState<string | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
-  const openWhenReady = useRef(false);
-  const resetSearch = (value: string): void => {
-    openWhenReady.current = false;
-    setQuery(value);
-    setActiveId(null);
-    setRemote(null);
-    setFailure(null);
-  };
+  const remote = search.kind === "found" ? search.result : null;
+  const answered = search.kind === "found" || search.kind === "failed";
 
   // ⌘K anywhere, and the chrome's chip, open it.
   useEffect(() => {
@@ -113,19 +100,14 @@ export function StudioPalette(props: {
       )
         return;
       event.preventDefault();
-      setRelated(false);
-      setFilter("All");
-      resetSearch("");
-      setOpen((current) => !current);
+      dispatch({ type: "toggled" });
     };
     const chip = (event: Event): void => {
       const question =
         event instanceof CustomEvent && typeof event.detail === "string"
           ? event.detail
           : null;
-      setRelated(question !== null);
-      resetSearch(question ?? "");
-      setOpen(true);
+      dispatch({ type: "opened", question });
     };
     window.addEventListener("keydown", keydown);
     window.addEventListener(OPEN_STUDIO_PALETTE_EVENT, chip);
@@ -144,17 +126,17 @@ export function StudioPalette(props: {
         : api.fetchPalette(query);
       request
         .then((result) => {
-          if (current) setRemote(result);
+          if (current) dispatch({ type: "found", result });
         })
         .catch(() => {
-          if (current) setRemote("failed");
+          if (current) dispatch({ type: "searchFailed" });
         });
     }, SEARCH_DELAY_MS);
     return (): void => {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [api, open, query, attempt, related]);
+  }, [api, open, query, state.asked, related]);
 
   // Resolve only while idle. Never show stored titles or reuse a previous lookup.
   const principal = studioPrincipalId();
@@ -163,6 +145,16 @@ export function StudioPalette(props: {
     items: PaletteRecent[];
   } | null>(null);
   const idle = open && !related && !query.trim();
+  useEffect(() => {
+    if (!open) return;
+    const recheck = (): void => {
+      setResolved(null);
+      dispatch({ type: "retried" });
+    };
+    window.addEventListener("studio:recheck-access", recheck);
+    return (): void =>
+      window.removeEventListener("studio:recheck-access", recheck);
+  }, [open]);
   useEffect(() => {
     setResolved(null);
     if (!idle || !principal) return;
@@ -191,7 +183,7 @@ export function StudioPalette(props: {
     return (): void => {
       current = false;
     };
-  }, [api, idle, principal]);
+  }, [api, idle, principal, state.asked]);
   const recent =
     idle && resolved && resolved.owner === principal
       ? resolved.items
@@ -204,33 +196,26 @@ export function StudioPalette(props: {
         types: props.types,
         hasChat: props.hasChat,
         openEntry: props.openEntry,
-        remote: remote === "failed" ? null : remote,
+        remote,
         recent,
       }),
     [query, scope, props.types, props.hasChat, props.openEntry, remote, recent],
   );
   const items = sections.flatMap((section) => section.items);
-  const searching = remote === null && !!query.trim();
+  const searching = !answered && !!query.trim();
   // Don't preselect an action that runs immediately, or send an unsuccessful
   // lookup to Chat. Both remain available by click or arrow key.
   const canDefault =
-    !searching && remote !== "failed" && items[0]?.command.kind !== "run";
+    !searching && search.kind !== "failed" && items[0]?.command.kind !== "run";
   const activeIndex = activeId
     ? items.findIndex((item) => item.id === activeId)
     : canDefault
       ? 0
       : -1;
   const active = items[activeIndex];
-  const select = (id: string | null): void => {
-    openWhenReady.current = false;
-    setActiveId(id);
-  };
-  const close = (): void => {
-    setOpen(false);
-    setRelated(false);
-    setFilter("All");
-    resetSearch("");
-  };
+  const select = (id: string | null): void =>
+    dispatch({ type: "selected", id });
+  const close = (): void => dispatch({ type: "closed" });
   usePickerBack(open, close);
   const choose = (command: PaletteCommand): void => {
     if (command.kind !== "run") {
@@ -238,20 +223,20 @@ export function StudioPalette(props: {
       void props.onCommand(command);
       return;
     }
-    if (running) return;
+    if (state.run.kind === "running") return;
     // A page's action runs before the palette closes, so a failure is said here.
-    setRunning(command.actionId);
-    setFailure(null);
+    dispatch({ type: "runStarted" });
     Promise.resolve(props.onCommand(command))
-      .then(close)
-      .catch((error: unknown) => setFailure(errorMessage(error)))
-      .finally(() => setRunning(null));
+      .then(() => dispatch({ type: "runFinished" }))
+      .catch((error: unknown) =>
+        dispatch({ type: "runFailed", message: errorMessage(error) }),
+      );
   };
   // A fast Enter may open a result, never run a command or replace a chat
   // draft before the person has seen what matched.
   const openResult = useEffectEvent(() => {
-    if (!openWhenReady.current) return;
-    openWhenReady.current = false;
+    if (!state.openWhenReady) return;
+    dispatch({ type: "readyTaken" });
     const section = sections[0]?.id;
     if (
       active?.command.kind === "open" &&
@@ -260,8 +245,8 @@ export function StudioPalette(props: {
       choose(active.command);
   });
   useEffect(() => {
-    if (open && remote !== null) openResult();
-  }, [open, remote]);
+    if (answered) openResult();
+  }, [answered, remote]);
   useEffect(() => {
     if (open && active)
       document
@@ -296,13 +281,12 @@ export function StudioPalette(props: {
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (active) choose(active.command);
-      else if (searching) openWhenReady.current = true;
+      else if (searching) dispatch({ type: "openWhenReady" });
     }
   };
 
   const changeScope = (name: PaletteScope): void => {
-    select(null);
-    setFilter(name);
+    dispatch({ type: "scopeChanged", filter: name });
     field.current?.focus();
   };
   // Keep the input mounted across rotation. Only the scope control changes.
@@ -370,7 +354,9 @@ export function StudioPalette(props: {
             }
             value={query}
             autoFocus
-            onChange={(event) => resetSearch(event.currentTarget.value)}
+            onChange={(event) =>
+              dispatch({ type: "typed", query: event.currentTarget.value })
+            }
             onKeyDown={keydown}
           />
           {phone && query && (
@@ -379,7 +365,7 @@ export function StudioPalette(props: {
               aria-label="Clear search"
               {...stylex.props(s.control)}
               onClick={() => {
-                resetSearch("");
+                dispatch({ type: "typed", query: "" });
                 field.current?.focus();
               }}
             >
@@ -420,9 +406,9 @@ export function StudioPalette(props: {
           </p>
         )}
         {scopes}
-        {(running ?? failure) && (
+        {state.run.kind !== "resting" && (
           <p {...message} role="status">
-            {running ? "Running…" : failure}
+            {state.run.kind === "running" ? "Running…" : state.run.message}
           </p>
         )}
         {searching && (
@@ -430,7 +416,7 @@ export function StudioPalette(props: {
             Searching…
           </p>
         )}
-        {remote === "failed" && (
+        {search.kind === "failed" && (
           <p role="status" {...message}>
             {related
               ? "Couldn’t search saved entries."
@@ -439,9 +425,7 @@ export function StudioPalette(props: {
               type="button"
               {...stylex.props(s.control, s.cancel)}
               onClick={() => {
-                select(null);
-                setRemote(null);
-                setAttempt((value) => value + 1);
+                dispatch({ type: "retried" });
                 field.current?.focus();
               }}
             >
@@ -455,7 +439,7 @@ export function StudioPalette(props: {
           role="listbox"
           aria-busy={searching}
         >
-          {items.length === 0 && remote !== null && remote !== "failed" ? (
+          {items.length === 0 && remote !== null ? (
             <p role="option" aria-disabled="true" {...message}>
               {related
                 ? query.trim().length < 2

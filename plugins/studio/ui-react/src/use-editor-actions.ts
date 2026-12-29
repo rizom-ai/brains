@@ -4,6 +4,7 @@ import {
   entryChanged,
   hasInvalidEditorFields,
   hasUnsavedEditorChanges,
+  unconfirmedSave,
 } from "./editor-workflow";
 import { studioCollectionPath } from "../../src/studio-paths";
 import { GROUPING_DEFINITIONS_TYPE } from "../../src/grouping-definitions-contract";
@@ -21,6 +22,7 @@ import {
   type FieldAssistVariant,
 } from "./entity-fields";
 import { derivePipeline } from "./editor-status";
+import { unconfirmed } from "./api-save";
 import { studioKeys } from "./queries";
 import { headingTitleField } from "./heading-title";
 import { studioEditorPresentation } from "./studio-type-navigation";
@@ -46,8 +48,10 @@ import type {
 import type {
   EditorWorkflowAction,
   EditorWorkflowState,
+  SaveOutcome,
   SaveState,
 } from "./editor-workflow";
+import { saveUnderWay } from "./editor-save-machine";
 
 export interface EditorActionsInput {
   api: StudioApi;
@@ -78,7 +82,7 @@ export interface EditorActionsInput {
   >;
   /** Re-open the saved entity so the next edit carries a fresh content hash. */
   openEntity: (id: string, nextState?: SaveState) => void;
-  /** The opener's current request id; a save result for an older id is dropped. */
+  /** The document on screen; a save result for an earlier one is dropped. */
   currentOpenRequest: () => number;
   setMobilePane: Dispatch<SetStateAction<MobileEditorPane>>;
   setFieldAssistState: Dispatch<SetStateAction<FieldAssistState>>;
@@ -195,6 +199,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     if (
       !entityType ||
       mode.kind === "browse" ||
+      saveUnderWay(saveState.kind) ||
       !schema ||
       (entityType === GROUPING_DEFINITIONS_TYPE &&
         !schema.groupingDefinitions) ||
@@ -209,6 +214,11 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
         ? activeCapabilities?.canCreate !== true
         : activeCapabilities?.canUpdate !== true
     ) {
+      return;
+    }
+    // Stored, but not read back: the next write needs the version it made.
+    if (saveState.kind === "unread") {
+      openEntity(saveState.entityId, saveState.outcome);
       return;
     }
     saveStartedAt.current = Date.now();
@@ -264,6 +274,20 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     const requestId = currentOpenRequest();
     saveEntityMutation.mutate(input, {
       onSuccess: async (result) => {
+        // The entry is stored even when a translation was refused.
+        const outcome: SaveOutcome = result.versionErrors
+          ? {
+              kind: "error",
+              message: "Some translations were not saved.",
+              versions: result.versionErrors,
+            }
+          : {
+              kind: "saved",
+              noop: result.skipped === true && !result.versionsWritten,
+            };
+        const { entityId } = result;
+        if (requestId === currentOpenRequest())
+          dispatchEditor({ type: "saveLanded", entityId, outcome });
         await Promise.all([
           // A workspace can list any entry. Returning to Publishing right
           // after a save must not reuse its pre-edit draft list or audience.
@@ -302,28 +326,28 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             : []),
         ]);
         if (requestId !== currentOpenRequest()) return;
-        // A version refused keeps every edit open, its language named.
-        if (result.versionErrors) {
-          dispatchEditor({
-            type: "saveFailed",
-            save: {
-              kind: "error",
-              message: "Some translations were not saved.",
-              versions: result.versionErrors,
-            },
-          });
-          return;
-        }
-        const noop =
-          "skipped" in result &&
-          result.skipped === true &&
-          !result.versionsWritten;
         // Re-fetch after every save so the next edit carries a fresh
         // contentHash precondition.
-        openEntity(result.entityId, { kind: "saved", noop });
+        openEntity(entityId, outcome);
       },
       onError: (error: Error) => {
         if (requestId !== currentOpenRequest()) return;
+        if (unconfirmed(error)) {
+          dispatchEditor({
+            type: "saveFailed",
+            save: unconfirmedSave(mode.kind === "create"),
+          });
+          return;
+        }
+        if (
+          mode.kind === "edit" &&
+          error instanceof ApiError &&
+          [403, 404].includes(error.status)
+        ) {
+          void queryClient.invalidateQueries({
+            queryKey: studioKeys.entity(entityType, mode.entity.id),
+          });
+        }
         if (
           error instanceof ApiError &&
           (error.status === 400 || error.status === 409)

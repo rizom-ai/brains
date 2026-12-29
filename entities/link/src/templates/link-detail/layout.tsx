@@ -61,7 +61,6 @@ export const LinkDetailLayout = ({
   prevLink,
   nextLink,
 }: LinkDetailData): JSX.Element => {
-  const isPending = link.status === "pending";
   // Check if source is from a conversation (Matrix, etc.)
   const isFromConversation = link.source.ref.startsWith("matrix:");
 
@@ -76,9 +75,14 @@ export const LinkDetailLayout = ({
         <div className="max-w-3xl mx-auto">
           <BackLink href="/links">Back to Links</BackLink>
 
-          {/* Status badge for pending links */}
-          {isPending && (
-            <Alert variant="warning" title="Pending Review" className="mt-6">
+          {/* Status badge for links not captured yet */}
+          {link.status === "pending" && (
+            <Alert variant="warning" title="Being captured" className="mt-6">
+              This page is still being read.
+            </Alert>
+          )}
+          {link.status === "failed" && (
+            <Alert variant="warning" title="Not captured" className="mt-6">
               This link needs additional information or review.
             </Alert>
           )}

@@ -77,6 +77,7 @@ import { noteAudienceLabel } from "./studio-home-model";
 import { NotePostDraft } from "./note-post-draft";
 import { OtherBrains } from "./other-brains";
 import { draftAudiences } from "../../src/note-draft-contract";
+import { saveUnderWay } from "./editor-save-machine";
 import { savesAsYouType } from "./editor-autosave";
 
 export function StudioEditorPane(
@@ -249,6 +250,7 @@ export function StudioEditorPane(
   const { needsReview } = editor;
   const [reviewing, setReviewing] = useState<typeof editor | null>(null);
   const autosaving =
+    saveState.kind !== "unconfirmed" &&
     !needsReview &&
     !changingAudience &&
     savesAsYouType({
@@ -304,7 +306,8 @@ export function StudioEditorPane(
   );
   const unsavedEntry =
     hasUnsavedChanges ||
-    saveState.kind === "saving" ||
+    saveUnderWay(saveState.kind) ||
+    saveState.kind === "unread" ||
     saveState.kind === "conflict";
   const sourceNoteId =
     mode.kind === "edit" ? mode.entity.sourceNoteId : undefined;
@@ -413,7 +416,7 @@ export function StudioEditorPane(
       recovery={recovery}
       offer={recovery.offer}
       docked={docked}
-      saving={saveState.kind === "saving"}
+      saving={saveUnderWay(saveState.kind)}
     />
   );
   return (
