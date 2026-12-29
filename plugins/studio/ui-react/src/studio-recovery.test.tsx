@@ -312,6 +312,75 @@ it("resolves the conflict that holds a refused save, from the comparison", async
   expect(replacements).toHaveLength(4);
 }, 30_000);
 
+it("settles a conflict once, and says when the server refuses to", async () => {
+  // Runs with the interaction above, in its child process.
+  if (process.env["STUDIO_RECOVERY_TEST_CHILD"] !== "1") return;
+  const original: EntityDetail = {
+    id: "note-1",
+    entityType: "note",
+    frontmatter: { visibility: "public" },
+    body: "Original",
+    contentHash: "old",
+    created: "2026-09-11T00:00:00Z",
+    updated: "2026-09-11T00:00:00Z",
+  };
+  let refuses = false;
+  let settles = 0;
+  let answer: (() => void) | undefined;
+  const replacements: EntityDetail[] = [];
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (input): Promise<Response> => {
+      if (!String(input).endsWith("/api/conflicts"))
+        return Response.json({ entity: original });
+      settles += 1;
+      if (refuses)
+        return Response.json(
+          { error: "The entry was deleted" },
+          { status: 409 },
+        );
+      await new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      return Response.json({ resolved: true });
+    },
+  });
+  await act(async () =>
+    root.render(
+      createElement(
+        StudioApiProvider,
+        { api },
+        createElement(StudioConflictRecovery, {
+          entity: original,
+          draft: { visibility: "public" },
+          body: "Mine",
+          conflictId: "note:note-1:20261118T102030Z",
+          onUseLatest: (entity) => replacements.push(entity),
+        }),
+      ),
+    ),
+  );
+  const press = async (text: string): Promise<void> => {
+    await click(text);
+    await act(async () => Bun.sleep(5));
+  };
+
+  // The button waits for the answer: a second press sends nothing.
+  await press("Keep mine");
+  await press("Save over latest");
+  await press("Save over latest");
+  expect(settles).toBe(1);
+  answer?.();
+  await act(async () => Bun.sleep(5));
+  expect(replacements).toHaveLength(1);
+
+  refuses = true;
+  await press("Keep mine");
+  await press("Save over latest");
+  expect(document.body.textContent).toContain("The entry was deleted");
+  expect(replacements).toHaveLength(1);
+}, 30_000);
+
 it("asks nothing later when the latest version could not be loaded", async () => {
   // Runs with the interaction above, in its child process.
   if (process.env["STUDIO_RECOVERY_TEST_CHILD"] !== "1") return;

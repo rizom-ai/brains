@@ -767,10 +767,20 @@ describe.skipIf(!LINUX)("predeploy backup without a content repo", () => {
     );
   });
 
-  it("doesn't contact the remote a brain no longer has", async () => {
-    const config = await localBrain();
+  const withRepository =
+    "plugins:\n  directory-sync:\n    git:\n      repo: example/content\n";
+
+  it.each([
+    ["the remote a brain no longer has", "bundles: [core]\n", false],
+    // Its token is the owner's, which only the running brain has.
+    ["a repository connected in Studio", "bundles: [core]\n", true],
+    ["one a brain with a repository moved to", withRepository, true],
+  ])("doesn't contact %s", async (_name, yaml, connectedInStudio) => {
+    const config = await localBrain(yaml);
     const { contentRoot, backupDir } = config;
     await history(contentRoot);
+    if (connectedInStudio)
+      await writeFile(join(contentRoot, ".git/rizom-owner-git.json"), "{}");
     const trace = join(backupDir, "origin-contacted");
     const script = join(backupDir, "tripwire.sh");
     await writeFile(script, `#!/bin/sh\ntouch "${trace}"\nexit 1\n`);

@@ -61,7 +61,7 @@ export function BackgroundBrief({
       schedule?.id,
       schedule?.last,
     ],
-    enabled: !!owner && !!schedule && expanded,
+    enabled: !!owner && !!schedule && !schedule.session && expanded,
     retry: false,
     gcTime: 0,
     refetchInterval: 300000,
@@ -86,6 +86,13 @@ export function BackgroundBrief({
     });
   }
   const date = (at: number): string => new Date(at).toLocaleString();
+  if (schedule?.session)
+    return (
+      <p>
+        Following evidence in Chat until {date(schedule.expires)}. Stop
+        following there before setting up a briefing.
+      </p>
+    );
   return (
     <details onToggle={(e) => expand(e.currentTarget.open)}>
       <summary>

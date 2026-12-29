@@ -1,3 +1,4 @@
+import { parseEntryAddress } from "@brains/utils/entry-address";
 import { SdkError } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
 
@@ -9,8 +10,11 @@ interface RecordText {
   /** As people read it. */
   title?: string | undefined;
   metadata?: Record<string, unknown>;
+  incomplete?: boolean | undefined;
 }
 interface Selection {
+  applications: Set<string>;
+  linked: string[];
   records: RecordText[];
   versions: Record<string, string>;
   total: number;
@@ -75,6 +79,8 @@ export async function selectEvidence(
     offset: number,
   ) => Promise<{ entities: readonly RecordText[]; total: number }>,
   request: {
+    mode?: string;
+    targetType?: string | undefined;
     /** By its id or its title. */
     opportunity?: string | undefined;
     focus?: string | undefined;
@@ -90,6 +96,10 @@ export async function selectEvidence(
   let total: number | undefined;
   let offset = 0;
   const calls: Named[] = [];
+  let incomplete = false;
+  const targetType = request.targetType ?? "opportunity";
+  const applications = new Set<string>();
+  const linked = new Set<string>();
   do {
     signal.throwIfAborted();
     const page = await load(offset);
@@ -102,11 +112,29 @@ export async function selectEvidence(
     )
       changed();
     for (const row of page.entities) {
+      if (row.incomplete) incomplete = true;
       const key = evidenceKey(row);
       if (Object.hasOwn(versions, key)) changed();
       versions[key] = evidenceVersion(row);
+      const links = row.metadata?.["applications"];
+      if (row.entityType === "opportunity" && Array.isArray(links))
+        for (const link of links) {
+          const ref =
+            typeof link === "string" ? parseEntryAddress(link) : undefined;
+          if (ref && !ref.brain) {
+            applications.add(evidenceKey({ entityType: ref.type, id: ref.id }));
+            if (ref.type === "note" && linked.size < 12) linked.add(ref.id);
+          }
+        }
+      if (
+        request.mode === "precedent" &&
+        !["review", "decision", "insight", "opportunity", "playbook"].includes(
+          row.entityType,
+        )
+      )
+        continue;
       const title =
-        row.entityType === "opportunity" ? (row.title ?? row.id) : undefined;
+        row.entityType === targetType ? (row.title ?? row.id) : undefined;
       if (title !== undefined) calls.push({ id: row.id, title });
       const selected =
         title !== undefined &&
@@ -117,10 +145,14 @@ export async function selectEvidence(
       const hits = terms
         .map((term) => lower.indexOf(term))
         .filter((i) => i >= 0);
-      const score = selected ? 100 : hits.length;
+      const score = selected
+        ? row.id === request.opportunity
+          ? 101
+          : 100
+        : hits.length;
       if (ranked.length === 40 && score <= (ranked.at(-1)?.score ?? 0))
         continue;
-      const limit = row.entityType === "opportunity" ? 12000 : 5000;
+      const limit = selected || row.entityType === "opportunity" ? 12000 : 5000;
       const start =
         hits.length && row.content.length > limit
           ? Math.max(
@@ -143,16 +175,17 @@ export async function selectEvidence(
     request.opportunity === undefined
       ? undefined
       : oneNamed(request.opportunity, calls, {
-          none: "No opportunity you can read is linked to this project.",
-          other:
-            "No linked opportunity has that name. Linked to this project are:",
-          several: "More than one linked opportunity is called that:",
+          none: `No ${targetType} you can read is linked to this project.`,
+          other: `No linked ${targetType} has that name. Linked to this project are:`,
+          several: `More than one linked ${targetType} is called that:`,
         });
   return {
     opportunity,
+    applications,
+    linked: [...linked],
     records: ranked.map((item) => item.row),
     versions,
     total,
-    clipped: ranked.some((item) => item.clipped),
+    clipped: incomplete || ranked.some((item) => item.clipped),
   };
 }

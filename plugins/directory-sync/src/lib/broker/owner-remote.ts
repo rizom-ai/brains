@@ -135,7 +135,7 @@ export function repositoryInUse(
         permit(options, target, async (ask) => {
           // The address is named to Git itself, so no rule may rewrite it.
           const rules = ["config", "--get-regexp", "^url\\."];
-          if (await ask(rules).catch(() => "")) throw changedByHand();
+          if (await ask(rules)) throw changedByHand();
           return empty;
         }),
       settled: () => settle(options, target),
