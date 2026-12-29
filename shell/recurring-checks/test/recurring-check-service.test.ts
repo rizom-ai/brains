@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { describe, expect, it } from "bun:test";
 import { createClient, type Transaction } from "@libsql/client";
 import {
@@ -61,10 +62,17 @@ class MemoryRuntimeState implements IRuntimeStateNamespace {
         this.values.set(fullKey, options.schema.parse(value));
         return true;
       },
-      compareAndSet: async (): Promise<boolean> => {
-        throw new Error(
-          "Unexpected compare-and-set in recurring-check fixture",
-        );
+      compareAndSet: async (key, expected, value): Promise<boolean> => {
+        const fullKey = `${prefix}${key}`;
+        const stored = this.values.get(fullKey);
+        if (
+          stored === undefined ||
+          !isDeepStrictEqual(options.schema.parse(stored), expected)
+        ) {
+          return false;
+        }
+        this.values.set(fullKey, options.schema.parse(value));
+        return true;
       },
       delete: async (key): Promise<boolean> =>
         this.values.delete(`${prefix}${key}`),
@@ -186,6 +194,8 @@ const fixtureClock: Clock.Clock = await Effect.runPromise(
 );
 
 interface CreateServiceOptions {
+  /** The state another process's service already uses. */
+  state?: MemoryRuntimeState;
   clock?: Clock.Clock;
   onInboxAlert?: () => void;
   delivery?: (body: string, idempotencyKey: string) => Promise<boolean | void>;
@@ -213,7 +223,7 @@ function createService(
   const clock = options.clock ?? fixtureClock;
   const scheduler = options.scheduler ?? new TestSchedulerBackend({ clock });
   const queue = new TestJobQueue();
-  const state = new MemoryRuntimeState();
+  const state = options.state ?? new MemoryRuntimeState();
   const delivered: string[] = [];
   const deliveryKeys: string[] = [];
   const service = new RecurringCheckService({
@@ -965,6 +975,42 @@ describe("RecurringCheckService", () => {
     expect(deliveryKeys[0]?.length).toBeLessThanOrEqual(200);
     expect(state.snapshot()).toContainEqual(
       expect.objectContaining({ kind: "alert", status: "delivered" }),
+    );
+  });
+
+  it("keeps an alert dismissed in one process while another delivers it", async () => {
+    const state = new MemoryRuntimeState();
+    const sending = deferred<void>();
+    const sent = deferred<boolean>();
+    const worker = createService({
+      state,
+      delivery: (): Promise<boolean> => {
+        sending.resolve();
+        return sent.promise;
+      },
+    });
+    const web = createService({ state });
+    [worker, web].forEach(({ service }) =>
+      service.namespace("monitoring").register({
+        id: "health-check",
+        cadence: "daily",
+        run: async () => ({
+          alerts: [{ dedupeKey: "down", title: "Down", body: "It is down." }],
+        }),
+      }),
+    );
+
+    const run = worker.service.runNow("monitoring:health-check");
+    await sending.promise;
+    const [open] = await web.service.listOpenAlerts();
+    if (!open) throw new Error("The alert was not listed");
+    await web.service.resolveOpenAlert(open.id);
+    sent.resolve(true);
+    await run;
+
+    expect(await web.service.listOpenAlerts()).toEqual([]);
+    expect(state.snapshot()).toContainEqual(
+      expect.objectContaining({ kind: "alert", status: "resolved" }),
     );
   });
 

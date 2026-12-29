@@ -143,7 +143,7 @@ The fleet provisioner does not establish a snapshot-capable filesystem, and [Het
 
 **Rebuild of a fleet brain from its bucket alone: passed for `docs`.** The fleet's Rehearse Recovery workflow sent only the brain's image, bucket settings and keys, decrypted with the fleet's age key, to an empty temporary server. The copy started in the deployed layout, without `directory-sync.git` and without a network, 43 seconds after the download began. Entries, content files and passkeys were all there, as were the conversations, `git fsck` passed, the website answered, and a new note reached the database.
 
-- **This meets the fleet release gate below for `docs`.** Rehearse each brain before its content repository goes.
+- **This meets the fleet release gate below for `docs`.** Existing fleet brains keep their content repository; the backup is a second, complete copy, not a replacement for it.
 - **Not covered:** a passkey sign-in, semantic search, moving the domain, the Deploy workflow on the replacement, Matrix, and a brain larger than `docs` (about 80 MB).
 
 **Fleet size and cost:** the latest predeploy snapshots of 15 fleet brains total about 850 MB, the largest 202 MB. At 1.8 times that size, 30 nightly copies come to about 45 GB, under $1 a month on R2. A capture can hold more than a predeploy snapshot, so check the first real uploads.
