@@ -60,7 +60,9 @@ export function withChatApp(
           (!discordEnabled || state.gatewayLoop.isRunning()) &&
           (!slackSocketEnabled || state.slackSocketLoop.isRunning());
         const retrying =
-          state.appStart.status === "retrying" || state.connections.retrying();
+          state.appStart.status === "retrying" ||
+          state.connections.retrying() ||
+          state.discord.retrying;
         return {
           status: healthy ? "healthy" : "error",
           message: !healthy
