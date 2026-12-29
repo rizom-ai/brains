@@ -245,11 +245,35 @@ export class EmailReplyDraftOperator {
         from: current,
         read: async () => (await this.load(mailItemId, actor)) ?? null,
         // A revision saved meanwhile stays a draft: it is not what was sent.
-        change: (latest) =>
-          latest.metadata.revision === expectedRevision &&
-          replyDraftMachine.can(latest.metadata.status, "send")
-            ? { ...latest, content, metadata: frontmatter, updated: sentAt }
-            : undefined,
+        change: (latest) => {
+          if (
+            latest.metadata.revision !== expectedRevision ||
+            !replyDraftMachine.can(latest.metadata.status, "send")
+          )
+            return undefined;
+          const { replyText } = emailReplyDraftAdapter.parseContent(
+            latest.content,
+          );
+          if (replyText === parsed.replyText)
+            return {
+              ...latest,
+              content,
+              metadata: frontmatter,
+              updated: sentAt,
+            };
+          // Written in the entry itself, which numbers no revisions: these
+          // words are the next one, so sending them is a send of its own.
+          const unsent = {
+            ...parsed.frontmatter,
+            revision: expectedRevision + 1,
+          };
+          return {
+            ...latest,
+            content: emailReplyDraftAdapter.createContent(unsent, replyText),
+            metadata: unsent,
+            updated: sentAt,
+          };
+        },
         write: (entity, expectedContentHash) =>
           this.context.entityService.updateEntity({
             entity,

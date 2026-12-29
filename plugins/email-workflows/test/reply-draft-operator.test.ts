@@ -372,6 +372,47 @@ describe("EmailReplyDraftOperator", () => {
     ).toMatchObject({ status: "draft", revision: 2, text: "A better reply" });
   });
 
+  it("keeps words written into the draft elsewhere while it is sent", async () => {
+    const fixture = await createFixture();
+    const actor = { permissionLevel: "admin" as const };
+    const context = fixture.harness.getServiceContext("email-workflows");
+    const registry = fixture.harness.getMockShell().getChannelRegistry();
+    registry.registerDescriptor("email", {
+      type: "email",
+      displayName: "Email",
+      subjectLabel: "Email address",
+    });
+    registry.registerDeliveryProvider("email", {
+      channelType: "email",
+      isAvailable: async () => true,
+      send: async () => {
+        // An editor of entries knows nothing of the draft's revisions.
+        const [draft] = await context.entityService.listEntities({
+          entityType: "email-reply-draft",
+          options: { filter: { visibilityScope: "restricted" } },
+        });
+        if (!draft) throw new Error("No draft");
+        await context.entityService.updateEntity({
+          entity: {
+            ...draft,
+            content: draft.content.replace(/\n---\n[\s\S]*$/, "\n---\nBetter"),
+          },
+        });
+        return { status: "sent" as const };
+      },
+    });
+    registry.finalize();
+    await fixture.operator.generate(fixture.itemId, actor);
+
+    expect(
+      await fixture.operator.sendConfirmed(fixture.itemId, 1, actor),
+    ).toMatchObject({ status: "sent", revision: 1 });
+    // What was sent is not what the draft says: it is the next revision.
+    expect(
+      (await fixture.operator.snapshot(fixture.itemId, actor)).draft,
+    ).toMatchObject({ status: "draft", revision: 2, text: "Better" });
+  });
+
   it("rejects stale or unauthorized sends before source access", async () => {
     const fixture = await createFixture();
     await fixture.operator.generate(fixture.itemId, {

@@ -93,6 +93,28 @@ const admin = { permissionLevel: "admin" as const };
 const signal = new AbortController().signal;
 
 describe("keeping observed discussions", () => {
+  it("names a stored thread it cannot read, rather than trying forever", async () => {
+    let creates = 0;
+    const keeper = new DiscussionKeeper({
+      store: {
+        ...memoryStore(),
+        get: async (): Promise<undefined> => undefined,
+        create: async (): Promise<boolean> => {
+          creates += 1;
+          if (creates > 5) throw new Error("still trying");
+          return false;
+        },
+      },
+      now: (): string => NOW,
+    });
+
+    const failed = await keeper
+      .observe(observation())
+      .then(() => "kept", String);
+    expect(failed).toContain("hacker-news-46000001");
+    expect(creates).toBe(1);
+  });
+
   it("keeps a new thread, unseen and not dismissed", async () => {
     const { store, keeper } = setUp();
     await keeper.observe(observation());

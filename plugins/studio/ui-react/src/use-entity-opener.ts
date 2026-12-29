@@ -137,6 +137,20 @@ export function useEntityOpener(input: EntityOpenerInput): EntityOpener {
   const activeTypeRef = useRef(activeType);
   activeTypeRef.current = activeType;
 
+  const routeEntryPath =
+    routeTarget.kind === "entity"
+      ? studioEntityPath(studioBasePath, routeTarget.entityType, routeTarget.id)
+      : null;
+  // Leaving an entry ends the save that was to open it: coming back is an
+  // open like any other, and says itself when it fails.
+  useEffect(
+    () => (): void => {
+      if (pendingOpenState.current?.pathname === routeEntryPath)
+        pendingOpenState.current = null;
+    },
+    [routeEntryPath],
+  );
+
   useEffect(() => {
     if (routeTarget.kind === "grouping") {
       dispatchEditor({ type: "collectionChanged" });
