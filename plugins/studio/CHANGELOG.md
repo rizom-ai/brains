@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1286
+
+### Patch Changes
+
+- [#2109](https://github.com/rizom-ai/brains/pull/2109) [`89ca9a3`](https://github.com/rizom-ai/brains/commit/89ca9a32b6029312f379b8fe18e97a775693a1f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Protect separate Studio drafts across tabs and interruptions, check missing save confirmations without repeating writes, and hide entries when access is withdrawn. Undo now catches up with saved work, Library matches accented letters across case, and save and recovery notices are easier to read.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1286
+  - @brains/document@0.2.0-alpha.1286
+  - @brains/operator-view-react@0.2.0-alpha.1286
+  - @brains/app-ui-react@0.2.0-alpha.1286
+  - @brains/brand-rizom@0.2.0-alpha.1286
+  - @brains/console-theme@0.2.0-alpha.1286
+  - @brains/contracts@0.2.0-alpha.1286
+  - @brains/installable@0.2.0-alpha.1286
+  - @brains/utils@0.2.0-alpha.1286
+
 ## 0.2.0-alpha.1285
 
 ### Patch Changes

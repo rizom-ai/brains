@@ -13,6 +13,7 @@ import {
   DoorWorld,
   INES,
   MIRA,
+  OTHER_ROOM,
   PLACE,
   ROOM,
   TOMAS,
@@ -89,8 +90,7 @@ describe("connecting a channel", () => {
   });
 
   it("gives a channel to one room", async () => {
-    await world.store.setDoor("!other:brain", {
-      state: "open",
+    await world.store.openDoor("!other:brain", {
       ...PLACE,
       channel: "team",
     });
@@ -98,6 +98,38 @@ describe("connecting a channel", () => {
     expect((await world.doors.view("mira", ROOM)).channels).toEqual([
       { ...PLACE, name: "team", isTeams: true, isTaken: true },
     ]);
+  });
+
+  it("gives it to one of two rooms that ask at once, also from two brains", async () => {
+    const older = world.doors;
+    world.restart();
+    const outcomes = await Promise.all([
+      older.change("mira", ROOM, { kind: "connect", ...PLACE }),
+      world.connect(OTHER_ROOM),
+      world.connect(ROOM),
+    ]);
+    expect(outcomes.map(({ outcome }) => outcome).sort()).toEqual([
+      "closed",
+      "closed",
+      "done",
+    ]);
+    expect([...(await world.store.doors()).values()]).toMatchObject([
+      { state: "open", ...PLACE },
+    ]);
+  });
+
+  it("leaves it to the room that got it while another took too long", async () => {
+    const { store } = world;
+    const doors = store.doors.bind(store);
+    store.doors = async (): ReturnType<typeof doors> => {
+      store.doors = doors;
+      const found = await doors();
+      world.now += 60_000;
+      expect((await world.connect(OTHER_ROOM)).outcome).toBe("done");
+      return found;
+    };
+    expect((await world.connect()).outcome).toBe("closed");
+    expect([...(await doors()).keys()]).toEqual([OTHER_ROOM]);
   });
 
   it("does not connect when the channel cannot be told", async () => {
@@ -618,6 +650,21 @@ describe("while connected", () => {
   });
 });
 
+it("stays disconnected when an older brain was still carrying something over", async () => {
+  await world.connect();
+  world.say("Just before");
+  const { doors: older, store } = world;
+  const cameIn = store.cameIn.bind(store);
+  store.cameIn = async (roomId, messageId): ReturnType<typeof cameIn> => {
+    store.cameIn = cameIn;
+    world.restart();
+    await world.doors.change("mira", ROOM, { kind: "disconnect", keep: true });
+    return cameIn(roomId, messageId);
+  };
+  await older.poke(ROOM);
+  expect((await world.store.door(ROOM))?.state).not.toBe("open");
+});
+
 describe("letting go", () => {
   const omar = { author: { id: "88", name: "omar", isOwn: false } };
   beforeEach(async () => {
@@ -665,6 +712,22 @@ describe("letting go", () => {
       { name: "ines.m", hasAsked: true },
       { name: "omar", hasAsked: false },
     ]);
+  });
+
+  it("does not bring back who was removed when they ask for that at the same time", async () => {
+    const { store } = world;
+    const writers = store.writers.bind(store);
+    store.writers = async (roomId): ReturnType<typeof writers> => {
+      const found = await writers(roomId);
+      await store.dropWriter(ROOM, "77");
+      return found;
+    };
+    await world.doors.askRemoval({
+      kind: "external",
+      externalActorId: createExternalActorId("matrix", INES),
+    });
+    expect(await store.writer(ROOM, "77")).toBeNull();
+    expect(await store.writer(ROOM, "88")).toMatchObject({ name: "omar" });
   });
 
   it("keeps everything when asked to, and can still remove it later", async () => {

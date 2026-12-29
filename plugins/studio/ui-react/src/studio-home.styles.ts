@@ -44,6 +44,7 @@ export const homeStyles: Record<
   | "statusWarn"
   | "statusError"
   | "statusText"
+  | "recoveryLink"
   | "link",
   stylex.StyleXStyles
 > = stylex.create({
@@ -369,6 +370,7 @@ export const homeStyles: Record<
   statusWarn: { backgroundColor: "var(--console-warn)" },
   statusError: { backgroundColor: "var(--console-err)" },
   statusText: { flex: "1 1 auto", color: "var(--console-text-muted)" },
+  recoveryLink: { textDecoration: "underline" },
   link: {
     "@media (max-width: 640px)": {
       display: "inline-flex",

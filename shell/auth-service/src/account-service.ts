@@ -18,9 +18,13 @@ import type {
   AppPasswordRecord,
 } from "./app-password-store";
 import type { AuthorizationCodePersistence } from "./auth-code-store";
-import type { AuthAuditStore } from "./audit-store";
+import { AuthAuditStore } from "./audit-store";
 import type { AuthCredentialStore } from "./credential-store";
-import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
+import {
+  identityClaimState,
+  type AuthIdentityRecord,
+  type AuthIdentityStore,
+} from "./identity-store";
 import type { PasskeyService, WebAuthnRequestContext } from "./passkey-service";
 import { appPasswordUsername } from "./app-password-store";
 import { passkeySummary } from "./passkey-summary";
@@ -197,18 +201,19 @@ export class AuthAccountService {
     await this.credentials.revokeOwnedPasskeyIfWayInRemains(
       credentialId,
       context.userId,
+      async (tx) => {
+        await this.identities.detachIdentityBySubject(
+          { userId: context.userId, type: "passkey", subject: credentialId },
+          tx,
+        );
+        await new AuthAuditStore(tx).append({
+          actorUserId: context.userId,
+          action: "auth.account.passkey_revoked",
+          targetType: "passkey",
+          targetId: credentialId,
+        });
+      },
     );
-    await this.identities.detachIdentityBySubject({
-      userId: context.userId,
-      type: "passkey",
-      subject: credentialId,
-    });
-    await this.audit.append({
-      actorUserId: context.userId,
-      action: "auth.account.passkey_revoked",
-      targetType: "passkey",
-      targetId: credentialId,
-    });
     return this.getSnapshot(context);
   }
 
@@ -401,7 +406,12 @@ export class AuthAccountService {
         requestContext,
         context.userId,
       );
+      if (result.verified && result.subject === context.userId) {
+        await this.passkeys.addPasskey(result.passkey);
+      }
     } catch {
+      // Verified or not, no passkey was stored: the person hears it failed
+      // and can try again, and the audit trail keeps that it did.
       await this.recordPasskeyRegistrationFailure(context.userId);
       return false;
     }
@@ -463,8 +473,8 @@ function linkedBrainSummary(
   if (
     identity.type !== "oauth" ||
     !identity.issuer ||
-    identity.revokedAt !== null ||
-    identity.verifiedAt === null
+    identity.verifiedAt === null ||
+    identityClaimState(identity) !== "verified"
   ) {
     return [];
   }
@@ -491,8 +501,8 @@ function connectedChannelSummary(
   if (
     // A linked brain is listed with the linked brains.
     identity.type === "oauth" ||
-    identity.revokedAt !== null ||
     identity.verifiedAt === null ||
+    identityClaimState(identity) !== "verified" ||
     (isChannelTypeRegistered
       ? !isChannelTypeRegistered(identity.type)
       : !identity.deliverySubject && !identity.label)

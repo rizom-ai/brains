@@ -59,6 +59,7 @@ import type {
   TypeSchema,
 } from "./api-types";
 import { StudioCleanupApi } from "./api-cleanup";
+import { editorWrite } from "./api-save";
 import { StudioCommentsApi } from "./api-comments";
 import { StudioMediaApi } from "./api-media";
 import {
@@ -410,16 +411,20 @@ export class StudioApi {
     );
   }
 
-  async updateEntity(input: {
-    audience?: string;
-    entityType: string;
-    id: string;
-    frontmatter: Record<string, unknown>;
-    body?: string;
-    baseContentHash?: string;
-    writtenFrom?: string[];
-    keepHere?: true;
-  }): Promise<{ entityId: string; jobId: string; skipped: boolean }> {
+  async updateEntity(
+    input: {
+      audience?: string;
+      entityType: string;
+      id: string;
+      frontmatter: Record<string, unknown>;
+      body?: string;
+      baseContentHash?: string;
+      writtenFrom?: string[];
+      keepHere?: true;
+    },
+    owner?: string,
+  ): Promise<{ entityId: string; jobId: string; skipped: boolean }> {
+    if (owner) return editorWrite(this.requests, owner, input);
     return this.requests.sendJson<{
       entityId: string;
       jobId: string;
@@ -488,13 +493,18 @@ export class StudioApi {
     );
   }
 
-  async createEntity(input: {
-    entityType: string;
-    fromNote?: SourceNote;
-    idPath?: EntityIdPathInput;
-    frontmatter: Record<string, unknown>;
-    body?: string;
-  }): Promise<{ entityId: string; jobId: string; sourceLinkFailed?: boolean }> {
+  async createEntity(
+    input: {
+      entityType: string;
+      fromNote?: SourceNote;
+      idPath?: EntityIdPathInput;
+      frontmatter: Record<string, unknown>;
+      body?: string;
+    },
+    owner?: string,
+  ): Promise<{ entityId: string; jobId: string; sourceLinkFailed?: boolean }> {
+    if (owner && !input.fromNote)
+      return editorWrite(this.requests, owner, input);
     return this.requests.sendJson<{
       entityId: string;
       jobId: string;

@@ -48,6 +48,7 @@ export function createMockBatchJobManager(
     stop: mock(() => {}),
     registerBatch: mock(async () => {}),
     getBatchProgress: mock(async () => []),
+    getInterruptedBatches: mock(async () => []),
     enqueueBatch: mock(() =>
       Promise.resolve(returns.enqueueBatch ?? "batch-id"),
     ),

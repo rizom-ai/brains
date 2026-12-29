@@ -5,13 +5,13 @@ import {
   keepGroupRooms,
   type GroupMember,
 } from "../src/group-rooms";
+import type { Claim } from "../src/claim";
 import {
   claimRoomMaking,
   EVERYONE_ROOM,
   InviteWaits,
   type StuckInvite,
   keepRoom,
-  type RoomClaim,
   type TeamMember,
 } from "../src/kept-room";
 
@@ -163,13 +163,10 @@ function member(name: string, more: Partial<TeamMember> = {}): TeamMember {
   };
 }
 
-let claim: RoomClaim | null;
+let claim: Claim | null;
 const claims = {
-  get: async (): Promise<RoomClaim | null> => claim,
-  swap: async (
-    expected: RoomClaim | null,
-    value: RoomClaim,
-  ): Promise<boolean> => {
+  get: async (): Promise<Claim | null> => claim,
+  swap: async (expected: Claim | null, value: Claim): Promise<boolean> => {
     if (claim?.id !== expected?.id) return false;
     claim = value;
     return true;

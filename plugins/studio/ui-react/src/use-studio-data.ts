@@ -14,6 +14,7 @@ import {
   type StudioWorkspaceInfo,
 } from "./api";
 import { visibleFieldValues } from "./entity-fields";
+import { studioPrincipalId } from "./ui-utils";
 import { withEntryAccess } from "./entry-access";
 import { creationIdPath } from "./editor-workflow";
 import {
@@ -122,6 +123,7 @@ export interface StudioData {
   >;
   /** The open entry as the brain has it now, which may be newer than the editor's. */
   storedEntity: EntityDetail | undefined;
+  entryWithdrawn: boolean;
   declarativeWorkspaceActionMutation: UseMutationResult<
     unknown,
     Error,
@@ -267,9 +269,10 @@ export function useStudioData(input: StudioDataInput): StudioData {
     ...entityDetailQueryOptions(api, entityType ?? "", activeEntityId ?? ""),
     enabled: entityType !== null && activeEntityId !== null,
   });
+  const owner = studioPrincipalId();
   const saveEntityMutation = useMutation({
     mutationFn: (input: SaveEntityInput): Promise<SaveEntityResult> =>
-      saveEntity(api, input),
+      saveEntity(api, input, owner),
   });
   const deleteEntityMutation = useMutation({
     mutationFn: (input: DeleteEntityInput): Promise<{ deleted: boolean }> =>
@@ -285,7 +288,9 @@ export function useStudioData(input: StudioDataInput): StudioData {
       ? workspaceResponse.data
       : null;
   return {
-    storedEntity: openEntityQuery.data,
+    entryWithdrawn:
+      activeEntityId !== null && isWithdrawn(openEntityQuery.error),
+    storedEntity: openEntityQuery.isError ? undefined : openEntityQuery.data,
     navigationQuery,
     types,
     groupings,

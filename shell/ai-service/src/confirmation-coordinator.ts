@@ -11,6 +11,7 @@
  */
 
 import { waitFor, type createActor } from "xstate";
+import { APPROVAL_LIFETIME_MS } from "@brains/mcp-service";
 import { PermissionService } from "@brains/templates";
 import { isPeerReviewer } from "./peer-reviewer";
 import { isPeerMessageTool } from "@brains/contracts/chat";
@@ -122,8 +123,6 @@ export function resolveConfirmationContext(
   };
 }
 
-const DEFAULT_PENDING_APPROVAL_TTL_MS = 15 * 60_000;
-
 function expiredResponse(): AgentResponse {
   return {
     text: "That approval has expired. Please request the action again.",
@@ -158,7 +157,7 @@ export class ConfirmationCoordinator {
     ) => Promise<void>,
     approvalTtlMs?: number,
   ) {
-    this.approvalTtlMs = approvalTtlMs ?? DEFAULT_PENDING_APPROVAL_TTL_MS;
+    this.approvalTtlMs = approvalTtlMs ?? APPROVAL_LIFETIME_MS;
     this.actors = actors;
     this.persistCancelledAction = persistCancelledAction;
   }

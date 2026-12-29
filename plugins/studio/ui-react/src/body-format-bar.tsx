@@ -135,9 +135,11 @@ function useAboveKeyboard(bar: RefObject<HTMLElement | null>): void {
     const viewport = window.visualViewport;
     const element = bar.current;
     if (!viewport || !element) return;
+    const parent =
+      element.closest<HTMLElement>("[data-studio-editor]") ?? element;
     const place = (): void => {
       const covered = window.innerHeight - viewport.height - viewport.offsetTop;
-      element.style.setProperty(
+      parent.style.setProperty(
         "--keyboard-inset",
         `${Math.max(0, Math.round(covered))}px`,
       );
@@ -146,6 +148,7 @@ function useAboveKeyboard(bar: RefObject<HTMLElement | null>): void {
     viewport.addEventListener("resize", place);
     viewport.addEventListener("scroll", place);
     return (): void => {
+      parent.style.removeProperty("--keyboard-inset");
       viewport.removeEventListener("resize", place);
       viewport.removeEventListener("scroll", place);
     };
@@ -178,6 +181,7 @@ export function BodyFormatBar(props: {
       aria-label="Formatting"
       {...stylex.props(f.bar, props.writing && f.barWriting)}
       data-format-bar=""
+      data-writing={props.writing ? "" : undefined}
     >
       <DropdownMenu>
         <DropdownMenuTrigger

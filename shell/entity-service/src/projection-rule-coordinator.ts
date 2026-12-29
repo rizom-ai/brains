@@ -1,8 +1,9 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "@brains/utils/zod";
 import type { EntityDB } from "./db";
 import type { ProjectionBatchCoordinator } from "./projection-batch-coordinator";
 import { ProjectionWriteIntentSchema } from "./projection-contracts";
+import { projectionRuleMachine } from "./projection-machines";
 import type { ProjectionTransactionRunner } from "./projection-transaction-runner";
 import {
   parseRuleMemoKey,
@@ -63,6 +64,7 @@ export class ProjectionRuleCoordinator {
     this.writeIntentApplier = options.writeIntentApplier;
   }
 
+  /** Plan a wave. Another process may have planned it already, and its rules stay. */
   public async putWaveRules(
     waveId: string,
     rules: readonly ProjectionWaveRuleInput[],
@@ -79,7 +81,10 @@ export class ProjectionRuleCoordinator {
         changedTargets: [],
       }));
     await this.transactions.run(async (transaction) => {
-      await transaction.insert(projectionWaveRules).values(values);
+      await transaction
+        .insert(projectionWaveRules)
+        .values(values)
+        .onConflictDoNothing();
     });
   }
 
@@ -100,15 +105,16 @@ export class ProjectionRuleCoordinator {
     const parsedWaveId = parseWaveId(waveId);
     const parsedRuleId = parseRuleId(ruleId);
     const parsedJobId = parseJobId(jobId);
+    const { from, to } = projectionRuleMachine.steps.queue;
     const updated = await this.transactions.run(async (transaction) =>
       transaction
         .update(projectionWaveRules)
-        .set({ status: "queued", jobId: parsedJobId })
+        .set({ status: to, jobId: parsedJobId })
         .where(
           and(
             eq(projectionWaveRules.waveId, parsedWaveId),
             eq(projectionWaveRules.ruleId, parsedRuleId),
-            eq(projectionWaveRules.status, "pending"),
+            inArray(projectionWaveRules.status, from),
           ),
         )
         .returning(),
@@ -213,9 +219,9 @@ export class ProjectionRuleCoordinator {
         }
         return parseWaveRule(currentRule);
       }
-      if (currentRule.status === "failed") {
+      if (!projectionRuleMachine.can(currentRule.status, "complete")) {
         throw new Error(
-          `Projection rule "${key.ruleId}" already failed for wave "${waveId}"`,
+          `Projection rule "${key.ruleId}" already ${currentRule.status} for wave "${waveId}"`,
         );
       }
 
@@ -259,10 +265,11 @@ export class ProjectionRuleCoordinator {
         if (target) changedTargets.push(target);
       }
 
+      const { from, to } = projectionRuleMachine.steps.complete;
       const updatedRules = await transaction
         .update(projectionWaveRules)
         .set({
-          status: "completed",
+          status: to,
           inputFingerprint: key.inputFingerprint,
           changedTargets,
         })
@@ -270,6 +277,7 @@ export class ProjectionRuleCoordinator {
           and(
             eq(projectionWaveRules.waveId, waveId),
             eq(projectionWaveRules.ruleId, key.ruleId),
+            inArray(projectionWaveRules.status, from),
           ),
         )
         .returning();

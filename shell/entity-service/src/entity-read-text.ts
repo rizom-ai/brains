@@ -1,4 +1,8 @@
-import { eq, inArray, or, and } from "drizzle-orm";
+import { eq, inArray, and } from "drizzle-orm";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import type { EntityDB } from "./db";
 import { entityReadText } from "./schema/entity-read-text";
 import type { EntityReadText, FileText } from "./types";
@@ -7,6 +11,36 @@ import type { EntityReadText, FileText } from "./types";
 type ReadTextStore = Pick<EntityDB, "select" | "insert">;
 
 type ReadTextRow = typeof entityReadText.$inferSelect;
+
+export type FileReadingState = "unread" | EntityReadText["status"];
+
+export type FileReadingStep = "read" | "findNoText" | "fail";
+
+/**
+ * What is known of a file's text. A file with no record is unread; the record
+ * of any other holds its state. A reading is never lost to a later failure.
+ */
+export const fileReadingMachine: StateMachine<
+  FileReadingState,
+  FileReadingStep
+> = defineStateMachine({
+  name: "file reading",
+  initial: ["unread"],
+  states: ["unread", "failed", "read", "no-text"],
+  steps: {
+    read: { from: ["unread", "failed", "read", "no-text"], to: "read" },
+    findNoText: {
+      from: ["unread", "failed", "read", "no-text"],
+      to: "no-text",
+    },
+    fail: { from: ["unread", "failed"], to: "failed" },
+  },
+});
+
+/** Whether there is nothing left to read in the file. */
+export function isFileReadingSettled(state: FileReadingState): boolean {
+  return !fileReadingMachine.can(state, "fail");
+}
 
 function recordOf(row: ReadTextRow): EntityReadText | undefined {
   if (row.status === "failed")
@@ -70,9 +104,9 @@ export async function settledReadHashes(
     .select({ contentHash: entityReadText.contentHash })
     .from(entityReadText)
     .where(
-      or(
-        eq(entityReadText.status, "read"),
-        eq(entityReadText.status, "no-text"),
+      inArray(
+        entityReadText.status,
+        fileReadingMachine.states.filter(isFileReadingSettled),
       ),
     );
   return new Set(rows.map(({ contentHash }) => contentHash));
@@ -103,8 +137,9 @@ export async function recordFileText(
   fileText: FileText,
   readAt: number,
 ): Promise<void> {
+  const step = fileText.status === "read" ? "read" : "findNoText";
   const values = {
-    status: fileText.status,
+    status: fileReadingMachine.steps[step].to,
     text: fileText.status === "read" ? fileText.text : null,
     unit: fileText.unit,
     partsRead: fileText.status === "read" ? fileText.read : null,
@@ -128,8 +163,9 @@ export async function recordReadFailure(
   error: string,
   readAt: number,
 ): Promise<void> {
+  const { from, to } = fileReadingMachine.steps.fail;
   const values = {
-    status: "failed",
+    status: to,
     text: null,
     unit: null,
     partsRead: null,
@@ -143,6 +179,6 @@ export async function recordReadFailure(
     .onConflictDoUpdate({
       target: entityReadText.contentHash,
       set: values,
-      setWhere: eq(entityReadText.status, "failed"),
+      setWhere: inArray(entityReadText.status, from),
     });
 }

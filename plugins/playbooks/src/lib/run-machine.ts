@@ -10,13 +10,22 @@
  * plugin context access.
  */
 
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { createActor, createMachine } from "xstate";
 import type {
   PlaybookBody,
   PlaybookState,
   PlaybookTransition,
 } from "../entity";
-import type { PlaybookRun, PlaybookRunEvidence } from "../run-store";
+import {
+  playbookRunMachine,
+  type PlaybookGateVerdict,
+  type PlaybookRun,
+  type PlaybookRunEvidence,
+} from "../run-store";
 
 export function sameGoal(left: string[], right: string[]): boolean {
   return (
@@ -52,17 +61,75 @@ export function transitionRequiresGateVerdict(
   return event === "NEXT" && state.doneWhen.length > 0;
 }
 
+/**
+ * A step's goal over one visit to it: not judged yet, judged and unmet, or
+ * met. Once met it is not judged again until the run comes back to the step,
+ * which is when the store drops the verdict.
+ */
+export type GateState = "none" | "unmet" | "met";
+
+export const gateMachine: StateMachine<
+  GateState,
+  "refuse" | "satisfy" | "reenter"
+> = defineStateMachine({
+  name: "step goal",
+  initial: ["none"],
+  states: ["none", "unmet", "met"],
+  steps: {
+    refuse: { from: ["none", "unmet"], to: "unmet" },
+    satisfy: { from: ["none", "unmet"], to: "met" },
+    reenter: { from: ["none", "unmet", "met"], to: "none" },
+  },
+});
+
+/** The verdict the run holds for this state's goal. */
+function verdictFor(
+  state: PlaybookState,
+  run: PlaybookRun,
+): PlaybookGateVerdict | undefined {
+  return run.gateVerdicts.find(
+    (verdict) =>
+      verdict.stateId === state.id && sameGoal(verdict.goal, state.doneWhen),
+  );
+}
+
+export function gateState(state: PlaybookState, run: PlaybookRun): GateState {
+  const verdict = verdictFor(state, run);
+  if (!verdict) return "none";
+  return verdict.met ? "met" : "unmet";
+}
+
 /** Whether the run already holds a met verdict for this state's goal. */
 export function hasSatisfiedGateVerdicts(
   state: PlaybookState,
   run: PlaybookRun,
 ): boolean {
-  return run.gateVerdicts.some(
-    (verdict) =>
-      verdict.stateId === state.id &&
-      sameGoal(verdict.goal, state.doneWhen) &&
-      verdict.met,
-  );
+  return gateState(state, run) === "met";
+}
+
+export function appendUnique(values: string[], value: string): string[] {
+  return values.includes(value) ? values : [...values, value];
+}
+
+/** The run moved on to another step, completed when that step is a final one. */
+export function enterStep(
+  run: PlaybookRun,
+  body: PlaybookBody,
+  stateId: string,
+): PlaybookRun {
+  return {
+    ...run,
+    currentState: stateId,
+    completedStates: appendUnique(run.completedStates, run.currentState),
+    ...(body.finalStates.includes(stateId) && {
+      status: playbookRunMachine.take(run.status, "complete"),
+      completedAt: new Date().toISOString(),
+    }),
+  };
+}
+
+export function dismissRun(run: PlaybookRun): PlaybookRun {
+  return { ...run, status: playbookRunMachine.take(run.status, "dismiss") };
 }
 
 export function buildMachine(
@@ -205,11 +272,7 @@ export function formatVerifierStatus(
   state: PlaybookState,
 ): string {
   if (state.doneWhen.length === 0) return "- no gated Done When conditions";
-  const verdict = run.gateVerdicts.find(
-    (candidate) =>
-      candidate.stateId === state.id &&
-      sameGoal(candidate.goal, state.doneWhen),
-  );
+  const verdict = verdictFor(state, run);
   if (!verdict) {
     return `- Not yet met: ${state.doneWhen.join("; ")}`;
   }

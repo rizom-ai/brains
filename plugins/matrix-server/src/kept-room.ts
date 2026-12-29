@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import type { BotSession } from "./bot-session";
+import { takeClaim, type ClaimStore } from "./claim";
 import { CLOSED_ROOM_STATE } from "./closed-room";
 
 /** Someone the brain knows, and how they can be brought into a room. */
@@ -113,34 +114,18 @@ export class InviteWaits {
   }
 }
 
-/** Which brain is making the room, and since when. */
-export const roomClaimSchema: z.ZodObject<{
-  id: z.ZodString;
-  since: z.ZodNumber;
-}> = z.object({ id: z.string(), since: z.number() });
-export type RoomClaim = z.output<typeof roomClaimSchema>;
-
 /** The level of the bot that makes a room; its members have none. */
 const BOT_ONLY = 100;
 
-/** How long a claim holds before the brain that made it counts as stopped. */
-const CLAIM_MS = 60_000;
-
 /**
- * Claim the making of the room. During a deploy two brains run, and the
- * homeserver gives both a room under the same name if they ask at once.
+ * Claim the making of the room: the homeserver gives two brains both a room
+ * under the same name if they ask at once.
  */
 export async function claimRoomMaking(
-  store: {
-    get(): Promise<RoomClaim | null>;
-    /** Write `value` only while the store still holds `expected`. */
-    swap(expected: RoomClaim | null, value: RoomClaim): Promise<boolean>;
-  },
+  store: ClaimStore,
   now: () => number,
 ): Promise<boolean> {
-  const held = await store.get();
-  if (held && now() - held.since < CLAIM_MS) return false;
-  return store.swap(held, { id: crypto.randomUUID(), since: now() });
+  return (await takeClaim(store, now)) !== undefined;
 }
 
 const roomIdSchema = z.object({ room_id: z.string().min(1) });

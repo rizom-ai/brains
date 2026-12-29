@@ -72,6 +72,20 @@ describe("ConfirmationArgsStore", () => {
     });
   });
 
+  it("still takes a confirmation given at the end of its approval's lifetime", () => {
+    const minute = 60_000;
+    let now = 0;
+    const store = new ConfirmationArgsStore({ now: (): number => now });
+    const args = store.create((confirmationToken) => ({ confirmationToken }));
+
+    // The approval is shown once the turn that asked for it has ended.
+    const shownAt = 2 * minute;
+    now = shownAt + 15 * minute;
+    expect(store.validate(args.confirmationToken, args)).toEqual({
+      status: "ok",
+    });
+  });
+
   it("evicts the oldest entries beyond the pending cap", () => {
     const store = new ConfirmationArgsStore({ maxPending: 2 });
     const first = store.create((confirmationToken) => ({ confirmationToken }));

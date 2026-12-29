@@ -27,6 +27,7 @@ function memoryStore<T>(): {
   get(key: string): Promise<T | null>;
   set(key: string, value: T): Promise<void>;
   setIfNotExists(key: string, value: T): Promise<boolean>;
+  compareAndSet(key: string, expected: T, value: T): Promise<boolean>;
 } {
   const rows = new Map<string, T>();
   return {
@@ -37,6 +38,11 @@ function memoryStore<T>(): {
     },
     setIfNotExists: async (key, value): Promise<boolean> => {
       if (rows.has(key)) return false;
+      rows.set(key, value);
+      return true;
+    },
+    compareAndSet: async (key, expected, value): Promise<boolean> => {
+      if (!Bun.deepEquals(rows.get(key), expected)) return false;
       rows.set(key, value);
       return true;
     },
@@ -106,6 +112,30 @@ describe("sealed Matrix state", () => {
     expect(sealer.isSealed(stored.recoveryKey)).toBe(true);
     expect(sealer.isSealed(stored.accessToken)).toBe(true);
     expect(await store.get("@a:x")).toEqual(plain);
+  });
+
+  it("replaces a value only while it is the one it was made from", async () => {
+    const raw = memoryStore<Held>();
+    const store = sealedFields(
+      raw,
+      createSealer(SECRET),
+      ["recoveryKey", "accessToken"],
+      heldSchema,
+    );
+    const before: Held = {
+      keys: "held",
+      recoveryKey: "EsTc",
+      accessToken: "one",
+      deviceId: "D",
+    };
+    const after = { ...before, accessToken: "two" };
+    expect(await store.compareAndSet("@a:x", before, after)).toBe(false);
+    await store.set("@a:x", before);
+
+    expect(await store.compareAndSet("@a:x", before, after)).toBe(true);
+    expect(await store.compareAndSet("@a:x", before, before)).toBe(false);
+    expect(await store.get("@a:x")).toEqual(after);
+    expect(raw.rows.get("@a:x")?.accessToken).not.toContain("two");
   });
 
   it("leaves a value without the fields alone", async () => {

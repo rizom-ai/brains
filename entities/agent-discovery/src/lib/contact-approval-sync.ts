@@ -8,8 +8,8 @@ import {
 import { z } from "@brains/utils/zod";
 import { agentEntitySchema, type AgentEntity } from "../schemas/agent";
 import type { AgentContext } from "./agent-context";
-import { parseAgentEntity, rewriteAgentContent } from "./agent-content";
 import { AGENT_ENTITY_TYPE } from "./constants";
+import { standingAfter } from "./contact-standing";
 import type { ContactApprovals } from "./contact-approvals";
 
 const everyAgent = internalFullScope(
@@ -57,8 +57,8 @@ async function carryOverApprovals(
 
 /**
  * Make an entry say what is true: one that claims an approval nobody gave
- * goes back to discovered. The other way is left alone, since an entry
- * that says less than the approval only takes contact away.
+ * goes back to discovered. An entry edited to say less than the approval ends
+ * the approval instead, with the contact's other grants.
  */
 async function showTrueStanding(
   context: SyncContext,
@@ -68,13 +68,7 @@ async function showTrueStanding(
   if (agent.metadata.status !== "approved") return;
   if (await approvals.isApproved(agent.id)) return;
   await context.entityService.updateEntity({
-    entity: {
-      ...agent,
-      content: rewriteAgentContent(parseAgentEntity(agent), {
-        status: "discovered",
-      }),
-      metadata: { ...agent.metadata, status: "discovered" },
-    },
+    entity: { ...agent, ...standingAfter(agent, "withdraw") },
     options: {
       expectedContentHash: agent.contentHash,
       carriesNoReadContent: true,

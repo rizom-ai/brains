@@ -2,7 +2,13 @@ import { describe, expect, it, spyOn } from "bun:test";
 import { createClient } from "@libsql/client";
 import { createMockMessageBus } from "@brains/messaging-service/test";
 import { createSilentLogger } from "@brains/test-utils";
-import { BatchJobManager, JobProgressMonitor, JobQueueService } from "../src";
+import { deferred } from "@brains/utils/deferred";
+import {
+  BatchJobManager,
+  JobProgressEventSchema,
+  JobProgressMonitor,
+  JobQueueService,
+} from "../src";
 import type { JobHandlerRegistrationMode, JobOptions } from "../src";
 import { migrateJobQueue } from "../src/migrate";
 import { beforeRetirement } from "./helpers/retired-job-type";
@@ -292,6 +298,70 @@ describe("durable batch membership", () => {
       await db.cleanup();
     }
   });
+
+  it.each(["combined", "durable-reader"] as const)(
+    "%s publishes the end of a batch whose producer broke off after its jobs finished",
+    async (mode) => {
+      const db = await createTestJobQueueDatabase();
+      const queue = db.track(open(db.url));
+      const manager = BatchJobManager.createFresh(queue, logger);
+      const bus = createMockMessageBus();
+      const ended = deferred<unknown>();
+      spyOn(bus, "send").mockImplementation(async (message) => {
+        const event = JobProgressEventSchema.parse(message.payload);
+        if (event.status === "failed") ended.resolve(event);
+        return { success: true };
+      });
+      const monitor = JobProgressMonitor.createFresh(
+        queue,
+        bus,
+        manager,
+        logger,
+        mode,
+      );
+      monitor.start();
+      try {
+        const admissionId = await queue.batchStore.begin(
+          "batch",
+          2,
+          options.source,
+          metadata,
+        );
+        await queue.enqueue({
+          ...operation,
+          options,
+          batchSlot: { batchId: "batch", admissionId, ordinal: 0 },
+        });
+        const child = await claim(queue);
+        await queue.complete(child.id, {}, child.attemptId);
+        // Nothing of it was admitted, so nobody was told it had begun.
+        const unseen = await queue.batchStore.begin("unseen", 1, "test", {
+          ...metadata,
+          rootJobId: "unseen",
+        });
+        await queue.batchStore.interrupt({
+          batchId: "unseen",
+          admissionId: unseen,
+        });
+        await queue.batchStore.interrupt({ batchId: "batch", admissionId });
+        expect(await ended.promise).toMatchObject({
+          id: "batch",
+          type: "batch",
+          status: "failed",
+          batchDetails: {
+            totalOperations: 2,
+            completedOperations: 1,
+            failedOperations: 1,
+            errors: ["Batch admission interrupted"],
+          },
+        });
+      } finally {
+        await monitor.stop();
+        await manager.stop();
+        await db.cleanup();
+      }
+    },
+  );
 
   it.each([
     ["combined", "visible", "completed"],

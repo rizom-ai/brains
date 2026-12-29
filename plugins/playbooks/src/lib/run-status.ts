@@ -79,7 +79,7 @@ export class RunStatusReader {
     const outdated =
       found?.guide !== undefined &&
       found.outdated &&
-      (found.run.status === "active" || found.run.status === "offered");
+      found.run.status === "active";
     const state =
       parsedPlaybook && activeRun && !outdated
         ? getState(parsedPlaybook.body, activeRun.currentState)

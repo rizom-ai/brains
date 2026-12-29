@@ -1,6 +1,14 @@
-import { doorPlatformSchema, type DoorPlatform } from "@brains/contracts";
-
+import {
+  doorPlatformSchema,
+  type DoorPlace,
+  type DoorPlatform,
+} from "@brains/contracts";
+import { writeStored } from "@brains/utils/write-stored";
 import { z } from "@brains/utils/zod";
+import { claimSchema, type Claim, type ClaimStore } from "../claim";
+import { storedValue } from "../stored-value";
+import { channelAccount } from "./door-accounts";
+import { doorMachine, type DoorState } from "./door-machine";
 
 /** Why the brain stopped a door by itself. */
 export type DoorStop = "closed" | "outsiders" | "no-brain";
@@ -8,7 +16,7 @@ export type DoorStop = "closed" | "outsiders" | "no-brain";
 /** The door of a room. */
 export interface Door {
   /** `ended`: disconnected, with messages from there still in the room. */
-  state: "open" | "stopped" | "ended";
+  state: Exclude<DoorState, "none">;
   platform: DoorPlatform;
   channelId: string;
   /** What the channel is called. */
@@ -98,6 +106,9 @@ const linkSchema = z.object({ id: z.string() });
 interface Rows<T> {
   get(key: string): Promise<T | null>;
   set(key: string, value: T): Promise<void>;
+  setIfNotExists(key: string, value: T): Promise<boolean>;
+  /** Replace the value only while it still equals `expected`. */
+  compareAndSet(key: string, expected: T, value: T): Promise<boolean>;
   delete(key: string): Promise<unknown>;
   /** In key order. */
   list(options?: {
@@ -124,6 +135,7 @@ export class DoorStore {
   private readonly writerRows: Rows<DoorWriter>;
   private readonly crossings: Rows<CameIn | WentOut>;
   private readonly links: Rows<{ id: string }>;
+  private readonly claimRows: Rows<Claim>;
 
   constructor(open: OpenRows) {
     this.doorRows = open({
@@ -142,6 +154,10 @@ export class DoorStore {
       namespace: "matrix-server.door-links",
       schema: linkSchema,
     });
+    this.claimRows = open({
+      namespace: "matrix-server.door-claims",
+      schema: claimSchema,
+    });
   }
 
   /** By room. */
@@ -153,12 +169,61 @@ export class DoorStore {
     return this.doorRows.get(roomId);
   }
 
-  setDoor(roomId: string, door: Door): Promise<void> {
-    return this.doorRows.set(roomId, door);
+  /** The claim on connecting a channel, which leads to one room. */
+  claimOn({ platform, channelId }: DoorPlace): ClaimStore {
+    return storedValue(this.claimRows, channelAccount(platform, channelId));
   }
 
-  /** The door and everything known of what went through it. */
+  /** Open a door in the room; false when it has an open one by now. */
+  async openDoor(roomId: string, door: Omit<Door, "state">): Promise<boolean> {
+    const kept = storedValue(this.doorRows, roomId);
+    const before = await kept.get();
+    const state = doorMachine.next(before?.state ?? "none", "connect");
+    return (
+      state !== undefined &&
+      kept.swap(before, doorSchema.parse({ ...door, state }))
+    );
+  }
+
+  /** The door after that step; undefined when it was not one to take it. */
+  moveDoor(
+    roomId: string,
+    step: "stop" | "disconnect",
+    more: Partial<Omit<Door, "state">> = {},
+  ): Promise<Door | undefined> {
+    return this.changeDoor(roomId, (door) => {
+      const state = doorMachine.next(door.state, step);
+      return state && doorSchema.parse({ ...door, ...more, state });
+    });
+  }
+
+  /** Keep more of a door, while it still is as it was and leads there. */
+  noteOnDoor(
+    roomId: string,
+    known: Door,
+    more: Partial<Pick<Door, "after" | "heard" | "untold" | "toldMissing">>,
+  ): Promise<Door | undefined> {
+    return this.changeDoor(roomId, (door) =>
+      door.state === known.state &&
+      door.platform === known.platform &&
+      door.channelId === known.channelId
+        ? { ...door, ...more }
+        : undefined,
+    );
+  }
+
+  private async changeDoor(
+    roomId: string,
+    change: (door: Door) => Door | undefined,
+  ): Promise<Door | undefined> {
+    const result = await writeStored(this.doorRows, roomId, change);
+    return result.outcome === "written" ? result.value : undefined;
+  }
+
+  /** Forget a door that is not open, and everything that went through it. */
   async drop(roomId: string): Promise<void> {
+    const door = await this.door(roomId);
+    if (door && !doorMachine.can(door.state, "drop")) return;
     const keyPrefix = `${roomId}|`;
     await Promise.all(
       [this.writerRows, this.crossings, this.links].map((rows) =>
@@ -182,8 +247,24 @@ export class DoorStore {
   writer(roomId: string, person: string): Promise<DoorWriter | null> {
     return this.writerRows.get(`${roomId}|${person}`);
   }
-  setWriter(roomId: string, person: string, writer: DoorWriter): Promise<void> {
-    return this.writerRows.set(`${roomId}|${person}`, writer);
+  /** Someone who was not known yet. */
+  async addWriter(
+    roomId: string,
+    person: string,
+    writer: DoorWriter,
+  ): Promise<void> {
+    await this.writerRows.setIfNotExists(`${roomId}|${person}`, writer);
+  }
+  /** Change what is known of someone, unless they were removed. */
+  async changeWriter(
+    roomId: string,
+    person: string,
+    more: Partial<DoorWriter>,
+  ): Promise<void> {
+    await writeStored(this.writerRows, `${roomId}|${person}`, (writer) => ({
+      ...writer,
+      ...more,
+    }));
   }
   async dropWriter(roomId: string, person: string): Promise<void> {
     await this.writerRows.delete(`${roomId}|${person}`);

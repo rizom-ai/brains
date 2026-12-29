@@ -1,5 +1,11 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.345
+
+### Patch Changes
+
+- [#2116](https://github.com/rizom-ai/brains/pull/2116) [`fabe7ba`](https://github.com/rizom-ai/brains/commit/fabe7ba4c43b8e582fef1dc5d7db17bd2a58a6ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The homepage opens with what the Foundation makes, in plain words, with a way to see a Brain in action and one to support the work. What a Brain is follows directly, then the mission, which now leads to Common Sense and the hubs page. The separate chapter with the case is gone, because the mission says the same and Common Sense makes the case in full. On a phone, the newsletter's heading no longer touches its form.
+
 ## 0.2.0-alpha.344
 
 ### Patch Changes

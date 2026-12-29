@@ -75,7 +75,7 @@ import {
 import { nightlyBackupHealth } from "../nightly-backup-health";
 import { createProviderKeyGuard } from "../provider-key-guard";
 import { initializeIdentityAndAgentServices } from "./identity-agent-services";
-import { initializeJobServices } from "./job-services";
+import { createFatalHandler, initializeJobServices } from "./job-services";
 import { createRecurringCheckDelivery } from "./recurring-check-delivery";
 import { createRecurringCheckInboxSource } from "./recurring-check-inbox-source";
 import {
@@ -323,6 +323,10 @@ export function createShellServices(options: {
     stop: () => recurringCheckService.stop(),
   });
 
+  const databaseLost = createFatalHandler(
+    logger,
+    "Entity database was taken for maintenance while this process stalled",
+  );
   const entityContext = lifecycle.buildLayer(
     createEntityServiceLayer({
       embeddingService,
@@ -340,6 +344,7 @@ export function createShellServices(options: {
       }),
       dbConfig: createDatabaseConfig(config.database),
       embeddingDbConfig: createDatabaseConfig(config.embeddingDatabase),
+      onDatabaseLeaseLost: (conflict): void => databaseLost(conflict.message),
       ...(dependencies?.entityService && {
         service: dependencies.entityService,
       }),

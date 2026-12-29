@@ -155,13 +155,22 @@ export interface BrainSignInOptions {
   now?: () => number;
 }
 
-interface PendingSignIn {
-  mode: BrainSignInMode;
-  issuer: string;
-  /** The person linking or invited; absent for a sign-in. */
-  userId?: string;
-  setupToken?: string;
+/** Whom a round trip is for, as far as this brain knows when it starts. */
+type SignInStarter =
+  | { mode: "sign-in"; returnTo: string }
+  | { mode: "link"; returnTo: string; userId: string }
+  | JoinStarter;
+
+interface JoinStarter {
+  mode: "join";
   returnTo: string;
+  /** The person invited, who holds the invitation by its token. */
+  userId: string;
+  setupToken: string;
+}
+
+interface RoundTrip {
+  issuer: string;
   bindingHash: string;
   codeVerifier: string;
   nonce: string;
@@ -173,8 +182,11 @@ interface PendingSignIn {
   expiresAt: number;
 }
 
+/** A round trip someone has not come back from. */
+type PendingSignIn = RoundTrip & SignInStarter;
+
 /** What a brain says of itself, as its sign-ins need it. */
-type Discovery = Pick<PendingSignIn, "endpoints" | "saysWho">;
+type Discovery = Pick<RoundTrip, "endpoints" | "saysWho">;
 
 interface BrainEndpoints {
   authorization: string;
@@ -322,45 +334,49 @@ export class BrainSignIn {
       );
     }
     const input = parsed.data;
+    const who = await this.starter(request, input);
+    try {
+      this.admit(
+        who.mode === "sign-in" ? this.starts.strangers : this.starts.known,
+        visitorAddress,
+      );
+      return await this.sendTo(request, issuer, input.domain, who);
+    } catch (error) {
+      if (!(error instanceof BrainSignInError)) throw error;
+      throw new BrainSignInError(
+        `${error.message}. ${WITHOUT_BRAIN[who.mode]}`,
+        error.status,
+        error.reason,
+      );
+    }
+  }
+
+  private async starter(
+    request: Request,
+    input: z.output<typeof startRequestSchema>,
+  ): Promise<SignInStarter> {
+    if (input.mode === "join") {
+      const { mode, setupToken } = input;
+      return {
+        mode,
+        setupToken,
+        // Back to the invitation, where they can still create a passkey.
+        returnTo: `/setup?token=${encodeURIComponent(setupToken)}`,
+        userId: await this.openInvitation(request, setupToken),
+      };
+    }
     const { mode } = input;
-    const setupToken = mode === "join" ? input.setupToken : undefined;
-    // Back to the invitation, where they can still create a passkey.
-    const returnTo = setupToken
-      ? `/setup?token=${encodeURIComponent(setupToken)}`
-      : safeRelativeReturnTo(
-          ("returnTo" in input ? input.returnTo : undefined) ?? null,
-        );
-    const userId = setupToken
-      ? await this.openInvitation(request, setupToken)
-      : mode === "link"
-        ? await this.options.resolveSessionUserId(request)
-        : undefined;
-    if (mode === "link" && !userId) {
+    const returnTo = safeRelativeReturnTo(input.returnTo ?? null);
+    if (mode === "sign-in") return { mode, returnTo };
+    const userId = await this.options.resolveSessionUserId(request);
+    if (!userId) {
       throw new BrainSignInError(
         "Sign in to this brain before linking another one",
         401,
         "no_session",
       );
     }
-    try {
-      this.admit(
-        userId ? this.starts.known : this.starts.strangers,
-        visitorAddress,
-      );
-      return await this.sendTo(request, issuer, input.domain, {
-        mode,
-        returnTo,
-        ...(userId ? { userId } : {}),
-        ...(setupToken ? { setupToken } : {}),
-      });
-    } catch (error) {
-      if (!(error instanceof BrainSignInError)) throw error;
-      throw new BrainSignInError(
-        `${error.message}. ${WITHOUT_BRAIN[mode]}`,
-        error.status,
-        error.reason,
-      );
-    }
+    return { mode, returnTo, userId };
   }
 
   /** Before any lookup, request or audit entry a start would cause. */
@@ -389,10 +405,8 @@ export class BrainSignIn {
     request: Request,
     issuer: string,
     domain: string,
-    who: Pick<PendingSignIn, "mode" | "returnTo" | "userId" | "setupToken">,
+    who: SignInStarter,
   ): Promise<{ location: string; cookie: string }> {
-    const { mode } = who;
-
     const otherIssuer = issuerFromDomain(domain);
     if (!otherIssuer) {
       throw new BrainSignInError(
@@ -407,7 +421,7 @@ export class BrainSignIn {
     // A signed-out visitor can only send this brain to a brain someone here
     // linked, so the login page cannot make it fetch arbitrary hosts.
     if (
-      mode === "sign-in" &&
+      who.mode === "sign-in" &&
       !(await this.options.hasLinkedIssuer(otherIssuer))
     ) {
       await this.options.recordFailure("unlinked_issuer", otherIssuer);
@@ -602,7 +616,7 @@ export class BrainSignIn {
   /** The invitation, looked at again: much can happen while they were away. */
   private async join(
     request: Request,
-    { setupToken = "", returnTo, userId = "" }: PendingSignIn,
+    { setupToken, returnTo, userId }: JoinStarter,
     account: LinkedBrainAccount,
     clear: string[],
   ): Promise<BrainSignInOutcome> {
@@ -729,7 +743,7 @@ export class BrainSignIn {
   }
 
   private async exchange(
-    pending: PendingSignIn,
+    pending: RoundTrip,
     code: string,
   ): Promise<LinkedBrainAccount> {
     const tokenResponse = await this.request(pending.endpoints.token, {
@@ -799,7 +813,7 @@ export class BrainSignIn {
   }
 
   private async revoke(
-    pending: PendingSignIn,
+    pending: RoundTrip,
     refreshToken: string | undefined,
   ): Promise<void> {
     if (!refreshToken || !pending.endpoints.revocation) return;
@@ -868,7 +882,8 @@ export class BrainSignIn {
   /** Ends what a person started here and has not come back from. */
   endPendingFor(userId: string): void {
     for (const [state, pending] of this.pending) {
-      if (pending.userId === userId) this.pending.delete(state);
+      if (pending.mode !== "sign-in" && pending.userId === userId)
+        this.pending.delete(state);
     }
   }
 

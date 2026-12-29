@@ -22,7 +22,6 @@ import {
   type ServiceConversations,
 } from "@brains/sdk/internal/service-runtime";
 import type { MemoryEntityService } from "../memory-context";
-import { z } from "@brains/utils/zod";
 import type { PickupProject } from "../memory-projects";
 import type { ChannelClaimExtractor } from "./claim-extractor";
 import {
@@ -33,8 +32,20 @@ import {
   markGuestWords,
   sourcePositionOf,
 } from "./messages";
+import {
+  channelBookmarkSchema,
+  type ChannelBookmark,
+  type ChannelNotice,
+} from "./bookmark";
 import { claimEntityType, pickUpClaims } from "./claims";
 import { proposeComments, type CommentPickupDeps } from "./comments";
+import {
+  claimPickup,
+  holdsClaim,
+  passPickup,
+  pickupMachine,
+  pickupState,
+} from "./pickup-machine";
 import type {
   BrainMember,
   ChannelActionItemExtractor,
@@ -43,132 +54,8 @@ import type {
   PositionedMessage,
 } from "./extractor";
 
-type ChannelNoticeSchema = z.ZodObject<{
-  key: z.ZodString;
-  forGroup: z.ZodOptional<z.ZodBoolean>;
-  groupId: z.ZodOptional<z.ZodString>;
-  cards: z.ZodArray<
-    z.ZodObject<{
-      id: z.ZodString;
-      kind: z.ZodOptional<
-        z.ZodEnum<{ decision: "decision"; insight: "insight" }>
-      >;
-      title: z.ZodString;
-      owner: z.ZodOptional<z.ZodString>;
-      dueDate: z.ZodOptional<z.ZodString>;
-      sourceMessageId: z.ZodOptional<z.ZodString>;
-      change: z.ZodOptional<
-        z.ZodEnum<{
-          updated: "updated";
-          withdrawn: "withdrawn";
-          superseded: "superseded";
-        }>
-      >;
-      undo: z.ZodOptional<
-        z.ZodObject<{
-          outcome: z.ZodEnum<{ removed: "removed"; kept: "kept" }>;
-          by: z.ZodString;
-        }>
-      >;
-    }>
-  >;
-  postingAt: z.ZodOptional<z.ZodString>;
-  failedAt: z.ZodOptional<z.ZodString>;
-  projectRoom: z.ZodOptional<z.ZodBoolean>;
-  postedMessageId: z.ZodOptional<z.ZodString>;
-}>;
-
-/** The note a batch's cards are announced with, until it is posted. */
-const channelNoticeSchema: ChannelNoticeSchema = z.object({
-  /** The message range it covers, e.g. "12-17". */
-  key: z.string().min(1),
-  /** Announced in a group's room: what it lists is that group's alone. */
-  forGroup: z.boolean().optional(),
-  /** The audience at capture, even if delivery happens much later. */
-  groupId: z.string().min(1).optional(),
-  cards: z.array(
-    z.object({
-      id: z.string().min(1),
-      /** What the line announces; a card when it says nothing. */
-      kind: z.enum(["decision", "insight"]).optional(),
-      title: z.string().min(1),
-      owner: z.string().min(1).optional(),
-      /** When the card is due, as YYYY-MM-DD. */
-      dueDate: z.string().min(1).optional(),
-      /** The chat message the card was found in, to pin. */
-      sourceMessageId: z.string().min(1).optional(),
-      /** What the batch did to an own card; absent for a card it added. */
-      change: z.enum(["updated", "withdrawn", "superseded"]).optional(),
-      /** What someone's Undo did: removed it, or kept it as the board changed it. */
-      undo: z
-        .object({
-          outcome: z.enum(["removed", "kept"]),
-          by: z.string().min(1),
-        })
-        .optional(),
-    }),
-  ),
-  /** When a drain started posting it; a fresh one makes others skip it. */
-  postingAt: z.string().optional(),
-  /** When a post last failed; the channel has not been told since. */
-  failedAt: z.string().optional(),
-  /** Set once the chat interface has posted it. */
-  projectRoom: z.boolean().optional(),
-  postedMessageId: z.string().min(1).optional(),
-});
-
-export type ChannelNotice = z.output<typeof channelNoticeSchema>;
-
-type ChannelBookmarkSchema = z.ZodObject<{
-  processedThrough: z.ZodNumber;
-  claim: z.ZodOptional<
-    z.ZodObject<{
-      through: z.ZodNumber;
-      jobId: z.ZodString;
-      at: z.ZodString;
-    }>
-  >;
-  notices: z.ZodOptional<z.ZodArray<ChannelNoticeSchema>>;
-  rejected: z.ZodOptional<z.ZodArray<z.ZodString>>;
-  own: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
-  forget: z.ZodOptional<z.ZodArray<z.ZodString>>;
-}>;
-
-const channelBookmarkSchema: ChannelBookmarkSchema = z.object({
-  /** The last message position handled. */
-  processedThrough: z.number().int().min(0),
-  /** The run processing the next batch, up to `through`. */
-  claim: z
-    .object({
-      through: z.number().int().min(1),
-      jobId: z.string().min(1),
-      at: z.string(),
-    })
-    .optional(),
-  /** Notices still to post, and recent posted ones for Undo. */
-  notices: z.array(channelNoticeSchema).optional(),
-  /** Cards someone took back with Undo; the pickup never writes them again. */
-  rejected: z.array(z.string().min(1)).optional(),
-  /**
-   * The decisions and insights the pickup wrote, by id: the hash of what it
-   * wrote. One whose content still has that hash is the pickup's own; one
-   * edited since, or not listed here, belongs to whoever edited it. Kept
-   * here, not in the entity: its file states nothing a person does not
-   * read.
-   */
-  own: z.record(z.string(), z.string()).optional(),
-  /**
-   * Messages of a room about an entry, by the chat app's own ids, that were
-   * read for comments and are read along with nothing that follows: the chat
-   * interface takes what they said out of the store.
-   */
-  forget: z.array(z.string().min(1)).optional(),
-});
-
 /** The most messages one bookmark holds to be forgotten; the oldest go first. */
 export const FORGET_KEPT = 500;
-
-export type ChannelBookmark = z.output<typeof channelBookmarkSchema>;
 
 /**
  * Change a bookmark by compare-and-set, re-reading on a concurrent write.
@@ -291,7 +178,6 @@ export type ChannelPickupResult =
   | { status: "no-conversation" }
   | { status: "paused" };
 
-const DEFAULT_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const DEFAULT_CONTEXT_SIZE = 10;
 /** How many of its most recent open cards the model sees. */
 const OWN_CARDS_LIMIT = 30;
@@ -456,25 +342,22 @@ export async function pickUpChannel(
   const count = await teamDeps.conversations.countMessages(conversationId);
   const stored = await teamDeps.bookmarks.get(conversationId);
   const current: ChannelBookmark = stored ?? { processedThrough: 0 };
-  if (current.processedThrough >= count) return { status: "up-to-date" };
-
-  const timeout = teamDeps.claimTimeoutMs ?? DEFAULT_CLAIM_TIMEOUT_MS;
-  if (current.claim && now.getTime() - Date.parse(current.claim.at) < timeout) {
+  const state = pickupState(stored, count, {
+    now,
+    claimTimeoutMs: teamDeps.claimTimeoutMs,
+  });
+  if (state === "read") return { status: "up-to-date" };
+  if (!pickupMachine.can(state, "claim")) {
     return { status: "claimed-elsewhere" };
   }
 
-  // The claim keeps what the bookmark holds, notices still to post included.
-  const claim = { through: count, jobId, at: now.toISOString() };
-  const claimed: ChannelBookmark = { ...current, claim };
-  // A retry can take over the same job. Match the specific claim, not just
-  // the job id, without treating concurrent updates to notices as a takeover.
-  const ownsClaim = (latest: ChannelBookmark | null): boolean =>
-    latest?.claim?.jobId === claim.jobId &&
-    latest.claim.at === claim.at &&
-    latest.claim.through === claim.through &&
-    latest.processedThrough === current.processedThrough;
+  const claimed = claimPickup(stored, {
+    through: count,
+    jobId,
+    at: now.toISOString(),
+  });
   const stillClaimed = async (): Promise<boolean> =>
-    ownsClaim(await teamDeps.bookmarks.get(conversationId));
+    holdsClaim(await teamDeps.bookmarks.get(conversationId), claimed);
   const won = stored
     ? await teamDeps.bookmarks.compareAndSet(conversationId, stored, claimed)
     : await teamDeps.bookmarks.setIfNotExists(conversationId, claimed);
@@ -578,6 +461,23 @@ export async function pickUpChannel(
     .filter(({ withBrain }) => !withBrain)
     .flatMap(({ message }) => entryOf(message) ?? [])
     .at(-1);
+  // Kept only to read what follows: what the next batch no longer reads
+  // along is to be taken out of the store.
+  const done = read
+    .filter(
+      (item) => item.position <= through - contextSize && onlyComments(item),
+    )
+    .flatMap(({ message }) => chatMessageIdOf(message) ?? []);
+  /** The bookmark moved past this batch, while the claim is still this run's. */
+  const passed = (
+    latest: ChannelBookmark | null,
+  ): ChannelBookmark | undefined => {
+    const moved = passPickup(latest, claimed, through);
+    const forget = [...new Set([...(moved?.forget ?? []), ...done])].slice(
+      -FORGET_KEPT,
+    );
+    return moved && { ...moved, ...(forget.length > 0 && { forget }) };
+  };
   if (forComments) {
     const said = fresh.filter(({ withBrain }) => !withBrain);
     // Only those who could read all of it.
@@ -596,30 +496,7 @@ export async function pickUpChannel(
             fresh: heardFresh,
           })
         : [];
-    // Kept only to read what follows: what the next batch no longer reads
-    // along is to be taken out of the store.
-    const done = read
-      .filter(
-        (item) => item.position <= through - contextSize && onlyComments(item),
-      )
-      .flatMap(({ message }) => chatMessageIdOf(message) ?? []);
-    const toForget = (latest: ChannelBookmark): string[] =>
-      [...new Set([...(latest.forget ?? []), ...done])].slice(-FORGET_KEPT);
-    const passed = await updateBookmark(
-      deps.bookmarks,
-      conversationId,
-      (latest) =>
-        latest && ownsClaim(latest)
-          ? {
-              processedThrough: through,
-              ...(latest.notices && { notices: latest.notices }),
-              ...(latest.rejected && { rejected: latest.rejected }),
-              ...(latest.own && { own: latest.own }),
-              ...(toForget(latest).length > 0 && { forget: toForget(latest) }),
-            }
-          : undefined,
-    );
-    if (!passed) {
+    if (!(await updateBookmark(deps.bookmarks, conversationId, passed))) {
       if (await stillClaimed())
         throw new Error("Could not advance channel pickup bookmark.");
       return { status: "claimed-elsewhere" };
@@ -859,8 +736,9 @@ export async function pickUpChannel(
   const finish = (
     latest: ChannelBookmark | null,
   ): ChannelBookmark | undefined => {
-    if (!latest || !ownsClaim(latest)) return undefined;
-    const notices = latest.notices ?? [];
+    const moved = passed(latest);
+    if (!moved) return undefined;
+    const notices = moved.notices ?? [];
     const announced = new Set(
       notices.flatMap((notice) => notice.cards.map(announcement)),
     );
@@ -882,7 +760,7 @@ export async function pickUpChannel(
       ...decisionCards,
     ].filter((card) => !announced.has(announcement(card)));
     const own = Object.fromEntries(
-      Object.entries({ ...latest.own, ...written }).slice(-OWN_KEPT),
+      Object.entries({ ...moved.own, ...written }).slice(-OWN_KEPT),
     );
     const taken = withdrawnCards.map((card) => card.id);
     // A notice holds what one chat message can show; a larger batch is
@@ -900,13 +778,13 @@ export async function pickUpChannel(
       }),
     );
     return {
-      processedThrough: through,
+      ...moved,
       notices: keptNotices([...notices, ...batch]),
       ...(Object.keys(own).length > 0 ? { own } : {}),
-      ...(latest.rejected || taken.length > 0
+      ...(moved.rejected || taken.length > 0
         ? {
             rejected: [
-              ...(latest.rejected ?? []).filter((id) => !taken.includes(id)),
+              ...(moved.rejected ?? []).filter((id) => !taken.includes(id)),
               ...taken,
             ].slice(-REJECTED_KEPT),
           }

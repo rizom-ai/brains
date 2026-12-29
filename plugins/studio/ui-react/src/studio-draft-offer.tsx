@@ -17,14 +17,20 @@ export function StudioDraftOffer(props: {
   return (
     <div data-studio-draft-offer="">
       <StudioStatus className={editorClass("", !docked && headStyles.inset)}>
+        {offer.position && <span role="status">{offer.position}. </span>}
         Unsaved changes from{" "}
         <time dateTime={new Date(offer.savedAt).toISOString()}>
           {new Date(offer.savedAt).toLocaleString(undefined, {
             dateStyle: "medium",
-            timeStyle: "short",
+            timeStyle: offer.position ? "medium" : "short",
           })}
         </time>{" "}
         were kept in this browser.{" "}
+        {recovery.next && (
+          <Button type="button" variant="ghost" onClick={recovery.next}>
+            Next copy
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"

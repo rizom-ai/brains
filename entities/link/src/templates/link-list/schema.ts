@@ -1,11 +1,8 @@
 import { z } from "@brains/utils/zod";
+import { linkStatusSchema } from "../../schemas/link";
 
 type LinkSummarySchema = z.ZodObject<{
-  status: z.ZodEnum<{
-    pending: "pending";
-    draft: "draft";
-    published: "published";
-  }>;
+  status: typeof linkStatusSchema;
   title: z.ZodString;
   url: z.ZodURL;
   description: z.ZodDefault<z.ZodNullable<z.ZodString>>;
@@ -17,7 +14,7 @@ type LinkSummarySchema = z.ZodObject<{
 }>;
 
 const linkSummarySchema: LinkSummarySchema = z.object({
-  status: z.enum(["pending", "draft", "published"]),
+  status: linkStatusSchema,
   title: z.string(),
   url: z.url(),
   description: z.string().nullable().default(null),

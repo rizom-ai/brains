@@ -21,11 +21,11 @@ import {
   agentDiscoveryPlugins,
   resolvePublicHost,
 } from "./agent-discovery-plugins";
+import { upsertAgentFromCard } from "../src/lib/atproto-card-events";
 import {
   CARD_REFRESH_STATE_NAMESPACE,
   cardRefreshStateSchema,
-  upsertAgentFromCard,
-} from "../src/lib/atproto-card-events";
+} from "../src/lib/card-refresh-state";
 import { AGENT_ENTITY_TYPE } from "../src/lib/constants";
 import { agentEntitySchema, type AgentEntity } from "../src/schemas/agent";
 import { createAgentConnectTool } from "../src/tools/agent-connect";
@@ -521,6 +521,46 @@ describe("ATProto brain cards for agents already saved above public", () => {
     expect(saved?.metadata.repoDid).toBe("did:plc:claimant");
     expect(saved?.visibility).toBe("public");
   });
+});
+
+describe("an ATProto brain card whose agent could not be written", () => {
+  it.each(["updateEntity", "createEntity"] as const)(
+    "is not recorded as applied when %s fails, so the next check applies it",
+    async (write) => {
+      const service = await realEntityService();
+      if (write === "updateEntity") {
+        await service.createEntity({
+          entity: savedAgent("open.example", "public"),
+        });
+      }
+      const context = createMockEntityPluginContext({ entityService: service });
+      const original = service[write];
+      service[write] = async (): Promise<never> => {
+        throw new Error("database is locked");
+      };
+      const record = (): Promise<unknown> =>
+        context.runtimeState
+          .scoped({
+            namespace: CARD_REFRESH_STATE_NAMESPACE,
+            schema: cardRefreshStateSchema,
+          })
+          .get("open.example");
+
+      const failed = await upsertAgentFromCard(
+        context,
+        brainCard("open.example"),
+      ).then(
+        () => "applied",
+        () => "failed",
+      );
+      expect(failed).toBe("failed");
+      expect(await record()).toBeNull();
+
+      Object.assign(service, { [write]: original.bind(service) });
+      await upsertAgentFromCard(context, brainCard("open.example"));
+      expect(await record()).toEqual({ cid: brainCard("open.example").cid });
+    },
+  );
 });
 
 describe("an ATProto brain card over an agent that changed meanwhile", () => {
