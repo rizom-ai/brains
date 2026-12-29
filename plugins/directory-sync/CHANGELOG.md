@@ -1,5 +1,27 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1289
+
+### Patch Changes
+
+- [#2118](https://github.com/rizom-ai/brains/pull/2118) [`2022a91`](https://github.com/rizom-ai/brains/commit/2022a9127e0a3bd4390d4d5e91067499d6a49a9c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing, content sync, site builds and peer discovery recover from a failure in the middle of their work.
+
+  - An entry you queued for publishing stays in the queue until its turn has ended. Before, a failure during its turn could leave it marked as queued while nothing would ever publish it.
+  - A file that could not be imported stays listed until that file is imported or gone. Before, a clean import of other files removed it from the list.
+  - Connecting an empty repository to a brain that has content carries on after a restart in the middle of it. Before, the brain could not start again until somebody removed the half-made checkout.
+  - Content sync resumes by itself after the disk was full or unwritable for a while. Before, it refused every change until the brain was restarted.
+  - Canceling a site build no longer hides that the build before it failed, so the next build renders the site again.
+  - A brief database failure while listening for other brains no longer stops the brain.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1289
+  - @brains/content-formatters@0.2.0-alpha.1289
+  - @brains/contracts@0.2.0-alpha.1289
+  - @brains/document@0.2.0-alpha.1289
+  - @brains/entity-placement@0.2.0-alpha.1289
+  - @brains/image@0.2.0-alpha.1289
+  - @brains/utils@0.2.0-alpha.1289
+
 ## 0.2.0-alpha.1288
 
 ### Patch Changes
