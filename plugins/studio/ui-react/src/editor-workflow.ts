@@ -1,25 +1,52 @@
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
 import type { EntityIdPath } from "@brains/sdk/internal/entity-runtime";
 import type { EntityDetail, FieldDescriptor, ValidationIssue } from "./api";
-import { savedVersions, type EditorDocument } from "./editor-document";
+import {
+  createEditorDocument,
+  savedVersions,
+  type EditorDocument,
+} from "./editor-document";
+import { saveMachine } from "./editor-save-machine";
+import { stepped } from "./stepped";
 import type { VersionError } from "./translation-mode";
+
+/** The document's texts at one moment. */
+type EditorTexts = Pick<EditorDocument, "body" | "draft" | "versions"> & {
+  writtenFrom?: string[];
+};
+
+interface PendingSave {
+  /** What the save sent: anything else in the draft was typed since. */
+  submitted?: EditorTexts;
+  /** A delete refused while the save was under way, said once it ends. */
+  deleteRefused?: string;
+}
+
+interface StoredSave extends PendingSave {
+  /** The entry it was stored as. */
+  entityId: string;
+  /** How the save ends once what it stored is read back. */
+  outcome: SaveOutcome;
+}
+
+/** How a write that was stored ends: whole, or with translations refused. */
+export type SaveOutcome = Extract<SaveState, { kind: "saved" | "error" }>;
 
 export type SaveState =
   | { kind: "idle" }
-  | {
-      kind: "saving";
-      submitted?: Pick<EditorDocument, "body" | "draft" | "versions"> & {
-        writtenFrom?: string[];
-      };
-    }
+  | ({ kind: "saving" } & PendingSave)
+  | ({ kind: "reading" } & StoredSave)
+  /** message: why what was stored could not be read back. */
+  | ({ kind: "unread"; message: string } & StoredSave)
   /** noop: the entity service skipped a byte-identical write. */
   | { kind: "saved"; noop?: boolean }
   /** conflictId: the conflict that holds the refused save, when one does. */
   | { kind: "conflict"; message: string; conflictId?: string }
+  /** The answer to the write went missing: it may or may not be stored. */
+  | { kind: "unconfirmed"; message: string }
   | {
       kind: "error";
       message: string;
-      unconfirmed?: boolean;
       acknowledgement?: string;
       issues?: ValidationIssue[];
       /** The language versions the save could not write, and why. */
@@ -92,6 +119,8 @@ export type EditorWorkflowAction =
       save?: SaveState;
       /** A review read must not replace edits or a different open made in flight. */
       ifUnchanged?: EditorWorkflowState;
+      /** The open entry read again: what was typed over it is kept. */
+      keepEdits?: boolean;
     }
   | {
       type: "creationStarted";
@@ -130,9 +159,12 @@ export type EditorWorkflowAction =
       invalid: boolean;
     }
   | { type: "saveStarted" }
+  /** The write is stored; what it stored is read back next. */
+  | { type: "saveLanded"; entityId: string; outcome: SaveOutcome }
+  | { type: "readBackFailed"; message: string }
   | {
       type: "saveFailed";
-      save: Extract<SaveState, { kind: "conflict" | "error" }>;
+      save: Extract<SaveState, { kind: "conflict" | "error" | "unconfirmed" }>;
     }
   | { type: "deleteRequested" }
   | { type: "deleteCancelled" }
@@ -221,21 +253,23 @@ export function changedVersions(state: EditorWorkflowState): string[] {
 export function hasUnsavedEditorChanges(state: EditorWorkflowState): boolean {
   if (state.mode.kind === "browse") return false;
   // Undoing the submitted edit is itself new work until its receipt arrives.
-  if (state.save.kind === "saving" && state.save.submitted) {
-    const { body, draft, versions } = state.save.submitted;
-    if (
-      body !== state.body ||
-      !same(draft, state.draft) ||
-      !same(versions, state.versions)
-    )
-      return true;
-  }
+  const sent = "submitted" in state.save ? state.save.submitted : undefined;
+  if (
+    sent &&
+    (sent.body !== state.body ||
+      !same(sent.draft, state.draft) ||
+      !same(sent.versions, state.versions))
+  )
+    return true;
   if (
     Object.values(state.compoundFields ?? {}).some(
       (field) => field.pendingChanges,
     )
   )
     return true;
+  // All of it is stored; only the version it was stored as is not known.
+  if (sent && state.save.kind === "unread")
+    return state.save.outcome.kind === "error";
   if (state.mode.kind === "create") {
     const initial = state.mode.initial;
     if (!initial) return true;
@@ -261,10 +295,9 @@ export function entryChanged(state: EditorWorkflowState): boolean {
 
 export function unconfirmedSave(
   creating: boolean,
-): Extract<SaveState, { kind: "error" }> {
+): Extract<SaveState, { kind: "unconfirmed" }> {
   return {
-    kind: "error",
-    unconfirmed: true,
+    kind: "unconfirmed",
     message: creating
       ? "Check Library before trying again."
       : "Check the saved entry before trying again.",
@@ -277,21 +310,22 @@ const reviewDraft: SaveState = {
     "Your draft is based on an older version. Compare changes before saving. Autosave is paused.",
 };
 
-/** Apply only edits made after submission. The read-back owns the new revision
- * and any defaults or normalization, but never replaces newer typing. */
-function afterSave(
+/** The same fields in the object already held: autosave tries each draft
+ * once, and tells one from another by its object. */
+function asHeld(
+  held: EditorTexts["draft"],
+  draft: EditorTexts["draft"],
+): EditorTexts["draft"] {
+  return JSON.stringify(held) === JSON.stringify(draft) ? held : draft;
+}
+
+/** The open entry read again. What was typed since `base` is kept over it; a
+ * text both sides changed waits for the person to review it. */
+function withEdits(
   state: EditorWorkflowState,
-  saved: EditorWorkflowState,
-): EditorWorkflowState {
-  const sent = state.save.kind === "saving" && state.save.submitted;
-  if (!sent || saved.mode.kind !== "edit" || state.mode.kind === "browse")
-    return saved;
-  if (
-    state.mode.kind === "edit" &&
-    (state.mode.entity.id !== saved.mode.entity.id ||
-      state.mode.entity.entityType !== saved.mode.entity.entityType)
-  )
-    return saved;
+  opened: EditorWorkflowState,
+  base: EditorTexts,
+): { next: EditorWorkflowState; conflict: boolean } {
   let conflict = false;
   function merge<T>(
     before: Record<string, T>,
@@ -314,30 +348,178 @@ function afterSave(
     return result;
   }
   const next = {
-    ...saved,
-    draft: merge(sent.draft, state.draft, saved.draft),
+    ...opened,
+    draft: asHeld(state.draft, merge(base.draft, state.draft, opened.draft)),
     ...(state.versions && {
       versions: merge(
-        sent.versions ?? {},
+        base.versions ?? {},
         state.versions,
-        saved.versions ?? {},
+        opened.versions ?? {},
       ),
     }),
     ...(state.compoundFields && { compoundFields: state.compoundFields }),
     // The answers saved with the entry are the entry's; a later one is not yet.
     ...(state.writtenFrom &&
-      state.writtenFrom !== sent.writtenFrom && {
+      state.writtenFrom !== base.writtenFrom && {
         writtenFrom: state.writtenFrom,
       }),
   };
-  if (state.body !== sent.body && state.body !== saved.body) {
-    if (saved.body !== sent.body) conflict = true;
+  if (state.body !== base.body && state.body !== opened.body) {
+    if (opened.body !== base.body) conflict = true;
     next.body = state.body;
   }
-  if (!hasUnsavedEditorChanges(next)) return saved;
-  return conflict
-    ? { ...next, needsReview: true, save: reviewDraft }
-    : { ...next, save: { kind: "idle" } };
+  return { next, conflict };
+}
+
+/** The entry read again with no save to settle: something else changed it, as
+ * a workspace step or a change to who may read it does. */
+function readAgain(
+  state: EditorWorkflowState,
+  opened: EditorWorkflowState,
+): EditorWorkflowState {
+  if (state.mode.kind !== "edit") return opened;
+  const { entity } = state.mode;
+  const versions = savedVersions(entity);
+  const { next, conflict } = withEdits(state, opened, {
+    draft: entity.frontmatter,
+    body: entity.body,
+    ...(versions && { versions }),
+  });
+  const needsReview = conflict || state.needsReview === true;
+  // The save under way still has to say how it ended.
+  if (state.save.kind === "saving")
+    return {
+      ...next,
+      save: state.save,
+      deleteOpen: state.deleteOpen,
+      ...(needsReview && { needsReview }),
+    };
+  if (!hasUnsavedEditorChanges(next)) return opened;
+  if (needsReview) return { ...next, needsReview, save: reviewDraft };
+  return state.save.kind === "conflict" ||
+    state.save.kind === "error" ||
+    state.save.kind === "unconfirmed"
+    ? { ...next, save: state.save }
+    : next;
+}
+
+/** The entry with each refused translation as it was opened, so the next save
+ * of it still names the version the person saw. */
+function withRefusedAsOpened(
+  latest: EntityDetail,
+  opened: EntityDetail,
+  refused: ReadonlySet<string>,
+): EntityDetail {
+  return {
+    ...latest,
+    versions: [
+      ...(latest.versions ?? []).filter((v) => !refused.has(v.language)),
+      ...(opened.versions ?? []).filter((v) => refused.has(v.language)),
+    ],
+  };
+}
+
+/** What a save stored, read back. It owns the new revision and any defaults
+ * or normalization, but never replaces newer typing. */
+function readBack(
+  state: EditorWorkflowState,
+  save: Extract<SaveState, { kind: "reading" | "unread" }>,
+  read: EditorDocument,
+): EditorWorkflowState {
+  const { submitted, outcome, deleteRefused } = save;
+  const refused = new Set(
+    outcome.kind === "error"
+      ? outcome.versions?.map(({ language }) => language)
+      : [],
+  );
+  const before = state.mode.kind === "edit" ? state.mode.entity : undefined;
+  const document =
+    before && refused.size > 0
+      ? createEditorDocument(withRefusedAsOpened(read.entity, before, refused))
+      : read;
+  const opened: EditorWorkflowState = { ...open(document), save };
+  const settled = moved(
+    opened,
+    "settle",
+    outcome.kind === "saved" ? outcome : { kind: "saved" },
+  );
+  const { next, conflict } = withEdits(
+    state,
+    settled,
+    submitted
+      ? {
+          ...submitted,
+          ...(submitted.versions && {
+            versions: Object.fromEntries([
+              ...Object.entries(submitted.versions).filter(
+                ([language]) => !refused.has(language),
+              ),
+              ...Object.entries((before && savedVersions(before)) ?? {}).filter(
+                ([language]) => refused.has(language),
+              ),
+            ]),
+          }),
+        }
+      : {
+          draft: state.draft,
+          body: state.body,
+          ...(state.versions && { versions: state.versions }),
+        },
+  );
+  const unsaved = hasUnsavedEditorChanges(next);
+  const kept = unsaved ? { ...next, save } : opened;
+  if (unsaved && conflict)
+    return moved({ ...kept, needsReview: true }, "review", reviewDraft);
+  if (unsaved && outcome.kind === "error")
+    return moved(kept, "refuse", outcome);
+  if (deleteRefused !== undefined)
+    return moved(kept, "refuse", { kind: "error", message: deleteRefused });
+  return unsaved ? moved(kept, "keepTyping", { kind: "idle" }) : settled;
+}
+
+/** The document as it opens, with nothing typed in it. */
+function open(document: EditorDocument): EditorWorkflowState {
+  return {
+    mode: { kind: "edit", entity: document.entity },
+    draft: document.draft,
+    body: document.body,
+    save: { kind: "idle" },
+    deleteOpen: false,
+    ...(document.versions && { versions: document.versions }),
+  };
+}
+
+/** The document with its save moved on, unchanged when the step may not be
+ * taken from where the save stands. */
+function moved(
+  state: EditorWorkflowState,
+  step: Parameters<typeof saveMachine.next>[1],
+  save: SaveState,
+): EditorWorkflowState {
+  return { ...state, save: stepped(saveMachine, state.save, step, save) };
+}
+
+/** The write is stored; its texts stay held until they are read back. */
+function landed(
+  state: EditorWorkflowState,
+  entityId: string,
+  outcome: SaveOutcome,
+): EditorWorkflowState {
+  return state.save.kind === "saving"
+    ? moved(state, "land", {
+        ...state.save,
+        kind: "reading",
+        entityId,
+        outcome,
+      })
+    : state;
+}
+
+function failStep(
+  save: Extract<SaveState, { kind: "conflict" | "error" | "unconfirmed" }>,
+): "review" | "refuse" | "doubt" {
+  if (save.kind === "unconfirmed") return "doubt";
+  return save.kind === "conflict" ? "review" : "refuse";
 }
 
 function withBrains(
@@ -363,17 +545,23 @@ export function editorWorkflowReducer(
       return initialEditorWorkflowState;
     case "documentOpened": {
       if (action.ifUnchanged && action.ifUnchanged !== state) return state;
-      const opened: EditorWorkflowState = {
-        mode: { kind: "edit", entity: action.document.entity },
-        draft: action.document.draft,
-        body: action.document.body,
-        save: action.save ?? { kind: "idle" },
-        deleteOpen: false,
-        ...(action.document.versions && {
-          versions: action.document.versions,
-        }),
-      };
-      return action.save?.kind === "saved" ? afterSave(state, opened) : opened;
+      const { document, save = { kind: "idle" } } = action;
+      const { entity } = document;
+      const opened = { ...open(document), save };
+      if (
+        state.mode.kind === "browse" ||
+        (state.mode.kind === "edit" &&
+          (state.mode.entity.id !== entity.id ||
+            state.mode.entity.entityType !== entity.entityType))
+      )
+        return opened;
+      const current =
+        save.kind === "saved" ? landed(state, entity.id, save) : state;
+      if (current.save.kind === "reading" || current.save.kind === "unread")
+        return readBack(current, current.save, document);
+      return action.keepEdits || current.save.kind === "saving"
+        ? readAgain(current, opened)
+        : opened;
     }
     case "creationStarted":
       if (state.mode.kind !== "browse") return state;
@@ -401,18 +589,21 @@ export function editorWorkflowReducer(
     case "segmentChanged":
       // Clearing a typed file name hands it back to the title.
       return state.mode.kind === "create"
-        ? {
-            ...state,
-            mode: {
-              ...state.mode,
-              segment:
-                action.segment === ""
-                  ? segmentFromTitle(state.draft["title"])
-                  : action.segment,
-              segmentFollowsTitle: action.segment === "",
+        ? moved(
+            {
+              ...state,
+              mode: {
+                ...state.mode,
+                segment:
+                  action.segment === ""
+                    ? segmentFromTitle(state.draft["title"])
+                    : action.segment,
+                segmentFollowsTitle: action.segment === "",
+              },
             },
-            save: state.save.kind === "saving" ? state.save : { kind: "idle" },
-          }
+            "edit",
+            { kind: "idle" },
+          )
         : state;
     case "browseRequested":
       return initialEditorWorkflowState;
@@ -462,28 +653,35 @@ export function editorWorkflowReducer(
       // Fields kept out of the browser, such as credentials, stay as opened.
       return state.mode.kind === "browse"
         ? state
-        : {
-            ...state,
-            ...(state.mode.kind === "create" &&
-              action.inboxId && {
-                mode: { kind: "create", inboxId: action.inboxId },
+        : moved(
+            {
+              ...state,
+              ...(state.mode.kind === "create" &&
+                action.inboxId && {
+                  mode: { kind: "create", inboxId: action.inboxId },
+                }),
+              draft: { ...state.draft, ...action.draft },
+              body: action.body,
+              ...(state.versions &&
+                action.versions && {
+                  versions: { ...state.versions, ...action.versions },
+                }),
+              ...(action.writtenFrom && {
+                writtenFrom: withBrains(state.writtenFrom, action.writtenFrom),
               }),
-            draft: { ...state.draft, ...action.draft },
-            body: action.body,
-            ...(state.versions &&
-              action.versions && {
-                versions: { ...state.versions, ...action.versions },
-              }),
-            ...(action.writtenFrom && {
-              writtenFrom: withBrains(state.writtenFrom, action.writtenFrom),
-            }),
-            ...(action.needsReview && { needsReview: true }),
-            save: action.needsReview
+              ...(action.needsReview && { needsReview: true }),
+            },
+            action.needsReview
+              ? "review"
+              : action.unconfirmed
+                ? "doubt"
+                : "edit",
+            action.needsReview
               ? reviewDraft
               : action.unconfirmed
                 ? unconfirmedSave(state.mode.kind === "create")
                 : { kind: "idle" },
-          };
+          );
     case "compoundFieldStateChanged":
       return state.mode.kind === "browse"
         ? state
@@ -500,22 +698,33 @@ export function editorWorkflowReducer(
     case "saveStarted":
       return state.mode.kind === "browse"
         ? state
-        : {
-            ...state,
-            save: {
-              kind: "saving",
-              submitted: {
-                draft: state.draft,
-                body: state.body,
-                ...(state.versions && { versions: state.versions }),
-                ...(state.writtenFrom && { writtenFrom: state.writtenFrom }),
-              },
+        : moved(state, "start", {
+            kind: "saving",
+            submitted: {
+              draft: state.draft,
+              body: state.body,
+              ...(state.versions && { versions: state.versions }),
+              ...(state.writtenFrom && { writtenFrom: state.writtenFrom }),
             },
-          };
+          });
+    case "saveLanded":
+      return state.mode.kind === "browse"
+        ? state
+        : landed(state, action.entityId, action.outcome);
+    case "readBackFailed":
+      if (state.save.kind === "unread")
+        return { ...state, save: { ...state.save, message: action.message } };
+      return state.save.kind === "reading"
+        ? moved(state, "loseRead", {
+            ...state.save,
+            kind: "unread",
+            message: action.message,
+          })
+        : state;
     case "saveFailed":
       return state.mode.kind === "browse"
         ? state
-        : { ...state, save: action.save };
+        : moved(state, failStep(action.save), action.save);
     case "deleteRequested":
       return state.mode.kind === "edit"
         ? { ...state, deleteOpen: true }
@@ -524,13 +733,16 @@ export function editorWorkflowReducer(
       return state.deleteOpen ? { ...state, deleteOpen: false } : state;
     case "deleteSucceeded":
       return state.mode.kind === "edit" ? initialEditorWorkflowState : state;
-    case "deleteFailed":
-      return state.mode.kind === "edit"
-        ? {
-            ...state,
-            deleteOpen: false,
-            save: action.save,
-          }
-        : state;
+    case "deleteFailed": {
+      if (state.mode.kind !== "edit") return state;
+      const { message } = action.save;
+      const closed = { ...state, deleteOpen: false };
+      // What the save sent is still needed to tell what was typed since.
+      if (state.save.kind === "saving" || state.save.kind === "reading")
+        return { ...closed, save: { ...state.save, deleteRefused: message } };
+      if (state.save.kind === "unread")
+        return { ...closed, save: { ...state.save, message } };
+      return moved(closed, failStep(action.save), action.save);
+    }
   }
 }

@@ -304,7 +304,7 @@ function Editor({
         {committed
           ? "Entry saved"
           : conflict
-            ? "Canvas changed on another device"
+            ? (canvas.snapshot().notice ?? "Canvas changed on another device")
             : status === "failed"
               ? canvas.snapshot().notice
               : status === "too-large"

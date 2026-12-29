@@ -20,6 +20,7 @@ function fixture(): {
   server: {
     offline: boolean;
     denied: boolean;
+    unloadable: boolean;
     hash: string;
     delay: Promise<void>;
   };
@@ -28,6 +29,7 @@ function fixture(): {
   const server = {
     offline: false,
     denied: false,
+    unloadable: false,
     hash: "initial",
     delay: Promise.resolve(),
   };
@@ -47,7 +49,10 @@ function fixture(): {
       session: "one",
       expectedUserId: "owner",
       sync,
-      load: async () => ({ ...entry, contentHash: server.hash }),
+      load: async (): Promise<typeof entry> => {
+        if (server.unloadable) throw new Error("Offline");
+        return { ...entry, contentHash: server.hash };
+      },
     });
   return { device, server };
 }
@@ -192,4 +197,44 @@ it("does not restore inaccessible text or silently truncate oversized drafts", a
   await a.flush();
   expect(a.hasDocument()).toBe(false);
   expect(a.snapshot().status).toBe("failed");
+});
+it("still says a draft is too large when a write under way fails meanwhile", async () => {
+  const { device, server } = fixture();
+  const a = device();
+  a.open(entry, "");
+  await a.flush();
+  const delay = Promise.withResolvers<void>();
+  server.delay = delay.promise;
+  a.edit({ body: "short" });
+  const writing = a.flush();
+  a.edit({ body: "x".repeat(250001) });
+  server.offline = true;
+  delay.resolve();
+  expect(await writing).toBe(false);
+  expect(a.snapshot().status).toBe("too-large");
+  expect(a.atRisk()).toBe(true);
+});
+
+it("says so when the other version cannot be loaded, and still asks which to keep", async () => {
+  const { device, server } = fixture();
+  const a = device();
+  const b = device();
+  a.open(entry, "");
+  await a.flush();
+  await b.flush();
+  a.edit({ body: "Mine, longer" });
+  b.edit({ body: "Theirs" });
+  await b.flush();
+  await a.flush();
+  expect(a.snapshot().status).toBe("conflict");
+  server.unloadable = true;
+  await a.resolve(true);
+  expect(a.snapshot().notice).toBeTruthy();
+  expect(a.snapshot().conflict?.value?.body).toBe("Theirs");
+  expect(a.snapshot().document?.draft.body).toBe("Mine, longer");
+  server.unloadable = false;
+  await a.resolve(true);
+  expect(a.snapshot().status).toBe("synced");
+  expect(a.snapshot().notice).toBeUndefined();
+  expect(a.snapshot().document?.draft.body).toBe("Theirs");
 });

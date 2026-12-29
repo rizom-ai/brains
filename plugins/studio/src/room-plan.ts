@@ -15,6 +15,7 @@ import { roomAnalyst, type RoomAssignments } from "./room-assignments";
 import { fitting, relatedMessage } from "./room-missed";
 import { askSchema, keptAsks, type RoomAsk } from "./room-asks";
 import {
+  ruleMachine,
   ruleSchema,
   type PlanView,
   type Rule,
@@ -544,26 +545,24 @@ export class RoomPlan {
     const active = rule.cadence
       ? now - (rule.next - period) < interval
       : ids.length > 0;
-    rule.status = active ? "checking" : "quiet";
+    rule.status = ruleMachine.take(rule.status, active ? "claim" : "skip");
     const claim = await this.vault.replace(key, token, plan);
     if (!claim || !active) return;
+    let step: Parameters<typeof ruleMachine.take>[1];
     try {
       const match = await run(rule, ids, source);
-      if (rule.cadence) {
-        rule.status =
-          match === "started"
-            ? "started"
-            : match === "busy"
-              ? "busy"
-              : "failed";
-      } else if (match && ids.includes(match)) {
+      if (rule.cadence)
+        step =
+          match === "started" ? "start" : match === "busy" ? "defer" : "fail";
+      else if (match && ids.includes(match)) {
         rule.match = match;
-        rule.status = "matched";
-      } else rule.status = "quiet";
+        step = "match";
+      } else step = "rest";
     } catch {
       // Preserve a visible failure, not provider details or private text. A claimed interval must never be replayed.
-      rule.status = "failed";
+      step = "fail";
     }
+    rule.status = ruleMachine.take(rule.status, step);
     if (await this.vault.replace(key, claim, plan)) return;
     // A concurrent preference change may coexist with a completed check, never a cancelled or superseded generation.
     const latest = await this.snapshot(owner);
@@ -571,7 +570,7 @@ export class RoomPlan {
       (e) =>
         e.rule.id === rule.id &&
         e.rule.next === rule.next &&
-        e.rule.status === "checking",
+        ruleMachine.can(e.rule.status, step),
     );
     if (slot) {
       slot.rule = rule;

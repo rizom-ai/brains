@@ -160,7 +160,37 @@ describe("draft recovery", () => {
     if (!action) throw new Error("Missing recovery");
     const restored = editorWorkflowReducer(opened(), action);
     expect(restored.body).toBe("Unconfirmed");
-    expect(restored.save).toMatchObject({ kind: "error", unconfirmed: true });
+    expect(restored.save.kind).toBe("unconfirmed");
+  });
+
+  it("asks to check for a new entry that was stored but not read back before a reload", async () => {
+    const creating = editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "creationStarted",
+      draft: { title: "New note" },
+      body: "Written once",
+      prefilled: true,
+    });
+    const saving = editorWorkflowReducer(creating, { type: "saveStarted" });
+    await render(
+      editorWorkflowReducer(saving, {
+        type: "saveLanded",
+        entityId: "new-note",
+        outcome: { kind: "saved" },
+      }),
+    );
+    const reopened = editorWorkflowReducer(initialEditorWorkflowState, {
+      type: "creationStarted",
+      draft: {},
+    });
+    await act(async () => root.render(null));
+    await render(reopened);
+    await act(async () => recovery.restore());
+    const action = dispatched.at(-1);
+    if (!action) throw new Error("Missing recovery");
+    expect(editorWorkflowReducer(reopened, action).save).toEqual({
+      kind: "unconfirmed",
+      message: "Check Library before trying again.",
+    });
   });
 
   it("checks the version of a translation even when the main entry is unchanged", async () => {

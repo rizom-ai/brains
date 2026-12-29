@@ -1,3 +1,7 @@
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import { askSchema, type RoomAsk } from "./room-asks";
 import { monitorSchema, scheduleSchema, type Monitor } from "./project-monitor";
@@ -107,6 +111,47 @@ export const planAction: z.ZodType<PlanAction> = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("stop"), revision, id: z.uuid() }),
 ]);
+export type RuleStatus =
+  | "scheduled"
+  | "checking"
+  | "matched"
+  | "failed"
+  | "quiet"
+  | "started"
+  | "busy";
+const everyStatus: readonly RuleStatus[] = [
+  "scheduled",
+  "checking",
+  "matched",
+  "failed",
+  "quiet",
+  "started",
+  "busy",
+];
+/**
+ * One check of a rule after another. A check is claimed before it runs, and
+ * how it went is written only while that claim stands. One cut short by a
+ * restart stays claimed until the next is due, and is never run again.
+ */
+export const ruleMachine: StateMachine<
+  RuleStatus,
+  "claim" | "skip" | "match" | "rest" | "start" | "defer" | "fail"
+> = defineStateMachine({
+  name: "room rule",
+  initial: ["scheduled"],
+  states: everyStatus,
+  steps: {
+    claim: { from: everyStatus, to: "checking" },
+    /** Due, with nothing new to look at. */
+    skip: { from: everyStatus, to: "quiet" },
+    match: { from: ["checking"], to: "matched" },
+    rest: { from: ["checking"], to: "quiet" },
+    /** A scheduled analysis runs on its own from here. */
+    start: { from: ["checking"], to: "started" },
+    defer: { from: ["checking"], to: "busy" },
+    fail: { from: ["checking"], to: "failed" },
+  },
+});
 export interface Rule {
   id: string;
   roomId: string;
@@ -114,14 +159,7 @@ export interface Rule {
   next: number;
   remaining: number;
   cadence?: "daily" | "weekly" | undefined;
-  status:
-    | "scheduled"
-    | "checking"
-    | "matched"
-    | "failed"
-    | "quiet"
-    | "started"
-    | "busy";
+  status: RuleStatus;
   match?: string | undefined;
   /** Whether more was said between two checks than it could look at. */
   skipped?: boolean | undefined;
@@ -133,15 +171,7 @@ export const ruleSchema: z.ZodType<Rule> = z.object({
   next: z.number(),
   remaining: z.number().int().nonnegative(),
   cadence: z.enum(["daily", "weekly"]).optional(),
-  status: z.enum([
-    "scheduled",
-    "checking",
-    "matched",
-    "failed",
-    "quiet",
-    "started",
-    "busy",
-  ]),
+  status: z.enum(ruleMachine.states),
   match: z.string().optional(),
   skipped: z.boolean().optional(),
 });

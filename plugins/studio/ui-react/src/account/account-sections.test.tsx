@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import type { AuthAccountSnapshot } from "@brains/contracts";
 import { AccountApp, type AccountAppProps } from "./account-view";
 import { AccountClient } from "./account-api";
+import type { DriveConnect } from "./drive-connect";
 import { listenForStudioInstall } from "../studio-install";
 
 let windowInstance: Window;
@@ -539,13 +540,15 @@ async function mountDrive(
   account: AuthAccountSnapshot,
   respond: (body: unknown) => unknown,
   sent: Array<{ path: string; body: unknown }>,
+  connect?: DriveConnect,
 ): Promise<void> {
   const client = new AccountClient({
     fetch: async (input, init): Promise<Response> => {
       const body: unknown =
         typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
       sent.push({ path: String(input), body });
-      return Response.json(respond(body));
+      const answer = respond(body);
+      return answer instanceof Response ? answer : Response.json(answer);
     },
   });
   await act(async () =>
@@ -557,6 +560,7 @@ async function mountDrive(
           routePath: "/studio/workspaces/studio%3Aaccount",
           studioPath: "/studio",
           davUrl: "https://brain.test/dav/",
+          ...(connect && { connect }),
         },
         initialAccount: account,
         client,
@@ -610,6 +614,21 @@ it("creates a read-only app password and shows its password once", async () => {
   expect(document.body.textContent).not.toContain("s3cret-shown-once");
   // The password is listed from now on, without its secret.
   expect(document.body.textContent).toContain("dav-k3x9");
+});
+
+it("lets a client connect again after its app password could not be created", async () => {
+  const sent: Array<{ path: string; body: unknown }> = [];
+  await mountDrive(
+    { ...driveAccount, appPasswords: [] },
+    () => Response.json({ error: "Try again later" }, { status: 503 }),
+    sent,
+    { client: "obsidian", state: "ab12cd34ef56" },
+  );
+  await press("Connect Obsidian");
+  expect(document.body.textContent).toContain("Try again later");
+  expect(buttonNamed("Connect Obsidian").disabled).toBe(false);
+  await press("Connect Obsidian");
+  expect(sent).toHaveLength(2);
 });
 
 it("revokes an app password only once it is confirmed", async () => {

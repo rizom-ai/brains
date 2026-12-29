@@ -1,6 +1,15 @@
+/** @jsxImportSource react */
+import { installDomGlobals } from "@brains/test-utils";
+import { deferred } from "@brains/utils/deferred";
+import { z } from "@brains/utils/zod";
 import { describe, expect, it } from "bun:test";
-import { createElement } from "react";
+import { Window } from "happy-dom";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
+import { watchRequests } from "../../test/fixtures/settled";
+import { StudioApi } from "./api";
+import { StudioApiProvider } from "./studio-api-context";
 import { StudioImageDetails } from "./studio-image-details";
 
 describe("an image's details", () => {
@@ -15,5 +24,79 @@ describe("an image's details", () => {
     );
     expect(open).not.toContain("<details");
     expect(open).toContain("Title");
+  });
+
+  it("stay the picked image's when another one's save ends later", async () => {
+    const page = new Window({ url: "http://brain.test/studio/images" });
+    const restore = installDomGlobals(page, {
+      HTMLInputElement: page.HTMLInputElement,
+      Event: page.Event,
+    });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const { watch, held, settle } = watchRequests();
+    const saving = deferred();
+    const saves: unknown[] = [];
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: watch(async (input, init): Promise<Response> => {
+        const url = new URL(String(input), "http://brain.test");
+        if (!url.pathname.endsWith("/image-details"))
+          return new Response(new Uint8Array([1]));
+        if (init?.method === "PUT") {
+          const { id } = z
+            .looseObject({ id: z.string() })
+            .parse(JSON.parse(String(init.body)));
+          saves.push(JSON.parse(String(init.body)));
+          if (id === "ledger") await held(saving.promise);
+          return Response.json({ entityId: id, skipped: false });
+        }
+        const id = url.searchParams.get("id") ?? "";
+        return Response.json({
+          id,
+          title: `The ${id}`,
+          alt: `Alt of ${id}`,
+          altSource: "owner",
+          contentHash: `hash-${id}`,
+        });
+      }),
+    });
+    const pick = async (imageId: string): Promise<void> => {
+      await act(async () =>
+        root.render(
+          createElement(
+            StudioApiProvider,
+            { api },
+            createElement(StudioImageDetails, { imageId }),
+          ),
+        ),
+      );
+      await settle();
+    };
+    const save = async (): Promise<void> => {
+      const button = [...document.querySelectorAll("button")].find(
+        ({ textContent }) => textContent === "Save image details",
+      );
+      await act(async () => button?.click());
+      await settle();
+    };
+    await pick("ledger");
+    await save();
+    await pick("harbor");
+    await act(async () => saving.resolve());
+    await settle();
+    expect(document.body.textContent).not.toContain("Image details saved.");
+    await save();
+    expect(saves.at(-1)).toEqual({
+      id: "harbor",
+      title: "The harbor",
+      alt: "Alt of harbor",
+      baseContentHash: "hash-harbor",
+    });
+    await act(async () => root.unmount());
+    await page.happyDOM.abort();
+    page.close();
+    restore();
   });
 });

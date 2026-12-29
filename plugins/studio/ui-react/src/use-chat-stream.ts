@@ -33,12 +33,15 @@ import {
   type ChatSuggestedAction,
 } from "./studio-chat-contracts";
 import { errorMessage } from "./studio-chat-errors";
-
-export interface InterruptedResponse {
-  kind: "stopped" | "disconnected" | "failed";
-  detail?: string;
-  retry?: { text: string; uploads: ChatUploadResponse[] };
-}
+import {
+  chatTurnMachine,
+  endedTurn,
+  turnUnderWay,
+  withStream,
+  type ChatTurn,
+  type InterruptedResponse,
+} from "./chat-turn-machine";
+import { stepped } from "./stepped";
 
 export interface ChatStreamInput {
   chatClient: Pick<ChatClient, "streamMessages" | "getThread" | "runAction">;
@@ -70,7 +73,7 @@ export interface ChatStream {
   sending: boolean;
   error: string | null;
   interrupted: InterruptedResponse | null;
-  /** Shared with the archive action, which parks the composer the same way. */
+  /** Park the composer for an action on the conversation, or release it. */
   setSending: Dispatch<SetStateAction<boolean>>;
   setError: Dispatch<SetStateAction<string | null>>;
   setPendingMessages: Dispatch<SetStateAction<ChatHistoryMessage[]>>;
@@ -144,18 +147,23 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
   const [pendingMessages, setPendingMessages] = useState<ChatHistoryMessage[]>(
     [],
   );
-  const [stream, setStream] = useState<StudioChatStreamState | null>(null);
+  const [turn, setTurn] = useState<ChatTurn>({ kind: "idle" });
+  const move = useCallback(
+    (step: Parameters<typeof chatTurnMachine.next>[1], next: ChatTurn): void =>
+      setTurn((current) => stepped(chatTurnMachine, current, step, next)),
+    [],
+  );
   // History owns the final reply, but does not include transient tool events.
   const [activityByMessage, setActivityByMessage] = useState<
     ChatStream["activityByMessage"]
   >(() => new Map());
   const [trackedJobs, setTrackedJobs] =
     useState<ChatStream["trackedJobs"]>(null);
-  const [sending, setSending] = useState(false);
+  // An action on the conversation holds the composer beside the last turn,
+  // which stays on screen meanwhile.
+  const [parked, setSending] = useState(false);
+  const sending = parked || turnUnderWay(turn);
   const [error, setError] = useState<string | null>(null);
-  const [interrupted, setInterrupted] = useState<InterruptedResponse | null>(
-    null,
-  );
   const activeStreamRef = useRef<AbortController | null>(null);
 
   const hasActiveStream = useCallback(
@@ -177,12 +185,11 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
     abortActiveStream();
     setSending(false);
     setPendingMessages([]);
-    setStream(null);
+    move("reset", { kind: "idle" });
     setActivityByMessage(new Map());
     setTrackedJobs(null);
     setError(null);
-    setInterrupted(null);
-  }, [abortActiveStream]);
+  }, [abortActiveStream, move]);
 
   const runStream = useCallback(
     async (
@@ -203,15 +210,14 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       const results: Array<Parameters<typeof presentedQuery>[1][number]> = [];
       const controller = new AbortController();
       activeStreamRef.current = controller;
-      setSending(true);
       setError(null);
-      setInterrupted(null);
       let stoppedByServer = false;
       let next: StudioChatStreamState = {
         ...createStudioChatStreamState(),
         messageId: crypto.randomUUID(),
       };
-      setStream(next);
+      move("submit", { kind: "submitting", stream: next });
+      const show = (): void => setTurn((current) => withStream(current, next));
       // Coalesce text deltas, but never delay decisions, errors or completion.
       let frame: number | undefined;
       const cancelFrame = (): void => {
@@ -219,14 +225,15 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         frame = undefined;
       };
       let accepted = false;
-      let retained = false;
+      /** Keep the answer among the messages; the turn keeps the rest of it. */
       const retainResponse = (): void => {
-        if (retained || (!next.text && next.cards.length === 0)) return;
-        retained = true;
+        if (!next.text && next.cards.length === 0) return;
         const message = streamAssistantMessage(next);
         setPendingMessages((current) => [...current, message]);
-        setStream({ ...next, text: "", cards: [] });
+        next = { ...next, text: "", cards: [] };
       };
+      const interrupt = (interrupted: InterruptedResponse): void =>
+        move("interrupt", { kind: "interrupted", stream: next, interrupted });
       try {
         const response = await chatClient.streamMessages(
           {
@@ -239,6 +246,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           { signal: controller.signal },
         );
         accepted = true;
+        move("accept", { kind: "streaming", stream: next });
         onAccepted?.();
         for await (const event of readChatProtocolEvents(response)) {
           if (activeStreamRef.current !== controller) return accepted;
@@ -268,11 +276,11 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           ) {
             frame ??= window.requestAnimationFrame(() => {
               frame = undefined;
-              if (activeStreamRef.current === controller) setStream(next);
+              if (activeStreamRef.current === controller) show();
             });
           } else {
             cancelFrame();
-            setStream(next);
+            show();
           }
         }
         if (activeStreamRef.current !== controller) return accepted;
@@ -284,7 +292,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           next.error !== null ||
           !next.finished
         ) {
-          setInterrupted({
+          interrupt({
             kind:
               controller.signal.aborted || stoppedByServer
                 ? "stopped"
@@ -296,6 +304,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           });
           return accepted;
         }
+        move("settle", { kind: "settling", stream: next });
         try {
           const authoritativeMessages =
             await chatClient.getThread(conversationId);
@@ -329,7 +338,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
               ),
             );
           }
-          setStream(null);
+          move("settle", { kind: "settling", stream: null });
           // The page as it is now: a change the person made meanwhile wins, and
           // the view the answer is about stays one click away.
           const now = pageRef.current;
@@ -351,7 +360,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       } catch (cause) {
         if (activeStreamRef.current !== controller) return accepted;
         retainResponse();
-        setInterrupted({
+        interrupt({
           kind: controller.signal.aborted
             ? "stopped"
             : accepted
@@ -371,12 +380,12 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         cancelFrame();
         if (activeStreamRef.current === controller) {
           activeStreamRef.current = null;
-          setSending(false);
+          setTurn(endedTurn);
         }
       }
       return accepted;
     },
-    [chatClient, queryClient],
+    [chatClient, queryClient, move],
   );
 
   const submitPrompt = useCallback(
@@ -557,12 +566,12 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
 
   return {
     pendingMessages,
-    stream,
+    stream: "stream" in turn ? turn.stream : null,
     activityByMessage,
     trackedJobs,
     sending,
     error,
-    interrupted,
+    interrupted: turn.kind === "interrupted" ? turn.interrupted : null,
     setSending,
     setError,
     setPendingMessages,

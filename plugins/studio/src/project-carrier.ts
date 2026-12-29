@@ -10,6 +10,10 @@ import {
   type InboxItem,
   type InboxSource,
 } from "@brains/sdk/internal/service-runtime";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { truncateText } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import { splitEntityContent } from "./editor-content";
@@ -72,21 +76,50 @@ const refuse = (
   error: string,
 ): ProjectCarrierOutcome => ({ ok: false, status, error });
 
-interface Held {
-  carrier: string | undefined;
-  asked: string | undefined;
-  archived: boolean;
+/** Who has a project: nobody, somebody who asked for it, or its carrier. */
+type Held =
+  | { kind: "nobody" }
+  | { kind: "asked"; member: string }
+  | { kind: "carried"; member: string };
+
+/** An assignment settles an open request, whoever made it. */
+export const projectCarrierMachine: StateMachine<
+  Held["kind"],
+  ProjectCarrierChange["action"]
+> = defineStateMachine({
+  name: "project carrier",
+  // An admin's new brief may name either.
+  initial: ["nobody", "asked", "carried"],
+  states: ["nobody", "asked", "carried"],
+  steps: {
+    ask: { from: ["nobody"], to: "asked" },
+    withdraw: { from: ["asked"], to: "nobody" },
+    approve: { from: ["asked"], to: "carried" },
+    decline: { from: ["asked"], to: "nobody" },
+    assign: { from: ["nobody", "asked", "carried"], to: "carried" },
+    release: { from: ["carried"], to: "nobody" },
+  },
+});
+
+interface Brief {
+  held: Held;
+  isArchived: boolean;
 }
 
-function heldBy(fields: Record<string, unknown>): Held | undefined {
+function briefOf(fields: Record<string, unknown>): Brief | undefined {
   const parsed = projectFields.safeParse(fields);
   if (!parsed.success) return undefined;
-  const carrier = parsed.data.carrier?.[0];
+  const { carrier, carrierRequest, phase } = parsed.data;
+  const member = carrier?.[0];
+  const asked = carrierRequest?.[0];
   return {
-    carrier,
     // A request on a project someone carries is no longer one.
-    asked: carrier ? undefined : parsed.data.carrierRequest?.[0],
-    archived: parsed.data.phase === "archived",
+    held: member
+      ? { kind: "carried", member }
+      : asked
+        ? { kind: "asked", member: asked }
+        : { kind: "nobody" },
+    isArchived: phase === "archived",
   };
 }
 
@@ -104,49 +137,61 @@ async function decide(
   context: StudioContext,
   actor: ProjectCarrierActor,
   change: ProjectCarrierChange,
-  held: Held,
-): Promise<ProjectCarrierOutcome | { carrier?: string; asked?: string }> {
+  { held, isArchived }: Brief,
+): Promise<ProjectCarrierOutcome | Held> {
   const adminOnly = refuse(403, "Only an admin decides who carries a project.");
   const closed = refuse(409, "An archived project has no carrier.");
-  switch (change.action) {
-    case "ask": {
+  const { action } = change;
+  const left = (member: string): Held => {
+    const kind = projectCarrierMachine.take(held.kind, action);
+    return kind === "nobody" ? { kind } : { kind, member };
+  };
+  switch (action) {
+    case "ask":
       if (!actor.member || !(await assignable(context, actor.member)))
         return refuse(403, "Only a team member can ask to carry a project.");
-      if (held.archived) return closed;
-      if (held.carrier) return refuse(409, "Someone carries this project.");
-      if (held.asked)
-        return refuse(409, "Someone already asked to carry this project.");
-      return { asked: actor.member };
-    }
+      if (isArchived) return closed;
+      return projectCarrierMachine.can(held.kind, action)
+        ? left(actor.member)
+        : refuse(
+            409,
+            held.kind === "carried"
+              ? "Someone carries this project."
+              : "Someone already asked to carry this project.",
+          );
     case "withdraw":
-      return held.asked && held.asked === actor.member
-        ? {}
+      return held.kind === "asked" && held.member === actor.member
+        ? left(held.member)
         : refuse(409, "You have no open request for this project.");
     case "release":
-      if (!held.carrier) return refuse(409, "Nobody carries this project.");
-      return actor.admin || held.carrier === actor.member
-        ? {}
+      if (held.kind !== "carried")
+        return refuse(409, "Nobody carries this project.");
+      return actor.admin || held.member === actor.member
+        ? left(held.member)
         : refuse(403, "Only its carrier or an admin releases a project.");
     case "assign": {
       if (!actor.admin) return adminOnly;
       const member = change.member ?? actor.member;
       if (!member || !(await assignable(context, member)))
         return refuse(400, "Choose an assignable member.");
-      return held.archived ? closed : { carrier: member };
+      return isArchived ? closed : left(member);
     }
     case "approve":
       if (!actor.admin) return adminOnly;
-      if (held.archived) return closed;
-      if (!held.asked) return refuse(409, "This request was already handled.");
-      return (await assignable(context, held.asked))
-        ? { carrier: held.asked }
+      if (isArchived) return closed;
+      if (held.kind !== "asked")
+        return refuse(409, "This request was already handled.");
+      return (await assignable(context, held.member))
+        ? left(held.member)
         : refuse(
             409,
             "The person who asked is no longer an active team member. Decline the request.",
           );
     case "decline":
       if (!actor.admin) return adminOnly;
-      return held.asked ? {} : refuse(409, "This request was already handled.");
+      return held.kind === "asked"
+        ? left(held.member)
+        : refuse(409, "This request was already handled.");
   }
 }
 
@@ -163,9 +208,9 @@ export async function changeProjectCarrier(
   });
   if (!existing) return refuse(404, "Project not found.");
   const source = splitEntityContent(PROJECT, existing.content, context);
-  const held = heldBy(source.frontmatter);
-  if (!held) return refuse(409, "This brief cannot be read. Repair it first.");
-  const next = await decide(context, actor, change, held);
+  const brief = briefOf(source.frontmatter);
+  if (!brief) return refuse(409, "This brief cannot be read. Repair it first.");
+  const next = await decide(context, actor, change, brief);
   if ("ok" in next) return next;
   const {
     carrier: _carrier,
@@ -174,8 +219,8 @@ export async function changeProjectCarrier(
   } = source.frontmatter;
   const content = generateMarkdownWithFrontmatter(source.body, {
     ...rest,
-    ...(next.carrier ? { carrier: [next.carrier] } : {}),
-    ...(next.asked ? { carrierRequest: [next.asked] } : {}),
+    ...(next.kind === "carried" && { carrier: [next.member] }),
+    ...(next.kind === "asked" && { carrierRequest: [next.member] }),
   });
   const parsed = context.entityService.deserializeEntity(content, PROJECT);
   const entity: BaseEntity = {
@@ -236,13 +281,13 @@ export class ProjectCarrierInboxSource implements InboxSource {
     const pending = briefs
       .flatMap((brief) => {
         // A listed brief is read as its fields, whatever form its text is in.
-        const held = heldBy(brief.metadata);
+        const read = briefOf(brief.metadata);
         const title = brief.metadata["title"];
-        return held?.asked && !held.archived
+        return read?.held.kind === "asked" && !read.isArchived
           ? [
               {
                 brief,
-                asked: held.asked,
+                asked: read.held.member,
                 title: typeof title === "string" ? title : brief.id,
               },
             ]

@@ -7,7 +7,7 @@ import type {
 import type { ReactElement } from "react";
 import { searchSavedEntries } from "./palette-events";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
-import type { InterruptedResponse } from "./use-chat-stream";
+import type { InterruptedResponse } from "./chat-turn-machine";
 
 export interface UncitedLookupInput {
   canSearchEntries: boolean | undefined;

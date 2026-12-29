@@ -2,7 +2,7 @@
 import { Button } from "@brains/app-ui-react";
 import type { ReactElement } from "react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
-import type { InterruptedResponse } from "./use-chat-stream";
+import type { InterruptedResponse } from "./chat-turn-machine";
 import type { StudioChatDraft } from "./studio-chat-drafts";
 
 const INTERRUPTION_LABELS: Record<

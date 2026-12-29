@@ -7,6 +7,7 @@ import {
 } from "@brains/contracts/chat";
 import { ChatRecovery, chatRecoveryMessage } from "./chat-recovery";
 import { ApiError } from "./api-errors";
+import { canvasSyncMachine, type CanvasSync } from "./canvas-sync-machine";
 import type { EntityDetail } from "./api";
 
 export interface CanvasDocument {
@@ -16,10 +17,12 @@ export interface CanvasDocument {
   restored: boolean;
 }
 interface Snapshot {
+  status: CanvasSync["status"];
+  /** What went wrong: a sync, or opening the other device's copy. */
   notice?: string;
-  document?: CanvasDocument;
+  /** The other device's copy, while in conflict. */
   conflict?: ChatCanvasState;
-  status: "local" | "pending" | "synced" | "failed" | "too-large";
+  document?: CanvasDocument;
 }
 interface Connection {
   session: string;
@@ -56,9 +59,23 @@ export class CanvasSession {
   atRisk = (): boolean =>
     Boolean(this.state.document && (this.dirty || this.state.conflict));
   private publish(state: Snapshot): void {
-    if (state.status !== "failed" || state.conflict) this.recovery.reset();
+    if (state.status !== "failed") this.recovery.reset();
     this.state = state;
     for (const fn of this.listeners) fn();
+  }
+  private move(
+    step: Parameters<typeof canvasSyncMachine.next>[1],
+    sync: CanvasSync,
+    document: CanvasDocument | undefined = this.state.document,
+  ): void {
+    if (canvasSyncMachine.next(this.state.status, step) === sync.status)
+      this.publish({ ...sync, ...(document && { document }) });
+  }
+  /** Synced with nothing open, or closed without ever being synced. */
+  private emptied(status: "synced" | "local"): void {
+    const step = status === "synced" ? "settle" : "closeLocal";
+    if (canvasSyncMachine.can(this.state.status, step))
+      this.publish({ status });
   }
   application = (
     entry: EntityDetail,
@@ -114,17 +131,18 @@ export class CanvasSession {
     });
   };
   private change(document: CanvasDocument): void {
-    const tooLarge = document.draft.body.length > chatCanvasLimit;
     this.generation++;
     this.dirty = true;
-    this.publish({
-      ...this.state,
-      document,
-      status: !this.connection ? "local" : tooLarge ? "too-large" : "pending",
-    });
     clearTimeout(this.timer);
-    if (this.connection && !tooLarge && !this.state.conflict)
+    if (this.state.status === "conflict")
+      this.publish({ ...this.state, document });
+    else if (!this.connection) this.move("keep", { status: "local" }, document);
+    else if (document.draft.body.length > chatCanvasLimit)
+      this.move("outgrow", { status: "too-large" }, document);
+    else {
+      this.move("edit", { status: "pending" }, document);
       this.timer = setTimeout(this.refresh, 350);
+    }
   }
   refresh = (): void => {
     this.recovery.reset();
@@ -145,14 +163,12 @@ export class CanvasSession {
       this.running = undefined;
     });
     await this.running;
-    return (
-      !this.dirty && !this.state.conflict && this.state.status === "synced"
-    );
+    return !this.dirty && this.state.status === "synced";
   }
   private async drain(connection: Connection): Promise<void> {
     const { sync, load, ...identity } = connection;
     try {
-      while (!this.state.conflict && this.state.status !== "too-large") {
+      while (!["conflict", "too-large"].includes(this.state.status)) {
         const snapshot = this.state.document;
         const generation = this.generation;
         const writing = this.dirty && this.revision !== undefined && snapshot;
@@ -174,14 +190,14 @@ export class CanvasSession {
           (conflict && !alreadySaved) ||
           (!writing && this.dirty && revision !== (this.revision ?? ""))
         ) {
-          this.publish({ ...this.state, conflict: { revision, value } });
+          this.clash({ revision, value });
           return;
         }
         if (writing) {
           this.revision = revision;
           if (generation !== this.generation) continue;
           this.dirty = false;
-          this.publish({ ...this.state, status: "synced" });
+          this.move("settle", { status: "synced" });
           return;
         }
         if (this.dirty) {
@@ -190,14 +206,14 @@ export class CanvasSession {
         }
         if (!value) {
           this.revision = revision;
-          this.publish({ status: "synced" });
+          this.emptied("synced");
           return;
         }
         // The entry API is authoritative for both access and current frontmatter.
         const entry = await load(value.entityType, value.id);
         if (generation !== this.generation) {
           if (this.revision !== revision) {
-            this.publish({ ...this.state, conflict: { revision, value } });
+            this.clash({ revision, value });
             return;
           }
           continue;
@@ -209,12 +225,15 @@ export class CanvasSession {
           snapshot.entry.entityType === value.entityType
             ? { ...snapshot, entry, draft: unchanged ? snapshot.draft : value }
             : { entry, answer: "", draft: value, restored: true };
-        this.publish({ document, status: "synced" });
+        this.move("settle", { status: "synced" }, document);
         return;
       }
     } catch (cause) {
       this.failed(cause, true);
     }
+  }
+  private clash(conflict: ChatCanvasState): void {
+    this.move("clash", { status: "conflict", conflict });
   }
   private failed(cause: unknown, allowRetry = false): void {
     const notice = chatRecoveryMessage(cause, "Canvas");
@@ -226,17 +245,22 @@ export class CanvasSession {
       this.revision = undefined;
       clearTimeout(this.timer);
       this.recovery.reset();
-      this.publish({ status: "failed", notice });
+      if (canvasSyncMachine.can(this.state.status, "deny"))
+        this.publish({ status: "failed", notice });
       return;
     }
+    if (this.state.status === "conflict") {
+      this.publish({ ...this.state, notice });
+      return;
+    }
+    if (!canvasSyncMachine.can(this.state.status, "fail")) return;
     // Network failures leave the working copy available for retry.
     const retrying =
       allowRetry &&
       this.connected &&
       !this.closing &&
       this.recovery.schedule(cause, () => void this.flush(true));
-    this.publish({
-      ...this.state,
+    this.move("fail", {
       status: "failed",
       notice: retrying ? "Canvas sync interrupted. Retrying…" : notice,
     });
@@ -254,25 +278,25 @@ export class CanvasSession {
         if (this.generation !== generation || this.state.conflict !== remote)
           return;
         this.revision = remote.revision;
+        if (!canvasSyncMachine.can(this.state.status, "takeTheirs")) return;
         this.dirty = false;
-        this.publish(
-          value && entry
-            ? {
-                status: "synced",
-                document: { entry, draft: value, answer: "", restored: true },
-              }
-            : { status: "synced" },
-        );
+        this.publish({
+          status: "synced",
+          ...(value &&
+            entry && {
+              document: { entry, draft: value, answer: "", restored: true },
+            }),
+        });
       } catch (cause) {
         if (this.state.conflict === remote) this.failed(cause);
       }
     } else if (this.state.document) {
       this.revision = remote.revision;
-      this.change(this.state.document);
-      this.publish({
-        document: this.state.document,
-        status: this.state.status,
-      });
+      this.generation++;
+      this.dirty = true;
+      if (this.state.document.draft.body.length > chatCanvasLimit)
+        this.move("keepMineLarge", { status: "too-large" });
+      else this.move("keepMine", { status: "pending" });
       await this.flush();
     }
   };
@@ -287,7 +311,10 @@ export class CanvasSession {
       await this.running;
       // A focus refresh can finish while an explicit entry save is in flight.
       // Never clear a newer remote draft just because its predecessor saved.
-      if (this.state.document?.draft !== expected || this.state.conflict)
+      if (
+        this.state.document?.draft !== expected ||
+        this.state.status === "conflict"
+      )
         return false;
       return await this.clearDraft();
     } finally {
@@ -298,7 +325,7 @@ export class CanvasSession {
     const connection = this.connection;
     if (!connection || this.revision === undefined) {
       this.dirty = false;
-      this.publish({ status: "local" });
+      this.emptied("local");
       return true;
     }
     try {
@@ -309,12 +336,12 @@ export class CanvasSession {
         canvas: { revision: this.revision, value: null },
       });
       if (conflict) {
-        this.publish({ ...this.state, conflict: { revision, value } });
+        this.clash({ revision, value });
         return false;
       }
       this.revision = revision;
       this.dirty = false;
-      this.publish({ status: "synced" });
+      this.emptied("synced");
       return true;
     } catch (cause) {
       // A failed clear must leave the editor open for retry unless access was lost.

@@ -10,6 +10,13 @@ import {
 } from "@brains/app-ui-react";
 import { getErrorMessage } from "@brains/utils/error";
 import { audienceAcknowledgement, type EntityDetail } from "./api";
+import {
+  conflictRecoveryMachine,
+  type ConfirmingRecovery,
+  type ConflictRecovery,
+  type RecoveryWay,
+} from "./conflict-recovery-machine";
+import { stepped } from "./stepped";
 import { useStudioApi } from "./studio-api-context";
 import { StudioStatus } from "./studio-status";
 
@@ -37,49 +44,74 @@ export function StudioConflictRecovery(props: {
 }): ReactElement {
   const api = useStudioApi();
   const [open, setOpen] = useState(false);
-  const [latest, setLatest] = useState<EntityDetail | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [confirmMine, setConfirmMine] = useState(false);
-  /** What saving the kept version does to a public entry, asked before it. */
-  const [keptHere, setKeptHere] = useState<string | null>(null);
-  const [resolving, setResolving] = useState(false);
+  const [recovery, setRecovery] = useState<ConflictRecovery>({
+    kind: "resting",
+    latest: null,
+    error: null,
+  });
+  const [copy, setCopy] = useState<"none" | "copied" | "unavailable">("none");
   const { conflictId } = props;
+  const loading = recovery.kind === "loading";
+  const resolving = recovery.kind === "resolving";
+  /** The question on screen, there until what was answered is done. */
+  const asked =
+    recovery.kind === "resolving"
+      ? recovery.asked
+      : recovery.kind === "resting" || recovery.kind === "loading"
+        ? null
+        : recovery;
+  const latest = asked
+    ? asked.latest
+    : recovery.kind === "resting"
+      ? recovery.latest
+      : null;
+  const refused = recovery.kind === "resting" ? recovery.error : null;
+  const error =
+    copy === "unavailable"
+      ? "Copy unavailable. Select Your version manually."
+      : refused;
+  const move = (
+    step: Parameters<typeof conflictRecoveryMachine.next>[1],
+    next: ConflictRecovery,
+  ): void =>
+    setRecovery((current) =>
+      stepped(conflictRecoveryMachine, current, step, next),
+    );
+  const rest = (refusal: string | null = null): void =>
+    move("rest", { kind: "resting", latest, error: refusal });
   /** Settle the kept version, then reopen on what is stored. */
   const resolve = async (
+    question: ConfirmingRecovery,
     action: "apply" | "keep-current",
     keepHere = false,
   ): Promise<void> => {
     if (conflictId === undefined) return;
-    setResolving(true);
-    setError(null);
+    const generation = ++request.current;
+    move("resolve", { kind: "resolving", asked: question });
     try {
       await api.resolveConflict(conflictId, action, keepHere);
       const stored = await api.fetchEntity(
         props.entity.entityType,
         props.entity.id,
       );
-      setConfirm(false);
-      setConfirmMine(false);
-      setKeptHere(null);
+      if (request.current !== generation) return;
+      rest();
       setOpen(false);
       props.onUseLatest(stored);
     } catch (cause) {
-      setConfirm(false);
-      setConfirmMine(false);
-      setKeptHere(null);
+      if (request.current !== generation) return;
       if (audienceAcknowledgement(cause) !== undefined) {
-        setKeptHere(getErrorMessage(cause));
+        move("askKeptHere", {
+          kind: "confirming-kept-here",
+          latest: question.latest,
+          message: getErrorMessage(cause),
+        });
         return;
       }
-      setError(
+      rest(
         getErrorMessage(cause, "The conflict could not be resolved") ||
           "The conflict could not be resolved",
       );
-    } finally {
-      setResolving(false);
     }
   };
   const request = useRef(0);
@@ -91,37 +123,44 @@ export function StudioConflictRecovery(props: {
     [],
   );
   const localVersion = rescueVersion(props.draft, props.body);
-  useEffect(() => setCopied(false), [localVersion]);
-  const copy = async (): Promise<void> => {
-    setCopied(false);
+  useEffect(() => setCopy("none"), [localVersion]);
+  const copyMine = async (): Promise<void> => {
+    setCopy("none");
     try {
       await navigator.clipboard.writeText(localVersion);
-      setCopied(true);
+      setCopy("copied");
     } catch {
       // Clipboard may be missing or denied; keep a selectable rescue copy.
-      setError("Copy unavailable. Select Your version manually.");
+      setCopy("unavailable");
       setOpen(true);
     }
   };
-  const load = async (): Promise<void> => {
+  const load = async (way: RecoveryWay): Promise<void> => {
     const generation = ++request.current;
-    setLoading(true);
-    setLatest(null);
-    setError(null);
+    if (copy === "unavailable") setCopy("none");
+    move("load", { kind: "loading", way });
     try {
       const entity = await api.fetchEntity(
         props.entity.entityType,
         props.entity.id,
       );
-      if (request.current === generation) setLatest(entity);
+      if (request.current !== generation) return;
+      if (way === "latest")
+        move("askLatest", { kind: "confirming-latest", latest: entity });
+      else if (way === "mine")
+        move("askMine", { kind: "confirming-mine", latest: entity });
+      else move("rest", { kind: "resting", latest: entity, error: null });
     } catch (cause) {
-      if (request.current === generation)
-        setError(
+      if (request.current !== generation) return;
+      move("rest", {
+        kind: "resting",
+        latest: null,
+        error:
           getErrorMessage(cause, "Latest version could not be loaded") ||
-            "Latest version could not be loaded",
-        );
-    } finally {
-      if (request.current === generation) setLoading(false);
+          "Latest version could not be loaded",
+      });
+      // The comparison says why, and can try again.
+      setOpen(true);
     }
   };
   return (
@@ -133,13 +172,13 @@ export function StudioConflictRecovery(props: {
             variant="ghost"
             onClick={() => {
               setOpen(true);
-              void load();
+              void load("compare");
             }}
           >
             Compare changes
           </Button>
         </span>
-        <Button type="button" variant="ghost" onClick={() => void copy()}>
+        <Button type="button" variant="ghost" onClick={() => void copyMine()}>
           Copy my version
         </Button>
         {/* The two ways out, on the card: each loads the latest version and
@@ -149,10 +188,7 @@ export function StudioConflictRecovery(props: {
             type="button"
             variant="ghost"
             disabled={loading || resolving}
-            onClick={() => {
-              void load();
-              setConfirmMine(true);
-            }}
+            onClick={() => void load("mine")}
           >
             Keep mine
           </Button>
@@ -160,15 +196,12 @@ export function StudioConflictRecovery(props: {
         <Button
           type="button"
           disabled={loading || resolving}
-          onClick={() => {
-            void load();
-            setConfirm(true);
-          }}
+          onClick={() => void load("latest")}
         >
           Use latest version
         </Button>
       </div>
-      {copied && (
+      {copy === "copied" && (
         <StudioStatus>
           Version copied, including properties and body.
         </StudioStatus>
@@ -177,10 +210,9 @@ export function StudioConflictRecovery(props: {
         open={open}
         onOpenChange={(value) => {
           setOpen(value);
-          if (!value) {
-            setConfirm(false);
+          if (!value && !resolving) {
             request.current += 1;
-            setLoading(false);
+            rest();
           }
         }}
       >
@@ -227,7 +259,7 @@ export function StudioConflictRecovery(props: {
               type="button"
               variant="ghost"
               disabled={loading}
-              onClick={() => void load()}
+              onClick={() => void load("compare")}
             >
               {loading ? "Loading latest…" : "Retry latest"}
             </Button>
@@ -243,7 +275,10 @@ export function StudioConflictRecovery(props: {
                 type="button"
                 variant="ghost"
                 disabled={!latest || loading || resolving}
-                onClick={() => setConfirmMine(true)}
+                onClick={() => {
+                  if (latest)
+                    move("askMine", { kind: "confirming-mine", latest });
+                }}
               >
                 Save my version
               </Button>
@@ -251,29 +286,32 @@ export function StudioConflictRecovery(props: {
             <Button
               type="button"
               disabled={!latest || loading || error !== null}
-              onClick={() => setConfirm(true)}
+              onClick={() => {
+                if (latest)
+                  move("askLatest", { kind: "confirming-latest", latest });
+              }}
             >
               Use latest version
             </Button>
           </div>
         </DialogContent>
       </Dialog>
-      {confirm && latest && (
+      {asked?.kind === "confirming-latest" && (
         <ConfirmDialog
           title="Replace your local draft?"
           titleId="replace-conflicted-draft"
           mark="↩"
           cancelLabel="Keep my draft"
           confirmLabel="Replace with latest"
-          onCancel={() => setConfirm(false)}
+          onCancel={() => rest()}
           onConfirm={() => {
             // With a kept version, taking the latest also drops it.
             if (conflictId !== undefined) {
-              void resolve("keep-current");
+              void resolve(asked, "keep-current");
               return;
             }
-            props.onUseLatest(latest);
-            setConfirm(false);
+            props.onUseLatest(asked.latest);
+            rest();
             setOpen(false);
           }}
         >
@@ -286,15 +324,15 @@ export function StudioConflictRecovery(props: {
           </p>
         </ConfirmDialog>
       )}
-      {confirmMine && latest && (
+      {asked?.kind === "confirming-mine" && (
         <ConfirmDialog
           title="Save your version over the latest?"
           titleId="apply-kept-version"
           mark="↑"
           cancelLabel="Not now"
           confirmLabel="Save over latest"
-          onCancel={() => setConfirmMine(false)}
-          onConfirm={() => void resolve("apply")}
+          onCancel={() => rest()}
+          onConfirm={() => void resolve(asked, "apply")}
         >
           <p>
             This replaces the latest saved version with the version you tried to
@@ -302,17 +340,17 @@ export function StudioConflictRecovery(props: {
           </p>
         </ConfirmDialog>
       )}
-      {keptHere !== null && (
+      {asked?.kind === "confirming-kept-here" && (
         <ConfirmDialog
           title="Take this entry off the site?"
           titleId="apply-kept-here"
           mark="↑"
           cancelLabel="Not now"
           confirmLabel="Save anyway"
-          onCancel={() => setKeptHere(null)}
-          onConfirm={() => void resolve("apply", true)}
+          onCancel={() => rest()}
+          onConfirm={() => void resolve(asked, "apply", true)}
         >
-          <p>{keptHere}</p>
+          <p>{asked.message}</p>
         </ConfirmDialog>
       )}
     </>

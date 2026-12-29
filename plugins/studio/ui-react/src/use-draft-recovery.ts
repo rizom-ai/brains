@@ -7,6 +7,7 @@ import {
   keepDraft,
   type StoredDraft,
 } from "./draft-store";
+import { saveUnderWay } from "./editor-save-machine";
 import {
   editorDocumentKey,
   versionChanged,
@@ -84,9 +85,11 @@ export function useDraftRecovery(input: {
     [entity],
   );
   const needsReview = editor.save.kind === "conflict" || editor.needsReview;
+  // Until a save is read back, a copy made meanwhile may hold what is stored.
   const unconfirmed =
-    editor.save.kind === "saving" ||
-    (editor.save.kind === "error" && editor.save.unconfirmed);
+    saveUnderWay(editor.save.kind) ||
+    editor.save.kind === "unread" ||
+    editor.save.kind === "unconfirmed";
   // Freeze the choices at open. Live edits in a different tab must not change
   // what a visible Discard button refers to, even in the same millisecond.
   const copies = useMemo(
@@ -217,7 +220,7 @@ export function useDraftRecovery(input: {
           }),
       }),
     restore: (): void => {
-      if (!offer || !entry || !owner || editor.save.kind === "saving") return;
+      if (!offer || !entry || !owner || saveUnderWay(editor.save.kind)) return;
       const stored = offer.saved;
       const stale =
         entity &&

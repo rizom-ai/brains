@@ -390,6 +390,7 @@ export function App(): ReactElement {
 
   const visibleLoadError =
     loadError ??
+    (editor.save.kind === "unread" ? editor.save.message : null) ??
     (navigationQuery.error
       ? readErrorMessage(navigationQuery.error)
       : entityListQuery.error
@@ -403,6 +404,8 @@ export function App(): ReactElement {
     if (workspaceQuery.error) void workspaceQuery.refetch();
     // Re-run an unsuccessful open, but never replace an already-open draft.
     if (mode.kind === "browse") retryOpen();
+    if (editor.save.kind === "unread")
+      openEntity(editor.save.entityId, editor.save.outcome);
   };
   if (entryWithdrawn)
     return (
