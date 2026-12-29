@@ -3,21 +3,38 @@ import { join } from "node:path";
 import { simpleGit, type SimpleGit } from "simple-git";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
+import type { NotSyncing } from "../../types/results";
 import { enterCheckoutState, HISTORY_REWRITTEN } from "../checkout-state";
-import { bindingName, bindingText, OwnerGitError } from "../owner-git-policy";
+import {
+  bindingName,
+  bindingText,
+  OwnerGitError,
+  type OwnerGitTarget,
+} from "../owner-git-policy";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
 import { MANAGED_GIT_CONFIG_ARGS } from "./git-credentials";
 import { isAncestor } from "./git-reconciliation-state";
 import { attachRemote } from "./git-repository";
 import { runGitCommandWithStallTimeout, type GitNetwork } from "./git-stall";
 import { aheadOf } from "./owner-pull";
-import type { RepositoryMove } from "./owner-remote";
 
 /** The commit the repository in brain.yaml was on when the brain left it. */
 const FORMER_HEAD = "rizom-owner-git.former";
 
 const formerHead = (dataDir: string): string =>
   join(dataDir, ".git", FORMER_HEAD);
+
+/** The repository the owner moves the brain to, until it is there. */
+export interface RepositoryMove {
+  target: OwnerGitTarget;
+  remoteUrl: string;
+  /** Why the move waits. */
+  held?: NotSyncing;
+  /** Before each transfer to it; `empty` while it has to be. */
+  authorize(empty: boolean): Promise<Record<string, string>>;
+  /** What the move needed can be forgotten. */
+  settled(): Promise<void>;
+}
 
 export interface MoveOptions {
   git: SimpleGit;

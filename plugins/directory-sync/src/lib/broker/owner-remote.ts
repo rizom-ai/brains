@@ -24,7 +24,7 @@ import {
   type OwnerGitTarget,
   type SavedOwnerGit,
 } from "../owner-git-policy";
-import { returnToDeployment } from "./owner-move";
+import { returnToDeployment, type RepositoryMove } from "./owner-move";
 import {
   buildGitCredentialEnv,
   MANAGED_GIT_CONFIG_ARGS,
@@ -48,18 +48,6 @@ export interface OwnerRemote {
     reached: boolean;
     authorize: NonNullable<GitNetwork["authorize"]>;
   };
-}
-
-/** The repository the owner moves the brain to, until it is there. */
-export interface RepositoryMove {
-  target: OwnerGitTarget;
-  remoteUrl: string;
-  /** Why the move waits. */
-  held?: NotSyncing;
-  /** Before each transfer to it; `empty` while it has to be. */
-  authorize(empty: boolean): Promise<Record<string, string>>;
-  /** What the move needed can be forgotten. */
-  settled(): Promise<void>;
 }
 
 /** What one operation works with. */

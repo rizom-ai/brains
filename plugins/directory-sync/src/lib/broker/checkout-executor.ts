@@ -9,9 +9,8 @@ import {
   transferFailure,
   type OwnerRemote,
   type RepositoryInUse,
-  type RepositoryMove,
 } from "./owner-remote";
-import { moveRepository } from "./owner-move";
+import { moveRepository, type RepositoryMove } from "./owner-move";
 import { aheadOf, syncOwnerRepository } from "./owner-pull";
 import { awaitsRepository } from "../checkout-state";
 import { checkoutTarget } from "../owner-git-policy";
