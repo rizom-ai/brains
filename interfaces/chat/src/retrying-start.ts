@@ -1,3 +1,8 @@
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
+
 /** Runs `run` after `delayMs`; the function it returns cancels that. */
 export type RetrySchedule = (run: () => void, delayMs: number) => () => void;
 
@@ -25,6 +30,27 @@ export interface RetryingStartOptions {
 export type RetryingStartStatus =
   "stopped" | "starting" | "started" | "retrying" | "failed";
 
+/** A start that failed once stays retrying, also during its next try. */
+export const retryingStartMachine: StateMachine<
+  RetryingStartStatus,
+  "start" | "succeed" | "retry" | "fail" | "stop"
+> = defineStateMachine({
+  name: "start",
+  initial: ["stopped"],
+  states: ["stopped", "starting", "started", "retrying", "failed"],
+  steps: {
+    start: { from: ["stopped"], to: "starting" },
+    succeed: { from: ["starting", "retrying"], to: "started" },
+    retry: { from: ["starting", "retrying"], to: "retrying" },
+    /** No retry can get past it. */
+    fail: { from: ["starting", "retrying"], to: "failed" },
+    stop: {
+      from: ["stopped", "starting", "started", "retrying", "failed"],
+      to: "stopped",
+    },
+  },
+});
+
 /**
  * Starts something that may not be reachable yet: a failed try is repeated
  * with capped exponential backoff until it succeeds or the start is stopped.
@@ -48,10 +74,11 @@ export class RetryingStart {
 
   /** The first try. Resolves once it has settled, whichever way. */
   start(): Promise<void> {
-    if (this.controller) return this.current;
+    const starting = retryingStartMachine.next(this.state, "start");
+    if (!starting) return this.current;
     const controller = new AbortController();
     this.controller = controller;
-    this.state = "starting";
+    this.state = starting;
     return this.run(controller, 0);
   }
 
@@ -60,7 +87,7 @@ export class RetryingStart {
     this.controller = undefined;
     this.cancelTimer?.();
     this.cancelTimer = undefined;
-    this.state = "stopped";
+    this.state = retryingStartMachine.take(this.state, "stop");
   }
 
   /** Resolves when the try under way, if any, has settled. */
@@ -80,11 +107,12 @@ export class RetryingStart {
     const { signal } = controller;
     try {
       await this.options.attempt(signal);
-      if (!signal.aborted) this.state = "started";
+      if (!signal.aborted)
+        this.state = retryingStartMachine.take(this.state, "succeed");
     } catch (error) {
       if (signal.aborted) return;
       if (this.options.isPermanent?.(error)) {
-        this.state = "failed";
+        this.state = retryingStartMachine.take(this.state, "fail");
         this.options.onFailure(error, undefined);
         return;
       }
@@ -92,7 +120,7 @@ export class RetryingStart {
         this.options.maxDelayMs,
         this.options.baseDelayMs * 2 ** Math.min(failures, 30),
       );
-      this.state = "retrying";
+      this.state = retryingStartMachine.take(this.state, "retry");
       this.options.onFailure(error, retryInMs);
       this.cancelTimer = this.schedule(() => {
         if (signal.aborted) return;

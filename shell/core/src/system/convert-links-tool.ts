@@ -370,6 +370,8 @@ export function createConvertLinksTool(services: SystemServices): Tool {
     {
       visibility: "admin",
       sideEffects: "writes",
+      // A one-time migration, run directly: no conversation carries it.
+      agentTool: false,
       outputSchema: z.looseObject({
         entries: z.number(),
         links: z.number(),
