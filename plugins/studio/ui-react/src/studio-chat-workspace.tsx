@@ -534,27 +534,28 @@ export function StudioChatWorkspace(
                   aria-label="Conversation"
                 >
                   {beside.notice}
-                  {props.sessionId &&
-                    readers.readers &&
-                    !readers.readers.sharing && (
-                      <ProjectFollowup
-                        key={props.sessionId}
-                        session={props.sessionId}
-                      />
-                    )}
-                  {props.sessionId &&
-                    work.offer?.session === props.sessionId &&
-                    readers.readers &&
-                    !readers.readers.sharing && (
-                      <Collaboration
-                        key={work.offer.key}
-                        offer={work.offer}
-                        chatClient={chatClient}
-                        canvas={chatCanvas}
-                        dismiss={work.dismiss}
-                      />
-                    )}
                   <StudioChatConversation
+                    projectWork={
+                      props.sessionId &&
+                      readers.readers &&
+                      !readers.readers.sharing && (
+                        <>
+                          <ProjectFollowup
+                            key={props.sessionId}
+                            session={props.sessionId}
+                          />
+                          {work.offer?.session === props.sessionId && (
+                            <Collaboration
+                              key={work.offer.key}
+                              offer={work.offer}
+                              chatClient={chatClient}
+                              canvas={chatCanvas}
+                              dismiss={work.dismiss}
+                            />
+                          )}
+                        </>
+                      )
+                    }
                     sessionId={props.sessionId}
                     roomId={props.roomId}
                     types={props.types}

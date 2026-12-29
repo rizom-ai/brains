@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { RoomPlan } from "../src/room-plan";
 import { RoomVault } from "../src/room-vault";
+import type { Proposal, RequestAction } from "../src/chat-request";
 import type { AuthPrincipal, Room, RoomMissedView } from "@brains/contracts";
-import type { Rule } from "../src/room-plan-contract";
+import { evidenceKey, type Rule } from "../src/room-plan-contract";
 const room: Room = {
   id: "!room",
   name: "Launch",
@@ -24,6 +25,16 @@ const room: Room = {
   ],
 };
 const owner = { userId: "ada", personId: "p" };
+async function prepare(
+  plan: RoomPlan,
+  dm: Room,
+  input: Extract<RequestAction, { kind: "prepare" }>,
+): Promise<Proposal> {
+  const view = await plan.request(owner, [dm], input);
+  if (!view || view === "unconfirmed" || !view.proposal)
+    throw new Error("No proposal");
+  return view.proposal;
+}
 it("binds requests to a private conversation, exact audience and receipt, never retrying an uncertain send", async () => {
   let allowed = true;
   const plan = new RoomPlan(
@@ -45,12 +56,11 @@ it("binds requests to a private conversation, exact audience and receipt, never 
     recipient: maria.id,
     text: "Budget?",
   } as const;
-  const prepared = await plan.request(owner, [dm], input);
-  if (!prepared?.proposal) throw new Error("No proposal");
+  const prepared = await prepare(plan, dm, input);
   const send = {
     kind: "send",
     session: "chat",
-    id: prepared.proposal.id,
+    id: prepared.id,
   } as const;
   let sent = 0;
   const deliver = async (): Promise<string> => {
@@ -94,11 +104,12 @@ it("binds requests to a private conversation, exact audience and receipt, never 
     (await plan.change(owner, [{ ...dm, recent: [reply] }], { kind: "read" }))
       ?.replies?.[0]?.id,
   ).toBe("r");
-  const next = await plan.request(owner, [dm], input);
-  if (!next?.proposal) throw new Error("No proposal");
-  const retry = { ...send, id: next.proposal.id };
-  await plan.request(owner, [dm], retry, async () => undefined);
-  expect(await plan.request(owner, [dm], retry, deliver)).toBeNull();
+  const next = await prepare(plan, dm, input);
+  const retry = { ...send, id: next.id };
+  expect(await plan.request(owner, [dm], retry, async () => undefined)).toBe(
+    "unconfirmed",
+  );
+  expect(await plan.request(owner, [dm], retry, deliver)).toBe("unconfirmed");
   expect(sent).toBe(1);
 });
 it("prepares private editions without a room, rechecks access and lets stop win against a delayed check", async () => {
@@ -138,6 +149,7 @@ it("prepares private editions without a room, rechecks access and lets stop win 
       weekly: now + 1000,
       follow: {
         session: "chat",
+        requirements: ["Plan", "Budget", "Permission"],
         sources: [{ entityType: "action-item", id: "a", requirements: [2, 3] }],
       },
     },
@@ -148,7 +160,7 @@ it("prepares private editions without a room, rechecks access and lets stop win 
   await following.monitor(p, now + 1000);
   expect((await following.view(p, [])).monitoring).toMatchObject({
     changed: now + 1000,
-    requirements: [2, 3],
+    requirements: ["Budget", "Permission"],
   });
   await following.monitor(p, now + 1000000);
   expect((await following.view(p, [])).monitoring?.changed).toBe(now + 1000);
@@ -161,6 +173,23 @@ it("prepares private editions without a room, rechecks access and lets stop win 
   await following.monitor(p, now + 2000000);
   expect((await following.view(p, [])).monitoring?.changed).toBe(now + 2000000);
   rows.pop();
+  // What was not looked at yet stays named when something else changes.
+  expect((await following.view(p, [])).monitoring?.requirements).toEqual([
+    "Budget",
+    "Permission",
+  ]);
+  const flagged = (await following.view(p, [])).monitoring;
+  if (!flagged?.changed) throw new Error("not flagged");
+  await following.change(p, [], {
+    kind: "done",
+    key: evidenceKey(flagged.id, flagged.changed),
+    on: true,
+  });
+  await following.monitor(p, now + 3000000);
+  expect((await following.view(p, [])).monitoring).toMatchObject({
+    changed: now + 3000000,
+    requirements: [],
+  });
   const start = await plan.change(
     p,
     [],

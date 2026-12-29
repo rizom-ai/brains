@@ -398,7 +398,9 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         requested = {
           project,
           mode,
-          ...(mode === "summary" ? {} : { opportunity: "offer" }),
+          ...(mode === "summary"
+            ? { request: "Has the port confirmed?", colleague: "Sam" }
+            : { opportunity: "offer" }),
         };
         result = "";
         question = "";
@@ -412,6 +414,11 @@ it("keeps exact project membership across signed-in Studio, the Board and Memory
         expect(question).toContain(project);
         expect(question).toContain("studio_project-review");
         expect(stream).toContain("Review complete.");
+        // Preparing a message is never reported as having sent it.
+        if (mode === "summary") {
+          expect(result).toContain("NOT SENT");
+          expect(result).toContain("below this answer");
+        } else expect(result).not.toContain("NOT SENT");
         expect(result).not.toContain("Wrong project");
         expect(result).not.toContain("Unverified promise");
         if (mode === "draft") {

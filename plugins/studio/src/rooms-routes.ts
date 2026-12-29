@@ -298,6 +298,11 @@ export function roomsRoutes({
                 : undefined;
             },
           );
+          if (result === "unconfirmed")
+            return jsonResponse(
+              { error: "Check the conversation first", code: result },
+              409,
+            );
           return result ? jsonResponse(result) : conflict();
         }
         if (["monitor", "unmonitor", "report"].includes(plan.kind)) {

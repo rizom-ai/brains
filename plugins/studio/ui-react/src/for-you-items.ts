@@ -6,7 +6,11 @@ import {
   studioRoomPath,
 } from "../../src/chat-workspace";
 import { askKey, isQuestion, keptAsks } from "../../src/room-asks";
-import type { PlanView } from "../../src/room-plan-contract";
+import {
+  evidenceKey,
+  replyKey,
+  type PlanView,
+} from "../../src/room-plan-contract";
 import { getStudioRouterBasePath } from "./studio-router";
 
 /** A promise of theirs on the Board that needs them. */
@@ -125,7 +129,7 @@ export function forYouItems({
     return room?.directRecipient === r.recipient
       ? [
           {
-            key: `reply:${r.roomId}/${r.id}`,
+            key: replyKey(r),
             title: `${room.name} replied`,
             detail: "Open the reply to your request",
             at: r.at,
@@ -139,11 +143,11 @@ export function forYouItems({
     follow?.changed && follow.session && follow.expires > Date.now()
       ? [
           {
-            key: `evidence:${follow.id}/${follow.changed}`,
+            key: evidenceKey(follow.id, follow.changed),
             title: "Project evidence changed",
             detail: follow.requirements?.length
-              ? `Recheck requirements ${follow.requirements.join(", ")} in Chat`
-              : "Check the requirements again in Chat",
+              ? `Check again: ${follow.requirements.join(", ")}`
+              : "Check the requirements again",
             url: studioChatWorkspacePath("", follow.session),
             at: follow.changed,
           },

@@ -36,7 +36,7 @@ import {
   type RequestAction,
 } from "./chat-request";
 type Owner = Pick<AuthPrincipal, "userId" | "personId"> | AuthPrincipal;
-import { followSchema } from "./room-plan-contract";
+import { evidenceKey, followSchema } from "./room-plan-contract";
 const tracked = z.object({
   refs: followSchema,
   versions: z.string().array(),
@@ -160,7 +160,9 @@ function visible(plan: Plan, rooms: Room[]): PlanView {
       ...(plan.follow && {
         session: plan.follow.refs.session,
         changed: plan.follow.changed,
-        requirements: plan.follow.requirements,
+        requirements: plan.follow.requirements?.flatMap(
+          (n) => plan.follow?.refs.requirements?.[n - 1] ?? [],
+        ),
       }),
     };
   }
@@ -198,12 +200,13 @@ export class RoomPlan {
       },
     };
   }
+  /** Null when nothing was sent; "unconfirmed" when it may have been. */
   async request(
     owner: Owner,
     rooms: Room[],
     action: RequestAction,
     deliver?: (p: Proposal) => Promise<string | undefined>,
-  ): Promise<PlanView | null> {
+  ): Promise<PlanView | "unconfirmed" | null> {
     if (!(await this.privateChat?.(owner, action.session))) return null;
     const { plan, key, token } = await this.snapshot(owner);
     const now = Date.now();
@@ -227,9 +230,10 @@ export class RoomPlan {
         : null;
     }
     const pending = requests.find(
-      (p) => p.id === action.id && p.session === action.session && !p.claimed,
+      (p) => p.id === action.id && p.session === action.session,
     );
     if (!pending) return null;
+    if (pending.claimed) return "unconfirmed";
     if (action.kind === "cancel") {
       plan.requests = requests.filter((p) => p !== pending);
       return (await this.vault.replace(key, token, plan))
@@ -245,18 +249,22 @@ export class RoomPlan {
     pending.claimed = true;
     if (!(await this.vault.replace(key, token, plan))) return null;
     const messageId = await deliver(pending);
-    if (!messageId) return null;
+    if (!messageId) return "unconfirmed";
     for (let i = 0; i < 3; i++) {
       const latest = await this.snapshot(owner);
       const sent = latest.plan.requests?.find((p) => p.id === pending.id);
-      if (!sent) return null;
+      if (!sent) break;
       sent.text = "";
       sent.messageId = messageId;
       sent.expires = now + 7 * 86400000;
       if (await this.vault.replace(key, latest.token, latest.plan))
         return { ...visible(latest.plan, rooms), proposal: sent };
     }
-    return null;
+    // It was sent, even if a reply can no longer be linked to it.
+    return {
+      ...visible(plan, rooms),
+      proposal: { ...pending, text: "", messageId },
+    };
   }
   async view(owner: Owner, rooms: Room[]): Promise<PlanView> {
     return visible((await this.snapshot(owner)).plan, rooms);
@@ -440,15 +448,18 @@ export class RoomPlan {
               membership !== watch.members ||
               next.some((v, i) => v !== watch.versions[i])
             ) {
-              watch.requirements = [
-                ...new Set(
-                  watch.refs.sources.flatMap((ref, i) =>
-                    next[i] !== watch.versions[i]
-                      ? (ref.requirements ?? [])
-                      : [],
-                  ),
-                ),
-              ].sort((a, b) => a - b);
+              // An earlier change they have not looked at yet still counts.
+              const open =
+                watch.changed !== undefined &&
+                !plan.done.includes(evidenceKey(state.id, watch.changed))
+                  ? (watch.requirements ?? [])
+                  : [];
+              const affected = watch.refs.sources.flatMap((ref, i) =>
+                next[i] !== watch.versions[i] ? (ref.requirements ?? []) : [],
+              );
+              watch.requirements = [...new Set([...open, ...affected])].sort(
+                (a, b) => a - b,
+              );
               watch.members = membership;
               plan.follow.changed = now;
               plan.follow.versions = next;

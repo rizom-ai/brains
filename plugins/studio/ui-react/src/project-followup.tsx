@@ -2,6 +2,7 @@ import { useState, type ReactElement } from "react";
 import { Button } from "@brains/app-ui-react";
 import type { ChatCanvas } from "@brains/contracts/chat";
 import { studioRoomPath } from "../../src/chat-workspace";
+import { evidenceKey, replyKey } from "../../src/room-plan-contract";
 import { useRoomPlan } from "./use-room-plan";
 import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
@@ -14,21 +15,44 @@ export function ProjectFollowup({
 }): ReactElement | null {
   const { plan, save } = useRoomPlan();
   const monitor = plan?.monitoring;
-  const replies = plan?.replies?.filter((r) => r.session === session) ?? [];
+  const isDone = (key: string): boolean => plan?.done.includes(key) === true;
+  const replies =
+    plan?.replies?.filter(
+      (r) => r.session === session && !isDone(replyKey(r)),
+    ) ?? [];
   const [notice, tell] = useState("");
   const watching = monitor?.session === session && monitor.expires > Date.now();
+  const changed =
+    monitor?.changed !== undefined &&
+    !isDone(evidenceKey(monitor.id, monitor.changed))
+      ? evidenceKey(monitor.id, monitor.changed)
+      : undefined;
   if (!plan || (!watching && !replies.length && !notice)) return null;
   return (
-    <div className={chatClass("", chatLayout.actions)}>
+    <div className={chatClass("", chatLayout.followLine)}>
       {watching && (
         <>
           <span>
             {monitor.failed
               ? "Last source check failed."
-              : monitor.changed
-                ? `Project evidence changed. Recheck ${monitor.requirements?.length ? `requirements ${monitor.requirements.join(", ")}` : "the application"}.`
-                : `Following privately until ${new Date(monitor.expires).toLocaleDateString()}.`}
+              : changed
+                ? `Project evidence changed. Check again: ${monitor.requirements?.length ? monitor.requirements.join(", ") : "the project"}.`
+                : `Following privately until ${new Date(monitor.expires).toLocaleDateString(undefined, { day: "numeric", month: "long" })}.`}
           </span>
+          {changed && (
+            <Button
+              size="sm"
+              variant="outline"
+              type="button"
+              onClick={() =>
+                void save({ kind: "done", key: changed, on: true }).then((ok) =>
+                  tell(ok ? "" : "Could not mark this as checked."),
+                )
+              }
+            >
+              Checked
+            </Button>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -48,8 +72,16 @@ export function ProjectFollowup({
         </>
       )}
       {replies.map((r) => (
-        <a key={r.id} href={studioRoomPath(r.roomId, r.id)}>
-          Reply to your request · {new Date(r.at).toLocaleString()}
+        <a
+          key={r.id}
+          className={chatClass("", chatLayout.expandPreview)}
+          href={studioRoomPath(r.roomId, r.id)}
+        >
+          Reply to your request ·{" "}
+          {new Date(r.at).toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
         </a>
       ))}
       {notice && <span role="status">{notice}</span>}

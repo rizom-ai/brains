@@ -1,6 +1,16 @@
 import type { ChatCanvas } from "@brains/contracts/chat";
 import { selectionLimit, replyLimit } from "./chat-selection";
 
+/** The private draft: numbered, so that a check can name a section by number. */
+export function applicationBody(
+  requirements: { requirement: string; draft?: string | undefined }[],
+): string {
+  return requirements
+    .map((r, i) => `## ${i + 1}. ${r.requirement}\n\n${r.draft ?? ""}`)
+    .join("\n\n");
+}
+const unnumbered = (heading: string): string => heading.replace(/^\d+\. /, "");
+
 /** Use only exact, unique requirement headings. Compare against the human's
  * working copy, not against the previous wording returned by the model. */
 export function applicationRevision(
@@ -30,7 +40,9 @@ export function applicationRevision(
   )
     return;
   const headings = [...body.matchAll(/^## (.+)$/gm)];
-  const matching = headings.filter((h) => h[1] === input.requirement);
+  const matching = headings.filter(
+    (h) => unnumbered(h[1] ?? "") === unnumbered(input.requirement),
+  );
   const heading = matching[0];
   if (!heading || matching.length !== 1) return;
   const start = heading.index + heading[0].length;

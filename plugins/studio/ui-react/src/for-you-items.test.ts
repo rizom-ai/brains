@@ -65,10 +65,10 @@ describe("what is in For you", () => {
       failed: false,
       session: "chat",
       changed: 1,
-      requirements: [1, 3],
+      requirements: ["Budget", "Permission"],
     };
     expect(items({ plan: { ...plan, monitoring } })).toContain(
-      "Project evidence changed | Recheck requirements 1, 3 in Chat",
+      "Project evidence changed | Check again: Budget, Permission",
     );
     expect(
       items({ plan: { ...plan, monitoring: { ...monitoring, expires: 1 } } }),

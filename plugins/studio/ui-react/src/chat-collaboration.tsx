@@ -1,8 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactElement } from "react";
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import { z } from "@brains/utils/zod";
 import type { ChatClient } from "@brains/contracts/chat";
-import type { Room } from "@brains/contracts";
 import {
   studioChatWorkspacePath,
   studioRoomPath,
@@ -10,7 +10,10 @@ import {
 import { destination, type Proposal } from "../../src/chat-request";
 import { useStudioApi } from "./studio-api-context";
 import { studioPrincipalId } from "./ui-utils";
+import { ApiError } from "./api-errors";
 import { ApplicationChanges } from "./application-changes";
+import { applicationBody } from "./application-revision";
+import { colleagueRoom, directRooms, roomLabels } from "./direct-rooms";
 import { useRoomPlan } from "./use-room-plan";
 import { useChatCanvas, type ChatCanvas } from "./use-chat-canvas";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
@@ -21,6 +24,7 @@ const receipt: z.ZodType<Offer> = z.object({
     project: z.string().min(1),
     opportunity: z.string().optional(),
     request: z.string().max(1500).optional(),
+    colleague: z.string().optional(),
   }),
   mode: z.string(),
   sources: z
@@ -48,6 +52,7 @@ interface Offer {
     project: string;
     opportunity?: string | undefined;
     request?: string | undefined;
+    colleague?: string | undefined;
   };
   mode: string;
   sources: {
@@ -100,9 +105,9 @@ export function Collaboration({
   chatClient: ChatClient;
   canvas?: ChatCanvas;
   dismiss: () => void;
-}): ReactElement {
+}): ReactElement | null {
   const { session, owner, review } = offer;
-  const { project, opportunity, request } = review.collaboration;
+  const { project, opportunity, request, colleague } = review.collaboration;
   const api = useStudioApi();
   const { plan, save } = useRoomPlan();
   const other = useChatCanvas({
@@ -111,8 +116,20 @@ export function Collaboration({
     session: current ? null : session,
   });
   const { canvas } = current ?? other;
-  const [rooms, setRooms] = useState<Room[]>();
-  const [roomId, choose] = useState("");
+  const { data: list, isPending: listing } = useQuery({
+    queryKey: ["studio", "direct-rooms", owner],
+    queryFn: () => api.rooms.listRooms(),
+    retry: false,
+    gcTime: 0,
+  });
+  // Only a brain with team chat says whose rooms these are.
+  const teamChat = list?.owner === owner;
+  const rooms = teamChat ? directRooms(list.rooms) : [];
+  const labels = roomLabels(rooms);
+  // Asked to ask someone, the question is ready to look at straight away.
+  const [composing, compose] = useState(request !== undefined);
+  const [chosen, choose] = useState<string>();
+  const roomId = chosen ?? colleagueRoom(rooms, colleague)?.id ?? "";
   const [text, edit] = useState(request ?? "");
   const [pending, setPending] = useState<Proposal>();
   const [busy, wait] = useState(false);
@@ -120,7 +137,7 @@ export function Collaboration({
   const [uncertain, lock] = useState(false);
   const [opened, open] = useState(false);
   const [follow, show] = useState(false);
-  const selected = rooms?.find((r) => r.id === roomId);
+  const selected = rooms.find((r) => r.id === roomId);
   const run = async (
     work: () => Promise<void>,
     sending = false,
@@ -130,20 +147,30 @@ export function Collaboration({
     tell("");
     try {
       await work();
-    } catch {
-      if (sending) lock(true);
-      tell(
-        sending
-          ? "Delivery unconfirmed. Check the conversation before sending anything else."
-          : "Unavailable or changed. Check the sources and try again.",
-      );
+    } catch (error) {
+      if (!sending) {
+        tell("Unavailable or changed. Check the sources and try again.");
+      } else if (
+        error instanceof ApiError &&
+        error.status === 409 &&
+        error.code !== "unconfirmed"
+      ) {
+        // The brain refused it before anything left.
+        setPending(undefined);
+        tell(
+          "Not sent: ten minutes passed or the conversation changed. Review it again.",
+        );
+      } else {
+        lock(true);
+        tell(
+          "Delivery unconfirmed. Check the conversation before sending anything else.",
+        );
+      }
     } finally {
       wait(false);
     }
   };
-  const body = review.requirements
-    .map((r) => `## ${r.requirement}\n\n${r.draft ?? ""}`)
-    .join("\n\n");
+  const body = applicationBody(review.requirements);
   const refs = review.sources.map(({ entityType, id, updated, number }) => ({
     entityType,
     id,
@@ -160,11 +187,12 @@ export function Collaboration({
     label: string,
     action: () => void,
     disabled = false,
+    isMain = false,
   ): ReactElement => (
     <Button
       size="sm"
       type="button"
-      variant="outline"
+      variant={isMain ? "default" : "outline"}
       disabled={busy || disabled}
       onClick={action}
     >
@@ -194,32 +222,24 @@ export function Collaboration({
       throw new Error("Canvas unavailable");
     open(true);
   };
+  const hasDraft =
+    opportunity !== undefined &&
+    review.requirements.length > 0 &&
+    review.requirements.every((r) => r.draft);
+  const canFollow = plan !== undefined && !monitor;
+  // Nothing to do next: no box with only a way to close it.
+  if (!composing && !notice && !rooms.length && !hasDraft && !canFollow)
+    return null;
   return (
     <section
       aria-label="Project review options"
-      className={chatClass("", chatLayout.canvas)}
+      className={chatClass("", chatLayout.nextSteps)}
     >
       <div className={chatClass("", chatLayout.actions)}>
-        {!rooms && !follow && (
+        {!composing && !follow && (
           <>
-            {button(
-              "Prepare request",
-              () =>
-                void run(async () => {
-                  const list = await api.rooms.listRooms();
-                  if (list.owner !== owner) throw new Error("Account changed");
-                  setRooms(
-                    list.rooms.filter(
-                      (r) =>
-                        r.directRecipient &&
-                        destination([r], r.id, r.directRecipient),
-                    ),
-                  );
-                }),
-            )}
-            {opportunity &&
-              body &&
-              review.requirements.every((r) => r.draft) &&
+            {rooms.length > 0 && button("Prepare request", () => compose(true))}
+            {hasDraft &&
               !opened &&
               (current?.canvasOpen && review.mode === "revise" ? (
                 <ApplicationChanges
@@ -237,7 +257,7 @@ export function Collaboration({
                 Open canvas in Chat
               </a>
             )}
-            {plan && !monitor && button("Follow this", () => show(true))}
+            {canFollow && button("Follow this", () => show(true))}
 
             {button("Dismiss", dismiss)}
           </>
@@ -263,19 +283,21 @@ export function Collaboration({
                       project,
                       follow: {
                         session,
+                        requirements: review.requirements.map((r) =>
+                          r.requirement.slice(0, 160),
+                        ),
                         sources: refs,
                       },
                     }))
                   )
                     throw new Error("Unavailable");
                   show(false);
-                  tell("Following privately for 28 days.");
                 }),
             )}
             {button("Cancel", () => show(false))}
           </>
         )}
-        {rooms && !pending && (
+        {composing && !pending && (
           <>
             {rooms.length ? (
               <>
@@ -287,7 +309,7 @@ export function Collaboration({
                   <option value="">Choose a colleague</option>
                   {rooms.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.name} · {r.directRecipient} · {r.id}
+                      {labels.get(r.id)}
                     </option>
                   ))}
                 </NativeSelect>
@@ -320,18 +342,25 @@ export function Collaboration({
                       setPending(result.proposal);
                     }),
                   !selected || !text.trim(),
+                  true,
                 )}
               </>
             ) : (
-              <span>No joined one-to-one conversations available.</span>
+              <span role="status">
+                {listing
+                  ? "Looking for your conversations…"
+                  : teamChat
+                    ? "You have no direct conversation to send this in. Start one in Chat first."
+                    : "This brain has no team chat to send it with. You can copy the question from the answer."}
+              </span>
             )}
-            {button("Cancel", () => setRooms(undefined))}
+            {button("Cancel", () => compose(false))}
           </>
         )}
         {pending && (
           <>
             <strong>
-              {selected?.name} · {pending.recipient} · {pending.roomId}
+              To {labels.get(pending.roomId) ?? pending.recipient}
             </strong>
             {pending.messageId ? (
               <a href={studioRoomPath(pending.roomId, pending.messageId)}>
@@ -342,7 +371,12 @@ export function Collaboration({
                 aria-label="Message to send"
                 className={chatClass("", chatLayout.findField)}
                 readOnly
-                rows={5}
+                rows={Math.min(
+                  6,
+                  1 +
+                    Math.ceil(pending.text.length / 60) +
+                    (pending.text.match(/\n/g)?.length ?? 0),
+                )}
                 value={pending.text}
               />
             )}
@@ -361,6 +395,8 @@ export function Collaboration({
                         throw new Error("Unconfirmed");
                       setPending(result.proposal);
                     }, true),
+                  false,
+                  true,
                 )}
                 {["Edit", "Cancel"].map((label) => (
                   <span key={label}>
@@ -374,7 +410,7 @@ export function Collaboration({
                             session,
                           });
                           setPending(undefined);
-                          if (label === "Cancel") setRooms(undefined);
+                          if (label === "Cancel") compose(false);
                         }),
                     )}
                   </span>

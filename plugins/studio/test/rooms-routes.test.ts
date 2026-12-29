@@ -109,12 +109,18 @@ test("only an approved private request reaches the room contract, with the revie
     directRecipient: other.id,
     sendId: pending.id,
   });
-  expect((await act(approve)).status).toBe(409);
+  // Sent once: a second try is refused, never reported as not sent.
+  expect(await act(approve)).toMatchObject({
+    status: 409,
+    body: { code: "unconfirmed" },
+  });
   const again = planView.parse((await act(prepare)).body).proposal;
   expect(
     (await act({ ...approve, kind: "cancel", id: again?.id })).status,
   ).toBe(200);
-  expect((await act({ ...approve, id: again?.id })).status).toBe(409);
+  const gone = await act({ ...approve, id: again?.id });
+  expect(gone.status).toBe(409);
+  expect(gone.body).not.toHaveProperty("code");
 });
 interface CallOptions {
   roomPlan?: RoomPlan;

@@ -1,5 +1,5 @@
 import { it, expect } from "bun:test";
-import { applicationRevision } from "./application-revision";
+import { applicationBody, applicationRevision } from "./application-revision";
 const draft = {
   application: [
     { entityType: "project", id: "work", updated: "1" },
@@ -44,4 +44,14 @@ it("refuses another project, ambiguous sections, changed headings or missing pro
   expect(
     applicationRevision({ ...draft, application: undefined }, input),
   ).toBeUndefined();
+});
+it("finds the section again under the number the draft gave it", () => {
+  const body = applicationBody([
+    { requirement: "Access", draft: "Human words" },
+    { requirement: "Budget", draft: "Old numbers" },
+  ]);
+  expect(body).toContain("## 2. Budget");
+  expect(
+    applicationRevision({ ...draft, body }, input)?.apply("New numbers"),
+  ).toBe("## 1. Access\n\nHuman words\n\n## 2. Budget\n\nNew numbers");
 });

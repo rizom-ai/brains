@@ -4,8 +4,18 @@ import { monitorSchema, scheduleSchema, type Monitor } from "./project-monitor";
 import { proposal, reply, type Proposal } from "./chat-request";
 const revision = z.number().int().nonnegative();
 const roomId = z.string().min(1).max(500);
+/** Marks a change to followed sources as looked at, in For you and in Chat. */
+export function evidenceKey(monitorId: string, changed: number): string {
+  return `evidence:${monitorId}/${changed}`;
+}
+/** Marks a reply to a request as seen, in For you and in Chat. */
+export function replyKey(reply: { roomId: string; id: string }): string {
+  return `reply:${reply.roomId}/${reply.id}`;
+}
 export const followSchema: z.ZodType<{
   session: string;
+  /** What each requirement number stands for, in the reviewer's order. */
+  requirements?: string[] | undefined;
   sources: {
     entityType: string;
     id: string;
@@ -14,6 +24,7 @@ export const followSchema: z.ZodType<{
   }[];
 }> = z.strictObject({
   session: roomId,
+  requirements: z.array(z.string().min(1).max(160)).max(30).optional(),
   sources: z
     .array(
       z.strictObject({
@@ -145,7 +156,8 @@ export interface PlanView {
         /** When the latest daily briefing was prepared, once there is one. */
         ready?: number | undefined;
         changed?: number | undefined;
-        requirements?: number[] | undefined;
+        /** The requirements to look at again, by name. */
+        requirements?: string[] | undefined;
         session?: string | undefined;
       })
     | undefined;
@@ -165,7 +177,7 @@ export const planView: z.ZodType<PlanView> = z.object({
       z.object({
         ready: z.number().optional(),
         changed: z.number().optional(),
-        requirements: z.number().array().optional(),
+        requirements: z.string().array().optional(),
         session: roomId.optional(),
       }),
     )
