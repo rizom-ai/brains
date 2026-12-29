@@ -44,10 +44,10 @@ const stateSchema = chatContinuitySchema
 
 function canvasStore(
   runtime: ClassRuntimeState,
-): ClassRuntimeStateStore<ChatCanvasState> {
+): ClassRuntimeStateStore<ChatCanvasState | string> {
   return runtime.scoped({
     namespace: "web-chat.canvas",
-    schema: chatCanvasStateSchema,
+    schema: z.union([z.string(), chatCanvasStateSchema]),
   });
 }
 export async function clearSessionCanvases(
@@ -58,6 +58,12 @@ export async function clearSessionCanvases(
 }
 
 interface CanvasAccess {
+  sealer?:
+    | {
+        seal: (text: string, context: string) => string;
+        open: (text: string, context: string) => string;
+      }
+    | undefined;
   reportRead?: ReportChatRead;
   conversation: (session: string) => Promise<boolean>;
   entry: (ref: Pick<ChatCanvas, "entityType" | "id">) => Promise<boolean>;
@@ -81,7 +87,25 @@ async function syncCanvas(
   const key = `${sha256Hex(session)}:${sha256Hex(userId)}`;
   for (let attempt = 0; attempt < 4; attempt++) {
     const current = await store.get(key);
-    const state = current ?? { revision: "", value: null };
+    const { sealer } = access;
+    const unavailable = (): Response =>
+      new Response("Private canvas unavailable", {
+        status: 503,
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    if (!sealer && (current !== null || canvas)) return unavailable();
+    let state: ChatCanvasState;
+    try {
+      state =
+        typeof current === "string"
+          ? chatCanvasStateSchema.parse(
+              JSON.parse(sealer?.open(current, key) ?? ""),
+            )
+          : (current ?? { revision: "", value: null });
+    } catch {
+      // A damaged or differently keyed draft must never look empty to autosave.
+      return unavailable();
+    }
     const conflict = !!canvas && canvas.revision !== state.revision;
     const result =
       canvas && !conflict
@@ -89,10 +113,17 @@ async function syncCanvas(
         : state;
     if (result.value && !(await access.entry(result.value)))
       return new Response("Entry unavailable", { status: 403 });
-    if (canvas && !conflict) {
-      const written = current
-        ? await store.compareAndSet(key, current, result)
-        : await store.setIfNotExists(key, result);
+    // Migrate an authorized existing working copy without advancing its revision.
+    if (
+      sealer &&
+      ((canvas && !conflict) ||
+        (current !== null && typeof current !== "string"))
+    ) {
+      const sealed = sealer.seal(JSON.stringify(result), key);
+      const written =
+        current !== null
+          ? await store.compareAndSet(key, current, sealed)
+          : await store.setIfNotExists(key, sealed);
       if (!written) continue;
     }
     return Response.json(

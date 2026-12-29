@@ -157,7 +157,7 @@ function visible(plan: Plan, rooms: Room[]): PlanView {
       daily,
       weekly,
       expires,
-      ready: morning?.at,
+      ready: plan.follow ? undefined : morning?.at,
       ...(plan.follow && {
         session: plan.follow.refs.session,
         changed: plan.follow.changed,
@@ -311,6 +311,7 @@ export class RoomPlan {
     if (action.kind === "report") {
       const m = plan.monitor;
       if (
+        plan.follow ||
         m?.id !== action.id ||
         m.expires <= now ||
         !("permissionLevel" in owner)
@@ -363,22 +364,24 @@ export class RoomPlan {
           members: members(rows),
         };
       }
-      plan.monitor = checkProject(
-        {
-          id: crypto.randomUUID(),
-          project: action.project,
-          expires: now + 28 * 86400000,
-          next: now,
-          daily: action.first,
-          weekly: action.weekly,
-          last: 0,
-          failed: false,
-          current: [],
-        },
-        rows,
-        owner.userId,
-        now,
-      );
+      const initialMonitor = {
+        id: crypto.randomUUID(),
+        project: action.project,
+        expires: now + 28 * 86400000,
+        next: now,
+        daily: action.first,
+        weekly: action.weekly,
+        last: 0,
+        failed: false,
+        current: [],
+      };
+      plan.monitor = action.follow
+        ? {
+            ...initialMonitor,
+            last: now,
+            next: Math.min(action.first, now + 900000),
+          }
+        : checkProject(initialMonitor, rows, owner.userId, now);
     }
     if (action.kind === "profile") plan.profile = action.text;
     if (action.kind === "stop")
@@ -440,7 +443,17 @@ export class RoomPlan {
             ? null
             : await this.source(owner, state.project, !!plan.follow);
         if (rows) {
-          plan.monitor = checkProject(state, rows, owner.userId, now);
+          plan.monitor = plan.follow
+            ? {
+                ...state,
+                failed: false,
+                last: now,
+                next: now + 900000,
+                current: [],
+                morning: undefined,
+                week: undefined,
+              }
+            : checkProject(state, rows, owner.userId, now);
           if (plan.follow) {
             const watch = plan.follow;
             const next = versions(watch.refs, rows);

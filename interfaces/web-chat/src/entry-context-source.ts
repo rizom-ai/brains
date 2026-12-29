@@ -68,6 +68,7 @@ export function entryContextAttachment(
             "When they ask what is happening, what changed, whether they are ready to apply, or for an application draft, use studio_project-review with this project id, once for each question: read it again every turn. If it is unavailable, say so and why; never substitute another project or an unrestricted search.",
             "Answer from its points, issues and requirements, and link the sources it gives. Say when coverage is partial. Give a draft whole in the conversation, with its [Needs review] parts; never submit or send it, or edit the brief for it.",
             "For a request to a colleague use summary with request, the message as that colleague will read it, and colleague, their name. The user then checks it below your answer and sends it, not the colleague. To follow reviewed sources offer Follow this in private Studio Chat. Never claim a message was sent or monitoring started.",
+            "For changed evidence, use reassess with the same opportunity. Only report changes listed in transitions; null means no matching baseline. Cite current findings. Ask before preparing new wording.",
             "To reword that draft, use revise with the same opportunity and what they ask. When that is not possible, say why and offer a new draft; never piece one together from the conversation.",
           ]
         : howTo(),

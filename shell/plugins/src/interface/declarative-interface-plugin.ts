@@ -356,6 +356,7 @@ class InterfaceDeclaration<
       answers: (messageType) => context.plugins.answers(messageType),
       runtimeState: context.runtimeState,
       ownerSetting: ownerSettingsFor(context.runtimeState, context.sealing),
+      sealer: (purpose) => context.sealing.forPurpose(purpose),
       onRelease: (release) => {
         this.releases.push(release);
       },
