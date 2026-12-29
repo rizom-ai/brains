@@ -2,7 +2,7 @@
 
 ## Status
 
-**Built and released in 0.2.0-alpha.1296; a trial on a hosted brain is left.** The owner of a brain that already has a repository can move it to an empty private GitHub repository of their own, in Studio. This holds for a repository named in `brain.yaml` and for one [connected in Studio](../directory-sync-git.md#connect-a-private-github-repository-in-studio).
+**In progress.** Built and released in 0.2.0-alpha.1296; a trial on a hosted brain is left. The owner of a brain that already has a repository can move it to an empty private GitHub repository of their own, in Studio. This holds for a repository named in `brain.yaml` and for one [connected in Studio](../directory-sync-git.md#connect-a-private-github-repository-in-studio).
 
 - **A brain moves only when its owner asks for it.** Nothing here moves, removes or replaces a repository by itself.
 - **The former repository is never deleted, rewritten or forced.** Until the switch it is synced as before; after it, the brain does not contact it.
