@@ -33,6 +33,8 @@ function restriction(
   if (view === undefined) return "Checking settings…";
   if (view?.management === "operator")
     return "The operator manages this service. Ask them to make changes.";
+  if (view?.management === "refused")
+    return view.prerequisite ?? "You can't connect this service.";
   if (view?.management === "missing-key")
     return "Ask the operator to set up the Brain encryption key.";
   if (!view || view.management === "unavailable")

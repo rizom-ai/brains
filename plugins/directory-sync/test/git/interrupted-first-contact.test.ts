@@ -11,6 +11,7 @@ import {
   checkoutTarget,
   type OwnerGitAccount,
 } from "../../src/lib/owner-git-policy";
+import { ownerPerson } from "./owner-brain";
 import { fakeGitHub, TOKEN, type FakeGitHub } from "./fake-github";
 import { runGit } from "./real-git";
 
@@ -83,6 +84,7 @@ async function syncOwner(
     repositoryId: github.id(repo),
     interval: 5,
     token: TOKEN,
+    approval: { by: "owner" },
   };
   const checkout = new CheckoutOperationExecutor({
     ...base(),
@@ -95,7 +97,11 @@ async function syncOwner(
       dataDir,
       branch: "main",
       policy: { repositories: [repo] },
-      read: async () => ({ config, paused: false }),
+      state: {
+        read: async () => ({ config, paused: false, revision: 1 }),
+        lapse: async (): Promise<void> => {},
+        person: async () => ownerPerson,
+      },
       github: github.host,
       logger: createSilentLogger(),
     }),

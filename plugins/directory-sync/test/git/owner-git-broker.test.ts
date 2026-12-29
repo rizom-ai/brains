@@ -545,7 +545,6 @@ describe("the operator's configuration", () => {
       cwd: brain.root,
       dataDir: "./brain-data",
       pluginConfig: { ownerGit },
-      readOwnerGit: async () => null,
       logger: createSilentLogger(),
     }).catch(String);
     expect(started).toContain("repositories");

@@ -409,6 +409,17 @@ for (const [management, message] of [
     expect(document.querySelector("form")).toBeNull();
   });
 }
+it("says who can connect a service when this Admin can't", async () => {
+  await show({
+    ...empty,
+    management: "refused",
+    prerequisite: "Only the owner can connect it.",
+  });
+  expect(document.body.textContent).toContain("Only the owner can connect it.");
+  await click("+ Add connection");
+  expect(document.body.textContent).toContain("Only the owner can connect it.");
+  expect(document.querySelector("form")).toBeNull();
+});
 it("shows how an account stands and why a change was refused, in the service's words", async () => {
   const [account] = saved.instances;
   await show(

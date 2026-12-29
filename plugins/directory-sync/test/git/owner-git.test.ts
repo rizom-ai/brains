@@ -14,7 +14,11 @@ import {
   type ConnectionView,
 } from "@brains/contracts/owner-connection";
 import type { StudioWorkspaceActor } from "@brains/plugins";
-import { ownerSettingsFor } from "@brains/plugins/internal/owner-setting";
+import type { AuthPrincipal } from "@brains/contracts";
+import {
+  ownerSettingsFor,
+  type OwnerSetting,
+} from "@brains/plugins/internal/owner-setting";
 import {
   baseEntitySchema,
   createMockAuthBackend,
@@ -33,8 +37,11 @@ import { gitBrokerSocketPath } from "../../src/lib/broker/server";
 import {
   ownerGitPolicy,
   ownerGitSetting,
+  ownerGitState,
   type OwnerGitSetting,
 } from "../../src/lib/owner-git-policy";
+import { connectsInStudio } from "../../src/lib/owner-git";
+import { directorySyncConfigSchema } from "../../src/types/config";
 import {
   createDirectorySyncPlugin,
   type DirectorySyncPlugin,
@@ -99,16 +106,24 @@ interface Studio {
   contentSync(): Promise<string>;
   health(): Promise<{ status: string; message?: string | undefined }>;
   gitStatus(): Promise<unknown>;
+  /** The Admin who is signed in from here on. */
+  signIn(person: Partial<AuthPrincipal>): void;
+  /** Somebody loses the Admin role, or gets it back. */
+  setAdmin(userId: string, admin: boolean): void;
   /** What the broker reads can't be opened from here on. */
   loseKey(): void;
 }
 
-async function start(repositories = [repo]): Promise<Studio> {
+/** Start a brain with the operator's list, or null for none. */
+async function start(
+  repositories: string[] | null = [repo],
+  anchor: "person" | "organization" = "person",
+): Promise<Studio> {
   const socketPath = gitBrokerSocketPath(join(root, "runtime"));
   const pluginConfig = {
     autoSync: false,
     initialSync: false,
-    ownerGit: { repositories },
+    ...(repositories && { ownerGit: { repositories } }),
   };
   const harness = createPluginHarness<DirectorySyncPlugin>({
     dataDir: checkout,
@@ -118,32 +133,52 @@ async function start(repositories = [repo]): Promise<Studio> {
   });
   const shell = harness.getMockShell();
   let lost = false;
+  const setting = (): OwnerSetting<OwnerGitSetting> => {
+    const store = ownerSettingsFor(shell.getRuntimeState(), shell.getSealing())(
+      "connection.git",
+      ownerGitSetting,
+    );
+    if (!store) throw new Error("No key");
+    return store;
+  };
+  const demoted = new Set<string>();
+  let principal: AuthPrincipal = {
+    userId: "owner",
+    personId: "person",
+    displayName: "Owner",
+    status: "active",
+    permissionLevel: "admin",
+    role: "admin",
+    isAnchor: anchor === "person",
+  };
   const owner = await startGitBrokerHost({
     socketPath,
     cwd: root,
     dataDir: "./brain-data",
     pluginConfig,
-    readOwnerGit: async (): Promise<OwnerGitSetting | null> => {
-      if (lost) throw new Error(`Cannot open ${TOKEN}`);
-      const store = ownerSettingsFor(
-        shell.getRuntimeState(),
-        shell.getSealing(),
-      )("connection.git", ownerGitSetting);
-      return (await store?.read())?.value ?? null;
-    },
+    ownerGit: ownerGitState({
+      open: async (use) => {
+        if (lost) throw new Error(`Cannot open ${TOKEN}`);
+        return use(setting());
+      },
+      person: async (userId) => ({
+        admin: !demoted.has(userId),
+        owner: anchor === "person" && userId === "owner",
+        personal: anchor === "person",
+      }),
+    }),
     github: github.host,
     logger: createSilentLogger(),
   });
   shell.getAuthRegistry().bindBackend(
     createMockAuthBackend({
-      resolveSession: async () => ({
-        userId: "owner",
-        personId: "person",
+      resolveSession: async () => principal,
+      getBrainAnchor: async () => ({
+        kind: anchor === "person" ? "person" : "collective",
+        configuredKind: anchor,
+        subjectId: "person",
         displayName: "Owner",
-        status: "active",
-        permissionLevel: "admin",
-        role: "admin",
-        isAnchor: true,
+        administeredBy: 1,
       }),
     }),
   );
@@ -231,6 +266,13 @@ async function start(repositories = [repo]): Promise<Studio> {
       return z
         .looseObject({ data: z.looseObject({ git: z.unknown() }) })
         .parse(answer).data.git;
+    },
+    signIn: (person): void => {
+      principal = { ...principal, ...person };
+    },
+    setAdmin: (userId, admin): void => {
+      if (admin) demoted.delete(userId);
+      else demoted.add(userId);
     },
     loseKey: (): void => {
       lost = true;
@@ -396,6 +438,100 @@ describe("connecting GitHub in Studio", () => {
     expect(await studio.contentSync()).toContain("Local history only");
     expect(readFileSync(join(checkout, "second.md"), "utf8")).toBe("Second\n");
     expect(await remoteHead()).toBe(await localHead());
+  });
+
+  it("pauses when its approver is no longer an Admin, until an Admin approves it again", async () => {
+    const studio = await start();
+    await studio.call(save);
+    await studio.work();
+    const before = await remoteHead();
+
+    studio.setAdmin("owner", false);
+    writeFileSync(join(checkout, "second.md"), "Second\n");
+    studio.signIn({ userId: "ada", personId: "ada", isAnchor: false });
+    const reason = "Paused, approval required.";
+    // The broker paused it, and the page can act on what it shows.
+    expect(await studio.view()).toMatchObject({
+      revision: 2,
+      instances: [
+        {
+          state: "paused",
+          status: { ok: false, text: expect.stringContaining(reason) },
+        },
+      ],
+    });
+    studio.setAdmin("owner", true);
+    expect(await studio.view()).toMatchObject({
+      instances: [{ state: "paused" }],
+    });
+    expect(await remoteHead()).toBe(before);
+
+    const resumed = await studio.call(on("resume", 2));
+    expect(resumed.ok).toBe(true);
+    expect(await resumed.text()).not.toContain("ada");
+    expect(await studio.work()).toBeUndefined();
+    expect(await remoteHead()).toBe(await localHead());
+    // It is Ada's approval now.
+    studio.setAdmin("owner", false);
+    expect((await studio.view()).instances[0]?.status?.ok).toBe(true);
+    studio.setAdmin("ada", false);
+    expect((await studio.view()).instances[0]?.status?.text).toContain(reason);
+  });
+
+  it("lets the person a brain belongs to choose any private repository", async () => {
+    const studio = await start(null);
+    expect(await studio.view()).toMatchObject({
+      management: "owner",
+      instances: [],
+    });
+    github.describe(repo, { private: false });
+    expect((await studio.call(save)).status).toBe(422);
+    github.describe(repo, { private: true });
+    expect((await studio.call(save)).ok).toBe(true);
+    expect(await studio.work()).toBeUndefined();
+    expect(await remoteHead()).toBe(await localHead());
+
+    // Another Admin may stop it, not start it again.
+    studio.signIn({ userId: "ada", personId: "ada", isAnchor: false });
+    expect((await studio.view()).prerequisite).toContain(
+      "Only the person this brain belongs to",
+    );
+    expect((await studio.call(on("pause", 1))).ok).toBe(true);
+    expect((await studio.call(on("resume", 2))).status).toBe(422);
+    expect((await studio.call(on("disconnect", 2))).ok).toBe(true);
+  });
+
+  it.each([
+    ["person", "Only the person this brain belongs to"],
+    ["organization", "operator can approve a list"],
+  ] as const)(
+    "tells an Admin of a brain of a %s without a list who can connect one",
+    async (anchor, reason) => {
+      const studio = await start(null, anchor);
+      studio.signIn({ userId: "ada", personId: "ada", isAnchor: false });
+      expect(await studio.view()).toMatchObject({
+        management: "refused",
+        prerequisite: expect.stringContaining(reason),
+      });
+      const refused = await studio.call(save);
+      expect(refused.status).toBe(422);
+      expect(await refused.text()).toContain(reason);
+      expect(github.requests).toEqual([]);
+      expect(await studio.contentSync()).toContain("Local history only");
+    },
+  );
+
+  it("offers nothing where brain.yaml names the repository", () => {
+    for (const git of [{ repo }, { gitUrl: "https://git.example/content.git" }])
+      expect(
+        connectsInStudio(
+          directorySyncConfigSchema.parse({
+            git,
+            ownerGit: { repositories: [repo] },
+          }),
+        ),
+      ).toBe(false);
+    expect(connectsInStudio(directorySyncConfigSchema.parse({}))).toBe(true);
   });
 
   it("shows why the first sync failed, and connects at the next one", async () => {
