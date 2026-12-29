@@ -1,1 +1,0 @@
-ALTER TABLE `projection_batches` DROP COLUMN `enqueue_complete`;
