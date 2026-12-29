@@ -1,5 +1,10 @@
 import { JobContextSchema } from "./schema/types";
-import type { BatchSlot, BatchStore } from "./batch-store";
+import type {
+  BatchEndCursor,
+  BatchSlot,
+  BatchStore,
+  InterruptedBatch,
+} from "./batch-store";
 import type {
   JobOptions,
   JobContext,
@@ -609,6 +614,9 @@ export interface IBatchJobManager {
 
   /** Queue-internal publication, coalesced by explicit membership. */
   getBatchProgress(jobIds: string[]): Promise<BatchJobStatus[]>;
+
+  /** Queue-internal publication of batches no job settled last. */
+  getInterruptedBatches(cursor: BatchEndCursor): Promise<InterruptedBatch[]>;
 
   /** Get all active batches */
   getActiveBatches(): Promise<Batch[]>;

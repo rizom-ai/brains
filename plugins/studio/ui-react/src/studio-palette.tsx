@@ -164,6 +164,19 @@ export function StudioPalette(props: {
   } | null>(null);
   const idle = open && !related && !query.trim();
   useEffect(() => {
+    if (!open) return;
+    const recheck = (): void => {
+      openWhenReady.current = false;
+      setActiveId(null);
+      setResolved(null);
+      setRemote(null);
+      setAttempt((value) => value + 1);
+    };
+    window.addEventListener("studio:recheck-access", recheck);
+    return (): void =>
+      window.removeEventListener("studio:recheck-access", recheck);
+  }, [open]);
+  useEffect(() => {
     setResolved(null);
     if (!idle || !principal) return;
     const locations = readRecentEntries();
@@ -191,7 +204,7 @@ export function StudioPalette(props: {
     return (): void => {
       current = false;
     };
-  }, [api, idle, principal]);
+  }, [api, idle, principal, attempt]);
   const recent =
     idle && resolved && resolved.owner === principal
       ? resolved.items

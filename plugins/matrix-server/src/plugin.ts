@@ -60,6 +60,7 @@ import { personRequest } from "./person-request";
 import type { PersonSession } from "./person-sign-in";
 import { forwardingRoutes, wellKnownRoutes } from "./routes";
 import { sealedFields } from "./sealed-state";
+import { storedValue } from "./stored-value";
 import {
   startBotAccount,
   startBotEncryption,
@@ -257,14 +258,7 @@ export function createMatrixServerPackage(
               botRequest: bot.request.bind(bot),
               personUserId: session.userId,
               botUserId,
-              store: {
-                get: () => brainChats.get(userId),
-                claim: (expected, value) =>
-                  expected
-                    ? brainChats.compareAndSet(userId, expected, value)
-                    : brainChats.setIfNotExists(userId, value),
-                set: (value) => brainChats.set(userId, value),
-              },
+              store: storedValue(brainChats, userId),
               now: Date.now,
             });
           },

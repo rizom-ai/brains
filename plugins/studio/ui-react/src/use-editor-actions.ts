@@ -4,6 +4,7 @@ import {
   entryChanged,
   hasInvalidEditorFields,
   hasUnsavedEditorChanges,
+  unconfirmedSave,
 } from "./editor-workflow";
 import { studioCollectionPath } from "../../src/studio-paths";
 import { GROUPING_DEFINITIONS_TYPE } from "../../src/grouping-definitions-contract";
@@ -21,6 +22,7 @@ import {
   type FieldAssistVariant,
 } from "./entity-fields";
 import { derivePipeline } from "./editor-status";
+import { unconfirmed } from "./api-save";
 import { studioKeys } from "./queries";
 import { headingTitleField } from "./heading-title";
 import { studioEditorPresentation } from "./studio-type-navigation";
@@ -324,6 +326,22 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
       },
       onError: (error: Error) => {
         if (requestId !== currentOpenRequest()) return;
+        if (unconfirmed(error)) {
+          dispatchEditor({
+            type: "saveFailed",
+            save: unconfirmedSave(mode.kind === "create"),
+          });
+          return;
+        }
+        if (
+          mode.kind === "edit" &&
+          error instanceof ApiError &&
+          [403, 404].includes(error.status)
+        ) {
+          void queryClient.invalidateQueries({
+            queryKey: studioKeys.entity(entityType, mode.entity.id),
+          });
+        }
         if (
           error instanceof ApiError &&
           (error.status === 400 || error.status === 409)

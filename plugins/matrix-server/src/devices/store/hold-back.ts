@@ -1,3 +1,7 @@
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import type { DeviceDatabase } from "./device-database";
 
 const FIRST_WAIT_MS = 60_000;
@@ -11,6 +15,25 @@ const REPLACED_AT = 2;
 export const TROUBLE: readonly string[] = ["library_failures", "held_until"];
 
 export type Admission = "welcome" | "held-back" | "unusable";
+
+/**
+ * Whoever is not welcome does not run, so only someone welcome can end the
+ * process. Time welcomes who is held back; a new device, who had to give the
+ * old one up.
+ */
+export const admissionMachine: StateMachine<
+  Admission,
+  "hold-back" | "give-up" | "welcome"
+> = defineStateMachine({
+  name: "device admission",
+  initial: ["welcome"],
+  states: ["welcome", "held-back", "unusable"],
+  steps: {
+    "hold-back": { from: ["welcome"], to: "held-back" },
+    "give-up": { from: ["welcome"], to: "unusable" },
+    welcome: { from: ["held-back", "unusable"], to: "welcome" },
+  },
+});
 
 /**
  * Whether this person's device may run now. Everyone's devices end when the
@@ -47,5 +70,5 @@ export async function admission(
     held_until: String(now + wait),
     ...(givenUp && { given_up: deviceId }),
   });
-  return givenUp ? "unusable" : "held-back";
+  return admissionMachine.take("welcome", givenUp ? "give-up" : "hold-back");
 }

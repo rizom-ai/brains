@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { hashToken } from "./token-hash";
 import { nowSeconds } from "@brains/utils/date";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { and, eq, exists, isNull, or, type SQL } from "drizzle-orm";
 import { redirectUriMatches } from "./redirect-uri";
 import type {
@@ -10,8 +14,34 @@ import type {
 } from "./runtime-db";
 import { authUsers, oauthAuthCodes } from "./runtime-schema";
 import { isLiveSession, isUnrevokedSession } from "./session-store";
+import { inStates, timedStates, type StoredStates } from "./stored-state";
 
 const AUTH_CODE_TTL_SECONDS = 10 * 60;
+
+export type AuthorizationCodeState = "active" | "expired" | "consumed";
+
+/** A code is redeemed once. Ending someone's access deletes their codes. */
+export const authorizationCodeMachine: StateMachine<
+  AuthorizationCodeState,
+  "expire" | "consume"
+> = defineStateMachine({
+  name: "authorization code",
+  initial: ["active"],
+  states: ["active", "expired", "consumed"],
+  steps: {
+    expire: { from: ["active"], to: "expired" },
+    consume: { from: ["active"], to: "consumed" },
+  },
+});
+
+const { ended: consumed, ...openCodes } = timedStates({
+  endedAt: oauthAuthCodes.consumedAt,
+  expiresAt: oauthAuthCodes.expiresAt,
+});
+const storedCodes: StoredStates<AuthorizationCodeState> = {
+  ...openCodes,
+  consumed,
+};
 
 /**
  * Whether a code's approval still holds, as a condition on its row: the person
@@ -175,7 +205,11 @@ export class RuntimeAuthorizationCodeStore implements AuthorizationCodePersisten
       .where(
         and(
           eq(oauthAuthCodes.codeHash, codeHash),
-          isNull(oauthAuthCodes.consumedAt),
+          inStates(
+            storedCodes,
+            authorizationCodeMachine.steps.consume.from,
+            now,
+          ),
           isApprovalStanding(this.database.db),
         ),
       )

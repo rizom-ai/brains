@@ -21,11 +21,17 @@ import {
   type GuestTurnOutcome,
 } from "./guest-admission-state";
 import { digest } from "./guest-digest";
+import { guestReceiptMachine } from "./guest-turn-machine";
 import type { GuestSpend } from "./guest-spend";
 
 const minuteMs = 60_000;
 const dayMs = 86_400_000;
 const maxAttempts = 32;
+const settledBy = {
+  completed: "complete",
+  failed: "fail",
+  interrupted: "interrupt",
+} as const;
 const microUsd = 1_000_000;
 /** How long past an answer's timeout the brain's budget holds its cap. */
 const holdGraceMs = minuteMs;
@@ -411,7 +417,9 @@ export class GuestAdmission {
   ): GuestAdmissionState {
     if (!this.policy.budgeted) return state;
     const overdue = Object.entries(state.receipts).filter(
-      ([, receipt]) => receipt.state === "active" && now >= receipt.deadline,
+      ([, receipt]) =>
+        guestReceiptMachine.can(receipt.state, "interrupt") &&
+        now >= receipt.deadline,
     );
     if (overdue.length === 0) return state;
     return {
@@ -423,7 +431,7 @@ export class GuestAdmission {
             key,
             {
               ...receipt,
-              state: "interrupted" as const,
+              state: guestReceiptMachine.take(receipt.state, "interrupt"),
               settledAt: now,
               retainUntil: Math.max(receipt.retainUntil, now + dayMs),
               reservedMicroUsd: this.turnCost,
@@ -542,11 +550,15 @@ export class GuestAdmission {
       ok: boolean;
       spendLeaseId?: string;
     }>(
-      (state, now) => {
-        const receipt = state.receipts[lease.key];
+      (ledger, now) => {
+        const receipt = ledger.receipts[lease.key];
         if (receipt?.id !== lease.id) return { result: { ok: false } };
-        if (receipt.state !== "active")
-          return { result: { ok: receipt.state === outcome } };
+        const state = guestReceiptMachine.next(
+          receipt.state,
+          settledBy[outcome],
+        );
+        // Settled already: it was this outcome, or another one stands.
+        if (!state) return { result: { ok: receipt.state === outcome } };
         const charge = this.policy.budgeted
           ? (measured ?? this.turnCost)
           : Math.min(
@@ -561,12 +573,12 @@ export class GuestAdmission {
               : {}),
           },
           next: {
-            ...state,
+            ...ledger,
             receipts: {
-              ...retainedGuestReceipts(state, now),
+              ...retainedGuestReceipts(ledger, now),
               [lease.key]: {
                 ...receipt,
-                state: outcome,
+                state,
                 settledAt: now,
                 retainUntil: Math.max(receipt.retainUntil, now + dayMs),
                 reservedMicroUsd: charge,

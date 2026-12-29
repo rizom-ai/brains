@@ -1,6 +1,16 @@
 import type { IJobQueueService, JobContext, JobOptions } from "./types";
 import type { BatchOperation, BatchJobStatus, Batch } from "./batch-schemas";
-import { ADMISSION_LEASE_MS, type BatchStore } from "./batch-store";
+import {
+  batchManagerMachine,
+  type BatchManagerState,
+} from "./batch-manager-machine";
+import {
+  ADMISSION_LEASE_MS,
+  type BatchEndCursor,
+  type BatchStore,
+  type InterruptedBatch,
+} from "./batch-store";
+import { LifecycleQueue } from "./lifecycle-queue";
 import { deferred } from "@brains/utils/deferred";
 import type { Logger } from "@brains/utils/logger";
 import {
@@ -34,16 +44,6 @@ interface CleanupSupervisor {
   fibers: FiberSet.FiberSet<void, never>;
 }
 
-type BatchManagerTransitionKind = "start" | "stop";
-
-interface BatchManagerTransition {
-  kind: BatchManagerTransitionKind;
-  intervalMs: number;
-  promise: Promise<void>;
-  resolve: () => void;
-  reject: (error: unknown) => void;
-}
-
 /**
  * Batch job manager for tracking groups of related jobs
  *
@@ -65,9 +65,8 @@ export class BatchJobManager {
   private cleanupSupervisor: CleanupSupervisor | null = null;
   private readonly inFlightCleanups = new Set<Promise<number>>();
   private readonly admissions = new Set<Promise<void>>();
-  private activeTransition: BatchManagerTransition | null = null;
-  private readonly transitionQueue: BatchManagerTransition[] = [];
-  private acceptingWork = true;
+  private readonly lifecycle = new LifecycleQueue<"start" | "stop">();
+  private state: BatchManagerState = "idle";
   private readonly clock: Clock.Clock | undefined;
 
   public static createFresh(
@@ -90,21 +89,26 @@ export class BatchJobManager {
 
   /** Start the periodic cleanup fiber. Idempotent across repeated calls. */
   public start(intervalMs: number = CLEANUP_INTERVAL_MS): Promise<void> {
-    return this.requestTransition("start", intervalMs);
+    return this.lifecycle.request("start", async () =>
+      this.startCleanup(intervalMs),
+    );
   }
 
   public stop(): Promise<void> {
     // Close admission synchronously, even when a start is still settling.
-    this.acceptingWork = false;
-    return this.requestTransition("stop", CLEANUP_INTERVAL_MS);
+    this.state = batchManagerMachine.take(this.state, "close");
+    return this.lifecycle.request("stop", () => this.stopCleanup());
   }
 
-  private async startCleanup(intervalMs: number): Promise<void> {
+  /** Whether a batch may still be admitted. */
+  private get admits(): boolean {
+    return this.state === "idle" || this.state === "running";
+  }
+
+  private startCleanup(intervalMs: number): void {
     // A restart cannot reopen admission over a later stop request.
-    this.acceptingWork = !this.transitionQueue.some(
-      ({ kind }) => kind === "stop",
-    );
-    if (this.cleanupFiber) return;
+    if (this.lifecycle.awaits("stop") || this.state === "running") return;
+    this.state = batchManagerMachine.take(this.state, "start");
     this.cleanupFiber = Effect.runFork(this.runCleanupLoop(intervalMs));
   }
 
@@ -116,7 +120,7 @@ export class BatchJobManager {
   }
 
   private scheduleTerminalBatchCleanup(): void {
-    if (!this.acceptingWork) return;
+    if (!this.admits) return;
     this.cleanupSupervisor ??= this.createCleanupSupervisor();
     const fiber = Effect.runFork(
       this.runCleanup("terminal batch metadata", () =>
@@ -127,6 +131,15 @@ export class BatchJobManager {
   }
 
   private async stopCleanup(): Promise<void> {
+    this.state = batchManagerMachine.take(this.state, "close");
+    try {
+      await this.drainCleanup();
+    } finally {
+      this.state = batchManagerMachine.take(this.state, "stop");
+    }
+  }
+
+  private async drainCleanup(): Promise<void> {
     const cleanupFiber = this.cleanupFiber;
     this.cleanupFiber = null;
     if (cleanupFiber) {
@@ -146,62 +159,6 @@ export class BatchJobManager {
       await Effect.runPromise(Scope.close(cleanupSupervisor.scope, Exit.void));
       this.cleanupSupervisor = null;
     }
-  }
-
-  private requestTransition(
-    kind: BatchManagerTransitionKind,
-    intervalMs: number,
-  ): Promise<void> {
-    const tail = this.transitionQueue.at(-1) ?? this.activeTransition;
-    if (tail?.kind === kind) return tail.promise;
-
-    let resolveTransition: () => void = () => undefined;
-    let rejectTransition: (error: unknown) => void = () => undefined;
-    const promise = new Promise<void>((resolve, reject) => {
-      resolveTransition = resolve;
-      rejectTransition = reject;
-    });
-    const transition: BatchManagerTransition = {
-      kind,
-      intervalMs,
-      promise,
-      resolve: resolveTransition,
-      reject: rejectTransition,
-    };
-    this.transitionQueue.push(transition);
-    this.runNextTransition();
-    return promise;
-  }
-
-  private runNextTransition(): void {
-    if (this.activeTransition) return;
-    const transition = this.transitionQueue.shift();
-    if (!transition) return;
-    this.activeTransition = transition;
-
-    const operation =
-      transition.kind === "start"
-        ? this.startCleanup(transition.intervalMs)
-        : this.stopCleanup();
-    void operation.then(
-      () => this.completeTransition(transition, true),
-      (error: unknown) => this.completeTransition(transition, false, error),
-    );
-  }
-
-  private completeTransition(
-    transition: BatchManagerTransition,
-    succeeded: boolean,
-    error?: unknown,
-  ): void {
-    if (this.activeTransition !== transition) return;
-    this.activeTransition = null;
-    if (succeeded) {
-      transition.resolve();
-    } else {
-      transition.reject(error);
-    }
-    queueMicrotask(() => this.runNextTransition());
   }
 
   private createCleanupSupervisor(): CleanupSupervisor {
@@ -263,7 +220,7 @@ export class BatchJobManager {
   }
 
   private async runAdmission<T>(run: () => Promise<T>): Promise<T> {
-    if (!this.acceptingWork) throw new Error("Batch manager is stopped");
+    if (!this.admits) throw new Error("Batch manager is stopped");
     // Own the drain before a validator or store callback can re-enter stop().
     const done = deferred();
     this.admissions.add(done.promise);
@@ -364,6 +321,11 @@ export class BatchJobManager {
 
   getBatchProgress(jobIds: string[]): Promise<BatchJobStatus[]> {
     return this.store.progress(jobIds);
+  }
+
+  /** The batches a producer broke off that ended with it, after `cursor`. */
+  getInterruptedBatches(cursor: BatchEndCursor): Promise<InterruptedBatch[]> {
+    return this.store.interrupted(cursor);
   }
 
   cleanup(olderThanMs: number): Promise<number> {

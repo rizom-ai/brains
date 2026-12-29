@@ -57,6 +57,23 @@ interface EmbeddingBackfillCandidate {
   contentHash: string;
 }
 
+/**
+ * Where an entity's embedding stands, read from the entity, the index and the
+ * failed jobs. Nothing stores it.
+ */
+type EmbeddingEntryState = "embedded" | "missing" | "stale" | "failed";
+
+function embeddingEntryState(entry: {
+  contentHash: string;
+  embeddedHash: string | undefined;
+  /** Embedding this content was given up on. */
+  failed: boolean;
+}): EmbeddingEntryState {
+  if (entry.embeddedHash === entry.contentHash) return "embedded";
+  if (entry.failed) return "failed";
+  return entry.embeddedHash === undefined ? "missing" : "stale";
+}
+
 interface EmbeddingBackfillCandidates extends EmbeddingIndexStats {
   tableMissing: boolean;
   skipped: number;
@@ -398,73 +415,46 @@ export class EmbeddingIndexCoordinator {
       embeddingHashes.set(`${row.entityType}:${row.entityId}`, row.contentHash);
     }
 
-    const rowsToBackfill: EmbeddingBackfillCandidate[] = [];
-    const failedRows: EmbeddingBackfillCandidate[] = [];
-    let skipped = 0;
-    let missingEmbeddings = 0;
-    let staleEmbeddings = 0;
-    let failedEmbeddings = 0;
-    let embeddableEntities = 0;
-    let embeddedEntities = 0;
-
-    for (const row of entityRows) {
-      const entityConfig = this.entityRegistry.getEntityTypeConfig(
-        row.entityType,
-      );
-      if (
-        entityConfig.embeddable === false ||
-        (readsFiles(row.entityType) && !read.has(row.contentHash))
-      ) {
-        skipped++;
-        continue;
-      }
-      embeddableEntities++;
-
-      const failureKey = embeddingReferenceKey({
-        entityId: row.id,
-        entityType: row.entityType,
-        contentHash: row.contentHash,
-      });
-      const hasTerminalFailure = failedEmbeddingKeys.has(failureKey);
-      const embeddingHash = embeddingHashes.get(`${row.entityType}:${row.id}`);
-      if (embeddingHash === undefined) {
-        if (hasTerminalFailure) {
-          failedEmbeddings++;
-          skipped++;
-          failedRows.push(row);
-        } else {
-          missingEmbeddings++;
-          rowsToBackfill.push(row);
-        }
-        continue;
-      }
-
-      if (embeddingHash !== row.contentHash) {
-        if (hasTerminalFailure) {
-          failedEmbeddings++;
-          skipped++;
-          failedRows.push(row);
-        } else {
-          staleEmbeddings++;
-          rowsToBackfill.push(row);
-        }
-        continue;
-      }
-
-      embeddedEntities++;
-      skipped++;
-    }
+    const entries = entityRows
+      .filter(
+        (row) =>
+          this.entityRegistry.getEntityTypeConfig(row.entityType).embeddable !==
+            false &&
+          (!readsFiles(row.entityType) || read.has(row.contentHash)),
+      )
+      .map((row) => ({
+        row,
+        state: embeddingEntryState({
+          contentHash: row.contentHash,
+          embeddedHash: embeddingHashes.get(`${row.entityType}:${row.id}`),
+          failed: failedEmbeddingKeys.has(
+            embeddingReferenceKey({
+              entityId: row.id,
+              entityType: row.entityType,
+              contentHash: row.contentHash,
+            }),
+          ),
+        }),
+      }));
+    const rowsIn = (
+      ...states: readonly EmbeddingEntryState[]
+    ): EmbeddingBackfillCandidate[] =>
+      entries
+        .filter(({ state }) => states.includes(state))
+        .map(({ row }) => row);
+    const rowsToBackfill = rowsIn("missing", "stale");
+    const failedRows = rowsIn("failed");
 
     return {
       tableMissing: false,
-      skipped,
+      skipped: entityRows.length - rowsToBackfill.length,
       rowsToBackfill,
       failedRows,
-      missingEmbeddings,
-      staleEmbeddings,
-      failedEmbeddings,
-      embeddableEntities,
-      embeddedEntities,
+      missingEmbeddings: rowsIn("missing").length,
+      staleEmbeddings: rowsIn("stale").length,
+      failedEmbeddings: failedRows.length,
+      embeddableEntities: entries.length,
+      embeddedEntities: rowsIn("embedded").length,
     };
   }
 

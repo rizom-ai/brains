@@ -10,6 +10,10 @@ import {
 } from "drizzle-orm";
 import { computeContentHash } from "@brains/utils/hash";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
+import {
+  defineStateMachine,
+  type StateMachine,
+} from "@brains/utils/state-machine";
 import { z } from "@brains/utils/zod";
 import type { EntityDB } from "./db";
 import { entityRevision } from "./entity-revision";
@@ -24,6 +28,41 @@ const failureSchema = z.object({
   revision: z.string(),
   failedAt: z.number().int().positive(),
 });
+
+export type GenerationStubState = "none" | "allocated" | "failed" | "removed";
+
+export type GenerationStubStep = "allocate" | "fail" | "clear" | "remove";
+
+/**
+ * An entry made to hold a generation before there is one. Its state is its
+ * private marker, read by `generationStubState`, and an entry with a marker is
+ * one nothing else has written to.
+ */
+export const generationStubMachine: StateMachine<
+  GenerationStubState,
+  GenerationStubStep
+> = defineStateMachine({
+  name: "generation stub",
+  initial: ["none"],
+  states: ["none", "allocated", "failed", "removed"],
+  steps: {
+    allocate: { from: ["none"], to: "allocated" },
+    fail: { from: ["allocated"], to: "failed" },
+    /** Anything else was written to the entry, so it is an entry like others. */
+    clear: { from: ["none", "allocated", "failed"], to: "none" },
+    /** Only an untouched failure goes, once expired or reviewed. */
+    remove: { from: ["failed"], to: "removed" },
+  },
+});
+
+export function generationStubState(
+  marker: string | null,
+): GenerationStubState {
+  if (marker === null) return "none";
+  return failureSchema.safeParse(JSON.parse(marker)).success
+    ? "failed"
+    : "allocated";
+}
 
 /** Even a marked generation may carry authored text or a file. Never expire those. */
 function placeholder(
@@ -75,7 +114,7 @@ export function allocatedStub(write: EntityWriteGuard): string | null {
 export function untouchedStub({
   generationStub,
 }: Pick<Entity, "generationStub">): boolean {
-  return generationStub !== null;
+  return generationStubState(generationStub) !== "none";
 }
 
 /** A real failure is eligible only if the original allocation is still untouched.
@@ -106,6 +145,7 @@ export function verifiedFailure(
   const marker = row.generationStub;
   if (
     !marker ||
+    !generationStubMachine.can(generationStubState(marker), "remove") ||
     row.groups !== null ||
     row.sharingKey !== null ||
     row.metadata["status"] !== "failed"

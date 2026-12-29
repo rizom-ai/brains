@@ -112,6 +112,9 @@ Re-enabling reply drafting requires a separate product decision covering its des
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `email_triage_list` | list items with combined category, priority, status, `needsReply`, `bulk` and `automated` filters; bulk mail only with `bulk: true`, automated mail only with `automated: true` |
 
+It is a direct MCP tool, not one the brain's agent carries: the agent reads new mail with
+`unified-inbox_list` and older, bulk and automated mail with `system_list`.
+
 Ordinary entity operations use `system_get`, `system_update`, and `system_delete`.
 New mail is operated through the shared Inbox; the **Mail Items** collection remains the
 chronological history and direct correction surface.

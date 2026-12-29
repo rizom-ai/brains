@@ -17,6 +17,7 @@ import {
   deleteChatSessionResponseSchema,
   guestInterfaceType,
   getGuestDisplayCards,
+  type GuestScreening,
 } from "@brains/contracts/chat";
 import { askedBeforeSchema } from "@brains/contracts";
 import type {
@@ -76,6 +77,8 @@ import {
   consultationRequest,
   consultationResponse,
 } from "./consultation-contract";
+
+import { NOTHING_RAN } from "./guest-turn-machine";
 
 import type { AskContent } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
@@ -146,6 +149,16 @@ interface GuestSendRequest {
   explicitId: boolean;
   messageId: string;
   text: string;
+}
+
+/** A question both ledgers admitted, which has to settle in both. */
+interface GuestTurn {
+  id: string;
+  text: string;
+  usage: GuestUsageRecord;
+  usageId: string;
+  admission: GuestAdmission;
+  lease: GuestExecutionLease;
 }
 
 /** Who owns a guest conversation, and how long it is kept. */
@@ -524,33 +537,36 @@ export class GuestHttpHandlers {
         question: text,
       }))
     ) {
-      // Unrecorded work never runs. Nothing ran, so the reservation settles as failed.
-      await this.admission.settle(reservation.lease, "failed");
+      // Unrecorded work never runs, so the reservation costs nothing.
+      await this.admission.settle(reservation.lease, "failed", 0);
       await usage.deny("record-unavailable", visitor.id);
       return Response.json({ error: "unavailable" }, { status: 503 });
     }
-    if (!existing)
-      await this.services.conversations.start({
-        sessionId: id,
-        interfaceType: guestInterfaceType,
-        channelId: id,
-        metadata: {
-          channelName: "Public Ask",
-          interfaceType: guestInterfaceType,
-          channelId: id,
-          guest: guestConversationMetadata(visitor, policy),
-        },
-      });
-    await this.owned(request, id, policy);
-    this.consultations?.forget(id);
-    return this.streamAnswer(request, policy, {
+    const turn: GuestTurn = {
       id,
       text,
       usage,
       usageId,
       admission: this.admission,
       lease: reservation.lease,
+    };
+    await this.beforeModelCall(turn, request.signal, async () => {
+      if (!existing)
+        await this.services.conversations.start({
+          sessionId: id,
+          interfaceType: guestInterfaceType,
+          channelId: id,
+          metadata: {
+            channelName: "Public Ask",
+            interfaceType: guestInterfaceType,
+            channelId: id,
+            guest: guestConversationMetadata(visitor, policy),
+          },
+        });
+      await this.owned(request, id, policy);
+      this.consultations?.forget(id);
     });
+    return this.streamAnswer(request, policy, turn);
   }
 
   /** The visitor's question and the conversation it belongs to, or a 400. */
@@ -583,6 +599,28 @@ export class GuestHttpHandlers {
   }
 
   /**
+   * What an admitted question needs before its model call. If this fails
+   * nothing ran: both ledgers settle at no cost, and the visitor can ask again.
+   */
+  private async beforeModelCall<T>(
+    { usage, usageId, admission, lease }: GuestTurn,
+    signal: AbortSignal,
+    prepare: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await prepare();
+    } catch (error) {
+      await usage.settle(usageId, "failed", NOTHING_RAN);
+      await admission.settle(
+        lease,
+        signal.aborted ? "interrupted" : "failed",
+        0,
+      );
+      throw error;
+    }
+  }
+
+  /**
    * Runs an admitted question and streams its answer. Both ledgers are
    * settled when the model call returns, answered or not; a visitor who stops
    * waiting does not stop that settlement.
@@ -590,24 +628,12 @@ export class GuestHttpHandlers {
   private streamAnswer(
     request: Request,
     policy: EnabledGuestPolicy,
-    turn: {
-      id: string;
-      text: string;
-      usage: GuestUsageRecord;
-      usageId: string;
-      admission: GuestAdmission;
-      lease: GuestExecutionLease;
-    },
+    turn: GuestTurn,
   ): Response {
     const { id, text, usage, usageId, admission, lease } = turn;
     const stream = createUIMessageStream<UIMessage>({
       onError: (): string => "Guest response unavailable",
       execute: async ({ writer }): Promise<void> => {
-        // Do not invoke the runtime if creation waited past expiry/deletion.
-        await this.owned(request, id, policy);
-        if (!this.ready()) throw new Error("Guest access unavailable");
-        request.signal.throwIfAborted();
-        writer.write({ type: "start", messageId: randomUUID() });
         // One answer batch, as in owner chat: the turn's own deadline bounds
         // the wait, and a visitor who leaves stops only the delivery.
         const signal = request.signal;
@@ -616,19 +642,23 @@ export class GuestHttpHandlers {
           stopped.reject(new Error("Guest response unavailable"));
         signal.addEventListener("abort", stopWaiting, { once: true });
         try {
-          signal.throwIfAborted();
           // Keep observing work after delivery stops: the model call settles
           // the answer when it returns, answered or not.
           const work = Promise.resolve().then(async () => {
-            // The site's topics bound what the question is screened against,
-            // and its refusal line is what a screened-out visitor reads.
-            // The question is screened against the brain's topics and the
-            // owner's introduction; a screened-out visitor reads the refusal.
-            const [content, topics] = await Promise.all([
-              this.presentation?.(),
-              this.subjects?.() ?? [],
-            ]);
-            signal.throwIfAborted();
+            const guestScreening = await this.beforeModelCall(
+              turn,
+              signal,
+              async () => {
+                // Creation may have waited past expiry or deletion.
+                await this.owned(request, id, policy);
+                if (!this.ready()) throw new Error("Guest access unavailable");
+                signal.throwIfAborted();
+                writer.write({ type: "start", messageId: randomUUID() });
+                const screening = await this.screening(request, policy);
+                signal.throwIfAborted();
+                return screening;
+              },
+            );
             const response = await this.services.agent
               .chat(
                 text,
@@ -638,17 +668,7 @@ export class GuestHttpHandlers {
                   userPermissionLevel: "public",
                   isAnchor: false,
                   guestExecution: lease.execution,
-                  guestScreening: {
-                    ...(this.consultations?.available() &&
-                      guestRequestOrigin(request, policy) === policy.origin && {
-                        assessConsultation: true,
-                      }),
-                    topics,
-                    ...(content?.introduction
-                      ? { introduction: content.introduction }
-                      : {}),
-                    ...(content?.refusal ? { refusal: content.refusal } : {}),
-                  },
+                  guestScreening,
                 },
                 signal,
               )
@@ -730,6 +750,29 @@ export class GuestHttpHandlers {
       stream,
       headers: { ...noStore, [CHAT_CONVERSATION_ID_HEADER]: id },
     });
+  }
+
+  /**
+   * What a question is screened against: the brain's topics and the owner's
+   * introduction. A screened-out visitor reads the refusal.
+   */
+  private async screening(
+    request: Request,
+    policy: EnabledGuestPolicy,
+  ): Promise<GuestScreening> {
+    const [content, topics] = await Promise.all([
+      this.presentation?.(),
+      this.subjects?.() ?? [],
+    ]);
+    return {
+      ...(this.consultations?.available() &&
+        guestRequestOrigin(request, policy) === policy.origin && {
+          assessConsultation: true,
+        }),
+      topics,
+      ...(content?.introduction ? { introduction: content.introduction } : {}),
+      ...(content?.refusal ? { refusal: content.refusal } : {}),
+    };
   }
 
   private async history(

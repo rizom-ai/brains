@@ -17,6 +17,7 @@ import type { ApiRoute } from "./editor-route-guard";
 import { handleSaveVersion } from "./editor-translations";
 import { handleUpload, UPLOAD_MAX_BODY_BYTES } from "./editor-upload";
 import type { StudioContext } from "./studio-context";
+import { SaveReceipts } from "./save-receipts";
 
 /**
  * A save carries the whole entry: at most 5 MB as a file, of which JSON may
@@ -46,6 +47,7 @@ export function entityRoutes({
     "recordAuditEvent" | "getGroupingDefinitions" | "defaultNoteVisibility"
   >;
 }): WebRouteDefinition[] {
+  const receipts = new SaveReceipts();
   return [
     api(
       "GET",
@@ -82,6 +84,8 @@ export function entityRoutes({
         const principal = request.headers.get("X-Studio-Principal");
         if (principal !== null && principal !== access.principal.userId)
           return jsonResponse({ error: "Selection unavailable" }, 404);
+        if (new URL(request.url).searchParams.has("receipt"))
+          return receipts.read(context, request, access);
         return handleGetEntities(
           context,
           request,
@@ -110,11 +114,14 @@ export function entityRoutes({
         maxBodyBytes: ENTRY_MAX_BODY_BYTES,
       },
       async (request, access): Promise<Response> => {
-        return handleUpdateEntity(
-          getContext(),
-          request,
-          access,
-          options.recordAuditEvent,
+        return receipts.write(request, access, (confirm) =>
+          handleUpdateEntity(
+            getContext(),
+            request,
+            access,
+            options.recordAuditEvent,
+            confirm,
+          ),
         );
       },
     ),
@@ -158,14 +165,17 @@ export function entityRoutes({
       },
       async (request, access): Promise<Response> => {
         // An entry made from another one read here stays where that does.
-        return trackPeerContent(() =>
-          handleCreateEntity(
-            getContext(),
-            request,
-            access,
-            options.recordAuditEvent,
-            workspaceRegistry,
-            options.getGroupingDefinitions,
+        return receipts.write(request, access, (confirm) =>
+          trackPeerContent(() =>
+            handleCreateEntity(
+              getContext(),
+              request,
+              access,
+              options.recordAuditEvent,
+              workspaceRegistry,
+              options.getGroupingDefinitions,
+              confirm,
+            ),
           ),
         );
       },

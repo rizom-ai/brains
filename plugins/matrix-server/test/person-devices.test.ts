@@ -44,8 +44,10 @@ class World {
       store: {
         get: async (userId): Promise<PersonState | null> =>
           this.state.get(userId) ?? null,
-        set: async (userId, value): Promise<void> => {
+        compareAndSet: async (userId, expected, value): Promise<boolean> => {
+          if (!Bun.deepEquals(this.state.get(userId), expected)) return false;
           this.state.set(userId, personStateSchema.parse(value));
+          return true;
         },
         setIfNotExists: async (userId, value): Promise<boolean> => {
           if (this.state.has(userId)) return false;
@@ -192,6 +194,26 @@ describe("the brain's devices on people's accounts", () => {
     if (halfway?.keys !== "setting-up") throw new Error("Not kept");
     expect(world.held("ada").recoveryKey).toBe(halfway.recoveryKey);
     expect(world.held("ada").deviceId).toBe(halfway.deviceId);
+  });
+
+  it("leaves the device that another process put in place of this one", async () => {
+    const world = new World({ ada: inUse });
+    world.people = active("ada");
+    const theirs: PersonState = {
+      ...inUse,
+      deviceId: "THEIRS",
+      accessToken: "their token",
+    };
+    world.answer = ({ deviceId }): OpenedStatus => {
+      if (deviceId !== "MINE") return "busy";
+      world.state.set("ada", theirs);
+      return "unusable";
+    };
+    await world.devices.round();
+    expect(world.state.get("ada")).toEqual(theirs);
+    // The one signed in for nothing goes again.
+    expect(world.events).toContain("log out token1");
+    expect(world.opened.at(-1)?.deviceId).toBe("THEIRS");
   });
 
   it("opens the same device again after a restart, without signing in", async () => {

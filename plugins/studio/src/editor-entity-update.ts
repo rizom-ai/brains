@@ -36,6 +36,7 @@ import {
   type EditorRouteOptions,
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
+import type { ConfirmSave } from "./save-receipts";
 import { checkAudience, withSharingWrite } from "./record-sharing";
 import {
   editorValidationResponse,
@@ -106,6 +107,7 @@ export async function handleUpdateEntity(
   request: Request,
   access: StudioRequestAccess,
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
+  confirm?: ConfirmSave,
 ): Promise<Response> {
   let payload: z.infer<typeof updateEntityPayloadSchema>;
   try {
@@ -115,7 +117,7 @@ export async function handleUpdateEntity(
   }
 
   return withSharingWrite(context, payload, () =>
-    saveStudioEntity(context, payload, access, recordAuditEvent),
+    saveStudioEntity(context, payload, access, recordAuditEvent, confirm),
   );
 }
 
@@ -124,6 +126,7 @@ async function saveStudioEntity(
   payload: z.infer<typeof updateEntityPayloadSchema>,
   access: StudioRequestAccess,
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
+  confirm?: ConfirmSave,
 ): Promise<Response> {
   const { entityType, id } = payload;
   const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
@@ -377,6 +380,7 @@ async function saveStudioEntity(
       entity.visibility === existing.visibility &&
       sameGroups(entity.groups, existing.groups)
     ) {
+      confirm?.({ entityType, entityId: id, jobId: "", skipped: true });
       return jsonResponse({ entityId: id, jobId: "", skipped: true });
     }
     // Told before the version is kept for later, as before it is saved:
@@ -469,11 +473,13 @@ async function saveStudioEntity(
   }
   // skipped: the content was already stored byte-identically — no event is
   // emitted, so nothing flows down the export/commit pipeline.
-  return jsonResponse({
+  const receipt = {
     entityId: result.entityId,
     jobId: result.jobId,
     skipped: result.skipped,
-  });
+  };
+  confirm?.({ entityType, ...receipt });
+  return jsonResponse(receipt);
 }
 
 /**

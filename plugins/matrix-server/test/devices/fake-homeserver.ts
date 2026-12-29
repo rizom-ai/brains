@@ -46,7 +46,9 @@ interface Backup {
 interface Account {
   devices: Map<string, DeviceKeys>;
   identity: Record<string, Json>;
-  data: Map<string, unknown>;
+  /** What an account confirms replacing its identity with, if it has to. */
+  password?: string;
+  data: Map<string, { at: number; content: unknown }>;
   backups: Backup[];
 }
 
@@ -60,11 +62,13 @@ interface Request {
 class Refusal extends Error {
   readonly status: number;
   readonly code: string;
+  readonly more: Json;
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, more: Json = {}) {
     super(code);
     this.status = status;
     this.code = code;
+    this.more = more;
   }
 }
 
@@ -74,6 +78,8 @@ export class FakeHomeserver {
   readonly requests: string[] = [];
   /** Requests matching this fail as if the network did. */
   failing: ((request: string) => boolean) | undefined;
+  /** Requests matching this are refused, whenever they are made. */
+  refusing: ((request: string) => boolean) | undefined;
   /** What a device must never do, if one did it. */
   readonly problems: string[] = [];
   private readonly oneTimeKeys = new Map<string, string>();
@@ -120,6 +126,26 @@ export class FakeHomeserver {
     this.sessions.delete(accessToken);
     this.account(session.userId).devices.delete(session.deviceId);
     this.keysChanged(session.userId);
+  }
+
+  /** From now on the account's identity is replaced only with its password. */
+  setPassword(userId: string, password: string): void {
+    this.account(userId).password = password;
+  }
+
+  /** The public key of the account's identity. */
+  identityOf(userId: string): string | undefined {
+    const key = this.account(userId).identity["master_key"];
+    return key && Object.values(json.parse(key["keys"])).map(String)[0];
+  }
+
+  /** The devices that signed the account's identity. */
+  identitySigners(userId: string): string[] {
+    const key = this.account(userId).identity["master_key"];
+    const signatures = signaturesSchema.parse(key?.["signatures"] ?? {});
+    return Object.keys(signatures[userId] ?? {}).map((id) =>
+      id.replace("ed25519:", ""),
+    );
   }
 
   deviceIds(userId: string): string[] {
@@ -280,6 +306,7 @@ export class FakeHomeserver {
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     const session = this.sessions.get(token ?? "");
     try {
+      if (this.refusing?.(name)) throw new Refusal(403, "M_FORBIDDEN");
       if (!session) throw new Refusal(401, "M_UNKNOWN_TOKEN");
       const text = await request.text();
       return Response.json(
@@ -292,13 +319,19 @@ export class FakeHomeserver {
       );
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      return Response.json({ errcode: error.code }, { status: error.status });
+      return Response.json(
+        { errcode: error.code, ...error.more },
+        { status: error.status },
+      );
     }
   }
 
   private route(method: string, request: Request): Json | Promise<Json> {
     const [first = "", second = "", third = ""] = request.path;
     switch (`${method} ${first}`) {
+      // The versions, which are the one path that is not of a version.
+      case "GET ":
+        return { versions: ["v1.11"] };
       case "GET sync":
         return this.sync(request);
       case "POST keys":
@@ -306,15 +339,21 @@ export class FakeHomeserver {
       case "PUT sendToDevice":
         return this.once(request, () => this.sendToDevice(second, request));
       case "PUT user":
-        this.account(request.session.userId).data.set(
-          request.path[3] ?? "",
-          request.body,
-        );
+        this.account(request.session.userId).data.set(request.path[3] ?? "", {
+          at: this.tick(),
+          content: request.body,
+        });
         return {};
       case "GET user":
         return found(
-          this.account(request.session.userId).data.get(request.path[3] ?? ""),
+          this.account(request.session.userId).data.get(request.path[3] ?? "")
+            ?.content,
         );
+      case "POST user":
+        // A filter, which its syncs do without.
+        return { filter_id: "0" };
+      case "GET pushrules":
+        return { global: {} };
       case "PUT rooms":
         return this.once(request, () => ({
           event_id: this.append(second, {
@@ -328,6 +367,7 @@ export class FakeHomeserver {
       case "POST room_keys":
       case "GET room_keys":
       case "PUT room_keys":
+      case "DELETE room_keys":
         return this.backup(method, request);
       default:
         throw new Refusal(404, "M_UNRECOGNIZED");
@@ -414,6 +454,17 @@ export class FakeHomeserver {
       };
     }
     if (what === "device_signing") {
+      const before = account.identity["master_key"];
+      const auth = z.object({ password: z.string() }).safeParse(body["auth"]);
+      if (
+        before &&
+        account.password &&
+        auth.data?.password !== account.password
+      )
+        throw new Refusal(401, "M_FORBIDDEN", {
+          session: "1",
+          flows: [{ stages: ["m.login.password"] }],
+        });
       Object.assign(account.identity, jsonMap.parse(body));
       this.keysChanged(session.userId);
       return {};
@@ -544,8 +595,18 @@ export class FakeHomeserver {
         this.replaceBackup(session.userId, json.parse(body["auth_data"]));
         return { version: `${backups.length}` };
       }
+      if (method === "DELETE") {
+        this.account(session.userId).backups = backups.filter(
+          ({ version }) => version !== path[2],
+        );
+        return {};
+      }
       return found(
-        current && { version: current.version, auth_data: current.auth },
+        current && {
+          version: current.version,
+          algorithm: "m.megolm_backup.v1.curve25519-aes-sha2",
+          auth_data: current.auth,
+        },
       );
     }
     if (current?.version !== query.get("version")) {
@@ -578,7 +639,8 @@ export class FakeHomeserver {
         setTimeout(resolve, Number(query.get("timeout"))).unref();
       });
     }
-    const device = this.account(session.userId).devices.get(session.deviceId);
+    const { devices, data } = this.account(session.userId);
+    const device = devices.get(session.deviceId);
     const joined = [...this.rooms].filter(
       ([, { members }]) => members.get(session.userId) === "join",
     );
@@ -595,6 +657,11 @@ export class FakeHomeserver {
     });
     return {
       next_batch: String(this.clock),
+      account_data: {
+        events: [...data].flatMap(([type, { at, content }]) =>
+          at > since ? [{ type, content }] : [],
+        ),
+      },
       to_device: {
         events: this.inbox
           .filter(({ to }) => sameDevice(to, session))

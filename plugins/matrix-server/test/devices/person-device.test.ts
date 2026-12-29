@@ -306,6 +306,56 @@ describe("the brain's device on a person's account", () => {
     expect(homeserver.isCrossSigned(ADA, phone.deviceId)).toBe(true);
   });
 
+  it("approves it also when each message to it is lost the first time", async () => {
+    const device = await run(person(ADA));
+    const phone = await Phone.open(homeserver, ADA);
+    await phone.askToBeVerified();
+    const lost = new Set<string>();
+    // The answers that only the brain's device gives.
+    homeserver.failing = (request): boolean => {
+      const [, type] = /verification\.(ready|accept)\//.exec(request) ?? [];
+      if (!type || lost.has(type)) return false;
+      lost.add(type);
+      return true;
+    };
+    const pending = await until(async () => {
+      await phone.sync();
+      return device.pendingApproval();
+    });
+    expect([...lost]).toEqual(["ready", "accept"]);
+    if (!pending) throw new Error("Nothing to approve");
+
+    homeserver.failing = (request): boolean => {
+      const isLost = request.includes("verification.mac/") && !lost.has("mac");
+      if (isLost) lost.add("mac");
+      return isLost;
+    };
+    await device.answerApproval(pending.id, true).catch(() => undefined);
+    expect(lost.has("mac")).toBe(true);
+    await phone.confirm();
+    await until(async () => {
+      await phone.sync();
+      return homeserver.isCrossSigned(ADA, phone.deviceId);
+    });
+    expect(homeserver.isCrossSigned(ADA, phone.deviceId)).toBe(true);
+  }, 20_000);
+
+  it("does not go on asking when an answer to a new device is refused", async () => {
+    const device = await run(person(ADA));
+    const phone = await Phone.open(homeserver, ADA);
+    homeserver.refusing = (request): boolean =>
+      request.includes("verification.ready/");
+    await phone.askToBeVerified();
+    const answers = (): number =>
+      homeserver.requests.filter((one) => one.includes("verification.ready/"))
+        .length;
+    await until(() => answers() > 0);
+    await until(() => !device.inSync);
+    await until(() => device.inSync);
+    expect(device.inSync).toBe(true);
+    expect(answers()).toBe(1);
+  }, 20_000);
+
   it("refuses a new device when the emoji differ", async () => {
     const device = await run(person(ADA));
     const phone = await Phone.open(homeserver, ADA);

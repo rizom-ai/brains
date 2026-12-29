@@ -558,7 +558,7 @@ function Composer(props: {
                 <HomeLink
                   href={studioCollectionPath(getStudioRouterBasePath(), "note")}
                   onNavigate={props.onNavigate}
-                  className={cx(styles.link)}
+                  className={cx(styles.link, styles.recoveryLink)}
                 >
                   Check Notes before trying again
                 </HomeLink>

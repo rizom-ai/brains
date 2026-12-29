@@ -15,6 +15,18 @@ const loginSchema = z.object({ access_token: z.string().min(1) });
 const devicesSchema = z.object({
   devices: z.array(z.object({ device_id: z.string() })),
 });
+const identitiesSchema = z.object({
+  master_keys: z
+    .record(
+      z.string(),
+      z.object({
+        signatures: z
+          .record(z.string(), z.record(z.string(), z.string()))
+          .default({}),
+      }),
+    )
+    .default({}),
+});
 const interactiveAuthSchema = z.object({ session: z.string() });
 
 /** The device the brain's own room work logs in as. */
@@ -69,6 +81,22 @@ export class BotSession {
     return devicesSchema
       .parse(await this.request("GET", "/devices"))
       .devices.map((device) => device.device_id);
+  }
+
+  /**
+   * The devices that signed the bot's cross-signing identity: the one that
+   * made it does so, and is named there also when it is gone.
+   */
+  async identitySigners(): Promise<string[]> {
+    const { botUserId } = this.options;
+    const { master_keys: identities } = identitiesSchema.parse(
+      await this.request("POST", "/keys/query", {
+        device_keys: { [botUserId]: [] },
+      }),
+    );
+    return Object.keys(identities[botUserId]?.signatures[botUserId] ?? {}).map(
+      (keyId) => keyId.replace(/^ed25519:/, ""),
+    );
   }
 
   /** Remove one of the bot's devices, confirming with its password. */

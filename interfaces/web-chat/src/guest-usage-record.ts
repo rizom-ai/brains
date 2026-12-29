@@ -15,6 +15,7 @@ import { attempt, retry } from "./cas-retry";
 import { guestAdmissionDenialSchema } from "./guest-admission-state";
 import type { GuestUsageBounds } from "./guest-policy";
 import { digest } from "./guest-digest";
+import { guestUsageMachine } from "./guest-turn-machine";
 
 export type { GuestUsageBounds } from "./guest-policy";
 
@@ -431,10 +432,11 @@ export class GuestUsageRecord {
         async () => {
           const current = await events.get(id);
           if (!current) return false;
-          if (current.state !== "pending") return true;
+          const state = guestUsageMachine.next(current.state, "admit");
+          if (!state) return true;
           return (await events.compareAndSet(id, current, {
             ...current,
-            state: "unresolved",
+            state,
             visitor: digest(ledger.salt, admitted.visitorId),
             reservedMicroUsd: admitted.reservedMicroUsd,
             ...question,
@@ -468,7 +470,7 @@ export class GuestUsageRecord {
     try {
       const events = this.events();
       const current = await events.get(id);
-      if (current && current.state !== "pending") return;
+      if (current && !guestUsageMachine.can(current.state, "admit")) return;
       await events.delete(id);
       const ledger = this.ledger();
       await attempt(
@@ -516,11 +518,16 @@ export class GuestUsageRecord {
         ATTEMPTS,
         async () => {
           const current = await events.get(id);
-          if (!current || current.state === "pending") return false;
-          if (current.state !== "unresolved") return true;
+          if (!current || guestUsageMachine.can(current.state, "admit"))
+            return false;
+          const state = guestUsageMachine.next(
+            current.state,
+            refused ? "refuse" : outcome === "completed" ? "complete" : "fail",
+          );
+          if (!state) return true;
           return (await events.compareAndSet(id, current, {
             ...current,
-            state: refused ? "refused" : outcome,
+            state,
             settledAt: this.now(),
             ...(refused ? { refusedAs: refused } : {}),
             ...(unscreened ? { unscreened: true } : {}),
