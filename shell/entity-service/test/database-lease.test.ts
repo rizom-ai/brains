@@ -190,6 +190,80 @@ describe("database leases", () => {
     await lease.release();
   });
 
+  it("registers a brain again when its lapsed lease was pruned", async () => {
+    const client = await migratedClient();
+    let now = Date.now();
+    const lease = await acquireDatabaseLease(client, {
+      role: "brain",
+      pid: 7,
+      now: () => now,
+      renewIntervalMs: 60_000,
+    });
+    const startedAt = now;
+
+    now += 120_000;
+    await client.execute("DELETE FROM database_leases");
+    expect(await lease.renew()).toBe(true);
+
+    expect(await readDatabaseLeases(client)).toEqual([
+      expect.objectContaining({
+        id: lease.id,
+        role: "brain",
+        pid: 7,
+        startedAt,
+        heartbeatAt: now,
+        expiresAt: now + 60_000,
+      }),
+    ]);
+    await lease.release();
+    expect(await readDatabaseLeases(client)).toEqual([]);
+  });
+
+  it.each([true, false])(
+    "gives up a brain's lapsed lease to a maintenance command (row pruned: %p)",
+    async (pruned) => {
+      const client = await migratedClient();
+      let now = Date.now();
+      const lost: DatabaseLeaseConflictError[] = [];
+      const lease = await acquireDatabaseLease(client, {
+        role: "brain",
+        now: () => now,
+        renewIntervalMs: 60_000,
+        onLost: (error) => lost.push(error),
+      });
+
+      now += 120_000;
+      if (pruned) await client.execute("DELETE FROM database_leases");
+      await insertLease(client, {
+        id: "run",
+        role: "maintenance",
+        command: "assets:migrate",
+        heartbeatAt: now,
+        expiresAt: now + 60_000,
+      });
+
+      expect(await lease.renew()).toBe(false);
+      expect(await lease.renew()).toBe(false);
+
+      expect(lost).toHaveLength(1);
+      expect(lost[0]?.message).toContain("assets:migrate");
+      expect((await readDatabaseLeases(client)).map((row) => row.id)).toEqual([
+        "run",
+      ]);
+      await lease.release();
+    },
+  );
+
+  it("does not write its lease back when a renewal is waiting as it is released", async () => {
+    const client = await migratedClient();
+    const lease = await acquireDatabaseLease(client, { role: "brain" });
+
+    await lease.release();
+    expect(await lease.renew()).toBe(false);
+
+    expect(await readDatabaseLeases(client)).toEqual([]);
+  });
+
   it("keeps fresh brain and maintenance leases through a renewal", async () => {
     const client = await migratedClient();
     let now = Date.now();

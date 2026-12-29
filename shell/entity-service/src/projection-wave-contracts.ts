@@ -1,4 +1,5 @@
 import { z } from "@brains/utils/zod";
+import { projectionWaveMachine } from "./projection-machines";
 import type {
   ProjectionDirtyInput,
   ProjectionIncident,
@@ -137,11 +138,12 @@ export type WaveTransition =
  * and another wave may already own them.
  */
 export function completionEffect(status: ProjectionWaveStatus): WaveTransition {
+  if (projectionWaveMachine.can(status, "complete")) return { kind: "apply" };
   if (status === "completed") return { kind: "settled" };
-  if (status === "failed") return { kind: "refuse", reason: "already failed" };
-  if (status === "superseded")
-    return { kind: "refuse", reason: "was superseded" };
-  return { kind: "apply" };
+  return {
+    kind: "refuse",
+    reason: status === "failed" ? "already failed" : "was superseded",
+  };
 }
 
 /**
@@ -150,11 +152,10 @@ export function completionEffect(status: ProjectionWaveStatus): WaveTransition {
  * released them. Failing a completed wave is a contradiction.
  */
 export function failureEffect(status: ProjectionWaveStatus): WaveTransition {
-  if (status === "completed")
-    return { kind: "refuse", reason: "already completed" };
-  if (status === "failed" || status === "superseded")
-    return { kind: "settled" };
-  return { kind: "apply" };
+  if (projectionWaveMachine.can(status, "fail")) return { kind: "apply" };
+  return status === "completed"
+    ? { kind: "refuse", reason: "already completed" }
+    : { kind: "settled" };
 }
 
 /**
@@ -164,9 +165,8 @@ export function failureEffect(status: ProjectionWaveStatus): WaveTransition {
 export function supersessionEffect(
   status: ProjectionWaveStatus,
 ): WaveTransition {
-  if (status === "superseded") return { kind: "settled" };
-  if (status !== "running") return { kind: "decline" };
-  return { kind: "apply" };
+  if (projectionWaveMachine.can(status, "supersede")) return { kind: "apply" };
+  return status === "superseded" ? { kind: "settled" } : { kind: "decline" };
 }
 
 /**

@@ -70,12 +70,6 @@ type ProjectionBatchesTable = SQLiteTableWithColumns<{
       true,
       true
     >;
-    enqueueComplete: ProjectionIntegerColumn<
-      "projection_batches",
-      "enqueue_complete",
-      true,
-      true
-    >;
     enqueueFailed: ProjectionIntegerColumn<
       "projection_batches",
       "enqueue_failed",
@@ -149,8 +143,8 @@ type ProjectionBatchChildrenTable = SQLiteTableWithColumns<{
       true,
       true,
       false,
-      "expected" | "active" | "completed" | "failed" | "missing",
-      ["expected", "active", "completed", "failed", "missing"]
+      "expected" | "active" | "completed" | "failed",
+      ["expected", "active", "completed", "failed"]
     >;
     terminalAt: ProjectionIntegerColumn<
       "projection_batch_children",
@@ -183,7 +177,6 @@ export const projectionBatches: ProjectionBatchesTable = sqliteTable(
     ownerToken: text("owner_token").notNull(),
     rootJobId: text("root_job_id"),
     expectedChildren: integer("expected_children").notNull().default(0),
-    enqueueComplete: integer("enqueue_complete").notNull().default(0),
     enqueueFailed: integer("enqueue_failed").notNull().default(0),
     openedAt: integer("opened_at").notNull(),
     lastProgressAt: integer("last_progress_at").notNull(),
@@ -222,7 +215,7 @@ export const projectionBatchChildren: ProjectionBatchChildrenTable =
       childKey: text("child_key").notNull(),
       jobId: text("job_id"),
       status: text("status", {
-        enum: ["expected", "active", "completed", "failed", "missing"],
+        enum: ["expected", "active", "completed", "failed"],
       })
         .notNull()
         .default("expected"),

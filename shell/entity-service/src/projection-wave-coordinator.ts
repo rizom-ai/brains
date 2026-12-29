@@ -1,7 +1,23 @@
-import { and, asc, desc, eq, isNull, lte, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { z } from "@brains/utils/zod";
 import type { EntityDB } from "./db";
 import type { ProjectionBatchCoordinator } from "./projection-batch-coordinator";
+import {
+  projectionRuleMachine,
+  projectionWaveMachine,
+  type ProjectionWaveStep,
+} from "./projection-machines";
 import {
   completionEffect,
   failureEffect,
@@ -71,6 +87,15 @@ async function inChunks<T>(
     await previous;
     await write(chunk);
   }, Promise.resolve());
+}
+
+function ruleOf(
+  input: Pick<ProjectionIncidentInput, "waveId" | "ruleId">,
+): SQL | undefined {
+  return and(
+    eq(projectionWaveRules.waveId, input.waveId),
+    eq(projectionWaveRules.ruleId, input.ruleId),
+  );
 }
 
 export class ProjectionWaveCoordinator {
@@ -228,17 +253,12 @@ export class ProjectionWaveCoordinator {
         );
       }
 
-      const updated = await transaction
-        .update(projectionWaves)
-        .set({ status: "completed", completedAt: parsedCompletedAt })
-        .where(eq(projectionWaves.id, parsedWaveId))
-        .returning();
-      const completedWave = updated[0];
-      if (!completedWave) {
-        throw new Error(
-          `Failed to mark projection wave "${parsedWaveId}" completed`,
-        );
-      }
+      const completedWave = await this.stepWave(
+        transaction,
+        parsedWaveId,
+        "complete",
+        parsedCompletedAt,
+      );
       await transaction
         .update(projectionIncidents)
         .set({ resolvedAt: parsedCompletedAt })
@@ -316,40 +336,80 @@ export class ProjectionWaveCoordinator {
   ): Promise<ProjectionWave> {
     const parsed = parseProjectionIncidentInput(input);
     return this.transactions.run(async (transaction) => {
-      const failure = await this.failWaveInTransaction(
-        transaction,
-        parsed.waveId,
-        parsed.failedAt,
-      );
-      const updatedRules = await transaction
-        .update(projectionWaveRules)
-        .set({ status: "failed" })
-        .where(
-          and(
-            eq(projectionWaveRules.waveId, parsed.waveId),
-            eq(projectionWaveRules.ruleId, parsed.ruleId),
-          ),
-        )
-        .returning({ ruleId: projectionWaveRules.ruleId });
-      if (updatedRules.length === 0) {
+      const scheduled = await transaction
+        .select({ ruleId: projectionWaveRules.ruleId })
+        .from(projectionWaveRules)
+        .where(ruleOf(parsed))
+        .limit(1);
+      if (scheduled.length === 0) {
         throw new Error(
           `Projection rule "${parsed.ruleId}" is not scheduled for wave "${parsed.waveId}"`,
         );
       }
+      // A rule that applied its result before its job failed stays completed.
+      const { from, to } = projectionRuleMachine.steps.fail;
       await transaction
-        .insert(projectionIncidents)
-        .values({
-          waveId: parsed.waveId,
-          ruleId: parsed.ruleId,
-          jobId: parsed.jobId,
-          failureReason: parsed.failureReason,
-          recoveryGeneration: failure.recoveryGeneration,
-          createdAt: parsed.failedAt,
-          resolvedAt: null,
-        })
-        .onConflictDoNothing({ target: projectionIncidents.waveId });
-      return failure.wave;
+        .update(projectionWaveRules)
+        .set({ status: to })
+        .where(and(ruleOf(parsed), inArray(projectionWaveRules.status, from)));
+      return this.failWithIncident(transaction, parsed);
     });
+  }
+
+  /**
+   * Fail a wave over a rule whose job ended without reporting, unless the rule
+   * has moved on since it was read: null then, and the caller reads the wave
+   * again. The job is in another database, so the rule can report between the
+   * two reads that found it stranded.
+   */
+  public async failStrandedRule(
+    input: ProjectionIncidentInput,
+  ): Promise<ProjectionWave | null> {
+    const parsed = parseProjectionIncidentInput(input);
+    return this.transactions.run(async (transaction) => {
+      const wave = await this.requireWave(transaction, parsed.waveId);
+      if (!projectionWaveMachine.can(wave.status, "fail")) return null;
+      const { from, to } = projectionRuleMachine.steps.strand;
+      const stranded = await transaction
+        .update(projectionWaveRules)
+        .set({ status: to })
+        .where(
+          and(
+            ruleOf(parsed),
+            inArray(projectionWaveRules.status, from),
+            parsed.jobId === null
+              ? isNull(projectionWaveRules.jobId)
+              : eq(projectionWaveRules.jobId, parsed.jobId),
+          ),
+        )
+        .returning({ ruleId: projectionWaveRules.ruleId });
+      if (stranded.length === 0) return null;
+      return this.failWithIncident(transaction, parsed);
+    });
+  }
+
+  private async failWithIncident(
+    transaction: EntityTransaction,
+    input: ProjectionIncidentInput,
+  ): Promise<ProjectionWave> {
+    const failure = await this.failWaveInTransaction(
+      transaction,
+      input.waveId,
+      input.failedAt,
+    );
+    await transaction
+      .insert(projectionIncidents)
+      .values({
+        waveId: input.waveId,
+        ruleId: input.ruleId,
+        jobId: input.jobId,
+        failureReason: input.failureReason,
+        recoveryGeneration: failure.recoveryGeneration,
+        createdAt: input.failedAt,
+        resolvedAt: null,
+      })
+      .onConflictDoNothing({ target: projectionIncidents.waveId });
+    return failure.wave;
   }
 
   public async getUnresolvedProjectionIncidentDiagnostics(
@@ -402,16 +462,35 @@ export class ProjectionWaveCoordinator {
       transaction,
       wave.cutoffGeneration,
     );
+    return {
+      wave: await this.stepWave(transaction, waveId, "fail", failedAt),
+      recoveryGeneration,
+    };
+  }
+
+  /** End a wave. The caller has read, in this transaction, that it may. */
+  private async stepWave(
+    transaction: EntityTransaction,
+    waveId: string,
+    step: ProjectionWaveStep,
+    endedAt: number,
+  ): Promise<ProjectionWave> {
+    const { from, to } = projectionWaveMachine.steps[step];
     const updated = await transaction
       .update(projectionWaves)
-      .set({ status: "failed", completedAt: failedAt })
-      .where(eq(projectionWaves.id, waveId))
+      .set({ status: to, completedAt: endedAt })
+      .where(
+        and(
+          eq(projectionWaves.id, waveId),
+          inArray(projectionWaves.status, from),
+        ),
+      )
       .returning();
-    const failedWave = updated[0];
-    if (!failedWave) {
-      throw new Error(`Failed to mark projection wave "${waveId}" failed`);
+    const wave = updated[0];
+    if (!wave) {
+      throw new Error(`Failed to mark projection wave "${waveId}" ${to}`);
     }
-    return { wave: failedWave, recoveryGeneration };
+    return wave;
   }
 
   public async supersedeWaveInTransaction(
@@ -420,19 +499,7 @@ export class ProjectionWaveCoordinator {
     supersededAt: number,
   ): Promise<ProjectionWave> {
     await this.requeueWaveInputs(transaction, wave.id, supersededAt);
-    const updated = await transaction
-      .update(projectionWaves)
-      .set({ status: "superseded", completedAt: supersededAt })
-      .where(
-        and(
-          eq(projectionWaves.id, wave.id),
-          eq(projectionWaves.status, "running"),
-        ),
-      )
-      .returning();
-    return (
-      updated[0] ?? { ...wave, status: "superseded", completedAt: supersededAt }
-    );
+    return this.stepWave(transaction, wave.id, "supersede", supersededAt);
   }
 
   private async requeueWaveInputs(
