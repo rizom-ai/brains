@@ -204,6 +204,44 @@ describe("declarative daemon restart", () => {
     expect(attempts).toHaveLength(1);
   });
 
+  it("keeps a run started again apart from one that would not end", async () => {
+    const timers = new ManualDaemonTimers();
+    const runs: InterfaceDaemonHealth[] = [];
+    const daemon = createDeclarativeDaemon(
+      {
+        kind: "rizom-interface-daemon",
+        id: "events",
+        required: false,
+        run: ({ health }) => {
+          runs.push(health);
+          return new Promise<void>(() => {});
+        },
+      },
+      { logger: { error: () => undefined }, timers },
+    );
+    const first = daemon.start();
+    await settle();
+    runs[0]?.ready();
+    await first;
+
+    const stopping = daemon.stop();
+    const second = daemon.start();
+    await settle();
+    runs[1]?.ready();
+    await second;
+    await timers.advance(10_000);
+    await stopping;
+    expect(await daemon.healthCheck?.()).toMatchObject({ status: "healthy" });
+
+    const last = daemon.stop();
+    await timers.advance(10_000);
+    await last;
+    expect(await daemon.healthCheck?.()).toMatchObject({
+      status: "error",
+      message: 'Daemon "events" did not stop within 10000ms',
+    });
+  });
+
   it("keeps a failure before ready a failed start, with no restart", async () => {
     const { attempts, logged, timers, daemon } = scriptedDaemon();
     const started = daemon.start();

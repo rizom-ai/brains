@@ -69,6 +69,8 @@ export interface DaemonInfo {
   status: "stopped" | "starting" | "running" | "stopping" | "error";
   health?: DaemonHealth;
   error?: Error;
+  /** With status "error", what failed. One that failed to stop may still run. */
+  failedTo?: "start" | "stop";
   startedAt?: Date;
   stoppedAt?: Date;
 }

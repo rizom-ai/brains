@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { matrixBotCredentialsContract } from "@brains/contracts";
 import { createMockAuthBackend } from "@brains/plugins/test";
-import { createMockLogger } from "@brains/test-utils";
+import { createMockLogger, waitUntil } from "@brains/test-utils";
 import type { RetrySchedule } from "../src/retrying-start";
 import {
   MockChatSdk,
@@ -298,10 +298,16 @@ describe("delegated chat connection start retry", () => {
     }),
   });
 
-  it("restores a saved Slack connection once Slack is reachable again", async () => {
-    const clock = fakeClock();
+  /** A Slack bot an Admin manages, with Studio's form for it. */
+  async function managedSlack(schedule: RetrySchedule): Promise<{
+    call: (body?: unknown) => Promise<Response>;
+    registry: ReturnType<
+      ReturnType<typeof suite.harness.getMockShell>["getDaemonRegistry"]
+    >;
+    healthy: () => Promise<boolean>;
+  }> {
     const plugin = createChatPlugin({ ownerSlack: true }, () => undefined, {
-      scheduleRetry: clock.schedule,
+      scheduleRetry: schedule,
       fetch: async (): Promise<Response> =>
         Response.json({
           ok: true,
@@ -335,19 +341,60 @@ describe("delegated chat connection start retry", () => {
         }),
       );
     };
+    const deadline = Date.now() + 2_000;
+    const healthy = async (): Promise<boolean> =>
+      (await registry.checkHealth("chat:chat"))?.status === "healthy" ||
+      (Date.now() < deadline && (await Bun.sleep(1), healthy()));
+    return { call, registry, healthy };
+  }
+
+  const settings = {
+    requireMention: true,
+    allowDMs: false,
+    captureUrls: false,
+    allowedChannels: ["C0123456789"],
+    botToken: "xoxb-test",
+    appToken: "xapp-test",
+  };
+
+  it("listens again on its own after a change Slack was not there for", async () => {
+    const clock = fakeClock();
+    const { call, registry, healthy } = await managedSlack(clock.schedule);
     await registry.startPlugin("chat");
-    const saved = await call({
+    await call({ action: "save", revision: 0, input: settings });
+
+    // Slack drops out for the new settings, the saved ones and the first retry.
+    failNextInitializations(
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+      new Error("socket hang up"),
+    );
+    const changed = await call({
       action: "save",
-      revision: 0,
-      input: {
-        requireMention: true,
-        allowDMs: false,
-        captureUrls: false,
-        allowedChannels: ["C0123456789"],
-        botToken: "xoxb-test",
-        appToken: "xapp-test",
-      },
+      revision: 1,
+      instanceId: "primary",
+      input: { ...settings, allowDMs: true },
     });
+    expect(changed.status).toBe(503);
+    await waitUntil(() => clock.timers.length > 0, "the next try");
+    expect(await registry.checkHealth("chat:chat")).toMatchObject({
+      message: "Chat not connected; retrying",
+    });
+
+    clock.timers[0]?.run();
+    expect(await healthy()).toBe(true);
+    expect(await (await call()).json()).toMatchObject({
+      instances: [{ state: "started", values: { allowDMs: false } }],
+    });
+
+    await registry.stopPlugin("chat");
+  });
+
+  it("restores a saved Slack connection once Slack is reachable again", async () => {
+    const clock = fakeClock();
+    const { call, registry, healthy } = await managedSlack(clock.schedule);
+    await registry.startPlugin("chat");
+    const saved = await call({ action: "save", revision: 0, input: settings });
     expect(saved.status).toBe(200);
     await registry.stopPlugin("chat");
 
@@ -362,10 +409,6 @@ describe("delegated chat connection start retry", () => {
     expect(clock.timers.map((timer) => timer.delayMs)).toEqual([1_000]);
 
     clock.timers[0]?.run();
-    const deadline = Date.now() + 2_000;
-    const healthy = async (): Promise<boolean> =>
-      (await registry.checkHealth("chat:chat"))?.status === "healthy" ||
-      (Date.now() < deadline && (await Bun.sleep(1), healthy()));
     expect(await healthy()).toBe(true);
     expect(await (await call()).json()).toMatchObject({
       instances: [{ state: "started" }],

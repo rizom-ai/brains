@@ -387,6 +387,7 @@ interface DelegatedConnection {
   start(): Promise<void>;
   stop(): Promise<void>;
   ready(): boolean;
+  onLeftStopped(notify: () => void): void;
 }
 export function chatConnections(
   runtime: InterfaceRuntime,
@@ -418,7 +419,7 @@ export function chatConnections(
   // cannot be read or are refused is reported once, as before.
   const starts = connections.map((connection) => {
     let restored = false;
-    return new RetryingStart({
+    const start = new RetryingStart({
       attempt: async (): Promise<void> => {
         if (connection.ready()) return;
         // A connection that failed to start still counts as started to
@@ -440,6 +441,11 @@ export function chatConnections(
         ),
       schedule,
     });
+    connection.onLeftStopped(() => {
+      start.stop();
+      void start.start();
+    });
+    return start;
   });
   return {
     routes: () => connections.flatMap((connection) => connection.routes()),
